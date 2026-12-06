@@ -20,17 +20,13 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: 安装编译所需 SDK 组件
+      - name: 环境信息
         run: |
-          set -euo pipefail
-          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
-          echo "使用 $SDKMANAGER"
-          "$SDKMANAGER" --version || true
-          echo '--- 可用平台 ---'
-          "$SDKMANAGER" --list 2>/dev/null | grep -E 'platforms;android-3[5-8]' | sort -u | head -20 || true
-          yes | "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
-          echo '--- 已安装平台 ---'
-          ls "$ANDROID_HOME/platforms"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "JAVA_HOME=$JAVA_HOME"
+          java -version || true
+          ls "$ANDROID_HOME/platforms" || true
+          ls "$ANDROID_HOME/build-tools" || true
 
       - uses: gradle/actions/setup-gradle@v4
         with:
