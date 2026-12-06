@@ -231,7 +231,7 @@ private fun githubRuleSubmissionUri(rule: RuleConfig): Uri {
     return Uri.Builder()
         .scheme("https")
         .authority("github.com")
-        .appendPath("1812z")
+        .appendPath("shinnaluo")
         .appendPath("HyperCopy_Rules")
         .appendPath("new")
         .appendPath("main")
