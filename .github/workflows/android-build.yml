@@ -20,24 +20,35 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: 环境信息
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "JAVA_HOME=$JAVA_HOME"
-          java -version || true
-          ls "$ANDROID_HOME/platforms" || true
-          ls "$ANDROID_HOME/build-tools" || true
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
-      - name: 编译 Debug 变体
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: 还原签名密钥
+        env:
+          STORE_BASE64: ${{ secrets.RELEASE_STORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$STORE_BASE64" ]; then
+            echo "::warning::仓库里没有 RELEASE_STORE_BASE64，本次只编 Debug"
+            exit 0
+          fi
+          echo "$STORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          {
+            echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release.p12"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      # SDK 组件交给 AGP 自动下载：compileSdk 37 对应 platforms;android-37.0
+      - name: 编译 Release 变体
+        run: gradle assembleRelease --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: hypercopy-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
+          name: hypercopy-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
