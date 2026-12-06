@@ -195,8 +195,10 @@ class CloudRulesRepository(private val source: String = Config.CLOUD_SOURCE_GITH
     companion object {
         private const val TAG = "HyperCopy-CloudRules"
         private const val GITHUB_API_BASE = "https://api.github.com"
-        private const val REPO = "1812z/HyperCopy_Rules"
-        private const val ACCELERATED_BASE = "https://hypercopy.1812z.top/rules"
+        // 指向本仓库的 fork：规则改动 push 到 main，App 下次拉取即生效
+        private const val REPO = "shinnaluo/HyperCopy_Rules"
+        // 加速源读仓库根目录的 index.json，文件走 jsDelivr，不依赖自建静态站
+        private const val ACCELERATED_BASE = "https://cdn.jsdelivr.net/gh/shinnaluo/HyperCopy_Rules@main"
         private const val FOLDER_LINK = "link"
         private const val FOLDER_TEXT = "text"
         private const val TIMEOUT_MS = 15_000

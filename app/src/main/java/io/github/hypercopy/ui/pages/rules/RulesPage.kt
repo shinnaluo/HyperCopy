@@ -1,8 +1,13 @@
 package io.github.hypercopy.ui.pages.rules
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +46,7 @@ import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -52,7 +58,6 @@ import io.github.hypercopy.data.rules.findRule
 import io.github.hypercopy.data.rules.matchRule
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
-import io.github.hypercopy.data.rules.rulesFromJson
 import io.github.hypercopy.data.rules.toIntent
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
@@ -87,6 +92,8 @@ fun RulesPage(
     modifier: Modifier = Modifier,
     showImportDialog: Boolean = false,
     onDismissImportDialog: () -> Unit = {},
+    showExportDialog: Boolean = false,
+    onDismissExportDialog: () -> Unit = {},
     sortMode: Boolean = false,
     onSortModeChange: (Boolean) -> Unit = {},
     editMode: Boolean = false,
@@ -117,6 +124,48 @@ fun RulesPage(
     var selectedRuleIds by remember { mutableStateOf(emptySet<String>()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(RuleTransfer.MIME_TYPE),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val content = RuleTransfer.exportBundle(repository.readRules())
+                val stream = context.contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException(context.getString(R.string.rule_transfer_stream_failed))
+                stream.use { it.write(content.toByteArray()) }
+                repository.readRules().size
+            }.onSuccess { count ->
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.rule_toast_exported_count, count),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }.onFailure {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.rule_toast_export_failed, it.message.orEmpty()),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+    val importFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException(context.getString(R.string.rule_transfer_stream_failed))
+            }.onSuccess { importText = it }
+                .onFailure {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+        }
+    }
     var sortedCategoryRules by remember { mutableStateOf<List<RuleConfig>?>(null) }
     var draggingRuleId by remember { mutableStateOf<String?>(null) }
     var dragTotalOffsetY by remember { mutableStateOf(0f) }
@@ -570,6 +619,15 @@ fun RulesPage(
                 maxLines = 15,
                 modifier = Modifier.fillMaxWidth(),
             )
+            TextButton(
+                text = stringResource(R.string.rule_dialog_import_pick_file),
+                onClick = {
+                    importFileLauncher.launch(
+                        arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 TextButton(
                     text = stringResource(R.string.action_cancel),
@@ -580,14 +638,23 @@ fun RulesPage(
                     text = stringResource(R.string.action_import_rule),
                     onClick = {
                         runCatching {
-                            val importedRules = rulesFromJson(importText)
-                            if (importedRules.isEmpty()) error(context.getString(R.string.rule_import_empty))
-                            val importedIds = importedRules.map { it.id }.toSet()
-                            repository.persistRules(repository.readRules().filterNot { it.id in importedIds } + importedRules)
+                            val plan = RuleTransfer.planImport(importText)
+                            if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
+                            val result = repository.importRules(plan.rules)
                             rules = repository.readRules()
                             importText = ""
                             onDismissImportDialog()
-                            Toast.makeText(context, context.getString(R.string.rule_toast_imported, importedRules.size), Toast.LENGTH_SHORT).show()
+                            val message = if (plan.skipped.isEmpty()) {
+                                context.getString(R.string.rule_toast_import_summary, result.added, result.updated)
+                            } else {
+                                context.getString(
+                                    R.string.rule_toast_import_summary_skipped,
+                                    result.added,
+                                    result.updated,
+                                    plan.skipped.size,
+                                )
+                            }
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                         }.onFailure {
                             Toast.makeText(context, context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()), Toast.LENGTH_SHORT).show()
                         }
@@ -596,6 +663,41 @@ fun RulesPage(
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
+        }
+    }
+
+    WindowDialog(
+        title = stringResource(R.string.rule_dialog_export_title),
+        summary = stringResource(R.string.rule_dialog_export_summary, rules.size),
+        show = showExportDialog,
+        onDismissRequest = onDismissExportDialog,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(
+                text = stringResource(R.string.rule_dialog_export_save),
+                onClick = {
+                    onDismissExportDialog()
+                    exportLauncher.launch(RuleTransfer.defaultFileName())
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+            TextButton(
+                text = stringResource(R.string.rule_dialog_export_copy),
+                onClick = {
+                    val content = RuleTransfer.exportBundle(repository.readRules())
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.action_export_rules), content))
+                    onDismissExportDialog()
+                    Toast.makeText(context, R.string.rule_toast_exported, Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismissExportDialog,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
