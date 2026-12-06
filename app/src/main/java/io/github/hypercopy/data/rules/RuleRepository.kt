@@ -32,6 +32,26 @@ class RuleRepository(private val context: Context) {
         persistRules(readRules().filterNot { it.id in ruleIds })
     }
 
+    /** 批量导入：同 id 覆盖，其余追加。返回新增与更新的条数。 */
+    fun importRules(imported: List<RuleConfig>): RuleImportResult {
+        if (imported.isEmpty()) return RuleImportResult(added = 0, updated = 0)
+        val merged = readRules().toMutableList()
+        var added = 0
+        var updated = 0
+        for (rule in imported) {
+            val index = merged.indexOfFirst { it.id == rule.id }
+            if (index >= 0) {
+                merged[index] = rule
+                updated++
+            } else {
+                merged.add(rule)
+                added++
+            }
+        }
+        persistRules(merged)
+        return RuleImportResult(added = added, updated = updated)
+    }
+
     fun reorderRules(categories: Set<RuleCategory>, orderedRuleIds: List<String>) {
         if (categories.isEmpty() || orderedRuleIds.isEmpty()) return
         val currentRules = readRules()

@@ -77,6 +77,7 @@ import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.Import
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Refresh
@@ -369,6 +370,7 @@ fun AppScreen(
                     Tab.Rules -> {
                         val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
                         var showImportDialog by remember { mutableStateOf(false) }
+                        var showExportDialog by remember { mutableStateOf(false) }
                         var showRulesMenu by remember { mutableStateOf(false) }
                         var ruleSortMode by remember { mutableStateOf(false) }
                         var ruleEditMode by remember { mutableStateOf(false) }
@@ -430,6 +432,12 @@ fun AppScreen(
                                                 )
                                             }
                                         }
+                                        IconButton(onClick = { showExportDialog = true }) {
+                                            Icon(
+                                                imageVector = MiuixIcons.Forward,
+                                                contentDescription = stringResource(R.string.action_export_rules),
+                                            )
+                                        }
                                         IconButton(onClick = { showImportDialog = true }) {
                                             Icon(
                                                 imageVector = MiuixIcons.Import,
@@ -445,6 +453,8 @@ fun AppScreen(
                                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                                 showImportDialog = showImportDialog,
                                 onDismissImportDialog = { showImportDialog = false },
+                                showExportDialog = showExportDialog,
+                                onDismissExportDialog = { showExportDialog = false },
                                 sortMode = ruleSortMode,
                                 onSortModeChange = { ruleSortMode = it },
                                 editMode = ruleEditMode,

@@ -169,6 +169,17 @@
     <string name="rule_dialog_import_title">Import rules</string>
     <string name="rule_dialog_import_summary">Paste a single rule JSON, a rule array, or rule file content containing a rules field.</string>
     <string name="rule_dialog_import_hint">Rule JSON</string>
+    <string name="rule_dialog_import_pick_file">Pick a file</string>
+    <string name="action_export_rules">Export all rules</string>
+    <string name="rule_dialog_export_title">Export rules</string>
+    <string name="rule_dialog_export_summary">%1$d rules in total. Export them as one JSON file, hand it off for refinement, then import it back. Rules with the same id are overwritten.</string>
+    <string name="rule_dialog_export_save">Save to file</string>
+    <string name="rule_dialog_export_copy">Copy to clipboard</string>
+    <string name="rule_toast_exported_count">Exported %1$d rules</string>
+    <string name="rule_toast_export_failed">Export failed: %1$s</string>
+    <string name="rule_toast_import_summary">Import done: %1$d added, %2$d updated</string>
+    <string name="rule_toast_import_summary_skipped">Import done: %1$d added, %2$d updated, %3$d skipped</string>
+    <string name="rule_transfer_stream_failed">Cannot access the selected file</string>
     <string name="rule_dialog_delete_title">Delete rules</string>
     <string name="rule_dialog_delete_summary">Delete the selected %1$d rules?</string>
     <string name="rule_action_parse_and_open">Parse parameter and open</string>

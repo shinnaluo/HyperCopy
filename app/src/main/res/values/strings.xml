@@ -179,6 +179,17 @@
     <string name="rule_dialog_import_title">导入规则</string>
     <string name="rule_dialog_import_summary">粘贴单条规则 JSON、规则数组，或包含 rules 字段的规则文件内容。</string>
     <string name="rule_dialog_import_hint">规则 JSON</string>
+    <string name="rule_dialog_import_pick_file">从文件选择</string>
+    <string name="action_export_rules">导出全部规则</string>
+    <string name="rule_dialog_export_title">导出规则</string>
+    <string name="rule_dialog_export_summary">当前共 %1$d 条规则。导出为一份 JSON 后可整包发给他人修改，改完再导入回来，同 id 会覆盖。</string>
+    <string name="rule_dialog_export_save">保存为文件</string>
+    <string name="rule_dialog_export_copy">复制到剪贴板</string>
+    <string name="rule_toast_exported_count">已导出 %1$d 条规则</string>
+    <string name="rule_toast_export_failed">导出失败：%1$s</string>
+    <string name="rule_toast_import_summary">导入完成：新增 %1$d 条，更新 %2$d 条</string>
+    <string name="rule_toast_import_summary_skipped">导入完成：新增 %1$d 条，更新 %2$d 条，跳过 %3$d 条</string>
+    <string name="rule_transfer_stream_failed">无法访问所选文件</string>
     <string name="rule_dialog_delete_title">删除规则</string>
     <string name="rule_dialog_delete_summary">确定删除已选择的 %1$d 项规则？</string>
     <string name="rule_action_parse_and_open">解析参数打开</string>
