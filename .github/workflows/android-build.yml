@@ -20,6 +20,9 @@ on:
 jobs:
   compile:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -28,12 +31,18 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
-
+      # runner 自带的 Android SDK 已包含 cmdline-tools，只需要补装 compileSdk 对应的平台
       - name: 安装编译所需 SDK 组件
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --channel=3 "platforms;android-37" || sdkmanager "platforms;android-37"
+          set -e
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)"
+          fi
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --channel=3 "platforms;android-37" || "$SDKMANAGER" "platforms;android-37"
+          ls "$ANDROID_HOME/platforms"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
