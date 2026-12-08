@@ -32,29 +32,25 @@ object ClipboardTextHandler {
         lastHandledAt = now
 
         val appContext = context.applicationContext
-        val settingsRepository = SettingsRepository(appContext)
-        val appListWorkMode = settingsRepository.readAppListWorkMode()
-        val appListPackages = settingsRepository.readAppListPackages()
-        if (shouldSkipByAppList(source, appListWorkMode, appListPackages)) return
+        val settings = SettingsRepository(appContext).readClipboardSettings()
+        if (shouldSkipByAppList(source, settings.appListWorkMode, settings.appListPackages)) return
 
-        val rules = RuleRepository(appContext).readRules()
-        val ignoreJumpApp = settingsRepository.readIgnoreJumpApp()
-
-        if (settingsRepository.readSystemLinkHandling()) {
+        if (settings.systemLinkHandling) {
             val systemJump = SystemLinkHandler.createJump(appContext, input)
-            if (systemJump != null && !shouldIgnoreJump(source, systemJump.packageName, ignoreJumpApp)) {
-                submitJump(appContext, systemJump, settingsRepository.readSystemLinkClearClipboardAfterJump())
+            if (systemJump != null && !shouldIgnoreJump(source, systemJump.packageName, settings.ignoreJumpApp)) {
+                submitJump(appContext, systemJump, settings.systemLinkClearClipboardAfterJump)
                 return
             }
         }
 
+        val rules = RuleRepository(appContext).readRules()
         val resolved = resolveRule(input, rules, appContext.packageManager) ?: return
         val rule = resolved.rule
         when (rule.actionMode) {
             RuleActionMode.ParseAndOpen -> {
                 val match = resolved.match ?: return
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, match.intent)
-                if (shouldIgnoreJump(source, targetPackageName, ignoreJumpApp)) {
+                if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
                     HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
                     return
                 }
@@ -71,7 +67,7 @@ object ClipboardTextHandler {
             RuleActionMode.DirectOpen -> {
                 val intent = rule.directIntent(input, appContext.packageManager)
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
-                if (shouldIgnoreJump(source, targetPackageName, ignoreJumpApp)) {
+                if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
                     HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
                     return
                 }
@@ -86,7 +82,7 @@ object ClipboardTextHandler {
                 )
             }
             RuleActionMode.WebViewResolveAndOpen -> {
-                if (shouldIgnoreJump(source, rule.target.packageName, ignoreJumpApp)) return
+                if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) return
                 startWebViewResolve(appContext, rule, input)
             }
         }

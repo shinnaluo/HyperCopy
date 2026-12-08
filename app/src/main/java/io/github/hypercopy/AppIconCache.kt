@@ -2,29 +2,31 @@ package io.github.hypercopy
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 object AppIconCache {
-    private val icons = ConcurrentHashMap<String, Bitmap>()
+    /** 图标按 96px 存，最多留 128 个（约 3MB），超出按最近最少使用淘汰，避免长跑内存只涨不降。 */
+    private val icons = LruCache<String, Bitmap>(128)
     private val missing = ConcurrentHashMap.newKeySet<String>()
 
-    fun get(packageName: String): Bitmap? = icons[packageName]
+    fun get(packageName: String): Bitmap? = icons.get(packageName)
 
-    fun hasResult(packageName: String): Boolean = packageName.isBlank() || icons.containsKey(packageName) || packageName in missing
+    fun hasResult(packageName: String): Boolean = packageName.isBlank() || icons.get(packageName) != null || packageName in missing
 
     fun loadNow(context: Context, packageName: String): Bitmap? {
         if (packageName.isBlank()) return null
-        icons[packageName]?.let { return it }
+        icons.get(packageName)?.let { return it }
         if (packageName in missing) return null
 
         return runCatching {
             context.packageManager.getApplicationIcon(packageName)
                 .toBitmap(width = 96, height = 96)
         }.onSuccess { icon ->
-            icons[packageName] = icon
+            icons.put(packageName, icon)
         }.onFailure {
             missing += packageName
         }.getOrNull()

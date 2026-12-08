@@ -58,7 +58,6 @@ import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.extractFirstInputUrl
 import io.github.hypercopy.data.rules.findRule
-import io.github.hypercopy.data.rules.matchRule
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
 import io.github.hypercopy.data.rules.toIntent
@@ -1303,10 +1302,12 @@ private fun executeRuleTest(
     val rule = findRule(value, rules, context.packageManager) ?: return context.getString(R.string.rule_result_no_match, categoryTitle)
     return when (rule.actionMode) {
         RuleActionMode.ParseAndOpen -> {
-            val match = matchRule(value, listOf(rule), context.packageManager) ?: return context.getString(R.string.rule_result_match_no_param, rule.name)
-            runCatching { onStartActivity(match.intent) }
+            // 规则已经命中，这里只补参数；取不到捕获组就和运行时一样算「命中但没参数」
+            val intent = rule.parseIntent(value, requireMatch = false)
+                ?: return context.getString(R.string.rule_result_match_no_param, rule.name)
+            runCatching { onStartActivity(intent) }
                 .fold(
-                    onSuccess = { context.getString(R.string.rule_result_match_parse_open, rule.name, match.intent.data) },
+                    onSuccess = { context.getString(R.string.rule_result_match_parse_open, rule.name, intent.data) },
                     onFailure = { context.getString(R.string.rule_result_launch_failed, it.message) },
                 )
         }

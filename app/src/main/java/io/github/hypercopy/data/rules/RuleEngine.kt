@@ -10,18 +10,62 @@ data class RuleMatch(val rule: RuleConfig, val parameters: Map<String, String>, 
 data class ResolvedRule(val rule: RuleConfig, val match: RuleMatch?)
 
 /**
- * 一次遍历同时完成「找规则」和「解析参数」。
- * 以前 matchRule 和 findRule 各扫一遍整张规则表，这里合成一趟，规则越多省得越多。
+ * 规则 + 已编译的正则。
+ *
+ * 一次复制要拿 74 条规则挨个试，原来每条都要 `triggerPatterns()` 拼一次列表、再逐条查正则缓存，
+ * 光分配就上百次。规则集不变时编译结果可以一直用，这里按「规则列表实例」做一次性缓存，
+ * 列表换了（增删改规则）才重新编译。
+ */
+internal class CompiledRule(
+    val rule: RuleConfig,
+    /** 与 triggerPatterns() 一一对应，编译失败的位置是 null（该条永不命中）。 */
+    val triggers: List<Regex?>,
+    /** 与 extractionPatterns() 一一对应，null 表示该条编译失败，跳过但保留序号。 */
+    val extractions: List<Regex?>,
+) {
+    fun matches(text: String): Boolean {
+        if (triggers.isEmpty()) return true
+        return triggers.any { it != null && it.containsMatchIn(text) }
+    }
+
+    fun extract(text: String): Map<String, String> = extractParameters(text, extractions)
+}
+
+@Volatile
+private var compiledSource: List<RuleConfig>? = null
+
+@Volatile
+private var compiledCache: List<CompiledRule> = emptyList()
+
+internal fun compileRules(rules: List<RuleConfig>): List<CompiledRule> {
+    val cached = compiledSource
+    if (cached === rules) return compiledCache
+    val compiled = rules.map { rule ->
+        CompiledRule(
+            rule = rule,
+            triggers = rule.triggerPatterns().map { cachedRegex(trimWildcards(it)) },
+            extractions = rule.extractionPatterns().map(::cachedRegex),
+        )
+    }
+    compiledSource = rules
+    compiledCache = compiled
+    return compiled
+}
+
+/**
+ * 一次遍历同时完成「找规则」和「解析参数」：命中即返回，后面的规则不再碰。
+ * 触发正则和提取正则都取自 compileRules()，规则没变就不会重新编译。
  */
 fun resolveRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): ResolvedRule? {
-    for (rule in rules) {
+    for (compiled in compileRules(rules)) {
+        val rule = compiled.rule
         if (!rule.enabled) continue
-        if (!rule.matchesInput(text)) continue
+        if (!compiled.matches(text)) continue
         if (!rule.target.isInstalled(packageManager)) continue
         if (rule.actionMode == RuleActionMode.ParseAndOpen) {
-            val parameters = rule.extractParameters(text)
+            val parameters = compiled.extract(text)
             // 提取不到捕获组就当没命中，继续往下找，保持原有退让行为
-            if (rule.extractionPatterns().isNotEmpty() && parameters.none { it.key.startsWith("r") }) continue
+            if (compiled.extractions.isNotEmpty() && parameters.none { it.key.startsWith("r") }) continue
             return ResolvedRule(rule, RuleMatch(rule, parameters, rule.target.toIntent(parameters + ("input" to text))))
         }
         return ResolvedRule(rule, null)
@@ -29,26 +73,11 @@ fun resolveRule(text: String, rules: List<RuleConfig>, packageManager: PackageMa
     return null
 }
 
-fun matchRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): RuleMatch? {
-    return rules.firstNotNullOfOrNull { rule ->
-        if (!rule.enabled) return@firstNotNullOfOrNull null
-        if (rule.actionMode != RuleActionMode.ParseAndOpen) return@firstNotNullOfOrNull null
-        if (!rule.matchesInput(text)) return@firstNotNullOfOrNull null
-        if (!rule.target.isInstalled(packageManager)) return@firstNotNullOfOrNull null
-        val parameters = rule.extractParameters(text)
-        if (rule.extractionPatterns().isNotEmpty() && parameters.none { it.key.startsWith("r") }) return@firstNotNullOfOrNull null
-        RuleMatch(rule, parameters, rule.target.toIntent(parameters + ("input" to text)))
-    }
-}
-
-/**
- * 目标包没装就当作没命中，继续往下找。
- * 这样「云取 → 对应网盘 → 浏览器」不需要把三条规则写成一条，靠顺序自然逐级退让。
- */
 /**
  * 目标包是否已安装：结果缓存 60 秒。
  * 以前每次命中断言都要跨进程问 PackageManager，一轮复制会问好几次；
  * 装上/卸掉 App 后最多一分钟自动失效，不影响「云取 → 官方 → 浏览器」的退让判断。
+ * 目标包没装就当作没命中、继续往下找，所以退让链不用写成一条规则。
  */
 private val INSTALLED_CACHE = object : LinkedHashMap<String, Pair<Long, Boolean>>(32, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Boolean>>): Boolean = size > 128
@@ -70,9 +99,9 @@ fun RuleTarget.isInstalled(packageManager: PackageManager?): Boolean {
 }
 
 fun findRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): RuleConfig? {
-    return rules.firstOrNull { rule ->
-        rule.enabled && rule.matchesInput(text) && rule.target.isInstalled(packageManager)
-    }
+    return compileRules(rules).firstOrNull { compiled ->
+        compiled.rule.enabled && compiled.matches(text) && compiled.rule.target.isInstalled(packageManager)
+    }?.rule
 }
 
 fun RuleConfig.directIntent(text: String, packageManager: PackageManager? = null): Intent {
@@ -115,11 +144,18 @@ private fun trimWildcards(pattern: String): String {
     return trimmed.ifEmpty { pattern }
 }
 
-fun RuleConfig.extractParameters(text: String): Map<String, String> {
+fun RuleConfig.extractParameters(text: String): Map<String, String> =
+    extractParameters(text, extractionPatterns().map(::cachedRegex))
+
+/**
+ * 捕获组按「第几条提取正则 + 第几个组」同时写成 `r{n}`、`r{n}_{m}` 和老的 `p{k}`，
+ * 三条命名都能用，老规则不用改。null 表示那条正则编译失败，占位保留以免后面的序号错位。
+ */
+internal fun extractParameters(text: String, patterns: List<Regex?>): Map<String, String> {
     val values = mutableMapOf<String, String>()
     var legacyIndex = 1
-    extractionPatterns().forEachIndexed { patternIndex, pattern ->
-        val match = cachedRegex(pattern)?.find(text) ?: return@forEachIndexed
+    patterns.forEachIndexed { patternIndex, pattern ->
+        val match = pattern?.find(text) ?: return@forEachIndexed
         match.groups.drop(1).forEachIndexed { groupIndex, group ->
             val value = group?.value ?: return@forEachIndexed
             if (groupIndex == 0) values["r${patternIndex + 1}"] = value

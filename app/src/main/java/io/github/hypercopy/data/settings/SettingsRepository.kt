@@ -9,6 +9,41 @@ import io.github.hypercopy.Config
 import io.github.libxposed.service.XposedService
 
 class SettingsRepository(private val context: Context) {
+    /**
+     * 复制这一条路径要用的设置，一次读齐。
+     *
+     * 原来 handler 里连着调 5 个 readXxx()，每次都要 getSharedPreferences 再按 key 取一遍；
+     * 应用名单是个字符串集合，SharedPreferences 每次读都会复制一份，模式关闭时根本不该读。
+     */
+    data class ClipboardSettings(
+        val appListWorkMode: String,
+        val appListPackages: Set<String>,
+        val ignoreJumpApp: Boolean,
+        val systemLinkHandling: Boolean,
+        val systemLinkClearClipboardAfterJump: Boolean,
+    )
+
+    fun readClipboardSettings(): ClipboardSettings {
+        val prefs = preferences()
+        val workMode = prefs.getString(Config.KEY_APP_LIST_WORK_MODE, Config.DEFAULT_APP_LIST_WORK_MODE)
+            ?: Config.DEFAULT_APP_LIST_WORK_MODE
+        val packages = if (workMode == Config.APP_LIST_WORK_MODE_BLACKLIST || workMode == Config.APP_LIST_WORK_MODE_WHITELIST) {
+            prefs.getStringSet(Config.KEY_APP_LIST_PACKAGES, emptySet()).orEmpty()
+        } else {
+            emptySet()
+        }
+        return ClipboardSettings(
+            appListWorkMode = workMode,
+            appListPackages = packages,
+            ignoreJumpApp = prefs.getBoolean(Config.KEY_IGNORE_JUMP_APP, Config.DEFAULT_IGNORE_JUMP_APP),
+            systemLinkHandling = prefs.getBoolean(Config.KEY_SYSTEM_LINK_HANDLING, Config.DEFAULT_SYSTEM_LINK_HANDLING),
+            systemLinkClearClipboardAfterJump = prefs.getBoolean(
+                Config.KEY_SYSTEM_LINK_CLEAR_CLIPBOARD_AFTER_JUMP,
+                Config.DEFAULT_SYSTEM_LINK_CLEAR_CLIPBOARD_AFTER_JUMP,
+            ),
+        )
+    }
+
     fun readLogLevel(): Int {
         return preferences().getInt(Config.KEY_LOG_LEVEL, Config.DEFAULT_LOG_LEVEL)
     }
