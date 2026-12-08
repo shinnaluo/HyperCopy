@@ -69,6 +69,7 @@ import io.github.hypercopy.data.rules.findRule
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
 import io.github.hypercopy.data.rules.toIntent
+import io.github.hypercopy.data.rules.triggerPatterns
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.activities.SystemLinkAppDetailActivity
@@ -158,6 +159,8 @@ fun RulesPage(
     var addingVariantForGroupId by remember { mutableStateOf<String?>(null) }
     // 大类菜单栏当前选中项（网盘类 / 媒体类 …），为空时自动落到第一个有规则的类别
     var selectedGroupCategoryId by remember { mutableStateOf<String?>(null) }
+    // 分组视图里同一个 App 的多条规则会合并成一行；点开这一行能看到它下面全部规则
+    var expandedCellKey by remember { mutableStateOf("") }
 
     // 首次进入把还没有分组的规则按名称/包名归到内置分组，规则本身的正则不改编
     LaunchedEffect(Unit) {
@@ -682,6 +685,8 @@ fun RulesPage(
                                 item(key = "row_${group.id}_${cell.rules.first().id}") {
                                     val representative = cell.rules.first()
                                     val cellSelected = cell.rules.any { it.id in selectedRuleIds }
+                                    val cellKey = "${group.id}|${cell.packageName}|${cell.tier}"
+                                    val cellExpanded = expandedCellKey == cellKey
                                     // 合并成一行的多条规则要么全选要么全不选，避免半选状态没法表达
                                     fun toggleCellSelection() {
                                         val cellIds = cell.rules.map { it.id }.toSet()
@@ -691,46 +696,98 @@ fun RulesPage(
                                             selectedRuleIds + cellIds
                                         }
                                     }
-                                    RuleTocRow(
-                                        numberLabel = when {
-                                            cells.size == 1 -> ""
-                                            tierCount > 1 -> "$groupNumber.$tier.$withinTier"
-                                            else -> "$groupNumber.$withinTier"
-                                        },
-                                        title = cell.label,
-                                        supporting = if (cell.rules.size > 1) {
-                                            stringResource(
-                                                R.string.rule_app_rules_count,
-                                                cell.packageName,
-                                                cell.rules.size,
-                                            )
-                                        } else {
-                                            cell.packageName
-                                        },
-                                        trailingLabel = if (tier == 1) {
-                                            stringResource(R.string.rule_priority_current)
-                                        } else {
-                                            ""
-                                        },
-                                        trailingHighlight = tier == 1,
-                                        enabled = cell.rules.any { it.enabled },
-                                        tierIndent = (tier - 1).coerceIn(0, 3),
-                                        selected = cellSelected,
-                                        selectionMode = batchMode,
-                                        onClick = {
-                                            context.startActivity(
-                                                Intent(context, RuleEditorActivity::class.java)
-                                                    .putExtra(RuleEditorActivity.EXTRA_RULE_ID, representative.id)
-                                                    .putExtra(RuleEditorActivity.EXTRA_CATEGORY, representative.category.value),
-                                            )
-                                        },
-                                        onLongClick = { toggleCellSelection() },
-                                        onSelectionToggle = { toggleCellSelection() },
-                                        onEnabledChange = { enabled ->
-                                            cell.rules.forEach { repository.setRuleEnabled(it.id, enabled) }
-                                            rules = repository.readRules()
-                                        },
-                                    )
+                                    fun openRule(rule: RuleConfig) {
+                                        context.startActivity(
+                                            Intent(context, RuleEditorActivity::class.java)
+                                                .putExtra(RuleEditorActivity.EXTRA_RULE_ID, rule.id)
+                                                .putExtra(RuleEditorActivity.EXTRA_CATEGORY, rule.category.value),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        RuleTocRow(
+                                            numberLabel = when {
+                                                cells.size == 1 -> ""
+                                                tierCount > 1 -> "$groupNumber.$tier.$withinTier"
+                                                else -> "$groupNumber.$withinTier"
+                                            },
+                                            title = cell.label,
+                                            supporting = if (cell.rules.size > 1) {
+                                                stringResource(
+                                                    R.string.rule_app_rules_count,
+                                                    cell.packageName,
+                                                    cell.rules.size,
+                                                )
+                                            } else {
+                                                cell.packageName
+                                            },
+                                            trailingLabel = if (tier == 1) {
+                                                stringResource(R.string.rule_priority_current)
+                                            } else {
+                                                ""
+                                            },
+                                            trailingHighlight = tier == 1,
+                                            enabled = cell.rules.any { it.enabled },
+                                            tierIndent = (tier - 1).coerceIn(0, 3),
+                                            selected = cellSelected,
+                                            selectionMode = batchMode,
+                                            expandable = cell.rules.size > 1,
+                                            expanded = cellExpanded,
+                                            onClick = {
+                                                // 合并行先展开看全部规则，展开后再点才进编辑
+                                                if (cell.rules.size > 1) {
+                                                    expandedCellKey = if (cellExpanded) "" else cellKey
+                                                } else {
+                                                    openRule(representative)
+                                                }
+                                            },
+                                            onLongClick = { toggleCellSelection() },
+                                            onSelectionToggle = { toggleCellSelection() },
+                                            onEnabledChange = { enabled ->
+                                                cell.rules.forEach { repository.setRuleEnabled(it.id, enabled) }
+                                                rules = repository.readRules()
+                                            },
+                                        )
+                                        if (cellExpanded) {
+                                            cell.rules.forEachIndexed { index, child ->
+                                                val childSelected = child.id in selectedRuleIds
+                                                RuleTocRow(
+                                                    numberLabel = if (cells.size == 1) {
+                                                        ""
+                                                    } else {
+                                                        "$groupNumber.$withinTier.${index + 1}"
+                                                    },
+                                                    title = child.name,
+                                                    // 同一 App 的多条规则靠触发正则区分，折成一行显示最容易认
+                                                    supporting = child.triggerPatterns().firstOrNull().orEmpty(),
+                                                    trailingLabel = "",
+                                                    trailingHighlight = false,
+                                                    enabled = child.enabled,
+                                                    tierIndent = (tier - 1).coerceIn(0, 3) + 1,
+                                                    selected = childSelected,
+                                                    selectionMode = batchMode,
+                                                    onClick = { openRule(child) },
+                                                    onLongClick = {
+                                                        selectedRuleIds = if (childSelected) {
+                                                            selectedRuleIds - child.id
+                                                        } else {
+                                                            selectedRuleIds + child.id
+                                                        }
+                                                    },
+                                                    onSelectionToggle = {
+                                                        selectedRuleIds = if (childSelected) {
+                                                            selectedRuleIds - child.id
+                                                        } else {
+                                                            selectedRuleIds + child.id
+                                                        }
+                                                    },
+                                                    onEnabledChange = { enabled ->
+                                                        repository.setRuleEnabled(child.id, enabled)
+                                                        rules = repository.readRules()
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -78,6 +78,7 @@
 
     <string name="app_list">App list</string>
     <string name="app_list_summary">Manage whitelist and blacklist apps</string>
+    <string name="settings_cloud_rules_summary">Browse and download shared rule packs</string>
     <string name="app_list_search_hint">Search app name or package name</string>
     <string name="app_list_menu_options">App list options</string>
     <string name="app_list_work_mode">Work mode</string>

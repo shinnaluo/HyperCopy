@@ -84,6 +84,7 @@
     <!-- 应用名单 -->
     <string name="app_list">应用名单</string>
     <string name="app_list_summary">管理白名单和黑名单应用</string>
+    <string name="settings_cloud_rules_summary">浏览并下载云端共享的规则包</string>
     <string name="app_list_search_hint">搜索应用名称或包名</string>
     <string name="app_list_menu_options">应用名单选项</string>
     <string name="app_list_work_mode">工作模式</string>

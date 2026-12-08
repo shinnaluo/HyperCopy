@@ -31,22 +31,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settingsRepository = remember { SettingsRepository(applicationContext) }
             var colorMode by remember { mutableStateOf(appColorModeFromValue(settingsRepository.readColorMode())) }
-            var appLanguage by remember { mutableStateOf(appLanguageFromValue(settingsRepository.readAppLanguage())) }
             val activityResultRegistryOwner = this@MainActivity
             val activityContext = LocalContext.current
             val lifecycleOwner = LocalLifecycleOwner.current
             val configuration = LocalConfiguration.current
-            val localizedContext = remember(appLanguage, activityContext, configuration) {
-                if (appLanguage == AppLanguage.System) {
-                    activityContext
-                } else {
-                    val config = android.content.res.Configuration(configuration)
-                    config.setLocale(Locale.forLanguageTag(appLanguage.value))
-                    val localeContext = activityContext.createConfigurationContext(config)
-                    object : ContextWrapper(activityContext) {
-                        override fun getAssets() = localeContext.assets
-                        override fun getResources() = localeContext.resources
-                    }
+            // 单语言应用：只保留简体中文，不再读取/提供语言切换，界面资源固定按 zh-CN 取
+            val localizedContext = remember(activityContext, configuration) {
+                val config = android.content.res.Configuration(configuration)
+                config.setLocale(Locale.SIMPLIFIED_CHINESE)
+                val localeContext = activityContext.createConfigurationContext(config)
+                object : ContextWrapper(activityContext) {
+                    override fun getAssets() = localeContext.assets
+                    override fun getResources() = localeContext.resources
                 }
             }
             val controller = remember(colorMode) { ThemeController(colorSchemeModeOf(colorMode)) }
@@ -60,7 +56,6 @@ class MainActivity : ComponentActivity() {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         colorMode = appColorModeFromValue(settingsRepository.readColorMode())
-                        appLanguage = appLanguageFromValue(settingsRepository.readAppLanguage())
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -76,7 +71,6 @@ class MainActivity : ComponentActivity() {
                     AppScreen(
                         colorMode = colorMode,
                         onColorModeChange = { colorMode = it },
-                        onAppLanguageChange = { appLanguage = it },
                     )
                 }
             }

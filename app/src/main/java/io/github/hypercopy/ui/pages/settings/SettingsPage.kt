@@ -14,7 +14,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
-import io.github.hypercopy.ui.framework.AppLanguage
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.JumpNotificationMode
 import io.github.hypercopy.data.systemlink.AndroidUser
@@ -27,12 +26,12 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Community
+import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Theme
-import top.yukonga.miuix.kmp.icon.extended.Translate
 import top.yukonga.miuix.kmp.icon.extended.Unpin
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -48,7 +47,6 @@ fun SettingsPage(
     clonedAppUserId: Int,
     clonedAppUsers: List<AndroidUser>,
     miuiIslandBypassRestriction: Boolean,
-    appLanguage: AppLanguage,
     clipboardMonitorMode: ClipboardMonitorMode,
     jumpNotificationMode: JumpNotificationMode,
     onLogLevelChange: (Int) -> Unit,
@@ -58,16 +56,15 @@ fun SettingsPage(
     onDetectClonedAppChange: (Boolean) -> Unit,
     onClonedAppUserIdChange: (Int) -> Unit,
     onMiuiIslandBypassRestrictionChange: (Boolean) -> Unit,
-    onAppLanguageChange: (AppLanguage) -> Unit,
     onJumpNotificationModeChange: (JumpNotificationMode) -> Unit,
     onCheckUpdate: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenCloudRules: () -> Unit,
     onOpenAppList: () -> Unit,
     topContentPadding: Dp = 12.dp,
     bottomContentPadding: Dp = 16.dp,
 ) {
     val logLevelOptions = logLevelOptions()
-    val languageOptions = languageOptions()
     val jumpNotificationModeOptions = jumpNotificationModeOptions()
     val clonedAppUserOptions = clonedAppUserOptions(clonedAppUsers)
 
@@ -79,15 +76,6 @@ fun SettingsPage(
         item { SmallTitle(text = stringResource(R.string.appearance)) }
         item {
             Card {
-                OverlayDropdownPreference(
-                    title = stringResource(R.string.language),
-                    summary = stringResource(R.string.language_summary),
-                    items = languageOptions.map { it.label },
-                    selectedIndex = languageOptions.indexOfFirst { it.value == appLanguage }.coerceAtLeast(0),
-                    startAction = { SettingsIcon(imageVector = MiuixIcons.Translate) },
-                    insideMargin = SettingsItemMargin,
-                    onSelectedIndexChange = { onAppLanguageChange(languageOptions[it].value) },
-                )
                 SettingsAction(
                     icon = MiuixIcons.Theme,
                     title = stringResource(R.string.theme),
@@ -132,6 +120,12 @@ fun SettingsPage(
                     title = stringResource(R.string.app_list),
                     summary = stringResource(R.string.app_list_summary),
                     onClick = onOpenAppList,
+                )
+                SettingsActionWithArrow(
+                    icon = MiuixIcons.Carrier,
+                    title = stringResource(R.string.tab_cloud_rules),
+                    summary = stringResource(R.string.settings_cloud_rules_summary),
+                    onClick = onOpenCloudRules,
                 )
                 SettingsAction(
                     icon = MiuixIcons.Download,
@@ -185,8 +179,6 @@ fun SettingsPage(
 
 private data class LogLevelOption(val label: String, val value: Int)
 
-private data class LanguageOption(val label: String, val value: AppLanguage)
-
 private data class JumpNotificationModeOption(val label: String, val value: JumpNotificationMode)
 
 private data class ClonedAppUserOption(val label: String, val userId: Int)
@@ -196,13 +188,6 @@ private fun logLevelOptions() = listOf(
     LogLevelOption(stringResource(R.string.log_off), Config.LOG_LEVEL_OFF),
     LogLevelOption(stringResource(R.string.log_basic), Config.LOG_LEVEL_BASIC),
     LogLevelOption(stringResource(R.string.log_debug), Config.LOG_LEVEL_DEBUG),
-)
-
-@Composable
-private fun languageOptions() = listOf(
-    LanguageOption(stringResource(R.string.language_system), AppLanguage.System),
-    LanguageOption(stringResource(R.string.language_chinese), AppLanguage.Chinese),
-    LanguageOption(stringResource(R.string.language_english), AppLanguage.English),
 )
 
 @Composable

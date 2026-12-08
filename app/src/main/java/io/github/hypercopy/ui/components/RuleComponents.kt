@@ -823,6 +823,8 @@ internal fun RuleTocRow(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     selectionMode: Boolean = false,
+    expandable: Boolean = false,
+    expanded: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onSelectionToggle: () -> Unit = {},
@@ -857,6 +859,15 @@ internal fun RuleTocRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
+                if (expandable) {
+                    Text(
+                        text = if (expanded) "▾" else "▸",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
                 DottedLeader(modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
                 if (trailingLabel.isNotBlank()) {
                     Text(

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -88,16 +89,19 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class Tab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val labelRes: Int) {
     Home(MiuixIcons.Backup, R.string.tab_home),
+    // 云规则不是日常入口，从底部 Dock 摘出来，改由「设置 → 云规则」进入
     Copy(MiuixIcons.Carrier, R.string.tab_cloud_rules),
     Rules(MiuixIcons.AppRecording, R.string.tab_rules),
     Settings(MiuixIcons.Settings, R.string.tab_settings),
 }
 
+/** 底部 Dock 只留三个高频入口；云规则用 Tab.Copy 承载，但不出现在 Dock 上。 */
+private val DockTabs = listOf(Tab.Home, Tab.Rules, Tab.Settings)
+
 @Composable
 fun AppScreen(
     colorMode: AppColorMode = AppColorMode.System,
     onColorModeChange: (AppColorMode) -> Unit = {},
-    onAppLanguageChange: (AppLanguage) -> Unit = {},
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -126,7 +130,6 @@ fun AppScreen(
     var clonedAppUserId by remember { mutableIntStateOf(settingsRepository.readClonedAppUserId()) }
     var clonedAppUsers by remember { mutableStateOf<List<AndroidUser>>(emptyList()) }
     var miuiIslandBypassRestriction by remember { mutableStateOf(settingsRepository.readMiuiIslandBypassRestriction()) }
-    var appLanguage by remember { mutableStateOf(appLanguageFromValue(settingsRepository.readAppLanguage())) }
     var clipboardMonitorMode by remember {
         mutableStateOf(clipboardMonitorModeFromValue(settingsRepository.readClipboardMonitorMode()))
     }
@@ -144,6 +147,12 @@ fun AppScreen(
 
     LaunchedEffect(pagerState.settledPage) {
         selectedTab = tabs[pagerState.settledPage]
+    }
+
+    // 云规则是二级页面，返回键回到「设置」而不是直接退出 App
+    BackHandler(enabled = selectedTab == Tab.Copy) {
+        selectedTab = Tab.Settings
+        coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Settings)) }
     }
 
     LaunchedEffect(Unit) {
@@ -212,9 +221,9 @@ fun AppScreen(
     Scaffold(
         contentWindowInsets = WindowInsets.navigationBars,
         bottomBar = {
-            BottomNavigation(tabs, selectedTab) { index, tab ->
+            BottomNavigation(DockTabs, selectedTab) { _, tab ->
                 selectedTab = tab
-                coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(tab)) }
             }
         },
     ) { paddingValues ->
@@ -489,7 +498,6 @@ fun AppScreen(
                                 clonedAppUserId = clonedAppUserId,
                                 clonedAppUsers = clonedAppUsers,
                                 miuiIslandBypassRestriction = miuiIslandBypassRestriction,
-                                appLanguage = appLanguage,
                                 clipboardMonitorMode = clipboardMonitorMode,
                                 jumpNotificationMode = jumpNotificationMode,
                                 onLogLevelChange = {
@@ -521,11 +529,6 @@ fun AppScreen(
                                     miuiIslandBypassRestriction = it
                                     settingsRepository.persistMiuiIslandBypassRestriction(it)
                                 },
-                                onAppLanguageChange = {
-                                    appLanguage = it
-                                    settingsRepository.persistAppLanguage(it.value)
-                                    onAppLanguageChange(it)
-                                },
                                 onJumpNotificationModeChange = {
                                     jumpNotificationMode = it
                                     settingsRepository.persistJumpNotificationMode(it.value)
@@ -535,6 +538,10 @@ fun AppScreen(
                                 },
                                 onCheckUpdate = { checkUpdate(showNoUpdate = true) },
                                 onOpenTheme = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) },
+                                onOpenCloudRules = {
+                                    selectedTab = Tab.Copy
+                                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Copy)) }
+                                },
                                 onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + 16.dp,
