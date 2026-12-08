@@ -19,6 +19,8 @@ data class RuleConfig(
     val target: RuleTarget,
     val clearClipboardAfterJump: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
+    /** 所属分组（平台），为空时按规则名/包名自动推断。组内顺序就是优先级。 */
+    val groupKey: String? = null,
 )
 
 enum class RuleCategory(val value: String) {
@@ -58,6 +60,7 @@ fun RuleConfig.toJson(): JSONObject = JSONObject()
     .put("extractionRegexes", extractionRegexes.toJsonArray())
     .put("parseAfterRedirect", parseAfterRedirect)
     .also { json -> if (clearClipboardAfterJump) json.put("clearClipboardAfterJump", true) }
+    .also { json -> if (!groupKey.isNullOrBlank()) json.put("groupKey", groupKey) }
     .put("target", target.toJson())
     .put("createdAt", createdAt)
 
@@ -85,6 +88,7 @@ fun ruleConfigFromJson(json: JSONObject): RuleConfig = RuleConfig(
     target = ruleTargetFromJson(json.optJSONObject("target") ?: JSONObject()),
     clearClipboardAfterJump = json.optBoolean("clearClipboardAfterJump", false),
     createdAt = json.optLong("createdAt", System.currentTimeMillis()),
+    groupKey = json.optString("groupKey").takeIf { it.isNotBlank() },
 )
 
 private fun JSONObject.optStringArray(name: String): List<String> {

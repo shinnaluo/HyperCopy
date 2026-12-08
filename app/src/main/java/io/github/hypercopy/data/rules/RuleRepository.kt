@@ -20,11 +20,17 @@ class RuleRepository(private val context: Context) {
     }
 
     fun saveRule(rule: RuleConfig) {
-        val currentRules = readRules()
-        val rules = if (currentRules.any { it.id == rule.id }) {
-            currentRules.map { if (it.id == rule.id) rule else it }
+        // 新规则没有分组时按名称/包名自动归组，省得手动拖
+        val normalized = if (rule.groupKey.isNullOrBlank()) {
+            rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
         } else {
-            currentRules + rule
+            rule
+        }
+        val currentRules = readRules()
+        val rules = if (currentRules.any { it.id == normalized.id }) {
+            currentRules.map { if (it.id == normalized.id) normalized else it }
+        } else {
+            currentRules + normalized
         }
         persistRules(rules)
     }
@@ -58,6 +64,8 @@ class RuleRepository(private val context: Context) {
             }
         }
         persistRules(merged)
+        // 云端规则包里没有分组信息，导入后按名称/包名补一轮
+        autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
         return RuleImportResult(added = added, updated = updated)
     }
 
@@ -70,6 +78,49 @@ class RuleRepository(private val context: Context) {
         var changed = 0
         val rules = readRules().map { rule ->
             if (rule.id in ruleIds && rule.target.packageName != packageName) {
+                changed++
+                rule.copy(target = rule.target.copy(packageName = packageName))
+            } else {
+                rule
+            }
+        }
+        if (changed > 0) persistRules(rules)
+        return changed
+    }
+
+    /** 给还没分组的规则补上分组，返回是否有改动。 */
+    fun autoAssignGroups(infer: (RuleConfig) -> String): Boolean {
+        val rules = readRules()
+        var changed = false
+        val updated = rules.map { rule ->
+            if (rule.groupKey.isNullOrBlank()) {
+                changed = true
+                rule.copy(groupKey = infer(rule))
+            } else {
+                rule
+            }
+        }
+        if (changed) persistRules(updated)
+        return changed
+    }
+
+    /** 把选中的规则移动到指定分组（组内顺序为规则表顺序）。 */
+    fun assignGroup(ruleIds: Set<String>, groupKey: String) {
+        if (ruleIds.isEmpty()) return
+        val rules = readRules().map { rule ->
+            if (rule.id in ruleIds) rule.copy(groupKey = groupKey) else rule
+        }
+        persistRules(rules)
+    }
+
+    /**
+     * 一键更换某个分组的跳转应用：组内所有规则统一换成这个包名，
+     * 正则与模板不动。对应「网盘/B站这种有多条规则的平台一次切到另一个 App」。
+     */
+    fun replacePackageByGroup(groupKey: String, packageName: String): Int {
+        var changed = 0
+        val rules = readRules().map { rule ->
+            if (rule.groupKey == groupKey && rule.target.packageName != packageName) {
                 changed++
                 rule.copy(target = rule.target.copy(packageName = packageName))
             } else {

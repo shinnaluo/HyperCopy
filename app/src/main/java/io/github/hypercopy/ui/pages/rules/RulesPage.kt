@@ -70,6 +70,10 @@ import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.RuleCard
 import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.RuleEditBar
+import io.github.hypercopy.data.rules.DefaultRuleGroups
+import io.github.hypercopy.data.rules.RuleGroupRepository
+import io.github.hypercopy.ui.components.RuleCategoryHeader
+import io.github.hypercopy.ui.components.RuleGroupHeader
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleSelectionBar
 import io.github.hypercopy.ui.components.SystemLinkAppListCard
@@ -79,6 +83,7 @@ import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.titleRes
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -125,6 +130,18 @@ fun RulesPage(
     var selectedRuleIds by remember { mutableStateOf(emptySet<String>()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPackagePicker by remember { mutableStateOf(false) }
+    val groupRepository = remember { RuleGroupRepository(context.applicationContext) }
+    var groupConfig by remember { mutableStateOf(groupRepository.read()) }
+    var pickingGroupId by remember { mutableStateOf<String?>(null) }
+    var showMoveGroupDialog by remember { mutableStateOf(false) }
+    var newGroupName by remember { mutableStateOf("") }
+
+    // 首次进入把还没有分组的规则按名称/包名归到内置分组，规则本身的正则不改编
+    LaunchedEffect(Unit) {
+        if (repository.autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }) {
+            rules = repository.readRules()
+        }
+    }
     var importText by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(RuleTransfer.MIME_TYPE),
@@ -326,7 +343,13 @@ fun RulesPage(
                         if (selectedRuleIds.isNotEmpty()) showDeleteDialog = true
                     },
                     onChangePackageClick = {
-                        if (selectedRuleIds.isNotEmpty()) showPackagePicker = true
+                        if (selectedRuleIds.isNotEmpty()) {
+                            pickingGroupId = null
+                            showPackagePicker = true
+                        }
+                    },
+                    onMoveToGroupClick = {
+                        if (selectedRuleIds.isNotEmpty()) showMoveGroupDialog = true
                     },
                 )
 
@@ -461,6 +484,68 @@ fun RulesPage(
                 }
             } else if (filteredCategoryRules.isEmpty()) {
                 item { EmptyRulesCard(selectedCategory) }
+            } else if (!sortMode) {
+                // 分组视图：类别 → 平台分组 → 组内规则（组内顺序即优先级，第一条生效）
+                val groupById = groupConfig.groups.associateBy { it.id }
+                val buckets = filteredCategoryRules.groupBy { rule ->
+                    rule.groupKey?.takeIf { groupById.containsKey(it) } ?: DefaultRuleGroups.UNGROUPED
+                }
+                groupConfig.categories.sortedBy { it.sort }.forEach { category ->
+                    val groupsHere = groupConfig.groups
+                        .filter { it.categoryId == category.id }
+                        .sortedBy { it.sort }
+                        .filter { buckets[it.id]?.isNotEmpty() == true }
+                    if (groupsHere.isNotEmpty()) {
+                        item(key = "cat_${category.id}") { RuleCategoryHeader(category.name) }
+                        groupsHere.forEach { group ->
+                            val groupRules = buckets[group.id].orEmpty()
+                            item(key = "grp_${group.id}") {
+                                RuleGroupHeader(
+                                    name = group.name,
+                                    count = groupRules.size,
+                                    effectivePackage = groupRules.firstOrNull()?.target?.packageName.orEmpty(),
+                                    onChangeAppClick = {
+                                        pickingGroupId = group.id
+                                        showPackagePicker = true
+                                    },
+                                )
+                            }
+                            items(groupRules, key = { it.id }) { rule ->
+                                RuleCard(
+                                    rule = rule,
+                                    selected = rule.id in selectedRuleIds,
+                                    selectionMode = selectionMode,
+                                    sortMode = false,
+                                    dragging = false,
+                                    dragOffsetY = 0f,
+                                    modifier = Modifier.animateItem(),
+                                    onEnabledChange = { enabled ->
+                                        repository.setRuleEnabled(rule.id, enabled)
+                                        rules = repository.readRules()
+                                    },
+                                    onEditClick = {
+                                        context.startActivity(
+                                            Intent(context, RuleEditorActivity::class.java)
+                                                .putExtra(RuleEditorActivity.EXTRA_RULE_ID, rule.id)
+                                                .putExtra(RuleEditorActivity.EXTRA_CATEGORY, rule.category.value),
+                                        )
+                                    },
+                                    onLongClick = { selectedRuleIds = selectedRuleIds + rule.id },
+                                    onSelectionToggle = {
+                                        selectedRuleIds = if (rule.id in selectedRuleIds) {
+                                            selectedRuleIds - rule.id
+                                        } else {
+                                            selectedRuleIds + rule.id
+                                        }
+                                    },
+                                    onDragStart = {},
+                                    onDrag = {},
+                                    onDragEnd = {},
+                                )
+                            }
+                        }
+                    }
+                }
             } else {
                 items(filteredCategoryRules, key = { it.id }) { rule ->
                     RuleCard(
@@ -612,10 +697,19 @@ fun RulesPage(
         PackagePickerDialog(
             show = showPackagePicker,
             title = stringResource(R.string.rule_package_picker_title),
-            onDismissRequest = { showPackagePicker = false },
-            onPick = { pickedPackage ->
+            onDismissRequest = {
                 showPackagePicker = false
-                val changed = repository.replaceTargetPackage(selectedRuleIds, pickedPackage)
+                pickingGroupId = null
+            },
+            onPick = { pickedPackage ->
+                val groupId = pickingGroupId
+                showPackagePicker = false
+                pickingGroupId = null
+                val changed = if (groupId != null) {
+                    repository.replacePackageByGroup(groupId, pickedPackage)
+                } else {
+                    repository.replaceTargetPackage(selectedRuleIds, pickedPackage)
+                }
                 rules = repository.readRules()
                 selectedRuleIds = emptySet()
                 Toast.makeText(
@@ -625,6 +719,83 @@ fun RulesPage(
                 ).show()
             },
         )
+
+        WindowDialog(
+            title = stringResource(R.string.rule_dialog_move_group_title),
+            summary = stringResource(R.string.rule_dialog_move_group_summary, selectedRuleIds.size),
+            show = showMoveGroupDialog,
+            onDismissRequest = { showMoveGroupDialog = false },
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp)) {
+                    groupConfig.categories.sortedBy { it.sort }.forEach { category ->
+                        val groupsHere = groupConfig.groups
+                            .filter { it.categoryId == category.id }
+                            .sortedBy { it.sort }
+                        if (groupsHere.isNotEmpty()) {
+                            item(key = "mv_cat_${category.id}") {
+                                Text(
+                                    text = category.name,
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
+                                )
+                            }
+                            items(groupsHere, key = { "mv_grp_${it.id}" }) { group ->
+                                TextButton(
+                                    text = group.name,
+                                    onClick = {
+                                        repository.assignGroup(selectedRuleIds, group.id)
+                                        rules = repository.readRules()
+                                        selectedRuleIds = emptySet()
+                                        showMoveGroupDialog = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                }
+                TextField(
+                    value = newGroupName,
+                    onValueChange = { newGroupName = it },
+                    label = stringResource(R.string.rule_dialog_new_group_hint),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(
+                    text = stringResource(R.string.rule_dialog_new_group_action),
+                    onClick = {
+                        val name = newGroupName.trim()
+                        if (name.isNotEmpty() && selectedRuleIds.isNotEmpty()) {
+                            val groupId = "custom.${System.currentTimeMillis()}"
+                            val otherCategoryId = groupConfig.categories.lastOrNull()?.id ?: "other"
+                            val maxSort = groupConfig.groups.filter { it.categoryId == otherCategoryId }
+                                .maxOfOrNull { it.sort } ?: 0
+                            val updated = groupConfig.copy(
+                                groups = groupConfig.groups + io.github.hypercopy.data.rules.RuleGroupDef(
+                                    id = groupId,
+                                    name = name,
+                                    categoryId = otherCategoryId,
+                                    sort = maxSort + 1,
+                                ),
+                            )
+                            groupRepository.persist(updated)
+                            groupConfig = updated
+                            repository.assignGroup(selectedRuleIds, groupId)
+                            rules = repository.readRules()
+                            selectedRuleIds = emptySet()
+                            newGroupName = ""
+                            showMoveGroupDialog = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { showMoveGroupDialog = false },
+                    modifier = Modifier.fillMaxWidth(),
+                )
     }
 
     WindowDialog(

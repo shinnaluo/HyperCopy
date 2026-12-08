@@ -316,4 +316,9 @@
     <string name="rule_package_picker_use_manual">直接使用“%1$s”</string>
     <string name="rule_package_picker_manual_hint">手动输入的包名，点此确认</string>
     <string name="rule_toast_package_replaced">已更新 %1$d 条规则的目标应用</string>
+    <string name="rule_action_move_group">移动到分组</string>
+    <string name="rule_dialog_move_group_title">移动到分组</string>
+    <string name="rule_dialog_move_group_summary">把选中的 %1$d 条规则移到：</string>
+    <string name="rule_dialog_new_group_hint">新建分组名称</string>
+    <string name="rule_dialog_new_group_action">新建分组并移入</string>
 </resources>

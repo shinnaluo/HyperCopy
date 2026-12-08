@@ -1,0 +1,211 @@
+package io.github.hypercopy.data.rules
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** 规则分组：一个分组通常对应一个平台（B站、百度网盘、淘宝…），组内顺序就是跳转优先级。 */
+data class RuleGroupDef(
+    val id: String,
+    val name: String,
+    val categoryId: String,
+    val sort: Int = 0,
+)
+
+/** 分组类别：网盘类 / 媒体类 / 购物类 …，只影响分组在列表里的先后与分区标题。 */
+data class RuleCategoryDef(
+    val id: String,
+    val name: String,
+    val sort: Int = 0,
+)
+
+data class RuleGroupConfig(
+    val categories: List<RuleCategoryDef>,
+    val groups: List<RuleGroupDef>,
+) {
+    fun groupOf(id: String?): RuleGroupDef? = groups.firstOrNull { it.id == id }
+
+    fun categoryOf(groupId: String?): RuleCategoryDef? {
+        val group = groupOf(groupId) ?: return null
+        return categories.firstOrNull { it.id == group.categoryId }
+    }
+}
+
+/**
+ * 内置分组表与自动归类规则。
+ *
+ * 归类顺序：先看规则名（「百度网盘（云取）」里带平台名，归到百度网盘组），再看包名。
+ * 这样同一个平台的「云取 → 官方 App」会落在同一组，组内第一条即当前生效目标，
+ * 也是「一键更换该平台跳转应用」要替换的那一条。
+ */
+object DefaultRuleGroups {
+    const val UNGROUPED = "other"
+
+    private data class Pattern(
+        val id: String,
+        val name: String,
+        val categoryId: String,
+        val keywords: List<String>,
+        val packages: List<String>,
+    )
+
+    val categories: List<RuleCategoryDef> = listOf(
+        RuleCategoryDef("netdisk", "网盘类", 10),
+        RuleCategoryDef("media", "媒体类", 20),
+        RuleCategoryDef("shopping", "购物类", 30),
+        RuleCategoryDef("social", "社交类", 40),
+        RuleCategoryDef("tool", "工具类", 50),
+        RuleCategoryDef("other", "其他", 90),
+    )
+
+    private val patterns: List<Pattern> = listOf(
+        Pattern("netdisk.baidu", "百度网盘", "netdisk", listOf("百度网盘"), listOf("com.baidu.netdisk")),
+        Pattern("netdisk.quark", "夸克网盘", "netdisk", listOf("夸克"), listOf("com.quark.clouddrive", "com.quark.browser")),
+        Pattern("netdisk.aliyun", "阿里云盘", "netdisk", listOf("阿里云盘"), listOf("com.alicloud.databox")),
+        Pattern("netdisk.115", "115", "netdisk", listOf("115"), listOf("com.ylmf.androidclient")),
+        Pattern("netdisk.xunlei", "迅雷云盘", "netdisk", listOf("迅雷"), listOf("com.xunlei.downloadprovider")),
+        Pattern("netdisk.cmcc", "中国移动云盘", "netdisk", listOf("移动云盘"), listOf("com.chinamobile.mcloud")),
+        Pattern("netdisk.123", "123网盘", "netdisk", listOf("123网盘", "123 网盘"), listOf("com.mfcloudcalculate.networkdisk")),
+        Pattern("netdisk.tianyi", "天翼云盘", "netdisk", listOf("天翼"), listOf("com.cn21.ecloud")),
+        Pattern("netdisk.yunget", "云取", "netdisk", listOf("云取 App"), listOf("com.yunget.app")),
+
+        Pattern(
+            "media.bilibili", "B站类", "media", listOf("B站", "bilibili", "哔哩"),
+            listOf("com.example.piliplus", "tv.danmaku.bili", "com.bilibili.app.in"),
+        ),
+        Pattern("media.tencent", "腾讯视频", "media", listOf("腾讯视频"), listOf("com.tencent.qqlive")),
+        Pattern("media.iqiyi", "爱奇艺", "media", listOf("爱奇艺"), listOf("com.qiyi.video")),
+        Pattern("media.youku", "优酷", "media", listOf("优酷"), listOf("com.youku.phone")),
+        Pattern("media.mgtv", "芒果TV", "media", listOf("芒果"), listOf("com.hunantv.imgo.activity")),
+        Pattern("media.netease", "网易云音乐", "media", listOf("网易云"), listOf("com.netease.cloudmusic")),
+        Pattern("media.douyin", "抖音", "media", listOf("抖音"), listOf("com.ss.android.ugc.aweme")),
+        Pattern("media.kuaishou", "快手", "media", listOf("快手"), listOf("com.smile.gifmaker")),
+        Pattern("media.weibo", "微博", "media", listOf("微博"), listOf("com.sina.weibo")),
+        Pattern("media.xhs", "小红书", "media", listOf("小红书"), listOf("com.xingin.xhs")),
+        Pattern("media.zhihu", "知乎", "media", listOf("知乎"), listOf("com.zhihu.android")),
+
+        Pattern("shopping.taobao", "淘宝", "shopping", listOf("淘宝", "淘口令"), listOf("com.taobao.taobao")),
+        Pattern("shopping.tmall", "天猫", "shopping", listOf("天猫"), listOf("com.tmall.wireless")),
+        Pattern("shopping.jd", "京东", "shopping", listOf("京东"), listOf("com.jingdong.app.mall")),
+        Pattern("shopping.pdd", "拼多多", "shopping", listOf("拼多多"), listOf("com.xunmeng.pinduoduo")),
+        Pattern("shopping.idlefish", "闲鱼", "shopping", listOf("闲鱼"), listOf("com.taobao.idlefish")),
+        Pattern("shopping.meituan", "美团", "shopping", listOf("美团"), listOf("com.sankuai.meituan")),
+        Pattern("shopping.dianping", "大众点评", "shopping", listOf("点评"), listOf("com.dianping.v1")),
+        Pattern("shopping.cainiao", "菜鸟", "shopping", listOf("菜鸟"), listOf("com.cainiao.wireless")),
+
+        Pattern("social.telegram", "Telegram", "social", listOf("Telegram"), listOf("nu.gpu.nagram", "org.telegram.messenger")),
+        Pattern("social.x", "X", "social", emptyList(), listOf("com.twitter.android")),
+        Pattern("social.mi", "小米社区", "social", listOf("小米社区"), listOf("com.xiaomi.vipaccount")),
+
+        Pattern("tool.browser", "浏览器", "tool", listOf("浏览器"), listOf("com.microsoft.emmx", "com.android.chrome")),
+        Pattern("tool.coolapk", "酷安", "tool", listOf("酷安"), listOf("com.coolapk.market")),
+        Pattern("tool.express", "快递", "tool", listOf("快递"), listOf("com.Kingdee.Express")),
+        Pattern("tool.amap", "高德地图", "tool", listOf("高德"), listOf("com.autonavi.minimap")),
+        Pattern("tool.magnet", "115 离线下载", "tool", listOf("磁力", "电驴"), listOf()),
+        Pattern("other", "其他", "other", emptyList(), emptyList()),
+    )
+
+    fun defaultGroups(): List<RuleGroupDef> = patterns.mapIndexed { index, pattern ->
+        RuleGroupDef(pattern.id, pattern.name, pattern.categoryId, index)
+    }
+
+    /** 根据规则名与包名推断所属分组。 */
+    fun inferGroupKey(rule: RuleConfig): String {
+        for (pattern in patterns) {
+            if (pattern.keywords.any { rule.name.contains(it, ignoreCase = true) }) return pattern.id
+        }
+        val packageName = rule.target.packageName
+        if (packageName.isNotBlank()) {
+            for (pattern in patterns) {
+                if (pattern.packages.any { it.equals(packageName, ignoreCase = true) }) return pattern.id
+            }
+        }
+        return UNGROUPED
+    }
+}
+
+/**
+ * 分组的持久化：`rule_groups.json` 存在就按用户的改动来，不存在则用内置表初始化。
+ * 只做「读全量、写全量」，改名/加组/删组都由 UI 直接改这份配置。
+ */
+class RuleGroupRepository(private val context: Context) {
+    fun read(): RuleGroupConfig {
+        val file = context.filesDir.resolve(FILE_NAME)
+        if (!file.exists()) return RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups())
+        val parsed = runCatching { parse(file.readText()) }.getOrNull()
+        return if (parsed == null || parsed.groups.isEmpty()) {
+            RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups())
+        } else {
+            parsed
+        }
+    }
+
+    fun persist(config: RuleGroupConfig) {
+        val root = JSONObject().put("version", 1)
+        root.put("categories", JSONArray().also { array ->
+            config.categories.forEach { category ->
+                array.put(
+                    JSONObject()
+                        .put("id", category.id)
+                        .put("name", category.name)
+                        .put("sort", category.sort),
+                )
+            }
+        })
+        root.put("groups", JSONArray().also { array ->
+            config.groups.forEach { group ->
+                array.put(
+                    JSONObject()
+                        .put("id", group.id)
+                        .put("name", group.name)
+                        .put("categoryId", group.categoryId)
+                        .put("sort", group.sort),
+                )
+            }
+        })
+        context.filesDir.resolve(FILE_NAME).writeText(root.toString(2))
+    }
+
+    private fun parse(text: String): RuleGroupConfig {
+        val root = JSONObject(text)
+        val categories = root.optJSONArray("categories")?.let { array ->
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    add(
+                        RuleCategoryDef(
+                            id = item.optString("id"),
+                            name = item.optString("name"),
+                            sort = item.optInt("sort", index),
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+
+        val groups = root.optJSONArray("groups")?.let { array ->
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    add(
+                        RuleGroupDef(
+                            id = item.optString("id"),
+                            name = item.optString("name"),
+                            categoryId = item.optString("categoryId"),
+                            sort = item.optInt("sort", index),
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+
+        return RuleGroupConfig(
+            categories = categories.ifEmpty { DefaultRuleGroups.categories },
+            groups = groups,
+        )
+    }
+
+    companion object {
+        const val FILE_NAME = "rule_groups.json"
+    }
+}

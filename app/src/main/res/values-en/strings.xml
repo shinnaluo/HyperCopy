@@ -301,4 +301,9 @@
     <string name="rule_package_picker_use_manual">Use “%1$s” as entered</string>
     <string name="rule_package_picker_manual_hint">Manually typed package name, tap to confirm</string>
     <string name="rule_toast_package_replaced">Updated the target app of %1$d rules</string>
+    <string name="rule_action_move_group">Move to group</string>
+    <string name="rule_dialog_move_group_title">Move to group</string>
+    <string name="rule_dialog_move_group_summary">Move %1$d selected rules to:</string>
+    <string name="rule_dialog_new_group_hint">New group name</string>
+    <string name="rule_dialog_new_group_action">Create group and move</string>
 </resources>

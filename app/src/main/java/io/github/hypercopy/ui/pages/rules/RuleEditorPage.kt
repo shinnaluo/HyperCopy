@@ -221,6 +221,8 @@ fun RuleEditorPage(
                                     template = if (usesTemplate) targetTemplate else "",
                                     packageName = if (category == RuleCategory.Link || isCategoryUrlOpen || isCategoryDirectAppOpen) packageName else "",
                                 ),
+                                // 保留原有分组，避免编辑一次就被重新推断到别的组
+                                groupKey = editingRule?.groupKey,
                             )
                             repository.saveRule(rule)
                             Toast.makeText(context, R.string.rule_toast_saved, Toast.LENGTH_SHORT).show()

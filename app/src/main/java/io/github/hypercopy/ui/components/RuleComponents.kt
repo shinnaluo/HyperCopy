@@ -280,6 +280,7 @@ internal fun RuleSelectionBar(
     onSelectAllClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onChangePackageClick: (() -> Unit)? = null,
+    onMoveToGroupClick: (() -> Unit)? = null,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -318,6 +319,21 @@ internal fun RuleSelectionBar(
                     Icon(
                         imageVector = MiuixIcons.Edit,
                         contentDescription = stringResource(R.string.rule_action_change_package),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (onMoveToGroupClick != null) {
+                IconButton(
+                    onClick = onMoveToGroupClick,
+                    minWidth = 36.dp,
+                    minHeight = 36.dp,
+                    cornerRadius = 18.dp,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.ListView,
+                        contentDescription = stringResource(R.string.rule_action_move_group),
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(18.dp),
                     )
@@ -527,6 +543,56 @@ internal fun AddRuleMenu(
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** 类别分区标题：网盘类 / 媒体类 / 购物类 … */
+@Composable
+internal fun RuleCategoryHeader(name: String, modifier: Modifier = Modifier) {
+    Text(
+        text = name,
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
+    )
+}
+
+/**
+ * 分组标题：一个平台一行，右侧直接给出「当前生效的应用」与更换入口。
+ * 组内第一条规则就是当前优先生效的那条，换应用等于把整组切到另一个 App。
+ */
+@Composable
+internal fun RuleGroupHeader(
+    name: String,
+    count: Int,
+    effectivePackage: String,
+    modifier: Modifier = Modifier,
+    onChangeAppClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = name, style = MiuixTheme.textStyles.headline1)
+            Text(
+                text = if (effectivePackage.isBlank()) count.toString() else "$count · $effectivePackage",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (onChangeAppClick != null) {
+            IconButton(onClick = onChangeAppClick, minWidth = 34.dp, minHeight = 34.dp, cornerRadius = 17.dp) {
+                Icon(
+                    imageVector = MiuixIcons.Edit,
+                    contentDescription = stringResource(R.string.rule_action_change_package),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
     }
