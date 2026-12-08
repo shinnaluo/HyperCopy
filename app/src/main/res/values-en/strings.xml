@@ -285,4 +285,5 @@
     <string name="notification_foreground_service_permission_denied">Shizuku permission is missing; clipboard monitoring is not running</string>
     <string name="notification_foreground_service_unavailable">Shizuku is not running and READ_LOGS is unavailable; clipboard monitoring is not running</string>
     <string name="notification_foreground_service_stopped">Clipboard monitoring has stopped</string>
+    <string name="notification_foreground_service_paused">Paused while the screen is off, resumes on unlock</string>
 </resources>

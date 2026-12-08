@@ -300,4 +300,5 @@
     <string name="notification_foreground_service_permission_denied">Shizuku 权限不足，剪贴板监听未启动</string>
     <string name="notification_foreground_service_unavailable">Shizuku 未运行且无 READ_LOGS 权限，剪贴板监听未启动</string>
     <string name="notification_foreground_service_stopped">剪贴板监听已停止</string>
+    <string name="notification_foreground_service_paused">息屏已暂停监听，亮屏后自动恢复</string>
 </resources>

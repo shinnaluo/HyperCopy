@@ -2,6 +2,7 @@ package io.github.hypercopy
 
 import android.app.Application
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
+import io.github.hypercopy.data.rules.TriggerIndexSync
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
@@ -13,6 +14,8 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
         HyperLog.init(this)
         XposedServiceHelper.registerListener(this)
         ClipboardMonitorController.startForCurrentMode(this)
+        // 启动时把触发索引同步给 hook（重启后 hook 内存为空，靠这一次补回，避免退化成全量转发）
+        Thread({ TriggerIndexSync.sync(this) }, "HyperCopy-TriggerSync").start()
     }
 
     override fun onServiceBind(service: XposedService) {

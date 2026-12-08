@@ -24,11 +24,16 @@ object Config {
     const val ACTION_HANDLE_CLIPBOARD_TEXT = "io.github.hypercopy.action.HANDLE_CLIPBOARD_TEXT"
     const val ACTION_CLEAR_CLIPBOARD = "io.github.hypercopy.action.CLEAR_CLIPBOARD"
     const val ACTION_CONFIRM_JUMP = "io.github.hypercopy.action.CONFIRM_JUMP"
+    /** App 把「当前启用的触发正则」同步给 system_server 里的 hook，hook 先用它粗筛，命中才唤醒 App。 */
+    const val ACTION_SYNC_TRIGGERS = "io.github.hypercopy.action.SYNC_TRIGGERS"
     const val PERMISSION_CLEAR_CLIPBOARD = "io.github.hypercopy.permission.CLEAR_CLIPBOARD"
+    const val PERMISSION_SYNC_TRIGGERS = "io.github.hypercopy.permission.SYNC_TRIGGERS"
     const val EXTRA_CLIPBOARD_TEXT = "io.github.hypercopy.extra.CLIPBOARD_TEXT"
     const val EXTRA_CLIPBOARD_SOURCE = "io.github.hypercopy.extra.CLIPBOARD_SOURCE"
     const val EXTRA_PENDING_JUMP_ID = "io.github.hypercopy.extra.PENDING_JUMP_ID"
     const val EXTRA_PENDING_JUMP_USER_ID = "io.github.hypercopy.extra.PENDING_JUMP_USER_ID"
+    const val EXTRA_TRIGGER_PATTERNS = "io.github.hypercopy.extra.TRIGGER_PATTERNS"
+    const val EXTRA_TRIGGER_MATCH_ALL = "io.github.hypercopy.extra.TRIGGER_MATCH_ALL"
 
     const val LOG_LEVEL_OFF = 0
     const val LOG_LEVEL_BASIC = 1

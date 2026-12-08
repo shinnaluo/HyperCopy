@@ -38,6 +38,11 @@ public class HookEntry extends XposedModule {
     private static long lastSentAt = 0L;
     private boolean hooksInstalled = false;
     private boolean clearReceiverRegistered = false;
+    /** 触发索引：App 同步过来的启用规则触发正则，先在系统进程里粗筛。 */
+    private final java.util.concurrent.CopyOnWriteArrayList<java.util.regex.Pattern> triggerPatterns =
+        new java.util.concurrent.CopyOnWriteArrayList<>();
+    private volatile boolean triggerMatchAll = true;
+    private boolean triggerReceiverRegistered = false;
 
     @Override
     public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
@@ -208,11 +213,68 @@ public class HookEntry extends XposedModule {
             }, filter, Config.PERMISSION_CLEAR_CLIPBOARD, null, Context.RECEIVER_EXPORTED);
             clearReceiverRegistered = true;
             logDebug("clipboard clear receiver registered");
+            registerTriggerReceiver(context);
             return true;
         } catch (Throwable throwable) {
             logWarn("register clipboard clear receiver failed, attempt=" + attempt, throwable);
             return false;
         }
+    }
+
+    /** 注册触发索引同步接收器，让 App 把启用规则的触发正则推给 system_server。 */
+    private void registerTriggerReceiver(Context context) {
+        if (triggerReceiverRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter(Config.ACTION_SYNC_TRIGGERS);
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (!Config.ACTION_SYNC_TRIGGERS.equals(intent.getAction())) return;
+                    java.util.ArrayList<String> rawPatterns = intent.getStringArrayListExtra(Config.EXTRA_TRIGGER_PATTERNS);
+                    boolean matchAll = intent.getBooleanExtra(Config.EXTRA_TRIGGER_MATCH_ALL, true);
+                    java.util.List<java.util.regex.Pattern> compiled = new java.util.ArrayList<>();
+                    int invalid = 0;
+                    if (rawPatterns != null) {
+                        for (String pattern : rawPatterns) {
+                            if (pattern == null || pattern.trim().isEmpty()) continue;
+                            try {
+                                compiled.add(java.util.regex.Pattern.compile(pattern));
+                            } catch (Throwable throwable) {
+                                invalid++;
+                            }
+                        }
+                    }
+                    if (compiled.isEmpty()) {
+                        // 规则全空或一条都编译不出来时退回全量转发，宁可多唤醒也不漏跳
+                        triggerMatchAll = true;
+                    } else {
+                        triggerMatchAll = matchAll;
+                    }
+                    triggerPatterns.clear();
+                    triggerPatterns.addAll(compiled);
+                    logDebug("trigger index synced, patterns=" + compiled.size()
+                        + ", matchAll=" + triggerMatchAll + ", invalid=" + invalid);
+                }
+            }, filter, Config.PERMISSION_SYNC_TRIGGERS, null, Context.RECEIVER_EXPORTED);
+            triggerReceiverRegistered = true;
+            logDebug("trigger sync receiver registered");
+        } catch (Throwable throwable) {
+            logWarn("register trigger sync receiver failed", throwable);
+        }
+    }
+
+    /** 粗筛：没有一条触发正则命中就不必唤醒 App，直接丢掉本次剪贴板事件。 */
+    private boolean shouldForwardText(String value) {
+        if (triggerMatchAll) return true;
+        java.util.List<java.util.regex.Pattern> patterns = triggerPatterns;
+        if (patterns.isEmpty()) return true;
+        for (java.util.regex.Pattern pattern : patterns) {
+            try {
+                if (pattern.matcher(value).find()) return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     private void sendTextIfNeeded(Context context, ClipData clipData, Object[] args, int callingUid) {
@@ -222,6 +284,11 @@ public class HookEntry extends XposedModule {
 
         String value = text.toString().trim();
         if (value.isEmpty() || value.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) return;
+
+        if (!shouldForwardText(value)) {
+            logDebug("prefilter: no trigger matched, skip waking app, length=" + value.length());
+            return;
+        }
 
         long now = System.currentTimeMillis();
         if (value.equals(lastText) && now - lastSentAt < DUPLICATE_WINDOW_MILLIS) return;

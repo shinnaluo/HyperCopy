@@ -7,7 +7,16 @@ import kotlinx.coroutines.flow.asSharedFlow
 class RuleRepository(private val context: Context) {
     fun readRules(): List<RuleConfig> {
         val file = rulesFile()
-        return if (!file.exists()) emptyList() else runCatching { rulesFromJson(file.readText()) }.getOrDefault(emptyList())
+        if (!file.exists()) return emptyList()
+        val modified = file.lastModified()
+        val length = file.length()
+        // 进程内缓存：同一份文件反复读取（一次复制会读 2~3 次）不再重复压盘+解析
+        cachedRules?.let { cached ->
+            if (cached.modified == modified && cached.length == length) return cached.rules
+        }
+        val rules = runCatching { rulesFromJson(file.readText()) }.getOrDefault(emptyList())
+        cachedRules = RulesCache(modified, length, rules)
+        return rules
     }
 
     fun saveRule(rule: RuleConfig) {
@@ -67,15 +76,28 @@ class RuleRepository(private val context: Context) {
     }
 
     fun persistRules(rules: List<RuleConfig>) {
-        rulesFile().writeText(rulesToJson(rules))
+        val file = rulesFile()
+        file.writeText(rulesToJson(rules))
+        cachedRules = RulesCache(file.lastModified(), file.length(), rules)
+        // 规则变了就顺手把 hook 侧的触发索引刷新一遍
+        TriggerIndexSync.sync(context)
         ruleChanges.tryEmit(Unit)
     }
 
     private fun rulesFile() = context.filesDir.resolve(RULES_FILE_NAME)
 
+    private data class RulesCache(
+        val modified: Long,
+        val length: Long,
+        val rules: List<RuleConfig>,
+    )
+
     companion object {
         private val ruleChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val changes = ruleChanges.asSharedFlow()
+
+        @Volatile
+        private var cachedRules: RulesCache? = null
 
         const val RULES_FILE_NAME = "rules.json"
     }

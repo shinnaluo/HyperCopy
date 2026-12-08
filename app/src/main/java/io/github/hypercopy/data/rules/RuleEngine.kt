@@ -57,14 +57,14 @@ fun RuleConfig.parseIntent(text: String, requireMatch: Boolean = true, extraPara
 fun RuleConfig.matchesInput(text: String): Boolean {
     val patterns = triggerPatterns()
     if (patterns.isEmpty()) return true
-    return patterns.any { pattern -> runCatching { Regex(pattern).containsMatchIn(text) }.getOrDefault(false) }
+    return patterns.any { pattern -> cachedRegex(pattern)?.containsMatchIn(text) ?: false }
 }
 
 fun RuleConfig.extractParameters(text: String): Map<String, String> {
     val values = mutableMapOf<String, String>()
     var legacyIndex = 1
     extractionPatterns().forEachIndexed { patternIndex, pattern ->
-        val match = runCatching { Regex(pattern).find(text) }.getOrNull() ?: return@forEachIndexed
+        val match = cachedRegex(pattern)?.find(text) ?: return@forEachIndexed
         match.groups.drop(1).forEachIndexed { groupIndex, group ->
             val value = group?.value ?: return@forEachIndexed
             if (groupIndex == 0) values["r${patternIndex + 1}"] = value
@@ -110,3 +110,15 @@ internal fun RuleTarget.resolveTemplate(
 
 private val URL_PLACEHOLDER_REGEX = Regex("""\$\{url:([^}]+)\}""")
 private val TEMPLATE_PLACEHOLDER_REGEX = Regex("""\$\{(?:raw:)?[^}]+\}""")
+
+/**
+ * 正则编译缓存：38 条规则里同一批 pattern 在一次复制中会被反复匹配，
+ * 每次 new Regex 都要重新编译，是单次处理的固定开销。上限 256 条，命中即复用。
+ */
+private val REGEX_CACHE = object : LinkedHashMap<String, Regex>(64, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Regex>): Boolean = size > 256
+}
+
+internal fun cachedRegex(pattern: String): Regex? = synchronized(REGEX_CACHE) {
+    REGEX_CACHE[pattern] ?: runCatching { Regex(pattern) }.getOrNull()?.also { REGEX_CACHE[pattern] = it }
+}

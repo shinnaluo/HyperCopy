@@ -4,6 +4,9 @@
     <permission
         android:name="io.github.hypercopy.permission.CLEAR_CLIPBOARD"
         android:protectionLevel="signature" />
+    <permission
+        android:name="io.github.hypercopy.permission.SYNC_TRIGGERS"
+        android:protectionLevel="signature" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_LOGS" />
@@ -13,6 +16,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="io.github.hypercopy.permission.CLEAR_CLIPBOARD" />
+    <uses-permission android:name="io.github.hypercopy.permission.SYNC_TRIGGERS" />
     <application
         android:name=".App"
         android:allowBackup="false"
