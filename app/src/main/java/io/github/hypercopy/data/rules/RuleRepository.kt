@@ -61,6 +61,25 @@ class RuleRepository(private val context: Context) {
         return RuleImportResult(added = added, updated = updated)
     }
 
+    /**
+     * 批量替换目标应用：把选中规则的 packageName 一次换掉，模板与正则原样保留。
+     * 换 B 站/网盘这类有多条规则的平台时不用逐条改。
+     */
+    fun replaceTargetPackage(ruleIds: Set<String>, packageName: String): Int {
+        if (ruleIds.isEmpty()) return 0
+        var changed = 0
+        val rules = readRules().map { rule ->
+            if (rule.id in ruleIds && rule.target.packageName != packageName) {
+                changed++
+                rule.copy(target = rule.target.copy(packageName = packageName))
+            } else {
+                rule
+            }
+        }
+        if (changed > 0) persistRules(rules)
+        return changed
+    }
+
     fun reorderRules(categories: Set<RuleCategory>, orderedRuleIds: List<String>) {
         if (categories.isEmpty() || orderedRuleIds.isEmpty()) return
         val currentRules = readRules()

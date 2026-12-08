@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed 模块</string>
 
@@ -310,4 +310,10 @@
     <string name="notification_foreground_service_unavailable">Shizuku 未运行且无 READ_LOGS 权限，剪贴板监听未启动</string>
     <string name="notification_foreground_service_stopped">剪贴板监听已停止</string>
     <string name="notification_foreground_service_paused">息屏已暂停监听，亮屏后自动恢复</string>
+
+    <string name="rule_action_change_package">更换目标应用</string>
+    <string name="rule_package_picker_title">选择跳转应用</string>
+    <string name="rule_package_picker_use_manual">直接使用“%1$s”</string>
+    <string name="rule_package_picker_manual_hint">手动输入的包名，点此确认</string>
+    <string name="rule_toast_package_replaced">已更新 %1$d 条规则的目标应用</string>
 </resources>

@@ -15,6 +15,13 @@ object SystemLinkHandler {
     private const val TAG = "HyperCopy"
     private const val GENERIC_WEB_URL = "https://www.example.com/"
 
+    /** 通用浏览器集合基本不变，却每次复制都要问一遍 PackageManager，缓存一分钟。 */
+    private const val GENERIC_CACHE_TTL_MILLIS = 60_000L
+    @Volatile
+    private var genericPackagesCache: Set<String>? = null
+    @Volatile
+    private var genericPackagesCachedAt = 0L
+
     fun createJump(context: Context, input: String): PendingJump.SystemLinkJump? {
         val url = extractFirstInputUrl(input) ?: return null
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return null
@@ -47,7 +54,14 @@ object SystemLinkHandler {
     }
 
     private fun genericWebPackages(packageManager: PackageManager): Set<String> {
-        return queryPackages(packageManager, systemViewIntent(Uri.parse(GENERIC_WEB_URL)))
+        val now = System.currentTimeMillis()
+        genericPackagesCache?.let { cached ->
+            if (now - genericPackagesCachedAt < GENERIC_CACHE_TTL_MILLIS) return cached
+        }
+        val computed = queryPackages(packageManager, systemViewIntent(Uri.parse(GENERIC_WEB_URL)))
+        genericPackagesCache = computed
+        genericPackagesCachedAt = now
+        return computed
     }
 
     private fun queryPackages(packageManager: PackageManager, intent: Intent): Set<String> {

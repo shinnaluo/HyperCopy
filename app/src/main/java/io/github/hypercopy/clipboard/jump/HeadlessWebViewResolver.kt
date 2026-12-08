@@ -17,6 +17,15 @@ object HeadlessWebViewResolver {
     private const val TIMEOUT_MILLIS = 3_000L
     private val handler = Handler(Looper.getMainLooper())
 
+    /**
+     * 复用一个 WebView 实例。
+     * 短链解析本身是低频事件，但每次 new WebView 都要重新初始化内核：
+     * 上百毫秒的阻塞加上几 MB~几十 MB 的内存抖动，复用后第二次起几乎零成本。
+     * 同一时刻只允许一个解析占用，撞车时直接按原链接跳转，宁可少解析一次也不排队。
+     */
+    private var reusableWebView: WebView? = null
+    private var webViewBusy = false
+
     fun resolveAndLaunch(context: Context, url: String, packageName: String, clearClipboardAfterJump: Boolean = false, userId: Int? = null) {
         handler.post {
             Resolver(context.applicationContext, url, packageName, clearClipboardAfterJump, userId, launchWhenResolved = true).start()
@@ -87,30 +96,52 @@ object HeadlessWebViewResolver {
 
         @SuppressLint("SetJavaScriptEnabled")
         fun start() {
-            val view = WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = true
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                        return handleUrl(request.url.toString())
-                    }
+            val view = acquire(context)
+            if (view == null) {
+                HyperLog.d(TAG, "headless webview busy, fallback to direct launch: $url")
+                fallback()
+                return
+            }
+            view.settings.javaScriptEnabled = true
+            view.settings.domStorageEnabled = true
+            view.settings.useWideViewPort = true
+            view.settings.loadWithOverviewMode = true
+            view.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    return handleUrl(request.url.toString())
+                }
 
-                    @Deprecated("Deprecated in Java")
-                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                        return handleUrl(url)
-                    }
+                @Deprecated("Deprecated in Java")
+                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                    return handleUrl(url)
+                }
 
-                    override fun onPageFinished(view: WebView, url: String) {
-                        view.evaluateJavascript(AUTO_CLICK_ONCE_JS, null)
-                    }
+                override fun onPageFinished(view: WebView, url: String) {
+                    view.evaluateJavascript(AUTO_CLICK_ONCE_JS, null)
                 }
             }
             webView = view
             handler.postDelayed(timeoutRunnable, TIMEOUT_MILLIS)
             HyperLog.d(TAG, "headless webview load: $url")
             view.loadUrl(url)
+        }
+
+        private fun acquire(context: Context): WebView? {
+            if (webViewBusy) return null
+            val view = reusableWebView ?: runCatching { WebView(context) }.getOrNull() ?: return null
+            reusableWebView = view
+            webViewBusy = true
+            return view
+        }
+
+        /** 解析结束不销毁实例，清空当前页面后放回池子等下次复用。 */
+        private fun release(view: WebView) {
+            runCatching {
+                view.webViewClient = WebViewClient()
+                view.stopLoading()
+                view.loadUrl("about:blank")
+            }
+            webViewBusy = false
         }
 
         private fun handleUrl(nextUrl: String): Boolean {
@@ -136,7 +167,7 @@ object HeadlessWebViewResolver {
                     ActivityLaunchStrategy.launch(context, intent, userId)
                 }
             }
-            webView?.runCatchingDestroy()
+            webView?.let { release(it) }
             webView = null
         }
 
@@ -144,17 +175,8 @@ object HeadlessWebViewResolver {
             if (finished) return
             finished = true
             handler.removeCallbacks(timeoutRunnable)
-            webView?.runCatchingDestroy()
+            webView?.let { release(it) }
             webView = null
-        }
-
-        private fun WebView.runCatchingDestroy() {
-            runCatching {
-                stopLoading()
-                clearHistory()
-                removeAllViews()
-                destroy()
-            }
         }
     }
 }

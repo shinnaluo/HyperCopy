@@ -28,17 +28,28 @@ object TriggerIndexSync {
                     // 没有触发条件的规则永远命中，粗筛必须放行全部
                     matchAll = true
                 } else {
-                    patterns.addAll(triggers)
+                    triggers.forEach { patterns.add(trimTriggerWildcards(it)) }
                 }
             }
+            // 去重：多条规则常共用同一个域名，重复下发只会让 system_server 多编译几遍
+            val uniquePatterns = ArrayList(LinkedHashSet(patterns))
             val intent = Intent(Config.ACTION_SYNC_TRIGGERS)
-                .putStringArrayListExtra(Config.EXTRA_TRIGGER_PATTERNS, patterns)
+                .putStringArrayListExtra(Config.EXTRA_TRIGGER_PATTERNS, uniquePatterns)
                 .putExtra(Config.EXTRA_TRIGGER_MATCH_ALL, matchAll)
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             appContext.sendBroadcast(intent, Config.PERMISSION_SYNC_TRIGGERS)
-            HyperLog.d(TAG, "sync trigger index: patterns=${patterns.size}, matchAll=$matchAll")
+            HyperLog.d(TAG, "sync trigger index: patterns=${uniquePatterns.size}, matchAll=$matchAll")
         }.onFailure { throwable ->
             HyperLog.d(TAG, "sync trigger index failed", throwable)
         }
+    }
+
+    /** 与引擎侧一致：去掉等价的首尾 .*，系统进程里的合并正则体积能小一截。 */
+    private fun trimTriggerWildcards(pattern: String): String {
+        if (pattern.isEmpty() || pattern.contains('^') || pattern.contains('$')) return pattern
+        var trimmed = pattern
+        if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2)
+        if (trimmed.endsWith(".*")) trimmed = trimmed.dropLast(2)
+        return trimmed.ifEmpty { pattern }
     }
 }

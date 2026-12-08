@@ -66,6 +66,7 @@ import io.github.hypercopy.ui.components.AddRuleMenu
 import io.github.hypercopy.ui.components.EmptyRulesCard
 import io.github.hypercopy.ui.components.HiddenWebViewResolver
 import io.github.hypercopy.ui.components.HyperSearchBar
+import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.RuleCard
 import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.RuleEditBar
@@ -123,6 +124,7 @@ fun RulesPage(
     var resolvingRule by remember { mutableStateOf<RuleConfig?>(null) }
     var selectedRuleIds by remember { mutableStateOf(emptySet<String>()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showPackagePicker by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(RuleTransfer.MIME_TYPE),
@@ -322,6 +324,9 @@ fun RulesPage(
                     },
                     onDeleteClick = {
                         if (selectedRuleIds.isNotEmpty()) showDeleteDialog = true
+                    },
+                    onChangePackageClick = {
+                        if (selectedRuleIds.isNotEmpty()) showPackagePicker = true
                     },
                 )
 
@@ -603,6 +608,23 @@ fun RulesPage(
                 )
             }
         }
+
+        PackagePickerDialog(
+            show = showPackagePicker,
+            title = stringResource(R.string.rule_package_picker_title),
+            onDismissRequest = { showPackagePicker = false },
+            onPick = { pickedPackage ->
+                showPackagePicker = false
+                val changed = repository.replaceTargetPackage(selectedRuleIds, pickedPackage)
+                rules = repository.readRules()
+                selectedRuleIds = emptySet()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.rule_toast_package_replaced, changed),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+        )
     }
 
     WindowDialog(

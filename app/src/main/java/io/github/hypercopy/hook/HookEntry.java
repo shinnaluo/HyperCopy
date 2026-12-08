@@ -38,11 +38,26 @@ public class HookEntry extends XposedModule {
     private static long lastSentAt = 0L;
     private boolean hooksInstalled = false;
     private boolean clearReceiverRegistered = false;
+    /** 反射拿到的系统 Context 缓存下来，避免每次复制都遍历字段找 Context。 */
+    private static volatile Context cachedContext;
     /** 触发索引：App 同步过来的启用规则触发正则，先在系统进程里粗筛。 */
     private final java.util.concurrent.CopyOnWriteArrayList<java.util.regex.Pattern> triggerPatterns =
         new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** 不带锚的触发正则合并成一条，一次扫描代替最多几十次 find()。 */
+    private volatile java.util.regex.Pattern combinedTrigger;
+    /** 少量带 ^ $ 锚的触发正则无法合并，单独保留。 */
+    private volatile java.util.regex.Pattern[] anchoredTriggers = new java.util.regex.Pattern[0];
     private volatile boolean triggerMatchAll = true;
     private boolean triggerReceiverRegistered = false;
+
+    /** uid → 包名缓存，省掉每次复制都问一遍 PackageManager。 */
+    private static final java.util.Map<Integer, String> UID_PACKAGE_CACHE =
+        java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<Integer, String>(32, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(java.util.Map.Entry<Integer, String> eldest) {
+                return size() > 64;
+            }
+        });
 
     @Override
     public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
@@ -105,8 +120,7 @@ public class HookEntry extends XposedModule {
                 Object result = chain.proceed();
                 try {
                     ClipData clipData = findClipData(args);
-                    Context context = findContext(chain.getThisObject());
-                    if (context == null) context = findSystemContext();
+                    Context context = resolveContext(chain.getThisObject());
                     sendTextIfNeeded(context, clipData, args, callingUid);
                 } catch (Throwable throwable) {
                     logWarn("clipboard hook callback failed", throwable);
@@ -135,6 +149,16 @@ public class HookEntry extends XposedModule {
 
     private static Context findContext(Object service) {
         return findContext(service, new HashSet<>(), 0);
+    }
+
+    /** 先查缓存，未命中才反射找一次并留存。 */
+    private static Context resolveContext(Object service) {
+        Context cached = cachedContext;
+        if (cached != null) return cached;
+        Context context = findContext(service);
+        if (context == null) context = findSystemContext();
+        if (context != null) cachedContext = context;
+        return context;
     }
 
     private static Context findContext(Object service, Set<Object> visited, int depth) {
@@ -233,12 +257,23 @@ public class HookEntry extends XposedModule {
                     java.util.ArrayList<String> rawPatterns = intent.getStringArrayListExtra(Config.EXTRA_TRIGGER_PATTERNS);
                     boolean matchAll = intent.getBooleanExtra(Config.EXTRA_TRIGGER_MATCH_ALL, true);
                     java.util.List<java.util.regex.Pattern> compiled = new java.util.ArrayList<>();
+                    java.util.List<java.util.regex.Pattern> anchored = new java.util.ArrayList<>();
+                    StringBuilder union = new StringBuilder();
                     int invalid = 0;
                     if (rawPatterns != null) {
-                        for (String pattern : rawPatterns) {
-                            if (pattern == null || pattern.trim().isEmpty()) continue;
+                        for (String raw : rawPatterns) {
+                            if (raw == null || raw.trim().isEmpty()) continue;
+                            String pattern = trimWildcards(raw);
                             try {
-                                compiled.add(java.util.regex.Pattern.compile(pattern));
+                                java.util.regex.Pattern item = java.util.regex.Pattern.compile(pattern);
+                                compiled.add(item);
+                                if (pattern.indexOf('^') >= 0 || pattern.indexOf('$') >= 0) {
+                                    anchored.add(item);
+                                } else {
+                                    // 无锚正则合并成一条 alternation，一次 find 扫完
+                                    if (union.length() > 0) union.append('|');
+                                    union.append("(?:").append(pattern).append(')');
+                                }
                             } catch (Throwable throwable) {
                                 invalid++;
                             }
@@ -250,6 +285,8 @@ public class HookEntry extends XposedModule {
                     } else {
                         triggerMatchAll = matchAll;
                     }
+                    combinedTrigger = union.length() > 0 ? java.util.regex.Pattern.compile(union.toString()) : null;
+                    anchoredTriggers = anchored.toArray(new java.util.regex.Pattern[0]);
                     triggerPatterns.clear();
                     triggerPatterns.addAll(compiled);
                     logDebug("trigger index synced, patterns=" + compiled.size()
@@ -263,16 +300,28 @@ public class HookEntry extends XposedModule {
         }
     }
 
+    /** 去掉等价的首尾 .*（find 本来就允许任意位置），减少系统进程里的回溯开销。 */
+    private static String trimWildcards(String pattern) {
+        if (pattern.isEmpty() || pattern.indexOf('^') >= 0 || pattern.indexOf('$') >= 0) return pattern;
+        String trimmed = pattern;
+        if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2);
+        if (trimmed.endsWith(".*")) trimmed = trimmed.substring(0, trimmed.length() - 2);
+        return trimmed.isEmpty() ? pattern : trimmed;
+    }
+
     /** 粗筛：没有一条触发正则命中就不必唤醒 App，直接丢掉本次剪贴板事件。 */
     private boolean shouldForwardText(String value) {
         if (triggerMatchAll) return true;
-        java.util.List<java.util.regex.Pattern> patterns = triggerPatterns;
-        if (patterns.isEmpty()) return true;
-        for (java.util.regex.Pattern pattern : patterns) {
-            try {
+        java.util.regex.Pattern combined = combinedTrigger;
+        java.util.regex.Pattern[] anchored = anchoredTriggers;
+        if (combined == null && anchored.length == 0) return true;
+        try {
+            // 合并后通常只需一次 find()，替代过去最多几十次逐条匹配
+            if (combined != null && combined.matcher(value).find()) return true;
+            for (java.util.regex.Pattern pattern : anchored) {
                 if (pattern.matcher(value).find()) return true;
-            } catch (Throwable ignored) {
             }
+        } catch (Throwable ignored) {
         }
         return false;
     }
@@ -313,7 +362,7 @@ public class HookEntry extends XposedModule {
     }
 
     private static String findSourcePackage(Context context, Object[] args, int callingUid) {
-        String[] callingPackages = context.getPackageManager().getPackagesForUid(callingUid);
+        String[] callingPackages = packagesForUid(context, callingUid);
         if (callingPackages != null && callingPackages.length > 0) return callingPackages[0];
         if (args == null) return "";
         for (Object arg : args) {
@@ -325,10 +374,21 @@ public class HookEntry extends XposedModule {
             if (!(arg instanceof Integer)) continue;
             int uid = (Integer) arg;
             if (uid < 10_000) continue;
-            String[] packages = context.getPackageManager().getPackagesForUid(uid);
+            String[] packages = packagesForUid(context, uid);
             if (packages != null && packages.length > 0) return packages[0];
         }
         return "";
+    }
+
+    /** 带缓存的 getPackagesForUid：同一 uid 反复复制时不再跨进 PackageManager。 */
+    private static String[] packagesForUid(Context context, int uid) {
+        String cached = UID_PACKAGE_CACHE.get(uid);
+        if (cached != null) return new String[]{cached};
+        String[] packages = context.getPackageManager().getPackagesForUid(uid);
+        if (packages != null && packages.length > 0 && packages[0] != null) {
+            UID_PACKAGE_CACHE.put(uid, packages[0]);
+        }
+        return packages;
     }
 
     private static boolean looksLikePackageName(String value) {

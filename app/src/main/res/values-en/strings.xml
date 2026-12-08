@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed module</string>
 
@@ -295,4 +295,10 @@
     <string name="notification_foreground_service_unavailable">Shizuku is not running and READ_LOGS is unavailable; clipboard monitoring is not running</string>
     <string name="notification_foreground_service_stopped">Clipboard monitoring has stopped</string>
     <string name="notification_foreground_service_paused">Paused while the screen is off, resumes on unlock</string>
+
+    <string name="rule_action_change_package">Change target app</string>
+    <string name="rule_package_picker_title">Choose target app</string>
+    <string name="rule_package_picker_use_manual">Use “%1$s” as entered</string>
+    <string name="rule_package_picker_manual_hint">Manually typed package name, tap to confirm</string>
+    <string name="rule_toast_package_replaced">Updated the target app of %1$d rules</string>
 </resources>

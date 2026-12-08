@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import io.github.hypercopy.data.rules.RuleTargetType
 import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.toJson
 import io.github.hypercopy.data.rules.triggerPatterns
+import io.github.hypercopy.ui.components.PackagePickerDialog
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -48,6 +50,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.UploadCloud
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -77,6 +80,7 @@ fun RuleEditorPage(
     var actionMode by remember { mutableStateOf(editingRule?.actionMode ?: defaults.actionMode) }
     var parseAfterRedirect by remember { mutableStateOf(editingRule?.parseAfterRedirect ?: false) }
     var clearClipboardAfterJump by remember { mutableStateOf(editingRule?.clearClipboardAfterJump ?: false) }
+    var showPackagePicker by remember { mutableStateOf(false) }
     val isLinkDirectOpen = category == RuleCategory.Link && actionMode == RuleActionMode.DirectOpen
     val isCategoryDirectAppOpen = category != RuleCategory.Link && openMode == CategoryOpenMode.DirectApp
     val isCategoryUrlOpen = category != RuleCategory.Link && openMode == CategoryOpenMode.Url
@@ -166,19 +170,28 @@ fun RuleEditorPage(
                         )
                     }
                     if (category == RuleCategory.Link) {
-                        TextField(
+                        PackageNameField(
                             value = packageName,
                             onValueChange = { packageName = it },
-                            label = stringResource(R.string.editor_label_package_name_optional),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            labelRes = R.string.editor_label_package_name_optional,
+                            onPickClick = { showPackagePicker = true },
                         )
                     } else {
                         CategoryOpenModeSelector(selected = openMode, onSelected = { openMode = it })
                         if (openMode == CategoryOpenMode.DirectApp) {
-                            TextField(value = packageName, onValueChange = { packageName = it }, label = stringResource(R.string.editor_label_package_name_required), singleLine = true, modifier = Modifier.fillMaxWidth())
+                            PackageNameField(
+                                value = packageName,
+                                onValueChange = { packageName = it },
+                                labelRes = R.string.editor_label_package_name_required,
+                                onPickClick = { showPackagePicker = true },
+                            )
                         } else {
-                            TextField(value = packageName, onValueChange = { packageName = it }, label = stringResource(R.string.editor_label_package_name_optional), singleLine = true, modifier = Modifier.fillMaxWidth())
+                            PackageNameField(
+                                value = packageName,
+                                onValueChange = { packageName = it },
+                                labelRes = R.string.editor_label_package_name_optional,
+                                onPickClick = { showPackagePicker = true },
+                            )
                         }
                     }
                     TextButton(
@@ -219,6 +232,42 @@ fun RuleEditorPage(
                 }
             }
             PlaceholderHelpCard()
+        }
+    }
+
+    PackagePickerDialog(
+        show = showPackagePicker,
+        title = stringResource(R.string.rule_package_picker_title),
+        onDismissRequest = { showPackagePicker = false },
+        onPick = { pickedPackage ->
+            packageName = pickedPackage
+            showPackagePicker = false
+        },
+    )
+}
+
+@Composable
+private fun PackageNameField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    labelRes: Int,
+    onPickClick: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = stringResource(labelRes),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onPickClick, minWidth = 40.dp, minHeight = 40.dp, cornerRadius = 20.dp) {
+            Icon(
+                imageVector = MiuixIcons.Edit,
+                contentDescription = stringResource(R.string.rule_action_change_package),
+                tint = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

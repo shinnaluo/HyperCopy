@@ -6,6 +6,29 @@ import android.net.Uri
 
 data class RuleMatch(val rule: RuleConfig, val parameters: Map<String, String>, val intent: Intent)
 
+/** 命中的规则；parse_and_open 时附带已解析出的参数与 Intent。 */
+data class ResolvedRule(val rule: RuleConfig, val match: RuleMatch?)
+
+/**
+ * 一次遍历同时完成「找规则」和「解析参数」。
+ * 以前 matchRule 和 findRule 各扫一遍整张规则表，这里合成一趟，规则越多省得越多。
+ */
+fun resolveRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): ResolvedRule? {
+    for (rule in rules) {
+        if (!rule.enabled) continue
+        if (!rule.matchesInput(text)) continue
+        if (!rule.target.isInstalled(packageManager)) continue
+        if (rule.actionMode == RuleActionMode.ParseAndOpen) {
+            val parameters = rule.extractParameters(text)
+            // 提取不到捕获组就当没命中，继续往下找，保持原有退让行为
+            if (rule.extractionPatterns().isNotEmpty() && parameters.none { it.key.startsWith("r") }) continue
+            return ResolvedRule(rule, RuleMatch(rule, parameters, rule.target.toIntent(parameters + ("input" to text))))
+        }
+        return ResolvedRule(rule, null)
+    }
+    return null
+}
+
 fun matchRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): RuleMatch? {
     return rules.firstNotNullOfOrNull { rule ->
         if (!rule.enabled) return@firstNotNullOfOrNull null
@@ -22,9 +45,28 @@ fun matchRule(text: String, rules: List<RuleConfig>, packageManager: PackageMana
  * 目标包没装就当作没命中，继续往下找。
  * 这样「云取 → 对应网盘 → 浏览器」不需要把三条规则写成一条，靠顺序自然逐级退让。
  */
+/**
+ * 目标包是否已安装：结果缓存 60 秒。
+ * 以前每次命中断言都要跨进程问 PackageManager，一轮复制会问好几次；
+ * 装上/卸掉 App 后最多一分钟自动失效，不影响「云取 → 官方 → 浏览器」的退让判断。
+ */
+private val INSTALLED_CACHE = object : LinkedHashMap<String, Pair<Long, Boolean>>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Boolean>>): Boolean = size > 128
+}
+
+private const val INSTALLED_CACHE_TTL_MILLIS = 60_000L
+
 fun RuleTarget.isInstalled(packageManager: PackageManager?): Boolean {
     if (packageName.isBlank() || packageManager == null) return true
-    return runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess
+    val now = System.currentTimeMillis()
+    synchronized(INSTALLED_CACHE) {
+        INSTALLED_CACHE[packageName]?.let { (stampedAt, installed) ->
+            if (now - stampedAt < INSTALLED_CACHE_TTL_MILLIS) return installed
+        }
+    }
+    val installed = runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess
+    synchronized(INSTALLED_CACHE) { INSTALLED_CACHE[packageName] = now to installed }
+    return installed
 }
 
 fun findRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): RuleConfig? {
@@ -57,7 +99,20 @@ fun RuleConfig.parseIntent(text: String, requireMatch: Boolean = true, extraPara
 fun RuleConfig.matchesInput(text: String): Boolean {
     val patterns = triggerPatterns()
     if (patterns.isEmpty()) return true
-    return patterns.any { pattern -> cachedRegex(pattern)?.containsMatchIn(text) ?: false }
+    return patterns.any { pattern -> cachedRegex(trimWildcards(pattern))?.containsMatchIn(text) ?: false }
+}
+
+/**
+ * 触发正则里最常见的写法是 `.*xxx.*`，而 containsMatchIn 本来就允许出现在任意位置，
+ * 首尾的 `.*` 只会让引擎多做一轮回溯。这里去掉等价的首尾通配，命中结果不变、开销变小。
+ * 带 `^`/`$` 锚的正则保持原样，避免改变语义。
+ */
+private fun trimWildcards(pattern: String): String {
+    if (pattern.isEmpty() || pattern.contains('^') || pattern.contains('$')) return pattern
+    var trimmed = pattern
+    if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2)
+    if (trimmed.endsWith(".*")) trimmed = trimmed.dropLast(2)
+    return trimmed.ifEmpty { pattern }
 }
 
 fun RuleConfig.extractParameters(text: String): Map<String, String> {

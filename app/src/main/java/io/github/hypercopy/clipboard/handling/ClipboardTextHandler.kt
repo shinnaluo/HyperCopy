@@ -10,10 +10,9 @@ import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.rules.directIntent
-import io.github.hypercopy.data.rules.findRule
-import io.github.hypercopy.data.rules.matchRule
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
+import io.github.hypercopy.data.rules.resolveRule
 import kotlin.concurrent.thread
 
 object ClipboardTextHandler {
@@ -49,27 +48,26 @@ object ClipboardTextHandler {
             }
         }
 
-        val match = matchRule(input, rules, appContext.packageManager)
-        if (match != null) {
-            val targetPackageName = jumpPackageName(appContext, match.rule.target.packageName, match.intent)
-            if (shouldIgnoreJump(source, targetPackageName, ignoreJumpApp)) {
-                HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
-                return
-            }
-            submitJump(
-                appContext,
-                PendingJump.IntentJump(
-                    title = match.rule.name,
-                    intent = match.intent,
-                    packageName = targetPackageName,
-                ),
-                match.rule.clearClipboardAfterJump,
-            )
-            return
-        }
-
-        val rule = findRule(input, rules, appContext.packageManager) ?: return
+        val resolved = resolveRule(input, rules, appContext.packageManager) ?: return
+        val rule = resolved.rule
         when (rule.actionMode) {
+            RuleActionMode.ParseAndOpen -> {
+                val match = resolved.match ?: return
+                val targetPackageName = jumpPackageName(appContext, rule.target.packageName, match.intent)
+                if (shouldIgnoreJump(source, targetPackageName, ignoreJumpApp)) {
+                    HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
+                    return
+                }
+                submitJump(
+                    appContext,
+                    PendingJump.IntentJump(
+                        title = rule.name,
+                        intent = match.intent,
+                        packageName = targetPackageName,
+                    ),
+                    rule.clearClipboardAfterJump,
+                )
+            }
             RuleActionMode.DirectOpen -> {
                 val intent = rule.directIntent(input, appContext.packageManager)
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
@@ -91,7 +89,6 @@ object ClipboardTextHandler {
                 if (shouldIgnoreJump(source, rule.target.packageName, ignoreJumpApp)) return
                 startWebViewResolve(appContext, rule, input)
             }
-            RuleActionMode.ParseAndOpen -> return
         }
     }
 

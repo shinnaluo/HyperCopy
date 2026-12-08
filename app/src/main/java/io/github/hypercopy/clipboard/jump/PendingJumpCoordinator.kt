@@ -42,11 +42,20 @@ object PendingJumpCoordinator {
     private const val CLIPBOARD_CLEAR_TIMEOUT_MILLIS = 500L
     private const val SHIZUKU_FOREGROUND_CLEAR_TIMEOUT_MILLIS = 1_200L
     private val handler = Handler(Looper.getMainLooper())
-    private val clipboardClearHandler = Handler(HandlerThread("HyperCopyClipboardClear").apply { start() }.looper)
-    private val notificationHandler = Handler(HandlerThread("HyperCopyJumpNotification").apply { start() }.looper)
+    // 两个工作线程改为懒创建：默认「直接跳转」模式根本用不到它们，不必一进程就占两个线程
+    private val clipboardClearHandler by lazy {
+        Handler(HandlerThread("HyperCopyClipboardClear").apply { start() }.looper)
+    }
+    private val notificationHandler by lazy {
+        Handler(HandlerThread("HyperCopyJumpNotification").apply { start() }.looper)
+    }
     private val nextId = AtomicLong(1L)
     @Volatile
     private var pending: Entry? = null
+    /** 已创建过的通知渠道（按渠道 id 记），避免每次弹通知都向系统重复注册。 */
+    private val readyChannels = java.util.Collections.newSetFromMap(
+        java.util.concurrent.ConcurrentHashMap<String, Boolean>(),
+    )
 
     fun submit(context: Context, jump: PendingJump, clearClipboardAfterJump: Boolean = false) {
         val appContext = context.applicationContext
@@ -327,6 +336,9 @@ object PendingJumpCoordinator {
 
     private fun createChannel(context: Context, notificationMode: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        // 同一渠道创建一次就够，重复调用每次都是一次系统 IPC
+        val id = channelId(notificationMode)
+        if (!readyChannels.add(id)) return
         val (nameRes, descriptionRes) = when (notificationMode) {
             Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND -> R.string.notification_channel_jump_miui_island_name to R.string.notification_channel_jump_miui_island_description
             Config.JUMP_NOTIFICATION_MODE_NORMAL -> R.string.notification_channel_jump_normal_name to R.string.notification_channel_jump_normal_description
@@ -339,7 +351,12 @@ object PendingJumpCoordinator {
         ).apply {
             description = context.getString(descriptionRes)
         }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        runCatching {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }.onFailure {
+            // 失败就允许下次重试
+            readyChannels.remove(id)
+        }
     }
 
     private fun channelId(notificationMode: String): String {

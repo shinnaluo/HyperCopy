@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
@@ -278,6 +279,7 @@ internal fun RuleSelectionBar(
     onCloseClick: () -> Unit,
     onSelectAllClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onChangePackageClick: (() -> Unit)? = null,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -306,6 +308,21 @@ internal fun RuleSelectionBar(
                 style = MiuixTheme.textStyles.headline1,
                 modifier = Modifier.weight(1f),
             )
+            if (onChangePackageClick != null) {
+                IconButton(
+                    onClick = onChangePackageClick,
+                    minWidth = 36.dp,
+                    minHeight = 36.dp,
+                    cornerRadius = 18.dp,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Edit,
+                        contentDescription = stringResource(R.string.rule_action_change_package),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             IconButton(
                 onClick = onSelectAllClick,
                 minWidth = 36.dp,
