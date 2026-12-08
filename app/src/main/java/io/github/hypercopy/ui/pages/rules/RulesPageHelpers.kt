@@ -13,6 +13,8 @@ import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
+import io.github.hypercopy.ui.components.RulePageCategory
+import io.github.hypercopy.ui.components.titleRes
 import java.util.Locale
 import kotlin.concurrent.thread
 
