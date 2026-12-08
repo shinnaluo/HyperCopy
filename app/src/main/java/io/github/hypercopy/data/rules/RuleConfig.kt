@@ -21,6 +21,11 @@ data class RuleConfig(
     val createdAt: Long = System.currentTimeMillis(),
     /** 所属分组（平台），为空时按规则名/包名自动推断。组内顺序就是优先级。 */
     val groupKey: String? = null,
+    /**
+     * 优先级层级，1 起。同一层可以放多个候选 App（如「云取」「云溪」都是第一优先级）：
+     * 层内按顺序找一个已安装的，都没装才落到下一层。0 表示未显式指定，按顺序逐条成层。
+     */
+    val priority: Int = 0,
 )
 
 enum class RuleCategory(val value: String) {
@@ -61,6 +66,7 @@ fun RuleConfig.toJson(): JSONObject = JSONObject()
     .put("parseAfterRedirect", parseAfterRedirect)
     .also { json -> if (clearClipboardAfterJump) json.put("clearClipboardAfterJump", true) }
     .also { json -> if (!groupKey.isNullOrBlank()) json.put("groupKey", groupKey) }
+    .also { json -> if (priority > 0) json.put("priority", priority) }
     .put("target", target.toJson())
     .put("createdAt", createdAt)
 
@@ -89,6 +95,7 @@ fun ruleConfigFromJson(json: JSONObject): RuleConfig = RuleConfig(
     clearClipboardAfterJump = json.optBoolean("clearClipboardAfterJump", false),
     createdAt = json.optLong("createdAt", System.currentTimeMillis()),
     groupKey = json.optString("groupKey").takeIf { it.isNotBlank() },
+    priority = json.optInt("priority", 0),
 )
 
 private fun JSONObject.optStringArray(name: String): List<String> {
@@ -150,5 +157,18 @@ private fun rulesFromJsonArray(items: JSONArray): List<RuleConfig> {
             val item = items.optJSONObject(index) ?: continue
             add(ruleConfigFromJson(item))
         }
+    }
+}
+
+/**
+ * 按顺序推导每一条规则的生效优先级层号（1 起）。
+ * 显式 priority 起新层，后面没写的顺延一层，所以老的规则数据不改也能正常显示。
+ */
+fun List<RuleConfig>.effectivePriorities(): List<Int> {
+    var next = 1
+    return map { rule ->
+        val tier = if (rule.priority > 0) rule.priority else next
+        next = tier + 1
+        tier
     }
 }

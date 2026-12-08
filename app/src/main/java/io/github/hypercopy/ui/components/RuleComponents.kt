@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -420,6 +425,8 @@ internal fun RuleCard(
     dragging: Boolean,
     dragOffsetY: Float,
     modifier: Modifier = Modifier,
+    numberLabel: String? = null,
+    badgeText: String? = null,
     onEnabledChange: (Boolean) -> Unit,
     onEditClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -454,7 +461,36 @@ internal fun RuleCard(
                 modifier = Modifier.padding(end = 12.dp),
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = rule.name, style = MiuixTheme.textStyles.headline1)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (!numberLabel.isNullOrBlank()) {
+                        Text(
+                            text = numberLabel,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    Text(
+                        text = rule.name,
+                        style = MiuixTheme.textStyles.headline1,
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!badgeText.isNullOrBlank()) {
+                        Text(
+                            text = badgeText,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onPrimary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MiuixTheme.colorScheme.primary)
+                                .padding(horizontal = 8.dp, vertical = 1.dp),
+                        )
+                    }
+                }
                 Text(
                     text = stringResource(ruleActionLabelRes(rule)),
                     style = MiuixTheme.textStyles.body2,
@@ -576,37 +612,56 @@ internal fun AddRuleMenu(
 }
 
 /**
- * 大类菜单栏：网盘类 / 媒体类 / 购物类 … 横向排开，顺序即优先级。
- * 选中某个大类后，其下按优先级列出平台分组。
+ * 大类竖向导航：一、网盘类 / 二、媒体类 … 顺序即优先级，纵向排列更像目录。
  */
 @Composable
-internal fun GroupCategoryMenuBar(
+internal fun GroupCategorySideNav(
     categories: List<Pair<String, String>>,
+    ordinals: Map<String, String>,
     selectedId: String?,
+    counts: Map<String, Int>,
     modifier: Modifier = Modifier,
     onSelect: (String) -> Unit,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         categories.forEach { (id, name) ->
             val selected = id == selectedId
-            Box(
+            val count = counts[id] ?: 0
+            Column(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
                     .background(
-                        if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainerHigh,
+                        if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
                     )
                     .clickable { onSelect(id) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                Text(
+                    text = ordinals[id]?.let { "$it、" } ?: "",
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
                 Text(
                     text = name,
                     style = MiuixTheme.textStyles.body2,
-                    color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceContainerHigh,
+                    color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (count > 0) {
+                    Text(
+                        text = count.toString(),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -624,25 +679,43 @@ internal fun RuleCategoryHeader(name: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * 分组标题：一个平台一行，右侧直接给出「当前生效的应用」与更换入口。
- * 组内第一条规则就是当前优先生效的那条，换应用等于把整组切到另一个 App。
+ * 分组标题：编号 + 平台名 + 「首选应用」一行说清，右侧直接给切换入口。
+ * 组内第一条规则就是当前生效的那条（第一优先级）。
  */
 @Composable
 internal fun RuleGroupHeader(
+    number: String?,
     name: String,
     count: Int,
+    firstTargetLabel: String,
     effectivePackage: String,
     modifier: Modifier = Modifier,
     onChangeAppClick: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (!number.isNullOrBlank()) {
+            Text(
+                text = number,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(text = name, style = MiuixTheme.textStyles.headline1)
             Text(
-                text = if (effectivePackage.isBlank()) count.toString() else "$count · $effectivePackage",
+                text = if (effectivePackage.isBlank()) {
+                    count.toString()
+                } else {
+                    stringResource(
+                        R.string.rule_group_primary_summary,
+                        firstTargetLabel.ifBlank { name },
+                        effectivePackage,
+                    )
+                },
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 1,
@@ -650,14 +723,129 @@ internal fun RuleGroupHeader(
             )
         }
         if (onChangeAppClick != null) {
-            IconButton(onClick = onChangeAppClick, minWidth = 34.dp, minHeight = 34.dp, cornerRadius = 17.dp) {
-                Icon(
-                    imageVector = MiuixIcons.Edit,
-                    contentDescription = stringResource(R.string.rule_action_change_package),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.size(16.dp),
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    .clickable(onClick = onChangeAppClick)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.rule_group_switch_primary),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.primary,
                 )
             }
+        }
+    }
+}
+
+/** 目录页的引导点线：名称和右侧标注之间那一串点。 */
+@Composable
+private fun DottedLeader(modifier: Modifier = Modifier) {
+    val dotColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.45f)
+    Canvas(modifier = modifier.height(8.dp)) {
+        val radius = 1.1.dp.toPx()
+        val gap = 5.dp.toPx()
+        var x = gap / 2f
+        val y = size.height / 2f
+        while (x < size.width) {
+            drawCircle(color = dotColor, radius = radius, center = Offset(x, y))
+            x += gap
+        }
+    }
+}
+
+/**
+ * 书籍目录页式的一条：编号 + 名称 + 引导点线 + 右侧标注。
+ * 组内优先级的层级靠左侧缩进和「第 N 优先级」小标题区分，同层多条 = 同层候选 App。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun RuleTocRow(
+    numberLabel: String,
+    title: String,
+    supporting: String,
+    trailingLabel: String,
+    trailingHighlight: Boolean,
+    enabled: Boolean,
+    tierIndent: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onEnabledChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(start = (8 + tierIndent * 14).dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = numberLabel,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+                Text(
+                    text = title,
+                    style = MiuixTheme.textStyles.headline1,
+                    color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                DottedLeader(modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+                if (trailingLabel.isNotBlank()) {
+                    Text(
+                        text = trailingLabel,
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (trailingHighlight) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (supporting.isNotBlank()) {
+                Text(
+                    text = supporting,
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.6f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Switch(checked = enabled, onCheckedChange = { onEnabledChange(!enabled) })
+    }
+}
+
+/** 目录里的「第 N 优先级」小标题，右侧带「N 个候选」。 */
+@Composable
+internal fun RuleTierHeader(
+    label: String,
+    detail: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(start = 8.dp, top = 10.dp, bottom = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.primary,
+        )
+        if (detail.isNotBlank()) {
+            Text(
+                text = " · " + detail,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
         }
     }
 }

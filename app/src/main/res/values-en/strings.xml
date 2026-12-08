@@ -311,4 +311,19 @@
     <string name="rule_menu_new_text">New text rule</string>
     <string name="rule_menu_new_express">New express rule</string>
     <string name="rule_group_empty">No rules in this category</string>
+    <string name="rule_group_primary_summary">Primary %1$s · %2$s</string>
+    <string name="rule_group_switch_primary">Switch</string>
+    <string name="rule_priority_title">Primary app</string>
+    <string name="rule_priority_summary">%1$s · probed in order, missing apps are skipped</string>
+    <string name="rule_priority_hint">One priority can hold several apps; the next one is used only when the previous is missing</string>
+    <string name="rule_priority_tier">Priority %1$s</string>
+    <string name="rule_priority_tier_candidates">%1$d candidates</string>
+    <string name="rule_priority_current">Primary</string>
+    <string name="rule_priority_set_first">Make first</string>
+    <string name="rule_priority_add_variant">Add candidate app</string>
+    <string name="rule_priority_replace_all">Replace the whole group with one app</string>
+    <string name="rule_toast_variant_added">Added candidate app %1$s</string>
+    <string name="rule_toast_variant_exists">%1$s is already in this group</string>
+    <string name="rule_toast_priority_set">%1$s is now first priority</string>
+    <string name="rule_toast_priority_already">%1$s is already primary</string>
 </resources>

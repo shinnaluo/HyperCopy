@@ -326,4 +326,19 @@
     <string name="rule_menu_new_text">新建文本规则</string>
     <string name="rule_menu_new_express">新建快递规则</string>
     <string name="rule_group_empty">该分类下暂无规则</string>
+    <string name="rule_group_primary_summary">首选 %1$s · %2$s</string>
+    <string name="rule_group_switch_primary">切换</string>
+    <string name="rule_priority_title">首选应用</string>
+    <string name="rule_priority_summary">%1$s · 按顺序探测，没装的自动跳过</string>
+    <string name="rule_priority_hint">同一优先级可以放多个 App，前一个没装才用下一个</string>
+    <string name="rule_priority_tier">第%1$s优先级</string>
+    <string name="rule_priority_tier_candidates">%1$d 个候选</string>
+    <string name="rule_priority_current">首选</string>
+    <string name="rule_priority_set_first">设为第一</string>
+    <string name="rule_priority_add_variant">添加候选应用</string>
+    <string name="rule_priority_replace_all">整组换成同一个 App</string>
+    <string name="rule_toast_variant_added">已添加候选应用 %1$s</string>
+    <string name="rule_toast_variant_exists">%1$s 已在这个分组里</string>
+    <string name="rule_toast_priority_set">已把 %1$s 提到第一优先级</string>
+    <string name="rule_toast_priority_already">%1$s 已经是首选</string>
 </resources>

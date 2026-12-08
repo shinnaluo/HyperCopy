@@ -145,6 +145,69 @@ class RuleRepository(private val context: Context) {
         persistRules(rules)
     }
 
+    /**
+     * 把组内某条规则提升到第一优先级：
+     * - 已经在第一优先级里 → 挪到该层最前面（成为首选）；
+     * - 还在后面的层 → 设成第一优先级，并插到第一优先级末尾，成为同层的候选 App。
+     * 规则引擎按顺序跳过没装的包，所以同一层放多个候选 = 「云取没装就看云溪」。
+     */
+    fun setFirstPriority(groupKey: String, ruleId: String): Boolean {
+        val currentRules = readRules()
+        val groupRules = currentRules.filter { it.groupKey == groupKey }
+        val first = groupRules.firstOrNull() ?: return false
+        val target = groupRules.firstOrNull { it.id == ruleId } ?: return false
+        if (groupRules.size == 1) return false
+        val mutable = currentRules.toMutableList()
+        // 第一层显式化：把组首那条标成 priority = 1，后面才知道谁跟它同层
+        if (first.priority != 1) {
+            val firstIndex = mutable.indexOfFirst { it.id == first.id }
+            if (firstIndex >= 0) mutable[firstIndex] = mutable[firstIndex].copy(priority = 1)
+        }
+        val wasFirstTier = target.priority == 1 || target.id == first.id
+        if (wasFirstTier && target.id == first.id) return false
+        val targetIndex = mutable.indexOfFirst { it.id == ruleId }
+        if (targetIndex < 0) return false
+        val moved = mutable.removeAt(targetIndex).copy(priority = 1)
+        val remaining = mutable.filter { it.groupKey == groupKey }
+        val insertIndex = if (wasFirstTier) {
+            remaining.firstOrNull()?.let { rest -> mutable.indexOfFirst { it.id == rest.id } }
+        } else {
+            remaining.lastOrNull { it.priority == 1 }?.let { tail -> mutable.indexOfFirst { it.id == tail.id } + 1 }
+        } ?: mutable.indexOfFirst { it.groupKey == groupKey }
+        mutable.add(insertIndex.coerceIn(0, mutable.size), moved)
+        persistRules(mutable)
+        return true
+    }
+
+    /**
+     * 给某个平台组补一个候选应用：复制组内第一条规则（匹配条件与模板不变），只换目标包名，
+     * 插到第一优先级末尾。引擎找不到上一个候选的包时会自动退到它。
+     */
+    fun addGroupVariant(groupKey: String, packageName: String, displayName: String): RuleConfig? {
+        val currentRules = readRules()
+        val groupRules = currentRules.filter { it.groupKey == groupKey }
+        val source = groupRules.firstOrNull() ?: return null
+        if (groupRules.any { it.target.packageName == packageName }) return null
+        val mutable = currentRules.toMutableList()
+        if (source.priority != 1) {
+            val sourceIndex = mutable.indexOfFirst { it.id == source.id }
+            if (sourceIndex >= 0) mutable[sourceIndex] = mutable[sourceIndex].copy(priority = 1)
+        }
+        val variant = source.copy(
+            id = "gv_" + System.currentTimeMillis().toString() + "_" + packageName.hashCode().toUInt().toString(),
+            name = displayName.ifBlank { packageName },
+            target = source.target.copy(packageName = packageName),
+            groupKey = groupKey,
+            priority = 1,
+        )
+        val remaining = mutable.filter { it.groupKey == groupKey }
+        val tail = remaining.lastOrNull { it.priority == 1 }
+        val insertIndex = if (tail != null) mutable.indexOfFirst { it.id == tail.id } + 1 else mutable.indexOfFirst { it.groupKey == groupKey }
+        mutable.add(insertIndex.coerceIn(0, mutable.size), variant)
+        persistRules(mutable)
+        return variant
+    }
+
     fun persistRules(rules: List<RuleConfig>) {
         val file = rulesFile()
         file.writeText(rulesToJson(rules))

@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +55,7 @@ import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.rules.RuleTarget
 import io.github.hypercopy.data.rules.RuleTargetType
 import io.github.hypercopy.data.rules.directIntent
+import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.extractFirstInputUrl
 import io.github.hypercopy.data.rules.findRule
 import io.github.hypercopy.data.rules.matchRule
@@ -72,14 +75,17 @@ import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleGroupRepository
-import io.github.hypercopy.ui.components.GroupCategoryMenuBar
+import io.github.hypercopy.ui.components.GroupCategorySideNav
 import io.github.hypercopy.ui.components.RuleCategoryHeader
 import io.github.hypercopy.ui.components.RuleGroupHeader
+import io.github.hypercopy.ui.components.RuleTierHeader
+import io.github.hypercopy.ui.components.RuleTocRow
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleSelectionBar
 import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.SystemLinkHandlingCard
 import io.github.hypercopy.ui.components.TestRuleCard
+import io.github.hypercopy.ui.components.ruleActionLabelRes
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.titleRes
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -92,6 +98,7 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.floor
+import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -136,6 +143,10 @@ fun RulesPage(
     var pickingGroupId by remember { mutableStateOf<String?>(null) }
     var showMoveGroupDialog by remember { mutableStateOf(false) }
     var newGroupName by remember { mutableStateOf("") }
+    // 分组「首选应用」弹窗：查看组内优先级列表、设为首先、补充其他应用
+    var showPriorityDialog by remember { mutableStateOf(false) }
+    var priorityGroupId by remember { mutableStateOf<String?>(null) }
+    var addingVariantForGroupId by remember { mutableStateOf<String?>(null) }
     // 大类菜单栏当前选中项（网盘类 / 媒体类 …），为空时自动落到第一个有规则的类别
     var selectedGroupCategoryId by remember { mutableStateOf<String?>(null) }
 
@@ -239,6 +250,19 @@ fun RulesPage(
             groupConfig.groups.any { it.categoryId == category.id && groupBuckets[it.id]?.isNotEmpty() == true }
         }
         ?: sortedGroupCategories.firstOrNull()
+
+    // 论文式编号：类别用「一、二、三」，平台组用 1.1 / 1.2，组内目标用 1.1.1 / 1.1.2
+    val categoryOrdinals = sortedGroupCategories
+        .mapIndexed { index, category -> category.id to chineseOrdinal(index + 1) }
+        .toMap()
+    val categoryNumbers = sortedGroupCategories
+        .mapIndexed { index, category -> category.id to (index + 1).toString() }
+        .toMap()
+    val groupCounts = sortedGroupCategories.associate { category ->
+        category.id to groupConfig.groups
+            .filter { it.categoryId == category.id }
+            .sumOf { groupBuckets[it.id]?.size ?: 0 }
+    }
 
     BackHandler(enabled = sortMode && selectedCategory != RulePageCategory.System) {
         onSortModeChange(false)
@@ -387,19 +411,32 @@ fun RulesPage(
                     ),
                 )
             }
-            if (groupMenuMode && sortedGroupCategories.isNotEmpty()) {
-                GroupCategoryMenuBar(
-                    categories = sortedGroupCategories.map { it.id to it.name },
-                    selectedId = activeGroupCategory?.id,
-                    onSelect = { selectedGroupCategoryId = it; selectedRuleIds = emptySet() },
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
-                )
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 12.dp, bottom = bottomContentPadding + 84.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (groupMenuMode && sortedGroupCategories.isNotEmpty()) {
+                    GroupCategorySideNav(
+                        categories = sortedGroupCategories.map { it.id to it.name },
+                        ordinals = categoryOrdinals,
+                        selectedId = activeGroupCategory?.id,
+                        counts = groupCounts,
+                        onSelect = {
+                            selectedGroupCategoryId = it
+                            selectedRuleIds = emptySet()
+                        },
+                        modifier = Modifier
+                            .width(84.dp)
+                            .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 12.dp),
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        start = if (groupMenuMode) 4.dp else 12.dp,
+                        top = 4.dp,
+                        end = 12.dp,
+                        bottom = bottomContentPadding + 84.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
             if (selectedCategory == RulePageCategory.System) {
                 item {
                     SystemLinkHandlingCard(
@@ -532,54 +569,76 @@ fun RulesPage(
                         }
                     }
                     if (groupsHere.isNotEmpty()) {
+                        val categoryNumber = categoryNumbers[category.id] ?: "1"
                         if (!groupMenuMode) {
-                            item(key = "cat_${category.id}") { RuleCategoryHeader(category.name) }
+                            item(key = "cat_${category.id}") {
+                                RuleCategoryHeader(
+                                    name = (categoryOrdinals[category.id]?.let { "$it、" } ?: "") + category.name,
+                                )
+                            }
                         }
-                        groupsHere.forEach { group ->
+                        groupsHere.forEachIndexed { groupIndex, group ->
                             val groupRules = groupBuckets[group.id].orEmpty()
+                            val tiers = groupRules.effectivePriorities()
+                            val firstTierRules = groupRules.filterIndexed { index, _ -> tiers[index] == 1 }
+                            val groupNumber = "$categoryNumber.${groupIndex + 1}"
                             item(key = "grp_${group.id}") {
                                 RuleGroupHeader(
+                                    number = groupNumber,
                                     name = group.name,
                                     count = groupRules.size,
-                                    effectivePackage = groupRules.firstOrNull()?.target?.packageName.orEmpty(),
+                                    firstTargetLabel = firstTierRules.joinToString("、") { it.name },
+                                    effectivePackage = firstTierRules.firstOrNull()?.target?.packageName.orEmpty(),
                                     onChangeAppClick = {
-                                        pickingGroupId = group.id
-                                        showPackagePicker = true
+                                        priorityGroupId = group.id
+                                        showPriorityDialog = true
                                     },
                                 )
                             }
-                            items(groupRules, key = { it.id }) { rule ->
-                                RuleCard(
-                                    rule = rule,
-                                    selected = rule.id in selectedRuleIds,
-                                    selectionMode = selectionMode,
-                                    sortMode = false,
-                                    dragging = false,
-                                    dragOffsetY = 0f,
-                                    modifier = Modifier.animateItem(),
-                                    onEnabledChange = { enabled ->
-                                        repository.setRuleEnabled(rule.id, enabled)
-                                        rules = repository.readRules()
-                                    },
-                                    onEditClick = {
-                                        context.startActivity(
-                                            Intent(context, RuleEditorActivity::class.java)
-                                                .putExtra(RuleEditorActivity.EXTRA_RULE_ID, rule.id)
-                                                .putExtra(RuleEditorActivity.EXTRA_CATEGORY, rule.category.value),
+                            var lastTier = -1
+                            groupRules.forEachIndexed { index, rule ->
+                                val tier = tiers[index]
+                                if (tier != lastTier) {
+                                    lastTier = tier
+                                    val sameTierCount = tiers.count { it == tier }
+                                    item(key = "tier_${group.id}_$tier") {
+                                        RuleTierHeader(
+                                            label = priorityTierLabel(tier),
+                                            detail = if (sameTierCount > 1) {
+                                                stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
+                                            } else {
+                                                ""
+                                            },
                                         )
-                                    },
-                                    onLongClick = { selectedRuleIds = selectedRuleIds + rule.id },
-                                    onSelectionToggle = {
-                                        selectedRuleIds = if (rule.id in selectedRuleIds) {
-                                            selectedRuleIds - rule.id
+                                    }
+                                }
+                                item(key = "row_${rule.id}") {
+                                    RuleTocRow(
+                                        numberLabel = "$groupNumber.${index + 1}",
+                                        title = rule.name,
+                                        supporting = stringResource(ruleActionLabelRes(rule)),
+                                        trailingLabel = if (tier == 1) {
+                                            stringResource(R.string.rule_priority_current)
                                         } else {
-                                            selectedRuleIds + rule.id
-                                        }
-                                    },
-                                    onDragStart = {},
-                                    onDrag = {},
-                                    onDragEnd = {},
-                                )
+                                            ""
+                                        },
+                                        trailingHighlight = tier == 1,
+                                        enabled = rule.enabled,
+                                        tierIndent = (tier - 1).coerceIn(0, 3),
+                                        onClick = {
+                                            context.startActivity(
+                                                Intent(context, RuleEditorActivity::class.java)
+                                                    .putExtra(RuleEditorActivity.EXTRA_RULE_ID, rule.id)
+                                                    .putExtra(RuleEditorActivity.EXTRA_CATEGORY, rule.category.value),
+                                            )
+                                        },
+                                        onLongClick = { selectedRuleIds = selectedRuleIds + rule.id },
+                                        onEnabledChange = { enabled ->
+                                            repository.setRuleEnabled(rule.id, enabled)
+                                            rules = repository.readRules()
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -637,6 +696,7 @@ fun RulesPage(
                         },
                     )
                 }
+            }
             }
             }
         }
@@ -712,6 +772,105 @@ fun RulesPage(
             )
         }
 
+        // 首选应用 / 优先级目录：同一优先级可以有多条（多个候选 App），点一下就能提到第一优先级
+        val priorityGroup = priorityGroupId?.let { id -> groupConfig.groups.firstOrNull { it.id == id } }
+        val priorityRules = priorityGroupId?.let { id -> rules.filter { it.groupKey == id } }.orEmpty()
+        val priorityTiers = priorityRules.effectivePriorities()
+        WindowDialog(
+            title = stringResource(R.string.rule_priority_title),
+            summary = priorityGroup?.let { stringResource(R.string.rule_priority_summary, it.name) }.orEmpty(),
+            show = showPriorityDialog,
+            onDismissRequest = { showPriorityDialog = false },
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.rule_priority_hint),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp)) {
+                    var lastTier = -1
+                    priorityRules.forEachIndexed { index, rule ->
+                        val tier = priorityTiers[index]
+                        if (tier != lastTier) {
+                            lastTier = tier
+                            val sameTierCount = priorityTiers.count { it == tier }
+                            item(key = "pri_tier_$tier") {
+                                RuleTierHeader(
+                                    label = priorityTierLabel(tier),
+                                    detail = if (sameTierCount > 1) {
+                                        stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
+                                    } else {
+                                        ""
+                                    },
+                                )
+                            }
+                        }
+                        item(key = "pri_row_${rule.id}") {
+                            RuleTocRow(
+                                numberLabel = (index + 1).toString(),
+                                title = rule.name,
+                                supporting = rule.target.packageName.ifBlank { rule.target.template },
+                                trailingLabel = if (tier == 1) {
+                                    stringResource(R.string.rule_priority_current)
+                                } else {
+                                    stringResource(R.string.rule_priority_set_first)
+                                },
+                                trailingHighlight = tier == 1,
+                                enabled = rule.enabled,
+                                tierIndent = (tier - 1).coerceIn(0, 3),
+                                onClick = {
+                                    val groupId = priorityGroupId
+                                    if (groupId != null) {
+                                        val changed = repository.setFirstPriority(groupId, rule.id)
+                                        rules = repository.readRules()
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(
+                                                if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
+                                                rule.name,
+                                            ),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                },
+                                onLongClick = {},
+                                onEnabledChange = { checked ->
+                                    repository.setRuleEnabled(rule.id, checked)
+                                    rules = repository.readRules()
+                                },
+                            )
+                        }
+                    }
+                }
+                TextButton(
+                    text = stringResource(R.string.rule_priority_add_variant),
+                    onClick = {
+                        addingVariantForGroupId = priorityGroupId
+                        showPriorityDialog = false
+                        showPackagePicker = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                TextButton(
+                    text = stringResource(R.string.rule_priority_replace_all),
+                    onClick = {
+                        addingVariantForGroupId = null
+                        pickingGroupId = priorityGroupId
+                        showPriorityDialog = false
+                        showPackagePicker = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { showPriorityDialog = false },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
         WindowDialog(
             title = stringResource(R.string.rule_dialog_delete_title),
             summary = stringResource(R.string.rule_dialog_delete_summary, selectedRuleIds.size),
@@ -746,21 +905,42 @@ fun RulesPage(
                 pickingGroupId = null
             },
             onPick = { pickedPackage ->
+                val variantGroupId = addingVariantForGroupId
                 val groupId = pickingGroupId
                 showPackagePicker = false
                 pickingGroupId = null
-                val changed = if (groupId != null) {
-                    repository.replacePackageByGroup(groupId, pickedPackage)
+                addingVariantForGroupId = null
+                if (variantGroupId != null) {
+                    // 补充候选应用：复制组首规则的匹配条件，只换目标包名，插到第一优先级末尾
+                    val groupName = groupConfig.groups.firstOrNull { it.id == variantGroupId }?.name.orEmpty()
+                    val shortPackage = pickedPackage.substringAfterLast('.')
+                    val variantName = if (groupName.isBlank()) shortPackage else "$groupName（$shortPackage）"
+                    val variant = repository.addGroupVariant(variantGroupId, pickedPackage, variantName)
+                    rules = repository.readRules()
+                    priorityGroupId = variantGroupId
+                    showPriorityDialog = variant != null
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            if (variant != null) R.string.rule_toast_variant_added else R.string.rule_toast_variant_exists,
+                            pickedPackage,
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 } else {
-                    repository.replaceTargetPackage(selectedRuleIds, pickedPackage)
+                    val changed = if (groupId != null) {
+                        repository.replacePackageByGroup(groupId, pickedPackage)
+                    } else {
+                        repository.replaceTargetPackage(selectedRuleIds, pickedPackage)
+                    }
+                    rules = repository.readRules()
+                    selectedRuleIds = emptySet()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.rule_toast_package_replaced, changed),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
-                rules = repository.readRules()
-                selectedRuleIds = emptySet()
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.rule_toast_package_replaced, changed),
-                    Toast.LENGTH_SHORT,
-                ).show()
             },
         )
         }
@@ -984,6 +1164,27 @@ private fun toggleSystemLinkApp(
             }
         (context as? android.app.Activity)?.runOnUiThread { onReloaded(apps) }
     }
+}
+
+private fun chineseOrdinal(index: Int): String = when (index) {
+    1 -> "一"
+    2 -> "二"
+    3 -> "三"
+    4 -> "四"
+    5 -> "五"
+    6 -> "六"
+    7 -> "七"
+    8 -> "八"
+    9 -> "九"
+    10 -> "十"
+    else -> index.toString()
+}
+
+/** 「第一优先级」；英文环境下退回数字，避免出现中文数字。 */
+@Composable
+private fun priorityTierLabel(tier: Int): String {
+    val ordinal = if (Locale.getDefault().language.startsWith("zh")) chineseOrdinal(tier) else tier.toString()
+    return stringResource(R.string.rule_priority_tier, ordinal)
 }
 
 private fun executeRuleTest(
