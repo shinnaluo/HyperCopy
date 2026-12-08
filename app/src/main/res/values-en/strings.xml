@@ -319,6 +319,7 @@
     <string name="rule_priority_tier">Priority %1$s</string>
     <string name="rule_priority_tier_candidates">%1$d candidates</string>
     <string name="rule_priority_current">Primary</string>
+    <string name="rule_app_rules_count">%1$s · %2$d rules</string>
     <string name="rule_priority_set_first">Make first</string>
     <string name="rule_priority_add_variant">Add candidate app</string>
     <string name="rule_priority_replace_all">Replace the whole group with one app</string>

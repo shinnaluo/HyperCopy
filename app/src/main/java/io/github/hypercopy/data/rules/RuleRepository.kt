@@ -196,6 +196,31 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
+     * 按 App 把某组里的目标提到第一优先级：该包名的所有规则一起移到组首并标成第 1 层。
+     * 原来的第一层规则仍留在第一层，成为同层候选（引擎会跳过没装的包）。
+     */
+    fun setAppFirstPriority(groupKey: String, packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        val current = readRules()
+        val groupRules = current.filter { it.groupKey == groupKey }
+        if (groupRules.isEmpty()) return false
+        val moving = groupRules.filter { it.target.packageName == packageName }
+        if (moving.isEmpty()) return false
+        // 已经在组首就不用动
+        if (groupRules.take(moving.size).all { it.target.packageName == packageName }) return false
+        val movingIds = moving.map { it.id }.toSet()
+        val rest = current.filterNot { it.id in movingIds }
+        val insertAt = rest.indexOfFirst { it.groupKey == groupKey }
+        val mutable = rest.toMutableList()
+        mutable.addAll(
+            if (insertAt < 0) mutable.size else insertAt,
+            moving.map { it.copy(priority = 1) },
+        )
+        persistRules(mutable)
+        return true
+    }
+
+    /**
      * 把组内某条规则提升到第一优先级：
      * - 已经在第一优先级里 → 挪到该层最前面（成为首选）；
      * - 还在后面的层 → 设成第一优先级，并插到第一优先级末尾，成为同层的候选 App。

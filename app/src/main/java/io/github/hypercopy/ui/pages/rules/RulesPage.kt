@@ -269,10 +269,16 @@ fun RulesPage(
     val categoryNumbers = sortedGroupCategories
         .mapIndexed { index, category -> category.id to (index + 1).toString() }
         .toMap()
+    // chip 上的计数按 App 去重，与合并后的列表一致
     val groupCounts = sortedGroupCategories.associate { category ->
         category.id to groupConfig.groups
             .filter { it.categoryId == category.id }
-            .sumOf { groupBuckets[it.id]?.size ?: 0 }
+            .sumOf { group ->
+                groupBuckets[group.id].orEmpty()
+                    .map { it.target.packageName.ifBlank { it.id } }
+                    .distinct()
+                    .size
+            }
     }
 
     BackHandler(enabled = sortMode && selectedCategory != RulePageCategory.System) {
@@ -592,20 +598,22 @@ fun RulesPage(
                         groupsHere.forEachIndexed { groupIndex, group ->
                             val groupRules = groupBuckets[group.id].orEmpty()
                             val tiers = groupRules.effectivePriorities()
-                            val tierCount = tiers.distinct().size
-                            val firstTierRules = groupRules.filterIndexed { index, _ -> tiers[index] == 1 }
+                            // 同一层里指向同一个 App 的多条正则规则合并成一条显示
+                            val cells = buildAppCells(groupRules, tiers) { rule -> appLabel(context, rule) }
+                            val tierCount = cells.map { it.tier }.distinct().size
+                            val firstTierCells = cells.filter { it.tier == 1 }
                             val groupNumber = if (singleGroup) categoryNumber else "$categoryNumber.${groupIndex + 1}"
                             val firstTierLabel = buildString {
-                                append(firstTierRules.take(2).joinToString("、") { it.name })
-                                if (firstTierRules.size > 2) append(" 等 ").append(firstTierRules.size).append(" 个")
+                                append(firstTierCells.take(2).joinToString("、") { it.label })
+                                if (firstTierCells.size > 2) append(" 等 ").append(firstTierCells.size).append(" 个")
                             }
                             item(key = "grp_${group.id}") {
                                 RuleGroupHeader(
                                     number = if (singleGroup) null else groupNumber,
                                     name = group.name,
-                                    count = groupRules.size,
+                                    count = cells.size,
                                     firstTargetLabel = firstTierLabel,
-                                    effectivePackage = firstTierRules.firstOrNull()?.target?.packageName.orEmpty(),
+                                    effectivePackage = firstTierCells.firstOrNull()?.packageName.orEmpty(),
                                     onChangeAppClick = {
                                         priorityGroupId = group.id
                                         showPriorityDialog = true
@@ -614,14 +622,14 @@ fun RulesPage(
                             }
                             var lastTier = -1
                             val tierCounters = mutableMapOf<Int, Int>()
-                            groupRules.forEachIndexed { index, rule ->
-                                val tier = tiers[index]
+                            cells.forEach { cell ->
+                                val tier = cell.tier
                                 val withinTier = (tierCounters[tier] ?: 0) + 1
                                 tierCounters[tier] = withinTier
                                 if (tier != lastTier) {
                                     lastTier = tier
                                     if (tierCount > 1) {
-                                        val sameTierCount = tiers.count { it == tier }
+                                        val sameTierCount = cells.count { it.tier == tier }
                                         item(key = "tier_${group.id}_$tier") {
                                             RuleTierHeader(
                                                 label = priorityTierLabel(tier),
@@ -634,33 +642,44 @@ fun RulesPage(
                                         }
                                     }
                                 }
-                                item(key = "row_${rule.id}") {
+                                item(key = "row_${group.id}_${cell.rules.first().id}") {
+                                    val representative = cell.rules.first()
                                     RuleTocRow(
                                         numberLabel = when {
-                                            groupRules.size == 1 -> ""
+                                            cells.size == 1 -> ""
                                             tierCount > 1 -> "$groupNumber.$tier.$withinTier"
                                             else -> "$groupNumber.$withinTier"
                                         },
-                                        title = rule.name,
-                                        supporting = stringResource(ruleActionLabelRes(rule)),
+                                        title = cell.label,
+                                        supporting = if (cell.rules.size > 1) {
+                                            stringResource(
+                                                R.string.rule_app_rules_count,
+                                                cell.packageName,
+                                                cell.rules.size,
+                                            )
+                                        } else {
+                                            cell.packageName
+                                        },
                                         trailingLabel = if (tier == 1) {
                                             stringResource(R.string.rule_priority_current)
                                         } else {
                                             ""
                                         },
                                         trailingHighlight = tier == 1,
-                                        enabled = rule.enabled,
+                                        enabled = cell.rules.any { it.enabled },
                                         tierIndent = (tier - 1).coerceIn(0, 3),
                                         onClick = {
                                             context.startActivity(
                                                 Intent(context, RuleEditorActivity::class.java)
-                                                    .putExtra(RuleEditorActivity.EXTRA_RULE_ID, rule.id)
-                                                    .putExtra(RuleEditorActivity.EXTRA_CATEGORY, rule.category.value),
+                                                    .putExtra(RuleEditorActivity.EXTRA_RULE_ID, representative.id)
+                                                    .putExtra(RuleEditorActivity.EXTRA_CATEGORY, representative.category.value),
                                             )
                                         },
-                                        onLongClick = { selectedRuleIds = selectedRuleIds + rule.id },
+                                        onLongClick = {
+                                            selectedRuleIds = selectedRuleIds + cell.rules.map { it.id }
+                                        },
                                         onEnabledChange = { enabled ->
-                                            repository.setRuleEnabled(rule.id, enabled)
+                                            cell.rules.forEach { repository.setRuleEnabled(it.id, enabled) }
                                             rules = repository.readRules()
                                         },
                                     )
@@ -797,10 +816,11 @@ fun RulesPage(
             )
         }
 
-        // 首选应用 / 优先级目录：同一优先级可以有多条（多个候选 App），点一下就能提到第一优先级
+        // 首选应用 / 优先级目录：同一优先级可以放多个 App（含同一个 App 的多条正则），点一下就能提到第一优先级
         val priorityGroup = priorityGroupId?.let { id -> groupConfig.groups.firstOrNull { it.id == id } }
         val priorityRules = priorityGroupId?.let { id -> rules.filter { it.groupKey == id } }.orEmpty()
         val priorityTiers = priorityRules.effectivePriorities()
+        val priorityCells = buildAppCells(priorityRules, priorityTiers) { rule -> appLabel(context, rule) }
         WindowDialog(
             title = stringResource(R.string.rule_priority_title),
             summary = priorityGroup?.let { stringResource(R.string.rule_priority_summary, it.name) }.orEmpty(),
@@ -815,11 +835,11 @@ fun RulesPage(
                 )
                 LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp)) {
                     var lastTier = -1
-                    priorityRules.forEachIndexed { index, rule ->
-                        val tier = priorityTiers[index]
+                    priorityCells.forEachIndexed { index, cell ->
+                        val tier = cell.tier
                         if (tier != lastTier) {
                             lastTier = tier
-                            val sameTierCount = priorityTiers.count { it == tier }
+                            val sameTierCount = priorityCells.count { it.tier == tier }
                             item(key = "pri_tier_$tier") {
                                 RuleTierHeader(
                                     label = priorityTierLabel(tier),
@@ -831,29 +851,37 @@ fun RulesPage(
                                 )
                             }
                         }
-                        item(key = "pri_row_${rule.id}") {
+                        item(key = "pri_row_${cell.rules.first().id}") {
                             RuleTocRow(
                                 numberLabel = (index + 1).toString(),
-                                title = rule.name,
-                                supporting = rule.target.packageName.ifBlank { rule.target.template },
+                                title = cell.label,
+                                supporting = if (cell.rules.size > 1) {
+                                    stringResource(
+                                        R.string.rule_app_rules_count,
+                                        cell.packageName,
+                                        cell.rules.size,
+                                    )
+                                } else {
+                                    cell.packageName
+                                },
                                 trailingLabel = if (tier == 1) {
                                     stringResource(R.string.rule_priority_current)
                                 } else {
                                     stringResource(R.string.rule_priority_set_first)
                                 },
                                 trailingHighlight = tier == 1,
-                                enabled = rule.enabled,
+                                enabled = cell.rules.any { it.enabled },
                                 tierIndent = (tier - 1).coerceIn(0, 3),
                                 onClick = {
                                     val groupId = priorityGroupId
                                     if (groupId != null) {
-                                        val changed = repository.setFirstPriority(groupId, rule.id)
+                                        val changed = repository.setAppFirstPriority(groupId, cell.packageName)
                                         rules = repository.readRules()
                                         Toast.makeText(
                                             context,
                                             context.getString(
                                                 if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
-                                                rule.name,
+                                                cell.label,
                                             ),
                                             Toast.LENGTH_SHORT,
                                         ).show()
@@ -861,7 +889,7 @@ fun RulesPage(
                                 },
                                 onLongClick = {},
                                 onEnabledChange = { checked ->
-                                    repository.setRuleEnabled(rule.id, checked)
+                                    cell.rules.forEach { repository.setRuleEnabled(it.id, checked) }
                                     rules = repository.readRules()
                                 },
                             )
@@ -1210,6 +1238,48 @@ private fun chineseOrdinal(index: Int): String = when (index) {
 private fun priorityTierLabel(tier: Int): String {
     val ordinal = if (Locale.getDefault().language.startsWith("zh")) chineseOrdinal(tier) else tier.toString()
     return stringResource(R.string.rule_priority_tier, ordinal)
+}
+
+/** 同一层里指向同一个 App 的多条规则（不同正则），界面上合并成一条显示。 */
+private data class RuleAppCell(
+    val packageName: String,
+    val label: String,
+    val rules: List<RuleConfig>,
+    val tier: Int,
+)
+
+private fun buildAppCells(
+    rules: List<RuleConfig>,
+    tiers: List<Int>,
+    label: (RuleConfig) -> String,
+): List<RuleAppCell> {
+    val cells = LinkedHashMap<String, RuleAppCell>()
+    rules.forEachIndexed { index, rule ->
+        val tier = tiers[index]
+        val key = "$tier|${rule.target.packageName.ifBlank { rule.id }}"
+        val existing = cells[key]
+        cells[key] = if (existing == null) {
+            RuleAppCell(rule.target.packageName, label(rule), listOf(rule), tier)
+        } else {
+            existing.copy(rules = existing.rules + rule)
+        }
+    }
+    return cells.values.toList()
+}
+
+/** App 显示名：装了就用系统标签，没装退回规则名里的别名（「百度网盘（云取）」→「云取」）。 */
+private fun appLabel(context: android.content.Context, rule: RuleConfig): String {
+    val packageName = rule.target.packageName
+    if (packageName.isBlank()) return rule.name
+    val packageManager = context.packageManager
+    val info = runCatching { packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
+    if (info != null) {
+        val label = runCatching { packageManager.getApplicationLabel(info).toString() }.getOrNull()
+        if (!label.isNullOrBlank()) return label
+    }
+    val alias = rule.name.substringAfter("（", "").substringBefore("）", "")
+    if (alias.isNotBlank()) return alias
+    return rule.name.substringBefore("（")
 }
 
 private fun executeRuleTest(

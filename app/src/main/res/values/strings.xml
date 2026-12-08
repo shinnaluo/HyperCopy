@@ -334,6 +334,7 @@
     <string name="rule_priority_tier">第%1$s优先级</string>
     <string name="rule_priority_tier_candidates">%1$d 个候选</string>
     <string name="rule_priority_current">首选</string>
+    <string name="rule_app_rules_count">%1$s · %2$d 条规则</string>
     <string name="rule_priority_set_first">设为第一</string>
     <string name="rule_priority_add_variant">添加候选应用</string>
     <string name="rule_priority_replace_all">整组换成同一个 App</string>
