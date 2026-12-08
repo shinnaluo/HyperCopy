@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 <img src="https://github.com/user-attachments/assets/3eb5e54f-0dee-4368-86fe-16bd94615f07" width="120" height="120" style="border-radius: 24px;" alt="HyperIsland Icon"/>
 
@@ -6,8 +6,8 @@
 
 **An Android link-jump enhancement module that opens the target app right after copying**
 
-[![GitHub Release](https://img.shields.io/github/v/release/1812z/HyperCopy?style=flat-square&logo=github&color=black)](https://github.com/1812z/HyperCopy/releases)
-![Downloads](https://img.shields.io/github/downloads/1812z/HyperCopy/total?style=flat-square)
+[![GitHub Release](https://img.shields.io/github/v/release/shinnaluo/HyperCopy?style=flat-square&logo=github&color=black)](https://github.com/shinnaluo/HyperCopy/releases)
+![Downloads](https://img.shields.io/github/downloads/shinnaluo/HyperCopy/total?style=flat-square)
 [![Platform](https://img.shields.io/badge/Platform-Android-green?style=flat-square&logo=android)](https://android.com)
 [![LSPosed](https://img.shields.io/badge/Framework-LSPosed-blueviolet?style=flat-square)](https://github.com/LSPosed/LSPosed)
 [![Shizuku](https://img.shields.io/badge/Support-Shizuku-2196F3?style=flat-square)](https://shizuku.rikka.app/)
@@ -122,13 +122,24 @@ gradle assembleRelease
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=1812z%2FHyperCopy&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=1812z%2FHyperCopy%2Cshinnaluo%2FHyperCopy&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=1812z/HyperCopy&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=1812z/HyperCopy&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=1812z/HyperCopy&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=1812z/HyperCopy,shinnaluo/HyperCopy&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=1812z/HyperCopy,shinnaluo/HyperCopy&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=1812z/HyperCopy,shinnaluo/HyperCopy&type=date&legend=top-left" />
  </picture>
 </a>
+
+---
+
+## Origin & Credits
+
+This project is a fork of [1812z/HyperCopy](https://github.com/1812z/HyperCopy).
+
+- Original author: **1812z** (original design and implementation)
+- Current maintainer: **shinnaluo** (rule set, rule import/export, "cloud fetch → official app → browser" fallback chain, background overhead optimizations)
+
+Upstream has been inactive for a long time, so this repository is maintained independently. Rules are published from [HyperCopy_Rules](https://github.com/shinnaluo/HyperCopy_Rules), and the in-app update check reads this repository's Releases.
 
 ---
 
@@ -140,6 +151,6 @@ The license file is not available yet. Issues and PRs are welcome.
 
 Made with ❤️ for Android users
 
-[![Star History](https://img.shields.io/github/stars/1812z/HyperCopy?style=social)](https://github.com/1812z/HyperCopy)
+[![Star History](https://img.shields.io/github/stars/shinnaluo/HyperCopy?style=social)](https://github.com/shinnaluo/HyperCopy)
 
 </div>

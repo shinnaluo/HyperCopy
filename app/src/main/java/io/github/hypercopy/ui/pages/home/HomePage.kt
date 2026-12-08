@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.clickable
@@ -39,9 +38,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -51,6 +52,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.monitor.RootPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +84,7 @@ fun HomePage(
     val uriHandler = LocalUriHandler.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
+    val settingsRepository = remember { SettingsRepository(context) }
     val systemInfo = remember { homeSystemInfo(context) }
     val ruleRepository = remember { RuleRepository(context) }
     val enabledRuleCount = remember { ruleRepository.readRules().count { it.enabled } }
@@ -91,9 +94,13 @@ fun HomePage(
     var rootGranted by remember { mutableStateOf(false) }
     var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
     var batteryUnrestricted by remember { mutableStateOf(isBatteryUnrestricted(context)) }
+    var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
+    var jumpNotificationMode by remember { mutableStateOf(settingsRepository.readJumpNotificationMode()) }
 
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
         batteryUnrestricted = isBatteryUnrestricted(context)
+        notificationsEnabled = areNotificationsEnabled(context)
+        jumpNotificationMode = settingsRepository.readJumpNotificationMode()
         if (isShizukuMode) {
             ShizukuPermission.waitForAvailable { available ->
                 if (!available) {
@@ -152,7 +159,17 @@ fun HomePage(
                 onOpenBatterySettings = { openBatterySettings(context) },
             )
         }
-        item { InfoCard(systemInfo = systemInfo, xposedService = xposedService, showLsposedVersion = !isShizukuMode) }
+        item {
+            RequirementCard(
+                isShizukuMode = isShizukuMode,
+                permissionGranted = permissionGranted,
+                batteryUnrestricted = batteryUnrestricted,
+                notificationsEnabled = notificationsEnabled,
+                xposedService = xposedService,
+                jumpNotificationMode = jumpNotificationMode,
+                appVersion = systemInfo.appVersion,
+            )
+        }
         item {
             Card {
                 HomeLinkAction(
@@ -168,6 +185,15 @@ fun HomePage(
                     onClick = { uriHandler.openUri(ORIGINAL_PROJECT_URL) },
                 )
             }
+        }
+        item {
+            Text(
+                text = stringResource(R.string.home_credits, ORIGINAL_AUTHOR_NAME, CURRENT_MAINTAINER_NAME),
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+            )
         }
     }
 }
@@ -416,25 +442,86 @@ private fun StatCard(title: String, content: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun InfoCard(systemInfo: HomeSystemInfo, xposedService: XposedService?, showLsposedVersion: Boolean) {
+private fun RequirementCard(
+    isShizukuMode: Boolean,
+    permissionGranted: Boolean,
+    batteryUnrestricted: Boolean,
+    notificationsEnabled: Boolean,
+    xposedService: XposedService?,
+    jumpNotificationMode: String,
+    appVersion: String,
+) {
     Card {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            val unknown = stringResource(R.string.info_unknown)
-            InfoText(title = stringResource(R.string.info_system_version), content = systemInfo.systemVersion)
-            InfoText(title = stringResource(R.string.info_app_version), content = systemInfo.appVersion)
-            InfoText(title = stringResource(R.string.info_android_version), content = systemInfo.androidVersion)
-            if (showLsposedVersion) {
-                InfoText(title = stringResource(R.string.info_lsposed_version), content = lsposedVersion(xposedService).ifBlank { unknown })
+            if (isShizukuMode) {
+                RequirementRow(
+                    title = stringResource(R.string.permission_shizuku_status),
+                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
+                    ready = permissionGranted,
+                )
+            } else {
+                val moduleDetail = lsposedVersion(xposedService)
+                RequirementRow(
+                    title = stringResource(R.string.requirement_module),
+                    content = if (xposedService == null) {
+                        stringResource(R.string.requirement_disconnected)
+                    } else if (moduleDetail.isBlank()) {
+                        stringResource(R.string.permission_granted)
+                    } else {
+                        moduleDetail
+                    },
+                    ready = xposedService != null,
+                )
+                RequirementRow(
+                    title = stringResource(R.string.permission_root_status),
+                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
+                    ready = permissionGranted,
+                )
             }
-            InfoText(title = stringResource(R.string.info_device_model), content = systemInfo.deviceModel.ifBlank { unknown })
-            InfoText(title = stringResource(R.string.info_original_author), content = ORIGINAL_AUTHOR_NAME)
-            InfoText(title = stringResource(R.string.info_current_maintainer), content = CURRENT_MAINTAINER_NAME, bottomPadding = 0.dp)
+            RequirementRow(
+                title = stringResource(R.string.requirement_notification),
+                content = stringResource(if (notificationsEnabled) R.string.permission_granted else R.string.permission_missing),
+                ready = notificationsEnabled,
+            )
+            RequirementRow(
+                title = stringResource(R.string.battery_status),
+                content = stringResource(
+                    if (batteryUnrestricted) R.string.battery_state_ok else R.string.battery_state_limited,
+                ),
+                ready = batteryUnrestricted,
+            )
+            RequirementRow(
+                title = stringResource(R.string.requirement_jump_notification),
+                content = jumpNotificationModeLabel(jumpNotificationMode),
+                ready = true,
+            )
+            RequirementRow(
+                title = stringResource(R.string.info_app_version),
+                content = appVersion,
+                ready = true,
+                bottomPadding = 0.dp,
+            )
         }
     }
 }
 
 @Composable
-private fun InfoText(title: String, content: String, bottomPadding: Dp = 24.dp) {
+private fun RequirementRow(title: String, content: String, ready: Boolean, bottomPadding: Dp = 20.dp) {
+    InfoText(
+        title = title,
+        content = content,
+        contentColor = if (ready) Color(0xFF36D167) else Color(0xFFE07000),
+        bottomPadding = bottomPadding,
+    )
+}
+
+@Composable
+private fun InfoText(
+    title: String,
+    content: String,
+    bottomPadding: Dp = 24.dp,
+    contentColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+) {
     Text(
         text = title,
         fontSize = MiuixTheme.textStyles.headline1.fontSize,
@@ -444,36 +531,41 @@ private fun InfoText(title: String, content: String, bottomPadding: Dp = 24.dp) 
     Text(
         text = content,
         fontSize = MiuixTheme.textStyles.body2.fontSize,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        color = contentColor,
         modifier = Modifier.padding(top = 2.dp, bottom = bottomPadding),
     )
 }
 
 private data class HomeSystemInfo(
-    val systemVersion: String,
     val appVersion: String,
-    val androidVersion: String,
-    val deviceModel: String,
 )
 
 private fun homeSystemInfo(context: Context): HomeSystemInfo {
     val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
     val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
     val versionName = packageInfo.versionName ?: "unknown"
-    return HomeSystemInfo(
-        systemVersion = Build.DISPLAY,
-        appVersion = "$versionName ($versionCode)",
-        androidVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-        deviceModel = listOf(Build.MANUFACTURER, Build.MODEL).joinToString(" ").trim(),
-    )
+    return HomeSystemInfo(appVersion = "$versionName ($versionCode)")
 }
 
 private fun lsposedVersion(service: XposedService?): String {
     if (service == null) return ""
     return runCatching {
-        "${service.frameworkName} ${service.frameworkVersion} (${service.frameworkVersionCode}), API ${service.apiVersion}"
+        "${service.frameworkVersion} (${service.frameworkVersionCode})"
     }.getOrDefault("")
 }
+
+@Composable
+private fun jumpNotificationModeLabel(mode: String): String = stringResource(
+    when (mode) {
+        Config.JUMP_NOTIFICATION_MODE_NORMAL -> R.string.jump_notification_mode_normal
+        Config.JUMP_NOTIFICATION_MODE_LIVE -> R.string.jump_notification_mode_live
+        Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND -> R.string.jump_notification_mode_miui_island
+        else -> R.string.jump_notification_mode_none
+    },
+)
+
+private fun areNotificationsEnabled(context: Context): Boolean =
+    NotificationManagerCompat.from(context.applicationContext).areNotificationsEnabled()
 
 private fun isBatteryUnrestricted(context: Context): Boolean {
     val powerManager = context.getSystemService(PowerManager::class.java) ?: return true

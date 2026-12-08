@@ -6,8 +6,8 @@
 
 **复制后直达目标 App 的 Android 链接跳转增强模块**
 
-[![GitHub Release](https://img.shields.io/github/v/release/1812z/HyperCopy?style=flat-square&logo=github&color=black)](https://github.com/1812z/HyperCopy/releases)
-![Downloads](https://img.shields.io/github/downloads/1812z/HyperCopy/total?style=flat-square)
+[![GitHub Release](https://img.shields.io/github/v/release/shinnaluo/HyperCopy?style=flat-square&logo=github&color=black)](https://github.com/shinnaluo/HyperCopy/releases)
+![Downloads](https://img.shields.io/github/downloads/shinnaluo/HyperCopy/total?style=flat-square)
 [![Platform](https://img.shields.io/badge/Platform-Android-green?style=flat-square&logo=android)](https://android.com)
 [![LSPosed](https://img.shields.io/badge/Framework-LSPosed-blueviolet?style=flat-square)](https://github.com/LSPosed/LSPosed)
 [![Shizuku](https://img.shields.io/badge/Support-Shizuku-2196F3?style=flat-square)](https://shizuku.rikka.app/)
@@ -121,13 +121,24 @@ gradle assembleRelease
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=1812z%2FHyperCopy&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=1812z%2FHyperCopy%2Cshinnaluo%2FHyperCopy&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=1812z/HyperCopy&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=1812z/HyperCopy&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=1812z/HyperCopy&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=1812z/HyperCopy,shinnaluo/HyperCopy&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=1812z/HyperCopy,shinnaluo/HyperCopy&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=1812z/HyperCopy,shinnaluo/HyperCopy&type=date&legend=top-left" />
  </picture>
 </a>
+
+---
+
+## 来源与致谢
+
+本项目 fork 自 [1812z/HyperCopy](https://github.com/1812z/HyperCopy)。
+
+- 原作者：**1812z**（原始设计与实现）
+- 当前维护：**shinnaluo**（规则体系、规则导入导出、云取三级退让、后台开销优化）
+
+上游长期未更新，本仓库独立维护：规则文件由 [HyperCopy_Rules](https://github.com/shinnaluo/HyperCopy_Rules) 提供，应用内「检查更新」读取本仓库的 Release。
 
 ---
 
@@ -139,6 +150,6 @@ gradle assembleRelease
 
 Made with ❤️ for Android users
 
-[![Star History](https://img.shields.io/github/stars/1812z/HyperCopy?style=social)](https://github.com/1812z/HyperCopy)
+[![Star History](https://img.shields.io/github/stars/shinnaluo/HyperCopy?style=social)](https://github.com/shinnaluo/HyperCopy)
 
 </div>

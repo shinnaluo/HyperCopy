@@ -99,6 +99,13 @@
     <string name="original_author_project_summary">GitHub · 1812z/HyperCopy</string>
     <string name="info_original_author">原作者</string>
     <string name="info_current_maintainer">当前维护</string>
+    <string name="home_credits">原作者 %1$s　·　当前维护 %2$s</string>
+    <string name="requirement_module">模块连接</string>
+    <string name="requirement_disconnected">未连接</string>
+    <string name="requirement_notification">通知权限</string>
+    <string name="requirement_jump_notification">跳转确认</string>
+    <string name="battery_state_ok">不受限制</string>
+    <string name="battery_state_limited">受限制</string>
 
     <!-- 通用操作 -->
     <string name="action_back">返回</string>

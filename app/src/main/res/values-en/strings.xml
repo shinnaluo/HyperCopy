@@ -92,6 +92,13 @@
     <string name="original_author_project_summary">GitHub · 1812z/HyperCopy</string>
     <string name="info_original_author">Original author</string>
     <string name="info_current_maintainer">Maintained by</string>
+    <string name="home_credits">Original author %1$s · Maintained by %2$s</string>
+    <string name="requirement_module">Module</string>
+    <string name="requirement_disconnected">Not connected</string>
+    <string name="requirement_notification">Notifications</string>
+    <string name="requirement_jump_notification">Jump prompt</string>
+    <string name="battery_state_ok">Unrestricted</string>
+    <string name="battery_state_limited">Restricted</string>
 
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>
