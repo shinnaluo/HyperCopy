@@ -153,6 +153,8 @@ fun RulesPage(
 
     // 首次进入把还没有分组的规则按名称/包名归到内置分组，规则本身的正则不改编
     LaunchedEffect(Unit) {
+        // 内置分类调整（如快递100 从工具类挪到购物类）同步到已有配置
+        if (groupRepository.realignBuiltins()) groupConfig = groupRepository.read()
         var changed = repository.autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
         // 网盘类合并成一条统一优先级链：云取 → 各官方网盘 → 浏览器
         if (groupConfig.groups.none { it.id == DefaultRuleGroups.NETDISK_CHAIN }) {

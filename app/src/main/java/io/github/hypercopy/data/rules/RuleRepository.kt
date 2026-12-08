@@ -197,8 +197,8 @@ class RuleRepository(private val context: Context) {
 
     /**
      * 按 [DefaultRuleGroups.priorityOrderOf] 给「一组的多个 App」自动分层：
-     * 组内规则重排成 PiliPlus → 官方 → 国际版，并给每个 App 的首条写上 priority。
-     * 只在组内还没人设过 priority 时执行，避免覆盖用户手点的第一优先级。
+     * 组内顺序排成 PiliPlus → 官方 → 国际版，没设过层的规则按 App 在顺序表里的位置补 priority。
+     * 已经手点过第一优先级的规则保留自己的层，不会被覆盖；新导入的规则也能补齐。
      */
     fun applyPackageOrdering(): Boolean {
         val current = readRules()
@@ -211,23 +211,27 @@ class RuleRepository(private val context: Context) {
             val indices = result.indices.filter { result[it].groupKey == groupKey }
             if (indices.size < 2) continue
             val groupRules = indices.map { result[it] }
-            if (groupRules.any { it.priority > 0 }) continue
             fun rank(rule: RuleConfig): Int {
                 val index = order.indexOf(rule.target.packageName)
                 return if (index >= 0) index else order.size
             }
-            val sorted = groupRules.withIndex()
-                .sortedWith(compareBy({ rank(it.value) }, { it.index }))
-                .map { it.value }
-            val tiers = mutableMapOf<String, Int>()
-            val layered = sorted.map { rule ->
-                val key = rule.target.packageName
-                val tier = tiers.getOrPut(key) { tiers.size + 1 }
-                rule.copy(priority = tier)
+            // 手点过的层（priority > 0）保留，其余按 App 顺序补
+            val layered = groupRules.map { rule ->
+                val tier = if (rule.priority > 0) rule.priority else rank(rule) + 1
+                if (tier == rule.priority) rule else rule.copy(priority = tier)
             }
+            val sorted = layered.withIndex()
+                .sortedWith(
+                    compareBy(
+                        { it.value.priority },
+                        { if (groupRules[it.index].priority > 0) 0 else 1 },
+                        { it.index },
+                    ),
+                )
+                .map { it.value }
             indices.forEachIndexed { position, index ->
-                if (result[index] != layered[position]) {
-                    result[index] = layered[position]
+                if (result[index] != sorted[position]) {
+                    result[index] = sorted[position]
                     changed = true
                 }
             }

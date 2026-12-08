@@ -102,7 +102,7 @@ object DefaultRuleGroups {
 
         Pattern("tool.browser", "浏览器", "tool", listOf("浏览器"), listOf("com.microsoft.emmx", "com.android.chrome")),
         Pattern("tool.coolapk", "酷安", "tool", listOf("酷安"), listOf("com.coolapk.market")),
-        Pattern("tool.express", "快递", "tool", listOf("快递"), listOf("com.Kingdee.Express")),
+        Pattern("tool.express", "快递100", "shopping", listOf("快递"), listOf("com.Kingdee.Express")),
         Pattern("tool.amap", "高德地图", "tool", listOf("高德"), listOf("com.autonavi.minimap")),
         Pattern("tool.magnet", "115 离线下载", "tool", listOf("磁力", "电驴"), listOf()),
         Pattern("other", "其他", "other", emptyList(), emptyList()),
@@ -182,6 +182,28 @@ class RuleGroupRepository(private val context: Context) {
             }
         })
         context.filesDir.resolve(FILE_NAME).writeText(root.toString(2))
+    }
+
+    /**
+     * 把已有分组对齐到内置表：内置表调整了某个组的大类或名称（例如「快递100」从工具类挪到购物类），
+     * 老设备的 `rule_groups.json` 也会跟着变，不需要重新导入规则。
+     */
+    fun realignBuiltins(): Boolean {
+        val config = read()
+        val builtins = DefaultRuleGroups.defaultGroups().associateBy { it.id }
+        var changed = false
+        val groups = config.groups.map { group ->
+            val builtin = builtins[group.id] ?: return@map group
+            if (builtin.categoryId == group.categoryId) {
+                group
+            } else {
+                changed = true
+                group.copy(categoryId = builtin.categoryId, name = builtin.name)
+            }
+        }
+        if (!changed) return false
+        persist(config.copy(groups = groups))
+        return true
     }
 
     private fun parse(text: String): RuleGroupConfig {
