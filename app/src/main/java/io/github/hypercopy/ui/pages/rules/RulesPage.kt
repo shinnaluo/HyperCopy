@@ -297,11 +297,6 @@ fun RulesPage(
             .mapIndexed { index, category -> category.id to chineseOrdinal(index + 1) }
             .toMap()
     }
-    val categoryNumbers = remember(sortedGroupCategories) {
-        sortedGroupCategories
-            .mapIndexed { index, category -> category.id to (index + 1).toString() }
-            .toMap()
-    }
     // chip 上的计数按 App 去重，与合并后的列表一致
     val groupCounts = remember(sortedGroupCategories, groupBuckets, groupConfig) {
         sortedGroupCategories.associate { category ->
@@ -625,9 +620,7 @@ fun RulesPage(
                         }
                     }
                     if (groupsHere.isNotEmpty()) {
-                        val categoryNumber = categoryNumbers[category.id] ?: "1"
-                        // 类别下只有一个组时省掉组号，直接「1.1 第一优先级 / 1.1.1 云取」
-                        val singleGroup = groupsHere.size == 1
+                        var ruleOrdinal = 0
                         if (!groupMenuMode) {
                             item(key = "cat_${category.id}") {
                                 RuleCategoryHeader(
@@ -635,21 +628,20 @@ fun RulesPage(
                                 )
                             }
                         }
-                        groupsHere.forEachIndexed { groupIndex, group ->
+                        groupsHere.forEach { group ->
                             val groupRules = groupBuckets[group.id].orEmpty()
                             val tiers = groupRules.effectivePriorities()
                             // 同一层里指向同一个 App 的多条正则规则合并成一条显示
                             val cells = buildAppCells(groupRules, tiers) { rule -> appLabel(context, rule) }
                             val tierCount = cells.map { it.tier }.distinct().size
                             val firstTierCells = cells.filter { it.tier == 1 }
-                            val groupNumber = if (singleGroup) categoryNumber else "$categoryNumber.${groupIndex + 1}"
                             val firstTierLabel = buildString {
                                 append(firstTierCells.take(2).joinToString("、") { it.label })
                                 if (firstTierCells.size > 2) append(" 等 ").append(firstTierCells.size).append(" 个")
                             }
                             item(key = "grp_${group.id}") {
                                 RuleGroupHeader(
-                                    number = if (singleGroup) null else groupNumber,
+                                    number = null,
                                     name = group.name,
                                     count = cells.size,
                                     firstTargetLabel = firstTierLabel,
@@ -661,11 +653,12 @@ fun RulesPage(
                                 )
                             }
                             var lastTier = -1
-                            val tierCounters = mutableMapOf<Int, Int>()
+                            // 编号只在「分类」内连续递增，不再按目录层级叠（1.1.1.1 那种太长）。
+                            // 组标题不编号，规则号就是 1、2、3，展开后的子规则是 3.1、3.2。
                             cells.forEach { cell ->
                                 val tier = cell.tier
-                                val withinTier = (tierCounters[tier] ?: 0) + 1
-                                tierCounters[tier] = withinTier
+                                ruleOrdinal += 1
+                                val ordinal = ruleOrdinal
                                 if (tier != lastTier) {
                                     lastTier = tier
                                     if (tierCount > 1) {
@@ -705,11 +698,7 @@ fun RulesPage(
                                     }
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         RuleTocRow(
-                                            numberLabel = when {
-                                                cells.size == 1 -> ""
-                                                tierCount > 1 -> "$groupNumber.$tier.$withinTier"
-                                                else -> "$groupNumber.$withinTier"
-                                            },
+                                            numberLabel = ordinal.toString(),
                                             title = cell.label,
                                             supporting = if (cell.rules.size > 1) {
                                                 stringResource(
@@ -751,11 +740,7 @@ fun RulesPage(
                                             cell.rules.forEachIndexed { index, child ->
                                                 val childSelected = child.id in selectedRuleIds
                                                 RuleTocRow(
-                                                    numberLabel = if (cells.size == 1) {
-                                                        ""
-                                                    } else {
-                                                        "$groupNumber.$withinTier.${index + 1}"
-                                                    },
+                                                    numberLabel = "$ordinal.${index + 1}",
                                                     title = child.name,
                                                     // 同一 App 的多条规则靠触发正则区分，折成一行显示最容易认
                                                     supporting = child.triggerPatterns().firstOrNull().orEmpty(),
