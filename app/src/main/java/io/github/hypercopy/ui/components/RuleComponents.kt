@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -868,7 +869,8 @@ internal fun RuleTocRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // 这一行必须撑满可用宽度，否则点线只按内容量长，标题和开关之间会留出一大片空白
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = numberLabel,
                     style = MiuixTheme.textStyles.body2,
@@ -881,7 +883,7 @@ internal fun RuleTocRow(
                     color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.widthIn(max = 150.dp),
                 )
                 // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
                 if (expandable) {
@@ -899,6 +901,7 @@ internal fun RuleTocRow(
                         style = MiuixTheme.textStyles.body2,
                         color = if (trailingHighlight) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
+                        modifier = Modifier.padding(end = 10.dp),
                     )
                 }
             }

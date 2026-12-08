@@ -27,7 +27,6 @@ import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Theme
@@ -56,7 +55,6 @@ fun SettingsPage(
     onClonedAppUserIdChange: (Int) -> Unit,
     onMiuiIslandBypassRestrictionChange: (Boolean) -> Unit,
     onJumpNotificationModeChange: (JumpNotificationMode) -> Unit,
-    onCheckUpdate: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenCloudRules: () -> Unit,
     onOpenAppList: () -> Unit,
@@ -119,12 +117,6 @@ fun SettingsPage(
                     title = stringResource(R.string.tab_cloud_rules),
                     summary = stringResource(R.string.settings_cloud_rules_summary),
                     onClick = onOpenCloudRules,
-                )
-                SettingsAction(
-                    icon = MiuixIcons.Download,
-                    title = stringResource(R.string.check_update),
-                    summary = stringResource(R.string.check_update_summary),
-                    onClick = onCheckUpdate,
                 )
                 SwitchAction(
                     icon = MiuixIcons.Update,

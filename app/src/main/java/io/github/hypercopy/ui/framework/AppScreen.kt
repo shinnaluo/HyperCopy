@@ -183,39 +183,6 @@ fun AppScreen(
         }
     }
 
-    fun checkUpdate(showNoUpdate: Boolean) {
-        if (checkingUpdate) return
-        checkingUpdate = true
-        coroutineScope.launch {
-            val result = withContext(Dispatchers.IO) { updateRepository.checkLatestRelease() }
-            checkingUpdate = false
-            when (result) {
-                is UpdateCheckResult.HasUpdate -> updateDialog = UpdateDialogState(
-                    title = context.getString(R.string.update_new_version),
-                    message = context.getString(
-                        R.string.update_current_latest_version,
-                        result.currentVersion,
-                        result.release.version,
-                    ),
-                    url = result.release.url,
-                    showOpenButton = true,
-                )
-
-                is UpdateCheckResult.NoUpdate -> if (showNoUpdate) {
-                    updateDialog = UpdateDialogState(
-                        title = context.getString(R.string.update_latest_version),
-                        message = context.getString(R.string.update_current_version, result.currentVersion),
-                    )
-                }
-
-                is UpdateCheckResult.Failed -> updateDialog = UpdateDialogState(
-                    title = context.getString(R.string.update_check_failed),
-                    message = localizedUpdateFailure(context.getString(R.string.update_check_failed), result.message),
-                )
-            }
-        }
-    }
-
     val backgroundColor = appBackground(colorMode)
 
     Scaffold(
@@ -536,7 +503,6 @@ fun AppScreen(
                                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     }
                                 },
-                                onCheckUpdate = { checkUpdate(showNoUpdate = true) },
                                 onOpenTheme = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) },
                                 onOpenCloudRules = {
                                     selectedTab = Tab.Copy
