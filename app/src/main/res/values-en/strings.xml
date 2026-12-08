@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed module</string>
 
@@ -86,10 +86,12 @@
     <string name="app_list_ignore_jump">Prevent jumps back to source app</string>
     <string name="app_list_ignore_jump_summary">Do not show a jump prompt when the source app is also the link target</string>
 
-    <string name="support_development">Support development</string>
-    <string name="support_development_summary">Support the development of HyperCopy</string>
-    <string name="open_home_page">Open homepage</string>
-    <string name="open_home_page_summary">Open the HyperCopy project homepage</string>
+    <string name="open_home_page">Project homepage</string>
+    <string name="open_home_page_summary">GitHub · shinnaluo/HyperCopy</string>
+    <string name="original_author_project">Original project</string>
+    <string name="original_author_project_summary">GitHub · 1812z/HyperCopy</string>
+    <string name="info_original_author">Original author</string>
+    <string name="info_current_maintainer">Maintained by</string>
 
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>
@@ -244,7 +246,7 @@
     <string name="cloud_error_network">Network error</string>
     <string name="cloud_error_missing_url">Missing download URL</string>
     <string name="cloud_empty">No cloud rules yet</string>
-    <string name="cloud_empty_hint">The repository has no uploaded rules yet. You can submit them at https://github.com/1812z/HyperCopy_Rules.</string>
+    <string name="cloud_empty_hint">The repository has no uploaded rules yet. You can submit them at https://github.com/shinnaluo/HyperCopy_Rules.</string>
     <string name="cloud_no_match">No matching rules</string>
     <string name="cloud_no_match_hint">Try another keyword, or tap refresh in the upper right.</string>
     <string name="cloud_generic_rule">Generic rule</string>

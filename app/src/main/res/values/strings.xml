@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed 模块</string>
 
@@ -93,10 +93,12 @@
     <string name="app_list_ignore_jump_summary">复制内容的来源应用与链接目标应用相同时，不显示跳转提示</string>
 
     <!-- 主页链接 -->
-    <string name="support_development">支持开发</string>
-    <string name="support_development_summary">支持项目开发</string>
-    <string name="open_home_page">打开主页</string>
-    <string name="open_home_page_summary">打开 HyperCopy 项目主页</string>
+    <string name="open_home_page">当前项目主页</string>
+    <string name="open_home_page_summary">GitHub · shinnaluo/HyperCopy</string>
+    <string name="original_author_project">原作者项目</string>
+    <string name="original_author_project_summary">GitHub · 1812z/HyperCopy</string>
+    <string name="info_original_author">原作者</string>
+    <string name="info_current_maintainer">当前维护</string>
 
     <!-- 通用操作 -->
     <string name="action_back">返回</string>
@@ -258,7 +260,7 @@
     <string name="cloud_error_network">网络错误</string>
     <string name="cloud_error_missing_url">缺少下载地址</string>
     <string name="cloud_empty">云端暂无规则</string>
-    <string name="cloud_empty_hint">仓库还没有上传规则。可在 https://github.com/1812z/HyperCopy_Rules 提交。</string>
+    <string name="cloud_empty_hint">仓库还没有上传规则。可在 https://github.com/shinnaluo/HyperCopy_Rules 提交。</string>
     <string name="cloud_no_match">没有匹配的规则</string>
     <string name="cloud_no_match_hint">换个关键词试试，或点击右上角刷新。</string>
     <string name="cloud_generic_rule">通用规则</string>

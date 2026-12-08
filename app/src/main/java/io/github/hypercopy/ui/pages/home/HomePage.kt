@@ -156,16 +156,16 @@ fun HomePage(
         item {
             Card {
                 HomeLinkAction(
-                    icon = MiuixIcons.Community,
-                    title = stringResource(R.string.support_development),
-                    summary = stringResource(R.string.support_development_summary),
-                    onClick = { uriHandler.openUri(SUPPORT_URL) },
-                )
-                HomeLinkAction(
                     icon = MiuixIcons.Link,
                     title = stringResource(R.string.open_home_page),
                     summary = stringResource(R.string.open_home_page_summary),
                     onClick = { uriHandler.openUri(HOME_PAGE_URL) },
+                )
+                HomeLinkAction(
+                    icon = MiuixIcons.Community,
+                    title = stringResource(R.string.original_author_project),
+                    summary = stringResource(R.string.original_author_project_summary),
+                    onClick = { uriHandler.openUri(ORIGINAL_PROJECT_URL) },
                 )
             }
         }
@@ -426,7 +426,9 @@ private fun InfoCard(systemInfo: HomeSystemInfo, xposedService: XposedService?, 
             if (showLsposedVersion) {
                 InfoText(title = stringResource(R.string.info_lsposed_version), content = lsposedVersion(xposedService).ifBlank { unknown })
             }
-            InfoText(title = stringResource(R.string.info_device_model), content = systemInfo.deviceModel.ifBlank { unknown }, bottomPadding = 0.dp)
+            InfoText(title = stringResource(R.string.info_device_model), content = systemInfo.deviceModel.ifBlank { unknown })
+            InfoText(title = stringResource(R.string.info_original_author), content = ORIGINAL_AUTHOR_NAME)
+            InfoText(title = stringResource(R.string.info_current_maintainer), content = CURRENT_MAINTAINER_NAME, bottomPadding = 0.dp)
         }
     }
 }
@@ -512,5 +514,7 @@ private fun workModeLabel(value: String): String = stringResource(
     },
 )
 
-private const val HOME_PAGE_URL = "https://hypercopy.1812z.top/"
-private const val SUPPORT_URL = "https://hypercopy.1812z.top/donors.html"
+private const val HOME_PAGE_URL = "https://github.com/shinnaluo/HyperCopy"
+private const val ORIGINAL_PROJECT_URL = "https://github.com/1812z/HyperCopy"
+private const val ORIGINAL_AUTHOR_NAME = "1812z"
+private const val CURRENT_MAINTAINER_NAME = "shinnaluo"

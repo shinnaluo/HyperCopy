@@ -1,4 +1,4 @@
-package io.github.hypercopy.data.update
+﻿package io.github.hypercopy.data.update
 
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
@@ -106,8 +106,8 @@ class UpdateRepository(private val context: Context) {
     }
 
     private companion object {
-        const val LATEST_RELEASE_API_URL = "https://api.github.com/repos/1812z/HyperCopy/releases/latest"
-        const val RELEASES_API_URL = "https://api.github.com/repos/1812z/HyperCopy/releases"
-        const val RELEASE_URL = "https://github.com/1812z/HyperCopy/releases"
+        const val LATEST_RELEASE_API_URL = "https://api.github.com/repos/shinnaluo/HyperCopy/releases/latest"
+        const val RELEASES_API_URL = "https://api.github.com/repos/shinnaluo/HyperCopy/releases"
+        const val RELEASE_URL = "https://github.com/shinnaluo/HyperCopy/releases"
     }
 }
