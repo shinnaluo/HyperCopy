@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.hypercopy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 23
-        versionName = "v1.22"
+        versionCode = 24
+        versionName = "v1.23"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -63,6 +63,10 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    // 单元测试只跑纯 JVM 逻辑（正则/模板解析），碰到 Android 桩方法返回默认值而不是抛异常
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
     packaging {
         resources {

@@ -1,8 +1,11 @@
 package io.github.hypercopy.data.rules
 
 import android.content.Context
+import io.github.hypercopy.HyperLog
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /** 云取 App：网盘类第一优先级。 */
 private const val YUNGET_PACKAGE = "com.yunget.app"
@@ -20,13 +23,16 @@ private val LEGACY_RULE_IDS = setOf(
 
 class RuleRepository(private val context: Context) {
     fun readRules(): List<RuleConfig> {
+        // 有写盘任务在排队/执行时，内存里的那份才是最新，别拿旧文件覆盖回去
+        val cached = cachedRules
+        if (cached != null && pendingWrites.get() > 0) return cached.rules
         val file = rulesFile()
         if (!file.exists()) return emptyList()
         val modified = file.lastModified()
         val length = file.length()
         // 进程内缓存：同一份文件反复读取（一次复制会读 2~3 次）不再重复压盘+解析
-        cachedRules?.let { cached ->
-            if (cached.modified == modified && cached.length == length) return cached.rules
+        cached?.let { snapshot ->
+            if (snapshot.modified == modified && snapshot.length == length) return snapshot.rules
         }
         val rules = runCatching { rulesFromJson(file.readText()) }.getOrDefault(emptyList())
         cachedRules = RulesCache(modified, length, rules)
@@ -358,13 +364,33 @@ class RuleRepository(private val context: Context) {
         return variant
     }
 
+    /**
+     * 落盘改成异步：调用方（多半是 UI 线程）只做一次序列化 + 更新内存缓存就返回，
+     * 写文件、同步 hook 触发索引、发变更事件都放到单线程 IO 队列里按顺序做。
+     *
+     * 顺序很关键：内存里先把新规则当成权威值（[pendingWrites] 计数保证期间的 readRules 不会再读旧文件），
+     * 写完再用真实 mtime/长度复位缓存，这样「读一次刚保存的规则」永远是新的，也不会重复解析。
+     * IO 线程是非 daemon 的，进程退出前会把队列里的写盘做完，不会丢最后几笔改动。
+     */
     fun persistRules(rules: List<RuleConfig>) {
-        val file = rulesFile()
-        file.writeText(rulesToJson(rules))
-        cachedRules = RulesCache(file.lastModified(), file.length(), rules)
-        // 规则变了就顺手把 hook 侧的触发索引刷新一遍
-        TriggerIndexSync.sync(context)
-        ruleChanges.tryEmit(Unit)
+        val snapshot = rules.toList()
+        val json = rulesToJson(snapshot)
+        pendingWrites.incrementAndGet()
+        cachedRules = RulesCache(-1L, -1L, snapshot)
+        ioExecutor.execute {
+            try {
+                val file = rulesFile()
+                file.writeText(json)
+                cachedRules = RulesCache(file.lastModified(), file.length(), snapshot)
+            } catch (throwable: Throwable) {
+                HyperLog.d("RuleRepository", "write rules failed", throwable)
+            } finally {
+                pendingWrites.decrementAndGet()
+            }
+            // 规则变了就顺手把 hook 侧的触发索引刷新一遍
+            TriggerIndexSync.sync(context)
+            ruleChanges.tryEmit(Unit)
+        }
     }
 
     private fun rulesFile() = context.filesDir.resolve(RULES_FILE_NAME)
@@ -378,6 +404,14 @@ class RuleRepository(private val context: Context) {
     companion object {
         private val ruleChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val changes = ruleChanges.asSharedFlow()
+
+        /** 单线程顺序写，多条规则改动不会互相踩 */
+        private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "HyperCopyRuleIo")
+        }
+
+        /** 还在排队/执行中的写盘任务数，>0 时内存缓存就是权威值 */
+        private val pendingWrites = AtomicInteger(0)
 
         @Volatile
         private var cachedRules: RulesCache? = null

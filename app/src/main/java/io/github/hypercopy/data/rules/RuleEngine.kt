@@ -207,30 +207,29 @@ fun RuleTarget.toIntent(parameters: Map<String, String>): Intent {
 internal fun RuleTarget.resolveTemplate(
     parameters: Map<String, String>,
     encode: (String) -> String = Uri::encode,
-): String {
-    // ${urlenc:X} 先把 X 里的第一个链接取出来再编码，专门用于「把 URL 塞进另一个 URL 的 query 参数」
-    // （闲鱼 h5Url、美团 inner_url、1688 plugin?url 这类），避免原链里的 & 把外层参数截断。
-    val encodedResolved = URLENC_PLACEHOLDER_REGEX.replace(template) { match ->
-        val key = match.groupValues[1]
-        val value = parameters[key].orEmpty()
-        encode(extractFirstInputUrl(value) ?: value)
+): String = PLACEHOLDER_REGEX.replace(template) { match ->
+    val prefix = match.groupValues[1]
+    val key = match.groupValues[2]
+    val value = parameters[key]
+    when {
+        // 认不出的占位符（含变量名写错）一律清成空串，和旧的兜底行为一致
+        value == null -> ""
+        prefix == "raw:" -> value
+        prefix == "url:" -> extractFirstInputUrl(value) ?: value
+        prefix == "urlenc:" -> encode(extractFirstInputUrl(value) ?: value)
+        key == "input" || key == "redirectUrl" -> value
+        else -> encode(value)
     }
-    val urlResolved = URL_PLACEHOLDER_REGEX.replace(encodedResolved) { match ->
-        val key = match.groupValues[1]
-        parameters[key]?.let { extractFirstInputUrl(it) ?: it }.orEmpty()
-    }
-    val resolved = parameters.entries.fold(urlResolved) { value, entry ->
-        val replacement = if (entry.key == "input" || entry.key == "redirectUrl") entry.value else encode(entry.value)
-        value
-            .replace("${'$'}{raw:${entry.key}}", entry.value)
-            .replace("${'$'}{${entry.key}}", replacement)
-    }
-    return TEMPLATE_PLACEHOLDER_REGEX.replace(resolved, "")
 }
 
-private val URLENC_PLACEHOLDER_REGEX = Regex("""\$\{urlenc:([^}]+)\}""")
-private val URL_PLACEHOLDER_REGEX = Regex("""\$\{url:([^}]+)\}""")
-private val TEMPLATE_PLACEHOLDER_REGEX = Regex("""\$\{(?:raw:|urlenc:)?[^}]+\}""")
+/**
+ * 占位符单遍替换。
+ *
+ * 以前是按参数逐个 fold、每个参数做两遍全串 replace，参数量一多就是十几遍整串扫描；
+ * 更要命的是替换结果还会被后续参数再次扫描——剪贴板内容里带 `${r1}` 这类字样时，
+ * 会被最后一遍「清空残留占位符」直接吃掉。改成一遍扫描后，插入的内容不再被二次解析。
+ */
+private val PLACEHOLDER_REGEX = Regex("""\$\{(raw:|urlenc:|url:)?([^}]+)\}""")
 
 /**
  * 正则编译缓存：38 条规则里同一批 pattern 在一次复制中会被反复匹配，

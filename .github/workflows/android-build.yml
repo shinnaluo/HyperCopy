@@ -44,6 +44,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       # SDK 组件交给 AGP 自动下载：compileSdk 37 对应 platforms;android-37.0
+      - name: 单元测试
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
       - name: 编译 Release 变体
         run: gradle assembleRelease --no-daemon --stacktrace
 

@@ -22,21 +22,30 @@ object SystemLinkHandler {
     @Volatile
     private var genericPackagesCachedAt = 0L
 
+    /** 同一个链接经常被反复复制，URL → 能处理它的包，命中就不用再问系统。 */
+    private const val URL_CACHE_SIZE = 16
+    private val urlHandlers = object : LinkedHashMap<String, Pair<Long, List<String>>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<String>>>): Boolean =
+            size > URL_CACHE_SIZE
+    }
+    private const val URL_CACHE_TTL_MILLIS = 60_000L
+
     fun createJump(context: Context, input: String): PendingJump.SystemLinkJump? {
         val url = extractFirstInputUrl(input) ?: return null
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return null
         if (!uri.scheme.equals("http", true) && !uri.scheme.equals("https", true)) return null
 
         val packageManager = context.packageManager
-        val intent = systemViewIntent(uri)
-        val appSpecificPackages = queryPackages(packageManager, intent) - genericWebPackages(packageManager) - context.packageName
+        // queryIntentActivities 已经是按优先级排好的，第一个非浏览器包就是系统会默认打开的那个，
+        // 不再额外调一次 resolveActivity（少一次跨进程 IPC）
+        val handlers = queryHandlerPackages(packageManager, url)
+        val appSpecificPackages = handlers.toSet() - genericWebPackages(packageManager) - context.packageName
         if (appSpecificPackages.isEmpty()) {
             HyperLog.d(TAG, "system link skipped, no app-specific handler: $url")
             return null
         }
 
-        val resolvedPackage = intent.resolveActivity(packageManager)?.packageName.orEmpty()
-        val packageName = resolvedPackage.takeIf { it in appSpecificPackages } ?: appSpecificPackages.first()
+        val packageName = handlers.firstOrNull { it in appSpecificPackages } ?: appSpecificPackages.first()
         val userId = SettingsRepository(context.applicationContext).readSystemLinkUserId()
         return PendingJump.SystemLinkJump(
             title = context.getString(R.string.rule_system_link_title),
@@ -62,6 +71,22 @@ object SystemLinkHandler {
         genericPackagesCache = computed
         genericPackagesCachedAt = now
         return computed
+    }
+
+    /**
+     * 能处理这个 URL 的包（保持系统给的优先级顺序）。
+     * 同一个链接短时间内被复制多次时直接命中缓存，不再跨进程查询。
+     */
+    private fun queryHandlerPackages(packageManager: PackageManager, url: String): List<String> {
+        val now = System.currentTimeMillis()
+        synchronized(urlHandlers) {
+            urlHandlers[url]?.let { (stampedAt, packages) ->
+                if (now - stampedAt < URL_CACHE_TTL_MILLIS) return packages
+            }
+        }
+        val packages = queryPackages(packageManager, systemViewIntent(Uri.parse(url))).toList()
+        synchronized(urlHandlers) { urlHandlers[url] = now to packages }
+        return packages
     }
 
     private fun queryPackages(packageManager: PackageManager, intent: Intent): Set<String> {

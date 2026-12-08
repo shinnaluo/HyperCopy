@@ -261,7 +261,8 @@ fun RulesPage(
             app.packageName.contains(searchText, ignoreCase = true)
     }
     val categoryRuleIds = categoryRules.map { it.id }.toSet()
-    val selectionMode = selectedRuleIds.isNotEmpty() || editMode
+    // 多选态只有一个来源：已勾选若干条，或刚进入「编辑」。两者共用同一套勾选框/顶栏，不再各走一条分支
+    val batchMode = selectedRuleIds.isNotEmpty() || editMode
 
     val sortedGroupCategories = groupConfig.categories.sortedBy { it.sort }
     val groupBuckets = filteredCategoryRules.groupBy { rule ->
@@ -269,7 +270,7 @@ fun RulesPage(
     }
     // 「详情」页用菜单栏按大类切换；搜索、排序、多选时退回平铺分区
     val groupMenuMode = selectedCategory == RulePageCategory.Detail &&
-        !sortMode && !selectionMode && searchText.isBlank()
+        !sortMode && !batchMode && searchText.isBlank()
     val activeGroupCategory = sortedGroupCategories.firstOrNull { it.id == selectedGroupCategoryId }
         ?: sortedGroupCategories.firstOrNull { category ->
             groupConfig.groups.any { it.categoryId == category.id && groupBuckets[it.id]?.isNotEmpty() == true }
@@ -399,7 +400,7 @@ fun RulesPage(
                     onCloseClick = { onSortModeChange(false) },
                 )
 
-                selectionMode && selectedCategory != RulePageCategory.System -> RuleSelectionBar(
+                batchMode && selectedCategory != RulePageCategory.System -> RuleSelectionBar(
                     selectedCount = selectedRuleIds.size,
                     allSelected = selectedRuleIds.size == categoryRules.size,
                     modifier = Modifier.padding(start = 12.dp, top = topContentPadding, end = 12.dp, bottom = 4.dp),
@@ -483,7 +484,7 @@ fun RulesPage(
                     )
                 }
             }
-            if (!sortMode && !selectionMode) {
+            if (!sortMode && !batchMode) {
                 item {
                     TestRuleCard(
                         category = selectedCategory,
@@ -693,7 +694,7 @@ fun RulesPage(
                                         enabled = cell.rules.any { it.enabled },
                                         tierIndent = (tier - 1).coerceIn(0, 3),
                                         selected = cellSelected,
-                                        selectionMode = selectionMode,
+                                        selectionMode = batchMode,
                                         onClick = {
                                             context.startActivity(
                                                 Intent(context, RuleEditorActivity::class.java)
@@ -718,7 +719,7 @@ fun RulesPage(
                     RuleCard(
                         rule = rule,
                         selected = rule.id in selectedRuleIds,
-                        selectionMode = selectionMode,
+                        selectionMode = batchMode,
                         sortMode = sortMode,
                         dragging = draggingRuleId == rule.id,
                         dragOffsetY = if (draggingRuleId == rule.id) {
@@ -775,7 +776,7 @@ fun RulesPage(
             }
         }
 
-        if (selectedCategory != RulePageCategory.System && !sortMode && !selectionMode) {
+        if (selectedCategory != RulePageCategory.System && !sortMode && !batchMode) {
             AddRuleMenu(
                 category = selectedCategory,
                 modifier = Modifier
@@ -1280,160 +1281,6 @@ fun RulesPage(
                 onClick = onDismissExportDialog,
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
-    }
-}
-
-private fun toggleSystemLinkDomain(
-    context: android.content.Context,
-    repository: SystemLinkRepository,
-    userId: Int,
-    app: SystemLinkApp,
-    host: String,
-    enabled: Boolean,
-    onReloaded: (List<SystemLinkApp>) -> Unit,
-) {
-    thread(name = "HyperCopySystemLinkToggle") {
-        if (!Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+").matches(app.packageName)) {
-            HyperLog.d("HyperCopy", "invalid system link package: ${app.packageName}")
-            return@thread
-        }
-        runCatching { repository.setDomainEnabled(userId, app.packageName, host, enabled) }
-            .onFailure { HyperLog.d("HyperCopy", "toggle system link failed", it) }
-        val apps = runCatching { repository.readApps(userId) }
-            .getOrElse { throwable ->
-                HyperLog.d("HyperCopy", "reload system links failed", throwable)
-                listOf(app)
-            }
-        (context as? android.app.Activity)?.runOnUiThread { onReloaded(apps) }
-    }
-}
-
-private fun toggleSystemLinkApp(
-    context: android.content.Context,
-    repository: SystemLinkRepository,
-    userId: Int,
-    app: SystemLinkApp,
-    enabled: Boolean,
-    onReloaded: (List<SystemLinkApp>) -> Unit,
-) {
-    thread(name = "HyperCopySystemLinkAppToggle") {
-        runCatching { repository.setLinkHandlingAllowed(userId, app.packageName, enabled) }
-            .onFailure { HyperLog.d("HyperCopy", "toggle app system link failed", it) }
-        val apps = runCatching { repository.readApps(userId) }
-            .getOrElse { throwable ->
-                HyperLog.d("HyperCopy", "reload system links failed", throwable)
-                listOf(app)
-            }
-        (context as? android.app.Activity)?.runOnUiThread { onReloaded(apps) }
-    }
-}
-
-private fun chineseOrdinal(index: Int): String = when (index) {
-    1 -> "一"
-    2 -> "二"
-    3 -> "三"
-    4 -> "四"
-    5 -> "五"
-    6 -> "六"
-    7 -> "七"
-    8 -> "八"
-    9 -> "九"
-    10 -> "十"
-    else -> index.toString()
-}
-
-/** 「第一优先级」；英文环境下退回数字，避免出现中文数字。 */
-@Composable
-private fun priorityTierLabel(tier: Int): String {
-    val ordinal = if (Locale.getDefault().language.startsWith("zh")) chineseOrdinal(tier) else tier.toString()
-    return stringResource(R.string.rule_priority_tier, ordinal)
-}
-
-/** 同一层里指向同一个 App 的多条规则（不同正则），界面上合并成一条显示。 */
-private data class RuleAppCell(
-    val packageName: String,
-    val label: String,
-    val rules: List<RuleConfig>,
-    val tier: Int,
-)
-
-private fun buildAppCells(
-    rules: List<RuleConfig>,
-    tiers: List<Int>,
-    label: (RuleConfig) -> String,
-): List<RuleAppCell> {
-    val cells = LinkedHashMap<String, RuleAppCell>()
-    rules.forEachIndexed { index, rule ->
-        val tier = tiers[index]
-        val key = "$tier|${rule.target.packageName.ifBlank { rule.id }}"
-        val existing = cells[key]
-        cells[key] = if (existing == null) {
-            RuleAppCell(rule.target.packageName, label(rule), listOf(rule), tier)
-        } else {
-            existing.copy(rules = existing.rules + rule)
-        }
-    }
-    return cells.values.toList()
-}
-
-/** App 显示名：装了就用系统标签，没装退回规则名里的别名（「百度网盘（云取）」→「云取」）。 */
-private fun appLabel(context: android.content.Context, rule: RuleConfig): String {
-    val packageName = rule.target.packageName
-    if (packageName.isBlank()) return rule.name
-    val packageManager = context.packageManager
-    val info = runCatching { packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
-    if (info != null) {
-        val label = runCatching { packageManager.getApplicationLabel(info).toString() }.getOrNull()
-        if (!label.isNullOrBlank()) return label
-    }
-    val alias = rule.name.substringAfter("（", "").substringBefore("）", "")
-    if (alias.isNotBlank()) return alias
-    return rule.name.substringBefore("（")
-}
-
-private fun executeRuleTest(
-    context: android.content.Context,
-    input: String,
-    rules: List<RuleConfig>,
-    category: RulePageCategory,
-    onStartWebViewResolve: (String, RuleConfig) -> Unit,
-    onStartRedirectParse: (String, RuleConfig) -> Unit,
-    onStartActivity: (Intent) -> Unit,
-): String {
-    val value = input.trim()
-    val categoryTitle = context.getString(category.titleRes())
-    if (value.isBlank()) return context.getString(R.string.rule_result_input_required, categoryTitle)
-    val rule = findRule(value, rules, context.packageManager) ?: return context.getString(R.string.rule_result_no_match, categoryTitle)
-    return when (rule.actionMode) {
-        RuleActionMode.ParseAndOpen -> {
-            // 规则已经命中，这里只补参数；取不到捕获组就和运行时一样算「命中但没参数」
-            val intent = rule.parseIntent(value, requireMatch = false)
-                ?: return context.getString(R.string.rule_result_match_no_param, rule.name)
-            runCatching { onStartActivity(intent) }
-                .fold(
-                    onSuccess = { context.getString(R.string.rule_result_match_parse_open, rule.name, intent.data) },
-                    onFailure = { context.getString(R.string.rule_result_launch_failed, it.message) },
-                )
-        }
-
-        RuleActionMode.DirectOpen -> {
-            val intent = rule.directIntent(value, context.packageManager)
-            runCatching { onStartActivity(intent) }
-                .fold(
-                    onSuccess = { context.getString(R.string.rule_result_match_direct_open, rule.name, intent.data) },
-                    onFailure = { context.getString(R.string.rule_result_launch_failed, it.message) },
-                )
-        }
-
-        RuleActionMode.WebViewResolveAndOpen -> {
-            val resolveUrl = rule.resolveInputUrl(value)
-            if (rule.parseAfterRedirect) {
-                onStartRedirectParse(resolveUrl, rule)
-                return context.getString(R.string.rule_result_match_redirect_parse, rule.name)
-            }
-            onStartWebViewResolve(resolveUrl, rule)
-            context.getString(R.string.rule_result_match_webview, rule.name)
         }
     }
 }

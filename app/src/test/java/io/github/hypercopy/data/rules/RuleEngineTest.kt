@@ -39,4 +39,48 @@ class RuleEngineTest {
             rule.target.resolveTemplate(parameters, encode = { it }),
         )
     }
+
+    private fun target(template: String) = RuleTarget(type = RuleTargetType.Url, template = template)
+
+    @Test
+    fun urlPlaceholdersTakeFirstLinkOnly() {
+        val parameters = mapOf("r1" to "分享文本 https://a.example/x?y=1 结束")
+
+        assertEquals(
+            "https://a.example/x?y=1",
+            target("${'$'}{url:r1}").resolveTemplate(parameters, encode = { it }),
+        )
+        // urlenc 先取第一个链接再编码
+        assertEquals(
+            "https%3A%2F%2Fa.example%2Fx%3Fy%3D1",
+            target("${'$'}{urlenc:r1}").resolveTemplate(parameters) { it.replace(":", "%3A").replace("/", "%2F").replace("?", "%3F").replace("=", "%3D") },
+        )
+    }
+
+    @Test
+    fun rawKeepsValueUnencodedAndPlainGetsEncoded() {
+        val parameters = mapOf("r1" to "a b/c", "input" to "原样 & 不动")
+
+        assertEquals("a b/c", target("${'$'}{raw:r1}").resolveTemplate(parameters) { "[$it]" })
+        assertEquals("[a b/c]", target("${'$'}{r1}").resolveTemplate(parameters) { "[$it]" })
+        assertEquals("原样 & 不动", target("${'$'}{input}").resolveTemplate(parameters) { "[$it]" })
+    }
+
+    @Test
+    fun unknownPlaceholderBecomesEmpty() {
+        assertEquals("ab", target("a${'$'}{nope}b").resolveTemplate(emptyMap(), encode = { it }))
+    }
+
+    /**
+     * 剪贴板内容里自带 ${...} 字样时不能再被当成占位符：旧实现会把它清空。
+     */
+    @Test
+    fun clipboardTextWithPlaceholderSyntaxIsPreserved() {
+        val parameters = mapOf("input" to "复制内容里写着 ${'$'}{r1} 这种字样")
+
+        assertEquals(
+            "复制内容里写着 ${'$'}{r1} 这种字样",
+            target("${'$'}{input}").resolveTemplate(parameters, encode = { it }),
+        )
+    }
 }
