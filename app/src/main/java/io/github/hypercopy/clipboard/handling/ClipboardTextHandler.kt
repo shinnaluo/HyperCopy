@@ -49,7 +49,7 @@ object ClipboardTextHandler {
             }
         }
 
-        val match = matchRule(input, rules)
+        val match = matchRule(input, rules, appContext.packageManager)
         if (match != null) {
             val targetPackageName = jumpPackageName(appContext, match.rule.target.packageName, match.intent)
             if (shouldIgnoreJump(source, targetPackageName, ignoreJumpApp)) {
@@ -68,7 +68,7 @@ object ClipboardTextHandler {
             return
         }
 
-        val rule = findRule(input, rules) ?: return
+        val rule = findRule(input, rules, appContext.packageManager) ?: return
         when (rule.actionMode) {
             RuleActionMode.DirectOpen -> {
                 val intent = rule.directIntent(input, appContext.packageManager)

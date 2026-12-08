@@ -6,20 +6,30 @@ import android.net.Uri
 
 data class RuleMatch(val rule: RuleConfig, val parameters: Map<String, String>, val intent: Intent)
 
-fun matchRule(text: String, rules: List<RuleConfig>): RuleMatch? {
+fun matchRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): RuleMatch? {
     return rules.firstNotNullOfOrNull { rule ->
         if (!rule.enabled) return@firstNotNullOfOrNull null
         if (rule.actionMode != RuleActionMode.ParseAndOpen) return@firstNotNullOfOrNull null
         if (!rule.matchesInput(text)) return@firstNotNullOfOrNull null
+        if (!rule.target.isInstalled(packageManager)) return@firstNotNullOfOrNull null
         val parameters = rule.extractParameters(text)
         if (rule.extractionPatterns().isNotEmpty() && parameters.none { it.key.startsWith("r") }) return@firstNotNullOfOrNull null
         RuleMatch(rule, parameters, rule.target.toIntent(parameters + ("input" to text)))
     }
 }
 
-fun findRule(text: String, rules: List<RuleConfig>): RuleConfig? {
+/**
+ * 目标包没装就当作没命中，继续往下找。
+ * 这样「云取 → 对应网盘 → 浏览器」不需要把三条规则写成一条，靠顺序自然逐级退让。
+ */
+fun RuleTarget.isInstalled(packageManager: PackageManager?): Boolean {
+    if (packageName.isBlank() || packageManager == null) return true
+    return runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess
+}
+
+fun findRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): RuleConfig? {
     return rules.firstOrNull { rule ->
-        rule.enabled && rule.matchesInput(text)
+        rule.enabled && rule.matchesInput(text) && rule.target.isInstalled(packageManager)
     }
 }
 

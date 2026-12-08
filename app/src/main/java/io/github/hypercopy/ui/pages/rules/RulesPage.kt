@@ -759,10 +759,10 @@ private fun executeRuleTest(
     val value = input.trim()
     val categoryTitle = context.getString(category.titleRes())
     if (value.isBlank()) return context.getString(R.string.rule_result_input_required, categoryTitle)
-    val rule = findRule(value, rules) ?: return context.getString(R.string.rule_result_no_match, categoryTitle)
+    val rule = findRule(value, rules, context.packageManager) ?: return context.getString(R.string.rule_result_no_match, categoryTitle)
     return when (rule.actionMode) {
         RuleActionMode.ParseAndOpen -> {
-            val match = matchRule(value, listOf(rule)) ?: return context.getString(R.string.rule_result_match_no_param, rule.name)
+            val match = matchRule(value, listOf(rule), context.packageManager) ?: return context.getString(R.string.rule_result_match_no_param, rule.name)
             runCatching { onStartActivity(match.intent) }
                 .fold(
                     onSuccess = { context.getString(R.string.rule_result_match_parse_open, rule.name, match.intent.data) },
