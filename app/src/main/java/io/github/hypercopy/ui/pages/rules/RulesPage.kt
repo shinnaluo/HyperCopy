@@ -127,7 +127,7 @@ fun RulesPage(
     var rules by remember { mutableStateOf(repository.readRules()) }
     var systemLinkHandling by remember { mutableStateOf(settingsRepository.readSystemLinkHandling()) }
     var systemLinkClearClipboardAfterJump by remember { mutableStateOf(settingsRepository.readSystemLinkClearClipboardAfterJump()) }
-    var selectedCategory by remember { mutableStateOf(RulePageCategory.System) }
+    var selectedCategory by remember { mutableStateOf(RulePageCategory.Detail) }
     var testInput by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
     val ruleResultWaiting = stringResource(R.string.rule_result_waiting)

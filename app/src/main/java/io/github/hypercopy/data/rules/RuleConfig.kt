@@ -162,13 +162,15 @@ private fun rulesFromJsonArray(items: JSONArray): List<RuleConfig> {
 
 /**
  * 按顺序推导每一条规则的生效优先级层号（1 起）。
- * 没显式设置 priority 的规则沿用当前层，所以同一个组里的多条规则默认是并列候选；
- * 只有写了 priority 的那条才开始新的一层。
+ * 优先用显式 priority；没写的规则先按内置 App 顺序推导（[DefaultRuleGroups.inferTier]），
+ * 仍然推不出来（普通组）就沿用当前层，所以同一个组里的多条规则默认是并列候选。
  */
 fun List<RuleConfig>.effectivePriorities(): List<Int> {
     var current = 1
     return map { rule ->
-        if (rule.priority > 0) current = rule.priority
+        val explicit = rule.priority
+        val inferred = if (explicit > 0) explicit else DefaultRuleGroups.inferTier(rule.groupKey, rule)
+        current = if (inferred > 0) inferred else current
         current
     }
 }

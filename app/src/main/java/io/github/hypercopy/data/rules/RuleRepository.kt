@@ -196,9 +196,9 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
-     * 按 [DefaultRuleGroups.priorityOrderOf] 给「一组的多个 App」自动分层：
-     * 组内顺序排成 PiliPlus → 官方 → 国际版，没设过层的规则按 App 在顺序表里的位置补 priority。
-     * 已经手点过第一优先级的规则保留自己的层，不会被覆盖；新导入的规则也能补齐。
+     * 按内置层级（[DefaultRuleGroups.inferTier]）把每组规则的层号落盘并按层排序：
+     * 网盘链 = 云取 → 官方网盘 → 浏览器；B站 = PiliPlus → 官方 → 国际版；抖音 = 抖音 → 极速版。
+     * 手点过 priority 的规则保留自己的层，不会被覆盖；导入后 priority 归零的规则也能立刻补回层号。
      */
     fun applyPackageOrdering(): Boolean {
         val current = readRules()
@@ -206,29 +206,17 @@ class RuleRepository(private val context: Context) {
         var changed = false
         val groupKeys = current.mapNotNull { it.groupKey }.distinct()
         for (groupKey in groupKeys) {
-            val order = DefaultRuleGroups.priorityOrderOf(groupKey)
-            if (order.isEmpty()) continue
             val indices = result.indices.filter { result[it].groupKey == groupKey }
             if (indices.size < 2) continue
             val groupRules = indices.map { result[it] }
-            fun rank(rule: RuleConfig): Int {
-                val index = order.indexOf(rule.target.packageName)
-                return if (index >= 0) index else order.size
-            }
-            // 手点过的层（priority > 0）保留，其余按 App 顺序补
+            // 这个组没有内置层级（普通单 App 组）就整体跳过
+            if (groupRules.none { DefaultRuleGroups.inferTier(groupKey, it) > 0 }) continue
             val layered = groupRules.map { rule ->
-                val tier = if (rule.priority > 0) rule.priority else rank(rule) + 1
+                val tier = if (rule.priority > 0) rule.priority else DefaultRuleGroups.inferTier(groupKey, rule)
                 if (tier == rule.priority) rule else rule.copy(priority = tier)
             }
-            val sorted = layered.withIndex()
-                .sortedWith(
-                    compareBy(
-                        { it.value.priority },
-                        { if (groupRules[it.index].priority > 0) 0 else 1 },
-                        { it.index },
-                    ),
-                )
-                .map { it.value }
+            // sortedBy 是稳定排序：同层内保持用户原有顺序
+            val sorted = layered.sortedBy { it.priority }
             indices.forEachIndexed { position, index ->
                 if (result[index] != sorted[position]) {
                     result[index] = sorted[position]

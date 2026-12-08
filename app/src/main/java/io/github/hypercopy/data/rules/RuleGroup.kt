@@ -123,6 +123,33 @@ object DefaultRuleGroups {
 
     fun priorityOrderOf(groupKey: String?): List<String> = groupKey?.let { packageOrders[it] }.orEmpty()
 
+    private const val YUNGET_PACKAGE = "com.yunget.app"
+    private val BROWSER_PACKAGES = setOf("com.microsoft.emmx", "com.android.chrome")
+
+    /**
+     * 内置优先级层：不看规则文件里存的 priority，纯按「组 + 包名」推导，导入/重装后也能自愈。
+     * - 有固定 App 顺序的组（B站、抖音）：按顺序表位置分层，表外的排最后。
+     * - 网盘链：聚合解析（云取）= 1 → 官方网盘 = 2 → 浏览器兜底 = 3。
+     * - 其余组返回 0，表示「没有内置层，按现有顺序并列」。
+     */
+    fun inferTier(groupKey: String?, rule: RuleConfig): Int {
+        val order = priorityOrderOf(groupKey)
+        if (order.isNotEmpty()) {
+            val index = order.indexOf(rule.target.packageName)
+            return if (index >= 0) index + 1 else order.size + 1
+        }
+        val isNetdisk = groupKey == NETDISK_CHAIN || groupKey?.startsWith("$NETDISK_CHAIN.") == true
+        if (!isNetdisk) return 0
+        val packageName = rule.target.packageName
+        return when {
+            packageName == YUNGET_PACKAGE || rule.name.contains("云取") -> 1
+            packageName in BROWSER_PACKAGES ||
+                rule.name.contains("浏览器") ||
+                rule.name.contains("Edge", ignoreCase = true) -> 3
+            else -> 2
+        }
+    }
+
     /** 根据规则名与包名推断所属分组。网盘类统一归到同一条优先级链里。 */
     fun inferGroupKey(rule: RuleConfig): String {
         for (pattern in patterns) {
