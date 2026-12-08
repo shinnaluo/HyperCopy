@@ -306,4 +306,9 @@
     <string name="rule_dialog_move_group_summary">Move %1$d selected rules to:</string>
     <string name="rule_dialog_new_group_hint">New group name</string>
     <string name="rule_dialog_new_group_action">Create group and move</string>
+    <string name="category_detail">Details</string>
+    <string name="rule_menu_new_link">New link rule</string>
+    <string name="rule_menu_new_text">New text rule</string>
+    <string name="rule_menu_new_express">New express rule</string>
+    <string name="rule_group_empty">No rules in this category</string>
 </resources>

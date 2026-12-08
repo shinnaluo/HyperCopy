@@ -72,6 +72,7 @@ import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleGroupRepository
+import io.github.hypercopy.ui.components.GroupCategoryMenuBar
 import io.github.hypercopy.ui.components.RuleCategoryHeader
 import io.github.hypercopy.ui.components.RuleGroupHeader
 import io.github.hypercopy.ui.components.RulePageCategory
@@ -135,6 +136,8 @@ fun RulesPage(
     var pickingGroupId by remember { mutableStateOf<String?>(null) }
     var showMoveGroupDialog by remember { mutableStateOf(false) }
     var newGroupName by remember { mutableStateOf("") }
+    // 大类菜单栏当前选中项（网盘类 / 媒体类 …），为空时自动落到第一个有规则的类别
+    var selectedGroupCategoryId by remember { mutableStateOf<String?>(null) }
 
     // 首次进入把还没有分组的规则按名称/包名归到内置分组，规则本身的正则不改编
     LaunchedEffect(Unit) {
@@ -223,6 +226,19 @@ fun RulesPage(
     }
     val categoryRuleIds = categoryRules.map { it.id }.toSet()
     val selectionMode = selectedRuleIds.isNotEmpty() || editMode
+
+    val sortedGroupCategories = groupConfig.categories.sortedBy { it.sort }
+    val groupBuckets = filteredCategoryRules.groupBy { rule ->
+        rule.groupKey?.takeIf { key -> groupConfig.groups.any { it.id == key } } ?: DefaultRuleGroups.UNGROUPED
+    }
+    // 「详情」页用菜单栏按大类切换；搜索、排序、多选时退回平铺分区
+    val groupMenuMode = selectedCategory == RulePageCategory.Detail &&
+        !sortMode && !selectionMode && searchText.isBlank()
+    val activeGroupCategory = sortedGroupCategories.firstOrNull { it.id == selectedGroupCategoryId }
+        ?: sortedGroupCategories.firstOrNull { category ->
+            groupConfig.groups.any { it.categoryId == category.id && groupBuckets[it.id]?.isNotEmpty() == true }
+        }
+        ?: sortedGroupCategories.firstOrNull()
 
     BackHandler(enabled = sortMode && selectedCategory != RulePageCategory.System) {
         onSortModeChange(false)
@@ -371,6 +387,14 @@ fun RulesPage(
                     ),
                 )
             }
+            if (groupMenuMode && sortedGroupCategories.isNotEmpty()) {
+                GroupCategoryMenuBar(
+                    categories = sortedGroupCategories.map { it.id to it.name },
+                    selectedId = activeGroupCategory?.id,
+                    onSelect = { selectedGroupCategoryId = it; selectedRuleIds = emptySet() },
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
+                )
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 12.dp, bottom = bottomContentPadding + 84.dp),
@@ -486,19 +510,33 @@ fun RulesPage(
                 item { EmptyRulesCard(selectedCategory) }
             } else if (!sortMode) {
                 // 分组视图：类别 → 平台分组 → 组内规则（组内顺序即优先级，第一条生效）
-                val groupById = groupConfig.groups.associateBy { it.id }
-                val buckets = filteredCategoryRules.groupBy { rule ->
-                    rule.groupKey?.takeIf { groupById.containsKey(it) } ?: DefaultRuleGroups.UNGROUPED
+                // 菜单栏模式下只渲染当前大类，其余情况按大类优先级依次平铺
+                val categoriesToRender = if (groupMenuMode) {
+                    listOfNotNull(activeGroupCategory)
+                } else {
+                    sortedGroupCategories
                 }
-                groupConfig.categories.sortedBy { it.sort }.forEach { category ->
+                categoriesToRender.forEach { category ->
                     val groupsHere = groupConfig.groups
                         .filter { it.categoryId == category.id }
                         .sortedBy { it.sort }
-                        .filter { buckets[it.id]?.isNotEmpty() == true }
+                        .filter { groupBuckets[it.id]?.isNotEmpty() == true }
+                    if (groupsHere.isEmpty() && groupMenuMode) {
+                        item(key = "grp_menu_empty") {
+                            Text(
+                                text = stringResource(R.string.rule_group_empty),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                            )
+                        }
+                    }
                     if (groupsHere.isNotEmpty()) {
-                        item(key = "cat_${category.id}") { RuleCategoryHeader(category.name) }
+                        if (!groupMenuMode) {
+                            item(key = "cat_${category.id}") { RuleCategoryHeader(category.name) }
+                        }
                         groupsHere.forEach { group ->
-                            val groupRules = buckets[group.id].orEmpty()
+                            val groupRules = groupBuckets[group.id].orEmpty()
                             item(key = "grp_${group.id}") {
                                 RuleGroupHeader(
                                     name = group.name,
@@ -614,6 +652,12 @@ fun RulesPage(
                     context.startActivity(
                         Intent(context, RuleEditorActivity::class.java)
                             .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Link.value),
+                    )
+                },
+                onTextRuleClick = {
+                    context.startActivity(
+                        Intent(context, RuleEditorActivity::class.java)
+                            .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Text.value),
                     )
                 },
                 onExpressRuleClick = {

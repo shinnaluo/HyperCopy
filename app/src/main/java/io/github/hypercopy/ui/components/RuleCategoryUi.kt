@@ -5,8 +5,15 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 
+/**
+ * 规则页一级分类。
+ * - System：系统链接接管
+ * - Detail：「详情」—— 链接、文本、地址、快递四类规则合并展示，内部再按平台大类分组
+ * - Link / Text：仅云端规则页使用，本地页不再单独成 Tab
+ */
 internal enum class RulePageCategory {
     System,
+    Detail,
     Link,
     Text,
 }
@@ -14,14 +21,14 @@ internal enum class RulePageCategory {
 @StringRes
 internal fun rulePageTabTitle(category: RulePageCategory): Int = when (category) {
     RulePageCategory.System -> R.string.category_system
+    RulePageCategory.Detail -> R.string.category_detail
     RulePageCategory.Link -> R.string.category_link
     RulePageCategory.Text -> R.string.category_text
 }
 
 internal val localRuleCategoryTabTitles: List<Int> = listOf(
     R.string.category_system,
-    R.string.category_link,
-    R.string.category_text,
+    R.string.category_detail,
 )
 
 internal val cloudRuleCategoryTabTitles: List<Int> = listOf(
@@ -31,13 +38,13 @@ internal val cloudRuleCategoryTabTitles: List<Int> = listOf(
 
 internal fun RulePageCategory.tabIndex(): Int = when (this) {
     RulePageCategory.System -> 0
+    RulePageCategory.Detail -> 1
     RulePageCategory.Link -> 1
-    RulePageCategory.Text -> 2
+    RulePageCategory.Text -> 1
 }
 
 internal fun localRulePageCategoryFromTab(index: Int): RulePageCategory = when (index) {
-    1 -> RulePageCategory.Link
-    2 -> RulePageCategory.Text
+    1 -> RulePageCategory.Detail
     else -> RulePageCategory.System
 }
 
@@ -53,6 +60,7 @@ internal fun RulePageCategory.cloudTabIndex(): Int = when (this) {
 
 internal fun RulePageCategory.ruleCategories(): Set<RuleCategory> = when (this) {
     RulePageCategory.System -> emptySet()
+    RulePageCategory.Detail -> setOf(RuleCategory.Link, RuleCategory.Text, RuleCategory.Address, RuleCategory.Express)
     RulePageCategory.Link -> setOf(RuleCategory.Link)
     RulePageCategory.Text -> setOf(RuleCategory.Text, RuleCategory.Address, RuleCategory.Express)
 }
@@ -60,12 +68,14 @@ internal fun RulePageCategory.ruleCategories(): Set<RuleCategory> = when (this) 
 @StringRes
 internal fun RulePageCategory.titleRes(): Int = when (this) {
     RulePageCategory.System -> R.string.category_system
+    RulePageCategory.Detail -> R.string.category_detail
     RulePageCategory.Link -> R.string.category_link
     RulePageCategory.Text -> R.string.category_text
 }
 
 internal fun RulePageCategory.folderName(): String = when (this) {
     RulePageCategory.System -> "system"
+    RulePageCategory.Detail -> "detail"
     RulePageCategory.Link -> "link"
     RulePageCategory.Text -> "text"
 }
@@ -73,6 +83,7 @@ internal fun RulePageCategory.folderName(): String = when (this) {
 @StringRes
 internal fun RulePageCategory.testHintRes(): Int = when (this) {
     RulePageCategory.System -> R.string.rule_test_link_hint
+    RulePageCategory.Detail -> R.string.rule_test_link_hint
     RulePageCategory.Link -> R.string.rule_test_link_hint
     RulePageCategory.Text -> R.string.rule_test_text_hint
 }
@@ -80,6 +91,7 @@ internal fun RulePageCategory.testHintRes(): Int = when (this) {
 @StringRes
 internal fun RulePageCategory.emptyDescriptionRes(): Int = when (this) {
     RulePageCategory.System -> R.string.rule_system_empty_description
+    RulePageCategory.Detail -> R.string.rule_empty_link_description
     RulePageCategory.Link -> R.string.rule_empty_link_description
     RulePageCategory.Text -> R.string.rule_empty_text_description
 }

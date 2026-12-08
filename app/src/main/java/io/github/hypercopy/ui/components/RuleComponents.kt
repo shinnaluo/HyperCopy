@@ -1,9 +1,11 @@
 package io.github.hypercopy.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -511,13 +516,26 @@ internal fun AddRuleMenu(
     modifier: Modifier = Modifier,
     onBrowserClick: () -> Unit,
     onLinkRuleClick: () -> Unit,
+    onTextRuleClick: () -> Unit = {},
     onExpressRuleClick: () -> Unit,
 ) {
     var showPopup by remember { mutableStateOf(false) }
-    val items = listOf(stringResource(R.string.rule_menu_browser), stringResource(R.string.action_add_rule))
+    val isDetail = category == RulePageCategory.Detail
+    val items = if (isDetail) {
+        listOf(
+            stringResource(R.string.rule_menu_browser),
+            stringResource(R.string.rule_menu_new_link),
+            stringResource(R.string.rule_menu_new_text),
+            stringResource(R.string.rule_menu_new_express),
+        )
+    } else {
+        listOf(stringResource(R.string.rule_menu_browser), stringResource(R.string.action_add_rule))
+    }
 
     Box(modifier = modifier) {
-        FloatingActionButton(onClick = { if (category == RulePageCategory.Link) showPopup = true else onExpressRuleClick() }) {
+        FloatingActionButton(onClick = {
+            if (isDetail || category == RulePageCategory.Link) showPopup = true else onExpressRuleClick()
+        }) {
             Icon(
                 imageVector = MiuixIcons.Add,
                 contentDescription = stringResource(R.string.action_add_rule),
@@ -526,7 +544,7 @@ internal fun AddRuleMenu(
             )
         }
         OverlayListPopup(
-            show = showPopup && category == RulePageCategory.Link,
+            show = showPopup && (isDetail || category == RulePageCategory.Link),
             alignment = PopupPositionProvider.Align.End,
             onDismissRequest = { showPopup = false },
         ) {
@@ -539,10 +557,56 @@ internal fun AddRuleMenu(
                         index = index,
                         onSelectedIndexChange = {
                             showPopup = false
-                            if (index == 0) onBrowserClick() else onLinkRuleClick()
+                            if (isDetail) {
+                                when (index) {
+                                    0 -> onBrowserClick()
+                                    1 -> onLinkRuleClick()
+                                    2 -> onTextRuleClick()
+                                    else -> onExpressRuleClick()
+                                }
+                            } else {
+                                if (index == 0) onBrowserClick() else onLinkRuleClick()
+                            }
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 大类菜单栏：网盘类 / 媒体类 / 购物类 … 横向排开，顺序即优先级。
+ * 选中某个大类后，其下按优先级列出平台分组。
+ */
+@Composable
+internal fun GroupCategoryMenuBar(
+    categories: List<Pair<String, String>>,
+    selectedId: String?,
+    modifier: Modifier = Modifier,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        categories.forEach { (id, name) ->
+            val selected = id == selectedId
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainerHigh,
+                    )
+                    .clickable { onSelect(id) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = name,
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceContainerHigh,
+                    maxLines = 1,
+                )
             }
         }
     }

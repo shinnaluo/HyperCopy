@@ -321,4 +321,9 @@
     <string name="rule_dialog_move_group_summary">把选中的 %1$d 条规则移到：</string>
     <string name="rule_dialog_new_group_hint">新建分组名称</string>
     <string name="rule_dialog_new_group_action">新建分组并移入</string>
+    <string name="category_detail">详情</string>
+    <string name="rule_menu_new_link">新建链接规则</string>
+    <string name="rule_menu_new_text">新建文本规则</string>
+    <string name="rule_menu_new_express">新建快递规则</string>
+    <string name="rule_group_empty">该分类下暂无规则</string>
 </resources>
