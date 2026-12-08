@@ -22,7 +22,6 @@ import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SwitchAction
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Community
@@ -73,21 +72,15 @@ fun SettingsPage(
         contentPadding = PaddingValues(start = 16.dp, top = topContentPadding, end = 16.dp, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { SmallTitle(text = stringResource(R.string.appearance)) }
         item {
             Card {
+                // 不再分「外观 / 软件设置」两段，主题直接放进同一张卡片的最上面
                 SettingsAction(
                     icon = MiuixIcons.Theme,
                     title = stringResource(R.string.theme),
                     summary = stringResource(R.string.theme_summary),
                     onClick = onOpenTheme,
                 )
-            }
-        }
-
-        item { SmallTitle(text = stringResource(R.string.software_settings)) }
-        item {
-            Card {
                 OverlayDropdownPreference(
                     title = stringResource(R.string.jump_notification_mode),
                     summary = stringResource(R.string.jump_notification_mode_summary),

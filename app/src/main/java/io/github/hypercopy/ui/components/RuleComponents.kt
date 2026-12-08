@@ -26,7 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -810,6 +813,10 @@ private fun DottedLeader(modifier: Modifier = Modifier) {
  * 书籍目录页式的一条：编号 + 名称 + 引导点线 + 右侧标注。
  * 组内优先级的层级靠左侧缩进和「第 N 优先级」小标题区分，同层多条 = 同层候选 App。
  */
+/** 目录行左缩进：基准 + 每级步进。层级越深越靠右，但幅度控制在看得清又不至于和右侧断开。 */
+private const val TocRowBaseIndent = 4
+private const val TocRowIndentStep = 18
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RuleTocRow(
@@ -830,17 +837,34 @@ internal fun RuleTocRow(
     onSelectionToggle: () -> Unit = {},
     onEnabledChange: (Boolean) -> Unit,
 ) {
+    val guideColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.22f)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             // 分组视图里选中后必须有底色，否则长按选了哪一条完全看不出来
             .background(if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+            // 缩进的行在左侧补一条引导线，层级是「挂在上一条下面」而不是凭空右移
+            .drawBehind {
+                if (tierIndent <= 0) return@drawBehind
+                val lineX = (TocRowBaseIndent + (tierIndent - 1) * TocRowIndentStep).dp.toPx() + 5.dp.toPx()
+                drawRoundRect(
+                    color = guideColor,
+                    topLeft = Offset(lineX, 8.dp.toPx()),
+                    size = Size(2.dp.toPx(), size.height - 16.dp.toPx()),
+                    cornerRadius = CornerRadius(1.dp.toPx()),
+                )
+            }
             .combinedClickable(
                 onClick = { if (selectionMode) onSelectionToggle() else onClick() },
                 onLongClick = onLongClick,
             )
-            .padding(start = (8 + tierIndent * 14).dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+            .padding(
+                start = (TocRowBaseIndent + tierIndent * TocRowIndentStep).dp,
+                end = 4.dp,
+                top = 7.dp,
+                bottom = 7.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
