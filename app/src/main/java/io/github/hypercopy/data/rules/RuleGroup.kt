@@ -41,6 +41,9 @@ data class RuleGroupConfig(
 object DefaultRuleGroups {
     const val UNGROUPED = "other"
 
+    /** 网盘类合并后统一挂在这个组下：一条「云取 → 官方网盘 → 浏览器」的优先级链。 */
+    const val NETDISK_CHAIN = "netdisk"
+
     private data class Pattern(
         val id: String,
         val name: String,
@@ -109,19 +112,23 @@ object DefaultRuleGroups {
         RuleGroupDef(pattern.id, pattern.name, pattern.categoryId, index)
     }
 
-    /** 根据规则名与包名推断所属分组。 */
+    /** 根据规则名与包名推断所属分组。网盘类统一归到同一条优先级链里。 */
     fun inferGroupKey(rule: RuleConfig): String {
         for (pattern in patterns) {
-            if (pattern.keywords.any { rule.name.contains(it, ignoreCase = true) }) return pattern.id
+            if (pattern.keywords.any { rule.name.contains(it, ignoreCase = true) }) return chainGroupOf(pattern.id)
         }
         val packageName = rule.target.packageName
         if (packageName.isNotBlank()) {
             for (pattern in patterns) {
-                if (pattern.packages.any { it.equals(packageName, ignoreCase = true) }) return pattern.id
+                if (pattern.packages.any { it.equals(packageName, ignoreCase = true) }) return chainGroupOf(pattern.id)
             }
         }
         return UNGROUPED
     }
+
+    /** 网盘各平台不再各占一组，统一并到 NETDISK_CHAIN 下按优先级分层。 */
+    private fun chainGroupOf(patternId: String): String =
+        if (patternId.startsWith("netdisk.")) NETDISK_CHAIN else patternId
 }
 
 /**

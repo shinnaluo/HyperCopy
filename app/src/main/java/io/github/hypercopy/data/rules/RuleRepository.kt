@@ -4,6 +4,12 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
+/** 云取 App：网盘类第一优先级。 */
+private const val YUNGET_PACKAGE = "com.yunget.app"
+
+/** 网盘类第三优先级：浏览器兜底。 */
+private val BROWSER_PACKAGES = setOf("com.microsoft.emmx", "com.android.chrome")
+
 class RuleRepository(private val context: Context) {
     fun readRules(): List<RuleConfig> {
         val file = rulesFile()
@@ -143,6 +149,50 @@ class RuleRepository(private val context: Context) {
             if (rule.category in categories && categoryIterator.hasNext()) categoryIterator.next() else rule
         }
         persistRules(rules)
+    }
+
+    /**
+     * 把网盘类各平台组合并成一条统一优先级链：
+     * 第一层「云取」这类聚合解析 App → 第二层各官方网盘 App → 第三层浏览器兜底。
+     * 合并后组内顺序与原来的「组内退让」等价，只是从「每个 App 一条链」变成「整个网盘类一条链」。
+     */
+    fun mergeNetdiskChain(): Boolean {
+        val current = readRules()
+        val chainId = DefaultRuleGroups.NETDISK_CHAIN
+        val inside = current.filter { it.groupKey == chainId }
+        val legacy = current.filter { it.groupKey?.startsWith("netdisk.") == true }
+        if (legacy.isEmpty()) return false
+
+        fun tierOf(rule: RuleConfig): Int = when {
+            rule.target.packageName == YUNGET_PACKAGE || rule.name.contains("云取") -> 1
+            rule.target.packageName in BROWSER_PACKAGES ||
+                rule.name.contains("浏览器") || rule.name.contains("Edge", ignoreCase = true) -> 3
+            else -> 2
+        }
+
+        val merged = (inside + legacy)
+            .map { it to tierOf(it) }
+            .sortedBy { it.second }
+            .map { it.first }
+        var lastTier = -1
+        val normalized = merged.map { rule ->
+            val tier = tierOf(rule)
+            val priority = if (tier != lastTier) {
+                lastTier = tier
+                tier
+            } else {
+                0
+            }
+            rule.copy(groupKey = chainId, priority = priority)
+        }
+        val isChain = { rule: RuleConfig ->
+            rule.groupKey == chainId || rule.groupKey?.startsWith("netdisk.") == true
+        }
+        val firstIndex = current.indexOfFirst(isChain)
+        val rest = current.filterNot(isChain).toMutableList()
+        rest.addAll(firstIndex.coerceIn(0, rest.size), normalized)
+        persistRules(rest)
+        return true
     }
 
     /**

@@ -74,8 +74,9 @@ import io.github.hypercopy.ui.components.RuleCard
 import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.data.rules.DefaultRuleGroups
+import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleGroupRepository
-import io.github.hypercopy.ui.components.GroupCategorySideNav
+import io.github.hypercopy.ui.components.GroupCategoryMenuBar
 import io.github.hypercopy.ui.components.RuleCategoryHeader
 import io.github.hypercopy.ui.components.RuleGroupHeader
 import io.github.hypercopy.ui.components.RuleTierHeader
@@ -152,9 +153,19 @@ fun RulesPage(
 
     // 首次进入把还没有分组的规则按名称/包名归到内置分组，规则本身的正则不改编
     LaunchedEffect(Unit) {
-        if (repository.autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }) {
-            rules = repository.readRules()
+        var changed = repository.autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
+        // 网盘类合并成一条统一优先级链：云取 → 各官方网盘 → 浏览器
+        if (groupConfig.groups.none { it.id == DefaultRuleGroups.NETDISK_CHAIN }) {
+            val withChain = groupConfig.copy(
+                groups = listOf(
+                    RuleGroupDef(DefaultRuleGroups.NETDISK_CHAIN, "网盘", "netdisk", -1),
+                ) + groupConfig.groups,
+            )
+            groupRepository.persist(withChain)
+            groupConfig = withChain
         }
+        if (repository.mergeNetdiskChain()) changed = true
+        if (changed) rules = repository.readRules()
     }
     var importText by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(
@@ -411,32 +422,31 @@ fun RulesPage(
                     ),
                 )
             }
-            Row(modifier = Modifier.fillMaxSize()) {
-                if (groupMenuMode && sortedGroupCategories.isNotEmpty()) {
-                    GroupCategorySideNav(
-                        categories = sortedGroupCategories.map { it.id to it.name },
-                        ordinals = categoryOrdinals,
-                        selectedId = activeGroupCategory?.id,
-                        counts = groupCounts,
-                        onSelect = {
-                            selectedGroupCategoryId = it
-                            selectedRuleIds = emptySet()
-                        },
-                        modifier = Modifier
-                            .width(84.dp)
-                            .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 12.dp),
-                    )
-                }
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(
-                        start = if (groupMenuMode) 4.dp else 12.dp,
-                        top = 4.dp,
-                        end = 12.dp,
-                        bottom = bottomContentPadding + 84.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+            if (groupMenuMode && sortedGroupCategories.isNotEmpty()) {
+                GroupCategoryMenuBar(
+                    categories = sortedGroupCategories.map { it.id to it.name },
+                    ordinals = categoryOrdinals,
+                    selectedId = activeGroupCategory?.id,
+                    counts = groupCounts,
+                    onSelect = {
+                        selectedGroupCategoryId = it
+                        selectedRuleIds = emptySet()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 2.dp),
+                )
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    top = 4.dp,
+                    end = 12.dp,
+                    bottom = bottomContentPadding + 84.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             if (selectedCategory == RulePageCategory.System) {
                 item {
                     SystemLinkHandlingCard(
@@ -570,6 +580,8 @@ fun RulesPage(
                     }
                     if (groupsHere.isNotEmpty()) {
                         val categoryNumber = categoryNumbers[category.id] ?: "1"
+                        // 类别下只有一个组时省掉组号，直接「1.1 第一优先级 / 1.1.1 云取」
+                        val singleGroup = groupsHere.size == 1
                         if (!groupMenuMode) {
                             item(key = "cat_${category.id}") {
                                 RuleCategoryHeader(
@@ -580,14 +592,19 @@ fun RulesPage(
                         groupsHere.forEachIndexed { groupIndex, group ->
                             val groupRules = groupBuckets[group.id].orEmpty()
                             val tiers = groupRules.effectivePriorities()
+                            val tierCount = tiers.distinct().size
                             val firstTierRules = groupRules.filterIndexed { index, _ -> tiers[index] == 1 }
-                            val groupNumber = "$categoryNumber.${groupIndex + 1}"
+                            val groupNumber = if (singleGroup) categoryNumber else "$categoryNumber.${groupIndex + 1}"
+                            val firstTierLabel = buildString {
+                                append(firstTierRules.take(2).joinToString("、") { it.name })
+                                if (firstTierRules.size > 2) append(" 等 ").append(firstTierRules.size).append(" 个")
+                            }
                             item(key = "grp_${group.id}") {
                                 RuleGroupHeader(
-                                    number = groupNumber,
+                                    number = if (singleGroup) null else groupNumber,
                                     name = group.name,
                                     count = groupRules.size,
-                                    firstTargetLabel = firstTierRules.joinToString("、") { it.name },
+                                    firstTargetLabel = firstTierLabel,
                                     effectivePackage = firstTierRules.firstOrNull()?.target?.packageName.orEmpty(),
                                     onChangeAppClick = {
                                         priorityGroupId = group.id
@@ -596,25 +613,34 @@ fun RulesPage(
                                 )
                             }
                             var lastTier = -1
+                            val tierCounters = mutableMapOf<Int, Int>()
                             groupRules.forEachIndexed { index, rule ->
                                 val tier = tiers[index]
+                                val withinTier = (tierCounters[tier] ?: 0) + 1
+                                tierCounters[tier] = withinTier
                                 if (tier != lastTier) {
                                     lastTier = tier
-                                    val sameTierCount = tiers.count { it == tier }
-                                    item(key = "tier_${group.id}_$tier") {
-                                        RuleTierHeader(
-                                            label = priorityTierLabel(tier),
-                                            detail = if (sameTierCount > 1) {
-                                                stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
-                                            } else {
-                                                ""
-                                            },
-                                        )
+                                    if (tierCount > 1) {
+                                        val sameTierCount = tiers.count { it == tier }
+                                        item(key = "tier_${group.id}_$tier") {
+                                            RuleTierHeader(
+                                                label = priorityTierLabel(tier),
+                                                detail = if (sameTierCount > 1) {
+                                                    stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
+                                                } else {
+                                                    ""
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                                 item(key = "row_${rule.id}") {
                                     RuleTocRow(
-                                        numberLabel = "$groupNumber.${index + 1}",
+                                        numberLabel = when {
+                                            groupRules.size == 1 -> ""
+                                            tierCount > 1 -> "$groupNumber.$tier.$withinTier"
+                                            else -> "$groupNumber.$withinTier"
+                                        },
                                         title = rule.name,
                                         supporting = stringResource(ruleActionLabelRes(rule)),
                                         trailingLabel = if (tier == 1) {
@@ -696,7 +722,6 @@ fun RulesPage(
                         },
                     )
                 }
-            }
             }
             }
         }

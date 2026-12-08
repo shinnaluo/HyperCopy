@@ -612,6 +612,55 @@ internal fun AddRuleMenu(
 }
 
 /**
+ * 大类横向菜单栏：一、网盘类 / 二、媒体类 …，右侧带该大类的规则条数。
+ */
+@Composable
+internal fun GroupCategoryMenuBar(
+    categories: List<Pair<String, String>>,
+    ordinals: Map<String, String>,
+    selectedId: String?,
+    counts: Map<String, Int>,
+    modifier: Modifier = Modifier,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        categories.forEach { (id, name) ->
+            val selected = id == selectedId
+            val count = counts[id] ?: 0
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (selected) {
+                            MiuixTheme.colorScheme.primary
+                        } else {
+                            MiuixTheme.colorScheme.surfaceContainerHigh
+                        },
+                    )
+                    .clickable { onSelect(id) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = buildString {
+                        ordinals[id]?.let { append(it).append("、") }
+                        append(name)
+                        if (count > 0) append(" ").append(count)
+                    },
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/**
  * 大类竖向导航：一、网盘类 / 二、媒体类 … 顺序即优先级，纵向排列更像目录。
  */
 @Composable

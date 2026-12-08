@@ -162,13 +162,13 @@ private fun rulesFromJsonArray(items: JSONArray): List<RuleConfig> {
 
 /**
  * 按顺序推导每一条规则的生效优先级层号（1 起）。
- * 显式 priority 起新层，后面没写的顺延一层，所以老的规则数据不改也能正常显示。
+ * 没显式设置 priority 的规则沿用当前层，所以同一个组里的多条规则默认是并列候选；
+ * 只有写了 priority 的那条才开始新的一层。
  */
 fun List<RuleConfig>.effectivePriorities(): List<Int> {
-    var next = 1
+    var current = 1
     return map { rule ->
-        val tier = if (rule.priority > 0) rule.priority else next
-        next = tier + 1
-        tier
+        if (rule.priority > 0) current = rule.priority
+        current
     }
 }
