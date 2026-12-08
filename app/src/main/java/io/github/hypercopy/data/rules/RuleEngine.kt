@@ -172,7 +172,14 @@ internal fun RuleTarget.resolveTemplate(
     parameters: Map<String, String>,
     encode: (String) -> String = Uri::encode,
 ): String {
-    val urlResolved = URL_PLACEHOLDER_REGEX.replace(template) { match ->
+    // ${urlenc:X} 先把 X 里的第一个链接取出来再编码，专门用于「把 URL 塞进另一个 URL 的 query 参数」
+    // （闲鱼 h5Url、美团 inner_url、1688 plugin?url 这类），避免原链里的 & 把外层参数截断。
+    val encodedResolved = URLENC_PLACEHOLDER_REGEX.replace(template) { match ->
+        val key = match.groupValues[1]
+        val value = parameters[key].orEmpty()
+        encode(extractFirstInputUrl(value) ?: value)
+    }
+    val urlResolved = URL_PLACEHOLDER_REGEX.replace(encodedResolved) { match ->
         val key = match.groupValues[1]
         parameters[key]?.let { extractFirstInputUrl(it) ?: it }.orEmpty()
     }
@@ -185,8 +192,9 @@ internal fun RuleTarget.resolveTemplate(
     return TEMPLATE_PLACEHOLDER_REGEX.replace(resolved, "")
 }
 
+private val URLENC_PLACEHOLDER_REGEX = Regex("""\$\{urlenc:([^}]+)\}""")
 private val URL_PLACEHOLDER_REGEX = Regex("""\$\{url:([^}]+)\}""")
-private val TEMPLATE_PLACEHOLDER_REGEX = Regex("""\$\{(?:raw:)?[^}]+\}""")
+private val TEMPLATE_PLACEHOLDER_REGEX = Regex("""\$\{(?:raw:|urlenc:)?[^}]+\}""")
 
 /**
  * 正则编译缓存：38 条规则里同一批 pattern 在一次复制中会被反复匹配，

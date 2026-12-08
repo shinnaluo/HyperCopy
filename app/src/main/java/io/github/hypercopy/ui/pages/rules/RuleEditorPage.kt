@@ -358,6 +358,7 @@ private fun PlaceholderHelpCard() {
     val placeholders = listOf(
         PlaceholderHelp("${'$'}{input}", stringResource(R.string.editor_placeholder_help_input)),
         PlaceholderHelp("${'$'}{url:input}", stringResource(R.string.editor_placeholder_help_url_input)),
+        PlaceholderHelp("${'$'}{urlenc:input}", stringResource(R.string.editor_placeholder_help_urlenc)),
         PlaceholderHelp("${'$'}{redirectUrl}", stringResource(R.string.editor_placeholder_help_redirect)),
         PlaceholderHelp("${'$'}{r1}", stringResource(R.string.editor_placeholder_help_regex)),
         PlaceholderHelp("${'$'}{r1_2}", stringResource(R.string.editor_placeholder_help_regex_group)),

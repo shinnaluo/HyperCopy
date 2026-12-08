@@ -10,6 +10,14 @@ private const val YUNGET_PACKAGE = "com.yunget.app"
 /** 网盘类第三优先级：浏览器兜底。 */
 private val BROWSER_PACKAGES = setOf("com.microsoft.emmx", "com.android.chrome")
 
+/**
+ * 规则包里已经下线、但老设备上还残留的规则 id。
+ * 新增下线规则时只往这里加，不要删旧值——升级路径可能跨好几个版本。
+ */
+private val LEGACY_RULE_IDS = setOf(
+    "databox_15", // v1.20 之前的「阿里云盘」，已被「阿里云盘分享」替代
+)
+
 class RuleRepository(private val context: Context) {
     fun readRules(): List<RuleConfig> {
         val file = rulesFile()
@@ -53,7 +61,13 @@ class RuleRepository(private val context: Context) {
         persistRules(readRules().filterNot { it.id in ruleIds })
     }
 
-    /** 批量导入：同 id 覆盖，其余追加。返回新增与更新的条数。 */
+    /**
+     * 批量导入：同 id 覆盖，其余追加。返回新增与更新的条数。
+     *
+     * 云端规则页下载的规则 id 是 `cloud_link_文件名`，导入包里是规则原始 id，
+     * 同一条规则用两条路径下载会变成两份。所以除了按 id，还要按
+     * 「名称 + 目标包名 + 匹配正则」再判一次重复，命中就覆盖那条旧的。
+     */
     fun importRules(imported: List<RuleConfig>): RuleImportResult {
         if (imported.isEmpty()) return RuleImportResult(added = 0, updated = 0)
         val merged = readRules().toMutableList()
@@ -61,7 +75,17 @@ class RuleRepository(private val context: Context) {
         var updated = 0
         for (rule in imported) {
             val index = merged.indexOfFirst { it.id == rule.id }
-            if (index >= 0) {
+                .takeIf { it >= 0 }
+                ?: merged.indexOfFirst {
+                    it.name == rule.name &&
+                        it.target.packageName == rule.target.packageName &&
+                        it.matchRegex == rule.matchRegex
+                }
+            val clash = index >= 0
+            if (clash) {
+                if (merged[index] == rule) {
+                    continue
+                }
                 merged[index] = rule
                 updated++
             } else {
@@ -69,10 +93,27 @@ class RuleRepository(private val context: Context) {
                 added++
             }
         }
+        if (added == 0 && updated == 0) return RuleImportResult(added = 0, updated = 0)
         persistRules(merged)
         // 云端规则包里没有分组信息，导入后按名称/包名补一轮
         autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
         return RuleImportResult(added = added, updated = updated)
+    }
+
+    /**
+     * 清掉规则包里已经下线的历史规则。
+     *
+     * 规则包只能新增/覆盖，没法表达删除：v1.20 删掉的老「阿里云盘」规则（id `databox_15`）
+     * 在升级设备上会一直留着，和新的「阿里云盘分享」抢首命中。这里启动时按 id 摘掉，
+     * 只删这批内置规则，不动用户自建规则。返回删掉的条数。
+     */
+    fun retireLegacyRules(): Int {
+        val retiredIds = LEGACY_RULE_IDS
+        val rules = readRules()
+        val kept = rules.filterNot { it.id in retiredIds }
+        if (kept.size == rules.size) return 0
+        persistRules(kept)
+        return rules.size - kept.size
     }
 
     /**

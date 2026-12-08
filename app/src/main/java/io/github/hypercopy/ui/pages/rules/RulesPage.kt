@@ -166,6 +166,8 @@ fun RulesPage(
             groupRepository.persist(withChain)
             groupConfig = withChain
         }
+        // 规则包表达不了删除，历史下线规则在升级设备上会残留，启动时清一次
+        if (repository.retireLegacyRules() > 0) changed = true
         if (repository.mergeNetdiskChain()) changed = true
         // 媒体类按 App 分层：B站 PiliPlus → 官方 → 国际版，抖音 → 抖音极速版
         if (repository.applyPackageOrdering()) changed = true

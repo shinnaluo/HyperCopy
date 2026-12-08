@@ -65,6 +65,9 @@ object DefaultRuleGroups {
         Pattern("netdisk.baidu", "百度网盘", "netdisk", listOf("百度网盘"), listOf("com.baidu.netdisk")),
         Pattern("netdisk.quark", "夸克网盘", "netdisk", listOf("夸克"), listOf("com.quark.clouddrive", "com.quark.browser")),
         Pattern("netdisk.aliyun", "阿里云盘", "netdisk", listOf("阿里云盘"), listOf("com.alicloud.databox")),
+        // 磁力/电驴必须排在 netdisk.115 之前，否则「115磁力链接」「115电驴链接」会被名字里的「115」抢走，
+        // 并进网盘链条被标成第二优先级。
+        Pattern("tool.magnet", "115 离线下载", "tool", listOf("磁力", "电驴"), listOf()),
         Pattern("netdisk.115", "115", "netdisk", listOf("115"), listOf("com.ylmf.androidclient")),
         Pattern("netdisk.xunlei", "迅雷云盘", "netdisk", listOf("迅雷"), listOf("com.xunlei.downloadprovider")),
         Pattern("netdisk.cmcc", "中国移动云盘", "netdisk", listOf("移动云盘"), listOf("com.chinamobile.mcloud")),
@@ -112,7 +115,6 @@ object DefaultRuleGroups {
         Pattern("tool.coolapk", "酷安", "tool", listOf("酷安"), listOf("com.coolapk.market")),
         Pattern("tool.express", "快递100", "shopping", listOf("快递"), listOf("com.Kingdee.Express")),
         Pattern("tool.amap", "高德地图", "tool", listOf("高德"), listOf("com.autonavi.minimap")),
-        Pattern("tool.magnet", "115 离线下载", "tool", listOf("磁力", "电驴"), listOf()),
         Pattern("other.kurobbs", "库街区", "other", listOf("库街区"), listOf("com.kurogame.kjq")),
         Pattern("other.miyoushe", "米游社", "other", listOf("米游社"), listOf("com.mihoyo.hyperion")),
         Pattern("other", "其他", "other", emptyList(), emptyList()),

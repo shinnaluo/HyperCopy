@@ -105,8 +105,10 @@ Supported template variables:
 - `${r1}`, `${r1_1}`: Capture groups extracted by `extractionRegexes`.
 - `${input}`: The full copied content.
 - `${url:input}`: The first URL extracted from the full copied content.
+- `${urlenc:variableName}`: Extracts the first URL then URL-encodes it, for nesting a link inside another link's query parameter.
 - `${redirectUrl}`: The redirected URL resolved after jumping.
 - `${raw:variableName}`: Inserts the parameter as-is without URL encoding.
+- `${code}`: Auto-detected sharing code (`code: ab12`, `?pwd=ab12`, or the 4 chars after `#` in a 115 link).
 
 ---
 
