@@ -51,8 +51,10 @@ import io.github.hypercopy.Config
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.monitor.RootPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
+import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,7 @@ fun HomePage(
     val settingsRepository = remember { SettingsRepository(context) }
     val systemInfo = remember { homeSystemInfo(context) }
     val ruleRepository = remember { RuleRepository(context) }
+    val historyRepository = remember { JumpHistoryRepository(context) }
     val enabledRuleCount = remember { ruleRepository.readRules().count { it.enabled } }
     val workMode = clipboardMonitorMode.value
     val isShizukuMode = clipboardMonitorMode == ClipboardMonitorMode.Shizuku
@@ -96,11 +99,18 @@ fun HomePage(
     var batteryUnrestricted by remember { mutableStateOf(isBatteryUnrestricted(context)) }
     var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
     var jumpNotificationMode by remember { mutableStateOf(settingsRepository.readJumpNotificationMode()) }
+    var historyCount by remember { mutableStateOf(historyRepository.read().size) }
+    var latestJumpSummary by remember {
+        mutableStateOf(historyRepository.read().firstOrNull()?.let { it.appLabel.ifBlank { it.ruleName } }.orEmpty())
+    }
 
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
         batteryUnrestricted = isBatteryUnrestricted(context)
         notificationsEnabled = areNotificationsEnabled(context)
         jumpNotificationMode = settingsRepository.readJumpNotificationMode()
+        val latestHistory = historyRepository.read()
+        historyCount = latestHistory.size
+        latestJumpSummary = latestHistory.firstOrNull()?.let { it.appLabel.ifBlank { it.ruleName } }.orEmpty()
         if (isShizukuMode) {
             ShizukuPermission.waitForAvailable { available ->
                 if (!available) {
@@ -169,6 +179,21 @@ fun HomePage(
                 jumpNotificationMode = jumpNotificationMode,
                 appVersion = systemInfo.appVersion,
             )
+        }
+        item {
+            Card {
+                HomeLinkAction(
+                    icon = MiuixIcons.Link,
+                    title = stringResource(R.string.home_jump_history),
+                    summary = when {
+                        historyCount <= 0 -> stringResource(R.string.home_jump_history_empty)
+                        latestJumpSummary.isNotBlank() ->
+                            "$latestJumpSummary · " + stringResource(R.string.home_jump_history_summary, historyCount)
+                        else -> stringResource(R.string.home_jump_history_summary, historyCount)
+                    },
+                    onClick = { context.startActivity(Intent(context, JumpHistoryActivity::class.java)) },
+                )
+            }
         }
         item {
             Card {

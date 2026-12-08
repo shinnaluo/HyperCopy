@@ -25,6 +25,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
 import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
+import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -39,6 +40,8 @@ object PendingJumpCoordinator {
     private const val MIUI_ISLAND_CHANNEL_ID = "hypercopy_jump_miui_island"
     private const val NOTIFICATION_ID = 2001
     private const val EXPIRE_MILLIS = 5_000L
+    private const val TRIGGER_AUTO = "auto"
+    private const val TRIGGER_CONFIRMED = "confirm"
     private const val CLIPBOARD_CLEAR_TIMEOUT_MILLIS = 500L
     private const val SHIZUKU_FOREGROUND_CLEAR_TIMEOUT_MILLIS = 1_200L
     private val handler = Handler(Looper.getMainLooper())
@@ -95,6 +98,7 @@ object PendingJumpCoordinator {
         pending = null
         NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID)
         handler.removeCallbacks(entry.expireRunnable)
+        recordJump(appContext, entry.jump, TRIGGER_CONFIRMED)
         when (val jump = entry.jump) {
             is PendingJump.IntentJump -> launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
                 ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId)
@@ -117,6 +121,7 @@ object PendingJumpCoordinator {
 
     private fun launch(context: Context, jump: PendingJump, clearClipboardAfterJump: Boolean) {
         val configuredUserId = selectedClonedAppUserId(context)
+        recordJump(context, jump, TRIGGER_AUTO)
         when (jump) {
             is PendingJump.IntentJump -> launchAfterClipboardClear(context, clearClipboardAfterJump) {
                 ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId)
@@ -236,6 +241,24 @@ object PendingJumpCoordinator {
             val info = context.packageManager.getApplicationInfo(packageName, 0)
             context.packageManager.getApplicationLabel(info).toString()
         }.getOrDefault(packageName)
+    }
+
+    /** 跳转历史：记规则名、落地 App 和跳转链接，失败不影响跳转本身。 */
+    private fun recordJump(context: Context, jump: PendingJump, trigger: String) {
+        val link = when (jump) {
+            is PendingJump.IntentJump -> jump.intent.data?.toString().orEmpty()
+            is PendingJump.WebViewJump -> jump.url
+            is PendingJump.SystemLinkJump -> jump.url
+        }
+        runCatching {
+            JumpHistoryRepository(context).record(
+                ruleName = jump.title,
+                appLabel = appLabel(context, jump.packageName),
+                packageName = jump.packageName,
+                link = link,
+                trigger = trigger,
+            )
+        }.onFailure { HyperLog.w(TAG, "record jump history failed: ${it.message}") }
     }
 
     private fun confirmPendingIntent(context: Context, id: Long, userId: Int?): PendingIntent {

@@ -320,6 +320,14 @@
     <string name="rule_priority_tier_candidates">%1$d candidates</string>
     <string name="rule_priority_current">Primary</string>
     <string name="rule_app_rules_count">%1$s · %2$d rules</string>
+    <string name="jump_history_title">Jump history</string>
+    <string name="jump_history_empty">No jumps yet</string>
+    <string name="jump_history_empty_summary">Jumps triggered from copied links will show up here</string>
+    <string name="jump_history_clear">Clear</string>
+    <string name="jump_history_copied">Link copied</string>
+    <string name="home_jump_history">Recent jumps</string>
+    <string name="home_jump_history_summary">%1$d records, tap to view all</string>
+    <string name="home_jump_history_empty">No jumps yet</string>
     <string name="rule_priority_set_first">Make first</string>
     <string name="rule_priority_add_variant">Add candidate app</string>
     <string name="rule_priority_replace_all">Replace the whole group with one app</string>

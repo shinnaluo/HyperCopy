@@ -196,6 +196,48 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
+     * 按 [DefaultRuleGroups.priorityOrderOf] 给「一组的多个 App」自动分层：
+     * 组内规则重排成 PiliPlus → 官方 → 国际版，并给每个 App 的首条写上 priority。
+     * 只在组内还没人设过 priority 时执行，避免覆盖用户手点的第一优先级。
+     */
+    fun applyPackageOrdering(): Boolean {
+        val current = readRules()
+        val result = current.toMutableList()
+        var changed = false
+        val groupKeys = current.mapNotNull { it.groupKey }.distinct()
+        for (groupKey in groupKeys) {
+            val order = DefaultRuleGroups.priorityOrderOf(groupKey)
+            if (order.isEmpty()) continue
+            val indices = result.indices.filter { result[it].groupKey == groupKey }
+            if (indices.size < 2) continue
+            val groupRules = indices.map { result[it] }
+            if (groupRules.any { it.priority > 0 }) continue
+            fun rank(rule: RuleConfig): Int {
+                val index = order.indexOf(rule.target.packageName)
+                return if (index >= 0) index else order.size
+            }
+            val sorted = groupRules.withIndex()
+                .sortedWith(compareBy({ rank(it.value) }, { it.index }))
+                .map { it.value }
+            val tiers = mutableMapOf<String, Int>()
+            val layered = sorted.map { rule ->
+                val key = rule.target.packageName
+                val tier = tiers.getOrPut(key) { tiers.size + 1 }
+                rule.copy(priority = tier)
+            }
+            indices.forEachIndexed { position, index ->
+                if (result[index] != layered[position]) {
+                    result[index] = layered[position]
+                    changed = true
+                }
+            }
+        }
+        if (!changed) return false
+        persistRules(result)
+        return true
+    }
+
+    /**
      * 按 App 把某组里的目标提到第一优先级：该包名的所有规则一起移到组首并标成第 1 层。
      * 原来的第一层规则仍留在第一层，成为同层候选（引擎会跳过没装的包）。
      */

@@ -81,7 +81,7 @@ object DefaultRuleGroups {
         Pattern("media.youku", "优酷", "media", listOf("优酷"), listOf("com.youku.phone")),
         Pattern("media.mgtv", "芒果TV", "media", listOf("芒果"), listOf("com.hunantv.imgo.activity")),
         Pattern("media.netease", "网易云音乐", "media", listOf("网易云"), listOf("com.netease.cloudmusic")),
-        Pattern("media.douyin", "抖音", "media", listOf("抖音"), listOf("com.ss.android.ugc.aweme")),
+        Pattern("media.douyin", "抖音", "media", listOf("抖音"), listOf("com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite")),
         Pattern("media.kuaishou", "快手", "media", listOf("快手"), listOf("com.smile.gifmaker")),
         Pattern("media.weibo", "微博", "media", listOf("微博"), listOf("com.sina.weibo")),
         Pattern("media.xhs", "小红书", "media", listOf("小红书"), listOf("com.xingin.xhs")),
@@ -111,6 +111,17 @@ object DefaultRuleGroups {
     fun defaultGroups(): List<RuleGroupDef> = patterns.mapIndexed { index, pattern ->
         RuleGroupDef(pattern.id, pattern.name, pattern.categoryId, index)
     }
+
+    /**
+     * 组内按 App 分层的固定顺序，靠前的就是第一优先级。
+     * 例：B站 = PiliPlus → 官方 → 国际版；抖音 = 抖音 → 抖音极速版。
+     */
+    private val packageOrders: Map<String, List<String>> = mapOf(
+        "media.bilibili" to listOf("com.example.piliplus", "tv.danmaku.bili", "com.bilibili.app.in"),
+        "media.douyin" to listOf("com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite"),
+    )
+
+    fun priorityOrderOf(groupKey: String?): List<String> = groupKey?.let { packageOrders[it] }.orEmpty()
 
     /** 根据规则名与包名推断所属分组。网盘类统一归到同一条优先级链里。 */
     fun inferGroupKey(rule: RuleConfig): String {

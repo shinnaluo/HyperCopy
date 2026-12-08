@@ -165,6 +165,8 @@ fun RulesPage(
             groupConfig = withChain
         }
         if (repository.mergeNetdiskChain()) changed = true
+        // 媒体类按 App 分层：B站 PiliPlus → 官方 → 国际版，抖音 → 抖音极速版
+        if (repository.applyPackageOrdering()) changed = true
         if (changed) rules = repository.readRules()
     }
     var importText by remember { mutableStateOf("") }

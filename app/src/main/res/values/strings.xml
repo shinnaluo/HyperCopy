@@ -335,6 +335,14 @@
     <string name="rule_priority_tier_candidates">%1$d 个候选</string>
     <string name="rule_priority_current">首选</string>
     <string name="rule_app_rules_count">%1$s · %2$d 条规则</string>
+    <string name="jump_history_title">跳转历史</string>
+    <string name="jump_history_empty">还没有跳转记录</string>
+    <string name="jump_history_empty_summary">复制链接触发一次跳转后就会记在这里</string>
+    <string name="jump_history_clear">清空</string>
+    <string name="jump_history_copied">已复制链接</string>
+    <string name="home_jump_history">最近跳转</string>
+    <string name="home_jump_history_summary">共 %1$d 条记录，点开查看全部</string>
+    <string name="home_jump_history_empty">还没有跳转记录</string>
     <string name="rule_priority_set_first">设为第一</string>
     <string name="rule_priority_add_variant">添加候选应用</string>
     <string name="rule_priority_replace_all">整组换成同一个 App</string>
