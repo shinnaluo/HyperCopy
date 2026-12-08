@@ -362,6 +362,7 @@ private fun PlaceholderHelpCard() {
         PlaceholderHelp("${'$'}{r1}", stringResource(R.string.editor_placeholder_help_regex)),
         PlaceholderHelp("${'$'}{r1_2}", stringResource(R.string.editor_placeholder_help_regex_group)),
         PlaceholderHelp("${'$'}{raw:r1}", stringResource(R.string.editor_placeholder_help_raw)),
+        PlaceholderHelp("${'$'}{code}", stringResource(R.string.editor_placeholder_help_code)),
     )
     Card {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

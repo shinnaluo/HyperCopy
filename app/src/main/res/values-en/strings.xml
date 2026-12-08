@@ -227,6 +227,7 @@
     <string name="editor_placeholder_help_regex"><![CDATA[${r1}, ${r2}: First capture group of extraction regex 1 and 2.]]></string>
     <string name="editor_placeholder_help_regex_group"><![CDATA[${r1_2}: Second capture group of extraction regex 1.]]></string>
     <string name="editor_placeholder_help_raw"><![CDATA[${raw:r1}: Insert the parameter as-is without URL encoding, useful for intent:// templates.]]></string>
+    <string name="editor_placeholder_help_code"><![CDATA[${code}: Auto-detects an access code from "code: ab12", "?pwd=ab12" or the 4 chars after # in a 115 link.]]></string>
     <string name="editor_placeholder_copied">Copied: %1$s</string>
     <string name="editor_default_address_name">Address rule</string>
     <string name="editor_rule_name_new">New rule</string>

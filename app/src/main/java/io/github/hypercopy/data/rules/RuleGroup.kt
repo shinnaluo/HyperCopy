@@ -86,18 +86,26 @@ object DefaultRuleGroups {
         Pattern("media.weibo", "微博", "media", listOf("微博"), listOf("com.sina.weibo")),
         Pattern("media.xhs", "小红书", "media", listOf("小红书"), listOf("com.xingin.xhs")),
         Pattern("media.zhihu", "知乎", "media", listOf("知乎"), listOf("com.zhihu.android")),
+        Pattern("media.youtube", "YouTube", "media", listOf("YouTube"), listOf("com.google.android.youtube")),
 
         Pattern("shopping.taobao", "淘宝", "shopping", listOf("淘宝", "淘口令"), listOf("com.taobao.taobao")),
         Pattern("shopping.tmall", "天猫", "shopping", listOf("天猫"), listOf("com.tmall.wireless")),
         Pattern("shopping.jd", "京东", "shopping", listOf("京东"), listOf("com.jingdong.app.mall")),
         Pattern("shopping.pdd", "拼多多", "shopping", listOf("拼多多"), listOf("com.xunmeng.pinduoduo")),
         Pattern("shopping.idlefish", "闲鱼", "shopping", listOf("闲鱼"), listOf("com.taobao.idlefish")),
+        // 美团外卖与美团共用 dpurl.cn，靠规则名里的「外卖」区分，所以必须排在美团前面
+        Pattern(
+            "shopping.meituan_waimai", "美团外卖", "shopping", listOf("外卖"),
+            listOf("com.sankuai.meituan.takeoutnew"),
+        ),
         Pattern("shopping.meituan", "美团", "shopping", listOf("美团"), listOf("com.sankuai.meituan")),
         Pattern("shopping.dianping", "大众点评", "shopping", listOf("点评"), listOf("com.dianping.v1")),
         Pattern("shopping.cainiao", "菜鸟", "shopping", listOf("菜鸟"), listOf("com.cainiao.wireless")),
+        Pattern("shopping.1688", "1688", "shopping", listOf("1688"), listOf("com.alibaba.wireless")),
 
         Pattern("social.telegram", "Telegram", "social", listOf("Telegram"), listOf("nu.gpu.nagram", "org.telegram.messenger")),
         Pattern("social.x", "X", "social", emptyList(), listOf("com.twitter.android")),
+        Pattern("social.tieba", "百度贴吧", "social", listOf("贴吧"), listOf("com.baidu.tieba")),
         Pattern("social.mi", "小米社区", "social", listOf("小米社区"), listOf("com.xiaomi.vipaccount")),
 
         Pattern("tool.browser", "浏览器", "tool", listOf("浏览器"), listOf("com.microsoft.emmx", "com.android.chrome")),
@@ -105,6 +113,8 @@ object DefaultRuleGroups {
         Pattern("tool.express", "快递100", "shopping", listOf("快递"), listOf("com.Kingdee.Express")),
         Pattern("tool.amap", "高德地图", "tool", listOf("高德"), listOf("com.autonavi.minimap")),
         Pattern("tool.magnet", "115 离线下载", "tool", listOf("磁力", "电驴"), listOf()),
+        Pattern("other.kurobbs", "库街区", "other", listOf("库街区"), listOf("com.kurogame.kjq")),
+        Pattern("other.miyoushe", "米游社", "other", listOf("米游社"), listOf("com.mihoyo.hyperion")),
         Pattern("other", "其他", "other", emptyList(), emptyList()),
     )
 

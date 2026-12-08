@@ -127,8 +127,30 @@ fun RuleConfig.extractParameters(text: String): Map<String, String> {
             values["p${legacyIndex++}"] = value
         }
     }
+    extractAccessCode(text)?.let { values["code"] = it }
     return values
 }
+
+/**
+ * 访问码/提取码：从「提取码：ab12」「密码: ab12」「?pwd=ab12」或 115 分享链接的「#ab12」后缀里取。
+ * 模板里写 ${code} 就能用；没取到时占位符会被清成空串。
+ */
+fun extractAccessCode(text: String): String? {
+    ACCESS_CODE_KEYWORD_REGEX.find(text)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { return it }
+    ACCESS_CODE_FRAGMENT_REGEX.find(text)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { return it }
+    return null
+}
+
+private val ACCESS_CODE_KEYWORD_REGEX = Regex(
+    """(?:提取码|提取密码|访问码|访问密码|密码|pwd|password)\s*[:：=]\s*([A-Za-z0-9]{4,8})""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** 115 老格式：https://115.com/s/xxxx#abcd，井号后四位就是访问码。 */
+private val ACCESS_CODE_FRAGMENT_REGEX = Regex(
+    """115(?:cdn)?\.com/s/[A-Za-z0-9]+#([A-Za-z0-9]{4})""",
+    RegexOption.IGNORE_CASE,
+)
 
 fun RuleConfig.triggerPatterns(): List<String> = triggerRegexes.ifEmpty { listOf(matchRegex) }.filter { it.isNotBlank() }
 
