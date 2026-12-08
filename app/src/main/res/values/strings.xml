@@ -321,6 +321,9 @@
     <string name="rule_action_move_group">移动到分组</string>
     <string name="rule_dialog_move_group_title">移动到分组</string>
     <string name="rule_dialog_move_group_summary">把选中的 %1$d 条规则移到：</string>
+    <string name="rule_dialog_move_group_apply">移到所选分组</string>
+    <string name="rule_dialog_move_group_empty">该分类下还没有分组</string>
+    <string name="rule_toast_group_moved">已移动到 %1$s</string>
     <string name="rule_dialog_new_group_hint">新建分组名称</string>
     <string name="rule_dialog_new_group_action">新建分组并移入</string>
     <string name="category_detail">详情</string>

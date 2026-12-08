@@ -821,15 +821,23 @@ internal fun RuleTocRow(
     enabled: Boolean,
     tierIndent: Int,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onSelectionToggle: () -> Unit = {},
     onEnabledChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            // 分组视图里选中后必须有底色，否则长按选了哪一条完全看不出来
+            .background(if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+            .combinedClickable(
+                onClick = { if (selectionMode) onSelectionToggle() else onClick() },
+                onLongClick = onLongClick,
+            )
             .padding(start = (8 + tierIndent * 14).dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -869,7 +877,15 @@ internal fun RuleTocRow(
                 )
             }
         }
-        Switch(checked = enabled, onCheckedChange = { onEnabledChange(!enabled) })
+        if (selectionMode) {
+            Checkbox(
+                state = if (selected) ToggleableState.On else ToggleableState.Off,
+                onClick = onSelectionToggle,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        } else {
+            Switch(checked = enabled, onCheckedChange = { onEnabledChange(!enabled) })
+        }
     }
 }
 

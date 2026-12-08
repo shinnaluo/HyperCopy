@@ -9,6 +9,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,12 +36,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
@@ -89,6 +97,7 @@ import io.github.hypercopy.ui.components.ruleActionLabelRes
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.titleRes
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -649,6 +658,16 @@ fun RulesPage(
                                 }
                                 item(key = "row_${group.id}_${cell.rules.first().id}") {
                                     val representative = cell.rules.first()
+                                    val cellSelected = cell.rules.any { it.id in selectedRuleIds }
+                                    // 合并成一行的多条规则要么全选要么全不选，避免半选状态没法表达
+                                    fun toggleCellSelection() {
+                                        val cellIds = cell.rules.map { it.id }.toSet()
+                                        selectedRuleIds = if (cellSelected) {
+                                            selectedRuleIds - cellIds
+                                        } else {
+                                            selectedRuleIds + cellIds
+                                        }
+                                    }
                                     RuleTocRow(
                                         numberLabel = when {
                                             cells.size == 1 -> ""
@@ -673,6 +692,8 @@ fun RulesPage(
                                         trailingHighlight = tier == 1,
                                         enabled = cell.rules.any { it.enabled },
                                         tierIndent = (tier - 1).coerceIn(0, 3),
+                                        selected = cellSelected,
+                                        selectionMode = selectionMode,
                                         onClick = {
                                             context.startActivity(
                                                 Intent(context, RuleEditorActivity::class.java)
@@ -680,9 +701,8 @@ fun RulesPage(
                                                     .putExtra(RuleEditorActivity.EXTRA_CATEGORY, representative.category.value),
                                             )
                                         },
-                                        onLongClick = {
-                                            selectedRuleIds = selectedRuleIds + cell.rules.map { it.id }
-                                        },
+                                        onLongClick = { toggleCellSelection() },
+                                        onSelectionToggle = { toggleCellSelection() },
                                         onEnabledChange = { enabled ->
                                             cell.rules.forEach { repository.setRuleEnabled(it.id, enabled) }
                                             rules = repository.readRules()
@@ -723,7 +743,12 @@ fun RulesPage(
                             )
                         },
                         onLongClick = {
-                            selectedRuleIds = selectedRuleIds + rule.id
+                            // 长按同一条可取消，不再只加不减
+                            selectedRuleIds = if (rule.id in selectedRuleIds) {
+                                selectedRuleIds - rule.id
+                            } else {
+                                selectedRuleIds + rule.id
+                            }
                         },
                         onSelectionToggle = {
                             selectedRuleIds = if (rule.id in selectedRuleIds) {
@@ -1009,36 +1034,113 @@ fun RulesPage(
             show = showMoveGroupDialog,
             onDismissRequest = { showMoveGroupDialog = false },
         ) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp)) {
-                    groupConfig.categories.sortedBy { it.sort }.forEach { category ->
-                        val groupsHere = groupConfig.groups
-                            .filter { it.categoryId == category.id }
-                            .sortedBy { it.sort }
-                        if (groupsHere.isNotEmpty()) {
-                            item(key = "mv_cat_${category.id}") {
-                                Text(
-                                    text = category.name,
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
-                                )
-                            }
-                            items(groupsHere, key = { "mv_grp_${it.id}" }) { group ->
-                                TextButton(
-                                    text = group.name,
-                                    onClick = {
-                                        repository.assignGroup(selectedRuleIds, group.id)
-                                        rules = repository.readRules()
-                                        selectedRuleIds = emptySet()
-                                        showMoveGroupDialog = false
+            val dialogCategories = remember(groupConfig) {
+                groupConfig.categories.sortedBy { it.sort }.filter { category ->
+                    groupConfig.groups.any { it.categoryId == category.id }
+                }
+            }
+            // 一级选分类，二级选分组；两级都要有可见的选中反馈，不能点的东西保持匿名文本
+            var pickedCategoryId by remember(showMoveGroupDialog) {
+                mutableStateOf(dialogCategories.firstOrNull()?.id)
+            }
+            var pickedGroupId by remember(showMoveGroupDialog) { mutableStateOf<String?>(null) }
+            val pickedGroups = groupConfig.groups
+                .filter { it.categoryId == pickedCategoryId }
+                .sortedBy { it.sort }
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    dialogCategories.forEach { category ->
+                        val picked = category.id == pickedCategoryId
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (picked) {
+                                        MiuixTheme.colorScheme.primary
+                                    } else {
+                                        MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
                                     },
-                                    modifier = Modifier.fillMaxWidth(),
                                 )
-                            }
+                                .clickable {
+                                    pickedCategoryId = category.id
+                                    pickedGroupId = null
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = category.name,
+                                style = MiuixTheme.textStyles.body2,
+                                color = if (picked) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.primary,
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
+                LazyColumn(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+                    if (pickedGroups.isEmpty()) {
+                        item(key = "mv_empty") {
+                            Text(
+                                text = stringResource(R.string.rule_dialog_move_group_empty),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+                            )
+                        }
+                    }
+                    items(pickedGroups, key = { "mv_grp_${it.id}" }) { group ->
+                        val picked = group.id == pickedGroupId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (picked) {
+                                        MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                )
+                                .clickable { pickedGroupId = if (picked) null else group.id }
+                                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = group.name,
+                                style = MiuixTheme.textStyles.headline1,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Checkbox(
+                                state = if (picked) ToggleableState.On else ToggleableState.Off,
+                                onClick = { pickedGroupId = if (picked) null else group.id },
+                            )
+                        }
+                    }
+                }
+                TextButton(
+                    text = stringResource(R.string.rule_dialog_move_group_apply),
+                    onClick = {
+                        val targetId = pickedGroupId
+                        if (targetId != null) {
+                            val targetName = groupConfig.groups.firstOrNull { it.id == targetId }?.name.orEmpty()
+                            repository.assignGroup(selectedRuleIds, targetId)
+                            rules = repository.readRules()
+                            selectedRuleIds = emptySet()
+                            showMoveGroupDialog = false
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.rule_toast_group_moved, targetName),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 TextField(
                     value = newGroupName,
                     onValueChange = { newGroupName = it },
@@ -1052,14 +1154,17 @@ fun RulesPage(
                         val name = newGroupName.trim()
                         if (name.isNotEmpty() && selectedRuleIds.isNotEmpty()) {
                             val groupId = "custom.${System.currentTimeMillis()}"
-                            val otherCategoryId = groupConfig.categories.lastOrNull()?.id ?: "other"
-                            val maxSort = groupConfig.groups.filter { it.categoryId == otherCategoryId }
+                            // 新建的分组归到当前选中的分类下，行为可预期
+                            val targetCategoryId = pickedCategoryId
+                                ?: groupConfig.categories.lastOrNull()?.id
+                                ?: "other"
+                            val maxSort = groupConfig.groups.filter { it.categoryId == targetCategoryId }
                                 .maxOfOrNull { it.sort } ?: 0
                             val updated = groupConfig.copy(
                                 groups = groupConfig.groups + io.github.hypercopy.data.rules.RuleGroupDef(
                                     id = groupId,
                                     name = name,
-                                    categoryId = otherCategoryId,
+                                    categoryId = targetCategoryId,
                                     sort = maxSort + 1,
                                 ),
                             )

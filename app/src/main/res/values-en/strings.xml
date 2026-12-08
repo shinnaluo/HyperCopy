@@ -306,6 +306,9 @@
     <string name="rule_action_move_group">Move to group</string>
     <string name="rule_dialog_move_group_title">Move to group</string>
     <string name="rule_dialog_move_group_summary">Move %1$d selected rules to:</string>
+    <string name="rule_dialog_move_group_apply">Move to selected group</string>
+    <string name="rule_dialog_move_group_empty">No groups in this category yet</string>
+    <string name="rule_toast_group_moved">Moved to %1$s</string>
     <string name="rule_dialog_new_group_hint">New group name</string>
     <string name="rule_dialog_new_group_action">Create group and move</string>
     <string name="category_detail">Details</string>
