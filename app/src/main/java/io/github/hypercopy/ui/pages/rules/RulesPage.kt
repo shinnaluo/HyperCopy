@@ -719,6 +719,7 @@ fun RulesPage(
                 ).show()
             },
         )
+        }
 
         WindowDialog(
             title = stringResource(R.string.rule_dialog_move_group_title),
@@ -796,7 +797,8 @@ fun RulesPage(
                     onClick = { showMoveGroupDialog = false },
                     modifier = Modifier.fillMaxWidth(),
                 )
-    }
+            }
+        }
 
     WindowDialog(
         title = stringResource(R.string.rule_dialog_import_title),
