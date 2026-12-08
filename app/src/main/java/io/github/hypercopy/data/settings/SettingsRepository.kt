@@ -50,6 +50,8 @@ class SettingsRepository(private val context: Context) {
 
     fun persistLogLevel(value: Int) {
         preferences().edit(commit = true) { putInt(Config.KEY_LOG_LEVEL, value) }
+        // 日志级别是内存缓存的，改完要让 HyperLog 重新读一次
+        io.github.hypercopy.HyperLog.invalidateLevel()
         syncLogLevelToLsposed(App.xposedService, value)
     }
 

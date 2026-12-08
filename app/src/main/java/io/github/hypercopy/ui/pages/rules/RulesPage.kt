@@ -163,7 +163,6 @@ fun RulesPage(
     LaunchedEffect(Unit) {
         // 内置分类调整（如快递100 从工具类挪到购物类）同步到已有配置
         if (groupRepository.realignBuiltins()) groupConfig = groupRepository.read()
-        var changed = repository.autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
         // 网盘类合并成一条统一优先级链：云取 → 各官方网盘 → 浏览器
         if (groupConfig.groups.none { it.id == DefaultRuleGroups.NETDISK_CHAIN }) {
             val withChain = groupConfig.copy(
@@ -174,12 +173,10 @@ fun RulesPage(
             groupRepository.persist(withChain)
             groupConfig = withChain
         }
-        // 规则包表达不了删除，历史下线规则在升级设备上会残留，启动时清一次
-        if (repository.retireLegacyRules() > 0) changed = true
-        if (repository.mergeNetdiskChain()) changed = true
-        // 媒体类按 App 分层：B站 PiliPlus → 官方 → 国际版，抖音 → 抖音极速版
-        if (repository.applyPackageOrdering()) changed = true
-        if (changed) rules = repository.readRules()
+        // 补分组 / 回收下线规则 / 合并网盘链 / 分层归位 一次算完，最多只落一次盘
+        if (repository.normalizeBuiltinRules { DefaultRuleGroups.inferGroupKey(it) }) {
+            rules = repository.readRules()
+        }
     }
     var importText by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(
@@ -246,31 +243,45 @@ fun RulesPage(
         }
     }
 
-    val categoryRules = rules.filter { it.category in selectedCategory.ruleCategories() }
-    val displayedCategoryRules = if (sortMode) sortedCategoryRules ?: categoryRules else categoryRules
-    val filteredCategoryRules = if (sortMode || editMode) {
-        displayedCategoryRules
-    } else {
-        displayedCategoryRules.filter { rule ->
-            searchText.isBlank() || rule.name.contains(searchText, ignoreCase = true) ||
-                rule.target.packageName.contains(searchText, ignoreCase = true)
-        }
-    }
-    val filteredSystemLinkApps = systemLinkApps.filter { app ->
-        searchText.isBlank() || app.label.contains(searchText, ignoreCase = true) ||
-            app.packageName.contains(searchText, ignoreCase = true)
-    }
-    val categoryRuleIds = categoryRules.map { it.id }.toSet()
     // 多选态只有一个来源：已勾选若干条，或刚进入「编辑」。两者共用同一套勾选框/顶栏，不再各走一条分支
     val batchMode = selectedRuleIds.isNotEmpty() || editMode
 
-    val sortedGroupCategories = groupConfig.categories.sortedBy { it.sort }
-    val groupBuckets = filteredCategoryRules.groupBy { rule ->
-        rule.groupKey?.takeIf { key -> groupConfig.groups.any { it.id == key } } ?: DefaultRuleGroups.UNGROUPED
+    // 下面这些派生数据都 remember 住：搜索框每敲一个字、勾选变化都会重组，
+    // 不缓存每次都把 70 多条规则重新过滤/分组/排序一遍
+    val categoryRules = remember(rules, selectedCategory) {
+        rules.filter { it.category in selectedCategory.ruleCategories() }
     }
-    // 「详情」页用菜单栏按大类切换；搜索、排序、多选时退回平铺分区
+    val displayedCategoryRules = if (sortMode) sortedCategoryRules ?: categoryRules else categoryRules
+    val filteredCategoryRules = remember(displayedCategoryRules, sortMode, batchMode, searchText) {
+        if (sortMode || batchMode) {
+            displayedCategoryRules
+        } else {
+            displayedCategoryRules.filter { rule ->
+                searchText.isBlank() || rule.name.contains(searchText, ignoreCase = true) ||
+                    rule.target.packageName.contains(searchText, ignoreCase = true)
+            }
+        }
+    }
+    val filteredSystemLinkApps = remember(systemLinkApps, searchText) {
+        systemLinkApps.filter { app ->
+            searchText.isBlank() || app.label.contains(searchText, ignoreCase = true) ||
+                app.packageName.contains(searchText, ignoreCase = true)
+        }
+    }
+    val categoryRuleIds = remember(categoryRules) { categoryRules.map { it.id }.toSet() }
+    // 「全选」只作用于当前看得见的规则，搜索结果之外的不会被暗中选择
+    val visibleRuleIds = remember(filteredCategoryRules) { filteredCategoryRules.map { it.id }.toSet() }
+
+    val sortedGroupCategories = remember(groupConfig) { groupConfig.categories.sortedBy { it.sort } }
+    val groupBuckets = remember(filteredCategoryRules, groupConfig) {
+        filteredCategoryRules.groupBy { rule ->
+            rule.groupKey?.takeIf { key -> groupConfig.groups.any { it.id == key } } ?: DefaultRuleGroups.UNGROUPED
+        }
+    }
+    // 「详情」页用菜单栏按大类切换；搜索、排序时退回平铺分区。
+    // 多选态保留当前分区，只叠加勾选框，避免一勾选就整页跳回平铺布局
     val groupMenuMode = selectedCategory == RulePageCategory.Detail &&
-        !sortMode && !batchMode && searchText.isBlank()
+        !sortMode && searchText.isBlank()
     val activeGroupCategory = sortedGroupCategories.firstOrNull { it.id == selectedGroupCategoryId }
         ?: sortedGroupCategories.firstOrNull { category ->
             groupConfig.groups.any { it.categoryId == category.id && groupBuckets[it.id]?.isNotEmpty() == true }
@@ -278,22 +289,28 @@ fun RulesPage(
         ?: sortedGroupCategories.firstOrNull()
 
     // 论文式编号：类别用「一、二、三」，平台组用 1.1 / 1.2，组内目标用 1.1.1 / 1.1.2
-    val categoryOrdinals = sortedGroupCategories
-        .mapIndexed { index, category -> category.id to chineseOrdinal(index + 1) }
-        .toMap()
-    val categoryNumbers = sortedGroupCategories
-        .mapIndexed { index, category -> category.id to (index + 1).toString() }
-        .toMap()
+    val categoryOrdinals = remember(sortedGroupCategories) {
+        sortedGroupCategories
+            .mapIndexed { index, category -> category.id to chineseOrdinal(index + 1) }
+            .toMap()
+    }
+    val categoryNumbers = remember(sortedGroupCategories) {
+        sortedGroupCategories
+            .mapIndexed { index, category -> category.id to (index + 1).toString() }
+            .toMap()
+    }
     // chip 上的计数按 App 去重，与合并后的列表一致
-    val groupCounts = sortedGroupCategories.associate { category ->
-        category.id to groupConfig.groups
-            .filter { it.categoryId == category.id }
-            .sumOf { group ->
-                groupBuckets[group.id].orEmpty()
-                    .map { it.target.packageName.ifBlank { it.id } }
-                    .distinct()
-                    .size
-            }
+    val groupCounts = remember(sortedGroupCategories, groupBuckets, groupConfig) {
+        sortedGroupCategories.associate { category ->
+            category.id to groupConfig.groups
+                .filter { it.categoryId == category.id }
+                .sumOf { group ->
+                    groupBuckets[group.id].orEmpty()
+                        .map { it.target.packageName.ifBlank { it.id } }
+                        .distinct()
+                        .size
+                }
+        }
     }
 
     BackHandler(enabled = sortMode && selectedCategory != RulePageCategory.System) {
@@ -402,14 +419,19 @@ fun RulesPage(
 
                 batchMode && selectedCategory != RulePageCategory.System -> RuleSelectionBar(
                     selectedCount = selectedRuleIds.size,
-                    allSelected = selectedRuleIds.size == categoryRules.size,
+                    allSelected = visibleRuleIds.isNotEmpty() && selectedRuleIds.containsAll(visibleRuleIds),
                     modifier = Modifier.padding(start = 12.dp, top = topContentPadding, end = 12.dp, bottom = 4.dp),
                     onCloseClick = {
                         selectedRuleIds = emptySet()
                         if (editMode) onEditModeChange(false)
                     },
                     onSelectAllClick = {
-                        selectedRuleIds = if (selectedRuleIds.size == categoryRules.size) emptySet() else categoryRuleIds
+                        // 只对当前可见集合全选/反选，搜索态下不会连带选中看不见的规则
+                        selectedRuleIds = if (visibleRuleIds.isNotEmpty() && selectedRuleIds.containsAll(visibleRuleIds)) {
+                            selectedRuleIds - visibleRuleIds
+                        } else {
+                            selectedRuleIds + visibleRuleIds
+                        }
                     },
                     onDeleteClick = {
                         if (selectedRuleIds.isNotEmpty()) showDeleteDialog = true

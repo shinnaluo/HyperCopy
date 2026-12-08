@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * 把「当前启用规则的触发正则」同步到 system_server 里的 hook。
@@ -11,12 +13,43 @@ import io.github.hypercopy.HyperLog
  * hook 收到后先在系统进程里粗筛一遍：不命中就直接丢，不再向 App 发广播。
  * 这样绝大多数无关复制不会唤醒 App 进程，也就不需要任何常驻保活。
  * 同步失败或从未同步时，hook 保持「全部转发」的旧行为，不会漏跳。
+ *
+ * 调用侧（每次规则落盘）可能连续触发很多次（拖拽排序、批量开关），
+ * 这里合并成一趟：250ms 内只投递一次广播，队列里的后续改动跟着这一次一起生效。
  */
 object TriggerIndexSync {
     private const val TAG = "HyperCopy"
+    private const val DEBOUNCE_MILLIS = 250L
+
+    private val scheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "HyperCopyTriggerSync")
+    }
+
+    @Volatile
+    private var pending = false
 
     fun sync(context: Context) {
         val appContext = context.applicationContext
+        if (pending) return
+        pending = true
+        runCatching {
+            scheduler.schedule({ flush(appContext) }, DEBOUNCE_MILLIS, TimeUnit.MILLISECONDS)
+        }.onFailure {
+            // 线程池不可用（极端情况）就退化成同步发一次，别把索引漏掉
+            pending = false
+            flush(appContext)
+        }
+    }
+
+    private fun flush(appContext: Context) {
+        try {
+            doSync(appContext)
+        } finally {
+            pending = false
+        }
+    }
+
+    private fun doSync(appContext: Context) {
         runCatching {
             val rules = RuleRepository(appContext).readRules().filter { it.enabled }
             val patterns = ArrayList<String>()

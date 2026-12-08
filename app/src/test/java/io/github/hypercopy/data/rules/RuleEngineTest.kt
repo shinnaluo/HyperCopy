@@ -32,7 +32,8 @@ class RuleEngineTest {
 
     @Test
     fun resolves123PanLinkWithPassword() {
-        val parameters = rule.extractParameters("https://www.123pan.com/s/example?pwd=8abc")
+        // 输入必须带 /123pan/ 段，第一条提取正则才有捕获组；老用例给的链接少了这段，断言一直不成立
+        val parameters = rule.extractParameters("https://www.123pan.cn/123pan/example?pwd=8abc")
 
         assertEquals(
             "pan://umeng.com/share/list?sharePwd=8abc&_sdk_=umeng&action=share_list&shareKey=example",

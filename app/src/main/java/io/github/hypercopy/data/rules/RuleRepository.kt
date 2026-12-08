@@ -188,8 +188,10 @@ class RuleRepository(private val context: Context) {
         if (categories.isEmpty() || orderedRuleIds.isEmpty()) return
         val currentRules = readRules()
         val categoryRules = currentRules.filter { it.category in categories }
+        // 先建 id → rule 索引：原来每取一条都 firstOrNull 线性扫一遍，整轮是 O(n²)
+        val byId = categoryRules.associateBy { it.id }
         val orderedIds = orderedRuleIds.toSet()
-        val orderedRules = orderedRuleIds.mapNotNull { ruleId -> categoryRules.firstOrNull { it.id == ruleId } } +
+        val orderedRules = orderedRuleIds.mapNotNull { byId[it] } +
             categoryRules.filterNot { it.id in orderedIds }
         val categoryIterator = orderedRules.iterator()
         val rules = currentRules.map { rule ->
@@ -205,10 +207,18 @@ class RuleRepository(private val context: Context) {
      */
     fun mergeNetdiskChain(): Boolean {
         val current = readRules()
+        val merged = mergeNetdiskChainIn(current)
+        if (merged == current) return false
+        persistRules(merged)
+        return true
+    }
+
+    /** [mergeNetdiskChain] 的纯函数版本：没变化就把原列表原样返回，调用方靠 equals 判断。 */
+    private fun mergeNetdiskChainIn(current: List<RuleConfig>): List<RuleConfig> {
         val chainId = DefaultRuleGroups.NETDISK_CHAIN
         val inside = current.filter { it.groupKey == chainId }
         val legacy = current.filter { it.groupKey?.startsWith("netdisk.") == true }
-        if (legacy.isEmpty()) return false
+        if (legacy.isEmpty()) return current
 
         fun tierOf(rule: RuleConfig): Int = when {
             rule.target.packageName == YUNGET_PACKAGE || rule.name.contains("云取") -> 1
@@ -238,8 +248,7 @@ class RuleRepository(private val context: Context) {
         val firstIndex = current.indexOfFirst(isChain)
         val rest = current.filterNot(isChain).toMutableList()
         rest.addAll(firstIndex.coerceIn(0, rest.size), normalized)
-        persistRules(rest)
-        return true
+        return rest
     }
 
     /**
@@ -249,6 +258,14 @@ class RuleRepository(private val context: Context) {
      */
     fun applyPackageOrdering(): Boolean {
         val current = readRules()
+        val ordered = applyPackageOrderingIn(current)
+        if (ordered == current) return false
+        persistRules(ordered)
+        return true
+    }
+
+    /** [applyPackageOrdering] 的纯函数版本，同上：没变化返回原列表。 */
+    private fun applyPackageOrderingIn(current: List<RuleConfig>): List<RuleConfig> {
         val result = current.toMutableList()
         var changed = false
         val groupKeys = current.mapNotNull { it.groupKey }.distinct()
@@ -271,8 +288,31 @@ class RuleRepository(private val context: Context) {
                 }
             }
         }
-        if (!changed) return false
-        persistRules(result)
+        if (!changed) return current
+        return result
+    }
+
+    /**
+     * 启动时的一次性归一：下线规则回收 → 补分组 → 网盘链合并 → 分层归位。
+     *
+     * 以前在规则页里分四次调用，每次都要读一遍规则、必要时各落一次盘；
+     * 合并成一次内存流水线后，无论中间做了几步，最多只写一次文件。
+     */
+    fun normalizeBuiltinRules(inferGroup: (RuleConfig) -> String): Boolean {
+        val current = readRules()
+        if (current.isEmpty()) return false
+        val retired = if (current.any { it.id in LEGACY_RULE_IDS }) {
+            current.filterNot { it.id in LEGACY_RULE_IDS }
+        } else {
+            current
+        }
+        val grouped = retired.map { rule ->
+            if (rule.groupKey.isNullOrBlank()) rule.copy(groupKey = inferGroup(rule)) else rule
+        }
+        val merged = mergeNetdiskChainIn(grouped)
+        val ordered = applyPackageOrderingIn(merged)
+        if (ordered == current) return false
+        persistRules(ordered)
         return true
     }
 

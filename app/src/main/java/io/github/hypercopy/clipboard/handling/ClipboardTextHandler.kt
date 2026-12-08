@@ -19,8 +19,31 @@ object ClipboardTextHandler {
     private const val TAG = "HyperCopy"
     private const val DUPLICATE_WINDOW_MILLIS = 1_500L
 
+    /** 设置变化不频繁，但复制可能很密集；1 秒内的快照直接复用，省掉几次 prefs 读取。 */
+    private const val SETTINGS_TTL_MILLIS = 1_000L
+
     private var lastText: String = ""
     private var lastHandledAt: Long = 0L
+
+    private var cachedSettings: SettingsRepository.ClipboardSettings? = null
+    private var cachedSettingsAt = 0L
+
+    @Volatile
+    private var rulesRepository: RuleRepository? = null
+
+    private fun settingsFor(context: Context): SettingsRepository.ClipboardSettings {
+        val now = System.currentTimeMillis()
+        cachedSettings?.let { snapshot ->
+            if (now - cachedSettingsAt < SETTINGS_TTL_MILLIS) return snapshot
+        }
+        val snapshot = SettingsRepository(context).readClipboardSettings()
+        cachedSettings = snapshot
+        cachedSettingsAt = now
+        return snapshot
+    }
+
+    private fun rulesFor(context: Context): RuleRepository =
+        rulesRepository ?: RuleRepository(context).also { rulesRepository = it }
 
     fun handle(context: Context, text: String, source: String) {
         val input = text.trim()
@@ -32,7 +55,7 @@ object ClipboardTextHandler {
         lastHandledAt = now
 
         val appContext = context.applicationContext
-        val settings = SettingsRepository(appContext).readClipboardSettings()
+        val settings = settingsFor(appContext)
         if (shouldSkipByAppList(source, settings.appListWorkMode, settings.appListPackages)) return
 
         if (settings.systemLinkHandling) {
@@ -43,7 +66,7 @@ object ClipboardTextHandler {
             }
         }
 
-        val rules = RuleRepository(appContext).readRules()
+        val rules = rulesFor(appContext).readRules()
         val resolved = resolveRule(input, rules, appContext.packageManager) ?: return
         val rule = resolved.rule
         when (rule.actionMode) {
