@@ -42,6 +42,7 @@ import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.components.titleRes
+import io.github.hypercopy.ui.framework.PagePadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -299,7 +300,7 @@ private fun CloudRulesLoading() {
 private fun CloudRulesError(message: String, onRetry: () -> Unit, bottomContentPadding: Dp) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 24.dp, end = 16.dp, bottom = bottomContentPadding),
+        contentPadding = PaddingValues(start = PagePadding, top = 24.dp, end = PagePadding, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {

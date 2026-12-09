@@ -140,7 +140,6 @@ fun AppScreen(
     var stripTrackingParams by remember { mutableStateOf(settingsRepository.readStripTrackingParams()) }
     var usageOrdering by remember { mutableStateOf(settingsRepository.readUsageOrdering()) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
-    var checkingUpdate by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val listener: (XposedService?) -> Unit = { service -> xposedService = service }
@@ -160,9 +159,7 @@ fun AppScreen(
 
     LaunchedEffect(Unit) {
         if (autoCheckUpdate) {
-            checkingUpdate = true
             val result = withContext(Dispatchers.IO) { updateRepository.checkLatestRelease() }
-            checkingUpdate = false
             if (result is UpdateCheckResult.HasUpdate) {
                 updateDialog = UpdateDialogState(
                     title = context.getString(R.string.update_new_version),
@@ -235,6 +232,10 @@ fun AppScreen(
                                 },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + 16.dp,
+                                onOpenRules = {
+                                    selectedTab = Tab.Rules
+                                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Rules)) }
+                                },
                             )
                         }
                     }
@@ -564,12 +565,6 @@ fun AppScreen(
             }
         }
     }
-}
-
-private fun localizedUpdateFailure(defaultMessage: String, message: String): String = when (message) {
-    "未找到 Release 版本号" -> "未找到 Release 版本号"
-    "检查更新失败" -> defaultMessage
-    else -> message
 }
 
 private fun Context.findMainActivity(): MainActivity? = generateSequence(this) {

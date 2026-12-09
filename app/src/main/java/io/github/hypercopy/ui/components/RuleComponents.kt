@@ -43,6 +43,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.systemlink.SystemLinkApp
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -98,7 +99,7 @@ internal fun TestRuleCard(
     onExecute: () -> Unit,
 ) {
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(text = stringResource(R.string.rule_test_title, stringResource(category.titleRes())), style = MiuixTheme.textStyles.title3)
             TextField(
                 value = value,
@@ -131,32 +132,19 @@ internal fun SystemLinkHandlingCard(
     onClearClipboardAfterJumpChange: (Boolean) -> Unit,
 ) {
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = stringResource(R.string.rule_system_link_title), style = MiuixTheme.textStyles.headline1)
-                    Text(
-                        text = stringResource(R.string.rule_system_link_summary),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Switch(checked = checked, onCheckedChange = { onCheckedChange(!checked) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = stringResource(R.string.rule_system_clear_clipboard_title), style = MiuixTheme.textStyles.headline1)
-                    Text(
-                        text = stringResource(R.string.rule_system_clear_clipboard_summary),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Switch(
-                    checked = clearClipboardAfterJump,
-                    onCheckedChange = { onClearClipboardAfterJumpChange(!clearClipboardAfterJump) },
-                )
-            }
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            SwitchRow(
+                title = stringResource(R.string.rule_system_link_title),
+                summary = stringResource(R.string.rule_system_link_summary),
+                checked = checked,
+                onCheckedChange = { onCheckedChange(!checked) },
+            )
+            SwitchRow(
+                title = stringResource(R.string.rule_system_clear_clipboard_title),
+                summary = stringResource(R.string.rule_system_clear_clipboard_summary),
+                checked = clearClipboardAfterJump,
+                onCheckedChange = { onClearClipboardAfterJumpChange(!clearClipboardAfterJump) },
+            )
         }
     }
 }
@@ -168,44 +156,21 @@ internal fun SystemLinkAppListCard(
     onAppEnabledChange: (Boolean) -> Unit,
 ) {
     Card {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = app.label, style = MiuixTheme.textStyles.headline1)
-                Text(
-                    text = app.packageName,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Switch(
-                checked = app.linkHandlingAllowed,
-                onCheckedChange = { onAppEnabledChange(!app.linkHandlingAllowed) },
-            )
-            IconButton(
-                onClick = onClick,
-                minWidth = 32.dp,
-                minHeight = 32.dp,
-                cornerRadius = 16.dp,
-                backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
-                modifier = Modifier.padding(start = 10.dp),
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.ChevronForward,
-                    contentDescription = stringResource(R.string.action_open),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
+        SettingsRow(
+            title = app.label,
+            summary = app.packageName,
+            leading = { PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp)) },
+            onClick = onClick,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = app.linkHandlingAllowed,
+                        onCheckedChange = { onAppEnabledChange(!app.linkHandlingAllowed) },
+                    )
+                    SettingsArrow()
+                }
+            },
+        )
     }
 }
 
@@ -217,7 +182,7 @@ internal fun SystemLinkDomainCard(
     onDomainEnabledChange: (String, Boolean) -> Unit,
 ) {
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (showHeader) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp))
@@ -457,7 +422,7 @@ internal fun RuleCard(
                         )
                     }
                 }
-                .padding(16.dp),
+                .padding(horizontal = CardInnerPadding, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PackageIcon(

@@ -27,6 +27,7 @@ import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkDomain
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.ui.components.PackageIcon
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -95,7 +96,7 @@ fun SystemLinkAppDetailPage(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(paddingValues)
-                                    .padding(16.dp),
+                                    .padding(horizontal = CardInnerPadding, vertical = 16.dp),
                                 verticalArrangement = Arrangement.Center,
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
@@ -112,7 +113,7 @@ fun SystemLinkAppDetailPage(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(paddingValues)
-                                        .padding(16.dp),
+                                        .padding(horizontal = CardInnerPadding, vertical = 16.dp),
                                     verticalArrangement = Arrangement.Center,
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
@@ -180,7 +181,7 @@ private fun AppInfoCard(app: SystemLinkApp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = CardInnerPadding, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp))
@@ -209,7 +210,7 @@ private fun AppLinkAllowedCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = CardInnerPadding, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -238,7 +239,7 @@ private fun DomainCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = CardInnerPadding, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

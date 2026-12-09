@@ -3,8 +3,11 @@ package io.github.hypercopy.clipboard.handling
 import android.content.Context
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.jump.PendingJump
 import io.github.hypercopy.clipboard.jump.PendingJumpCoordinator
+import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
@@ -79,18 +82,29 @@ object ClipboardTextHandler {
 
         val appContext = context.applicationContext
         val settings = settingsFor(appContext)
-        if (shouldSkipByAppList(source, settings.appListWorkMode, settings.appListPackages)) return
+        if (shouldSkipByAppList(source, settings.appListWorkMode, settings.appListPackages)) {
+            record(appContext, EventKind.Skipped, R.string.event_detail_app_list, appLabel(appContext, source))
+            return
+        }
 
         if (settings.systemLinkHandling) {
             val systemJump = SystemLinkHandler.createJump(appContext, input)
             if (systemJump != null && !shouldIgnoreJump(source, systemJump.packageName, settings.ignoreJumpApp)) {
+                record(appContext, EventKind.Matched, R.string.event_detail_system_link, appLabel(appContext, systemJump.packageName))
                 submitJump(appContext, systemJump, settings.systemLinkClearClipboardAfterJump)
                 return
             }
         }
 
         val rules = rulesFor(appContext, settings)
-        val resolved = resolveRule(input, rules, appContext.packageManager) ?: return
+        val resolved = resolveRule(input, rules, appContext.packageManager)
+        if (resolved == null) {
+            // 普通文字也算「未命中」会把记录刷满，只看像链接的输入
+            if (looksLikeUrl(input)) {
+                record(appContext, EventKind.NoMatch, R.string.event_detail_no_match, source.ifBlank { preview(input) })
+            }
+            return
+        }
         val rule = resolved.rule
         RuleUsageStore.record(appContext, rule.id)
         when (rule.actionMode) {
@@ -100,8 +114,10 @@ object ClipboardTextHandler {
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
                     HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
+                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appLabel(appContext, targetPackageName))
                     return
                 }
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, targetPackageName))
                 submitJump(
                     appContext,
                     PendingJump.IntentJump(
@@ -118,8 +134,10 @@ object ClipboardTextHandler {
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
                     HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
+                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appLabel(appContext, targetPackageName))
                     return
                 }
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, targetPackageName))
                 submitJump(
                     appContext,
                     PendingJump.IntentJump(
@@ -132,6 +150,7 @@ object ClipboardTextHandler {
             }
             RuleActionMode.WebViewResolveAndOpen -> {
                 if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) return
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, rule.target.packageName))
                 startWebViewResolve(appContext, rule, input, settings.stripTrackingParams)
             }
         }
@@ -214,6 +233,31 @@ object ClipboardTextHandler {
         if (cleaned == raw) return this
         HyperLog.d(TAG, "strip tracking params: $cleaned")
         return android.content.Intent(this).setData(android.net.Uri.parse(cleaned))
+    }
+
+    /** 记一条活动记录；失败只影响可观测性，不影响跳转本身。 */
+    private fun record(context: Context, kind: EventKind, templateRes: Int, vararg args: String) {
+        runCatching {
+            EventLogRepository.record(context, kind, context.getString(templateRes, *args))
+        }
+    }
+
+    private fun appLabel(context: Context, packageName: String): String {
+        if (packageName.isBlank()) return ""
+        return runCatching {
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            context.packageManager.getApplicationLabel(info).toString()
+        }.getOrDefault(packageName)
+    }
+
+    private fun preview(text: String): String {
+        val single = text.replace('\n', ' ').trim()
+        return if (single.length <= 48) single else single.take(48) + "…"
+    }
+
+    private fun looksLikeUrl(text: String): Boolean {
+        val head = text.take(2048)
+        return head.contains("://") || head.startsWith("www.", ignoreCase = true)
     }
 
 }

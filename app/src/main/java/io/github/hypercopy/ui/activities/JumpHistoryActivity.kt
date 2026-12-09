@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.framework.appColorModeFromValue
@@ -43,14 +44,15 @@ class JumpHistoryActivity : ComponentActivity() {
             val historyRepository = remember { JumpHistoryRepository(applicationContext) }
             val colorMode = remember { appColorModeFromValue(settingsRepository.readColorMode()) }
             var entries by remember { mutableStateOf(historyRepository.read()) }
+            var events by remember { mutableStateOf(EventLogRepository.read(applicationContext)) }
             val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
             MiuixTheme(controller = ThemeController(colorSchemeModeOf(colorMode))) {
                 Scaffold(
                     topBar = {
                         TopAppBar(
-                            title = stringResource(R.string.jump_history_title),
-                            largeTitle = stringResource(R.string.jump_history_title),
+                            title = stringResource(R.string.events_title),
+                            largeTitle = stringResource(R.string.events_title),
                             scrollBehavior = scrollBehavior,
                             navigationIcon = {
                                 IconButton(onClick = { finish() }) {
@@ -58,12 +60,14 @@ class JumpHistoryActivity : ComponentActivity() {
                                 }
                             },
                             actions = {
-                                if (entries.isNotEmpty()) {
+                                if (entries.isNotEmpty() || events.isNotEmpty()) {
                                     TextButton(
                                         text = stringResource(R.string.jump_history_clear),
                                         onClick = {
                                             historyRepository.clear()
+                                            EventLogRepository.clear(applicationContext)
                                             entries = emptyList()
+                                            events = emptyList()
                                         },
                                     )
                                 }
@@ -73,6 +77,7 @@ class JumpHistoryActivity : ComponentActivity() {
                 ) { paddingValues ->
                     JumpHistoryPage(
                         entries = entries,
+                        events = events,
                         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                         topContentPadding = paddingValues.calculateTopPadding() + 12.dp,
                         bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,

@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.framework.AppLanguage
 import io.github.hypercopy.ui.framework.appLanguageFromValue
@@ -23,7 +25,14 @@ import io.github.hypercopy.ui.framework.appColorModeFromValue
 import io.github.hypercopy.ui.framework.colorSchemeModeOf
 import io.github.hypercopy.ui.pages.themesettings.ThemeSettingsPage
 import java.util.Locale
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
@@ -55,14 +64,30 @@ class ThemeSettingsActivity : ComponentActivity() {
                 LocalActivityResultRegistryOwner provides this@ThemeSettingsActivity,
             ) {
                 MiuixTheme(controller = ThemeController(colorSchemeModeOf(colorMode))) {
-                    Scaffold { paddingValues ->
-                        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+                    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+                    Scaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = stringResource(R.string.theme),
+                                largeTitle = stringResource(R.string.theme),
+                                scrollBehavior = scrollBehavior,
+                                navigationIcon = {
+                                    IconButton(onClick = { finish() }) {
+                                        Icon(imageVector = MiuixIcons.Back, contentDescription = stringResource(R.string.action_back))
+                                    }
+                                },
+                            )
+                        },
+                    ) { paddingValues ->
+                        Box(modifier = Modifier.fillMaxSize()) {
                             ThemeSettingsPage(
                                 colorMode = colorMode,
                                 onColorModeChange = {
                                     colorMode = it
                                     settingsRepository.persistColorMode(it.value)
                                 },
+                                topContentPadding = paddingValues.calculateTopPadding(),
+                                bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
                             )
                         }
                     }
