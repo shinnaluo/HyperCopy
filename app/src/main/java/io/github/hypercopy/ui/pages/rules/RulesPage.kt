@@ -98,6 +98,7 @@ import io.github.hypercopy.ui.components.ruleActionLabelRes
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.titleRes
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -628,7 +629,13 @@ fun RulesPage(
                                 )
                             }
                         }
-                        groupsHere.forEach { group ->
+                        // 有优先级链的分组排在前面，单 App 的分组排在后面；
+                        // 每个分组占一张卡片，块与块之间留空隙，这样一屏里能看清「哪几行是一件事」
+                        val orderedGroups = groupsHere
+                            .map { group -> group to groupBuckets[group.id].orEmpty().effectivePriorities().size }
+                            .sortedByDescending { it.second }
+                            .map { it.first }
+                        orderedGroups.forEachIndexed { groupIndex, group ->
                             val groupRules = groupBuckets[group.id].orEmpty()
                             val tiers = groupRules.effectivePriorities()
                             // 同一层里指向同一个 App 的多条正则规则合并成一条显示
@@ -639,124 +646,68 @@ fun RulesPage(
                                 append(firstTierCells.take(2).joinToString("、") { it.label })
                                 if (firstTierCells.size > 2) append(" 等 ").append(firstTierCells.size).append(" 个")
                             }
-                            if (tierCount > 1) {
-                                item(key = "grp_${group.id}") {
-                                    RuleGroupHeader(
-                                        number = null,
-                                        name = group.name,
-                                        count = cells.size,
-                                        firstTargetLabel = firstTierLabel,
-                                        effectivePackage = firstTierCells.firstOrNull()?.packageName.orEmpty(),
-                                        onChangeAppClick = {
-                                            priorityGroupId = group.id
-                                            showPriorityDialog = true
-                                        },
-                                    )
-                                }
-                                var lastTier = -1
-                                // 编号只在「分类」内连续递增，不再按目录层级叠（1.1.1.1 那种太长）。
-                                // 组标题不编号，规则号就是 1、2、3，展开后的子规则是 3.1、3.2。
-                                cells.forEach { cell ->
-                                    val tier = cell.tier
-                                    ruleOrdinal += 1
-                                    val ordinal = ruleOrdinal
-                                    if (tier != lastTier) {
-                                        lastTier = tier
-                                        val sameTierCount = cells.count { it.tier == tier }
-                                        item(key = "tier_${group.id}_$tier") {
-                                            RuleTierHeader(
-                                                label = priorityTierLabel(tier),
-                                                detail = if (sameTierCount > 1) {
-                                                    stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
-                                                } else {
-                                                    ""
-                                                },
-                                            )
+                            val singleApp = tierCount == 1 && cells.size == 1
+                            // 编号在块外先算好：块内的组合发生在懒加载阶段，读同一个 var 会全读成最终值
+                            val ordinalStart = ruleOrdinal + 1
+                            ruleOrdinal += cells.size
+                            item(key = "blk_${group.id}") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = if (groupIndex > 0) 10.dp else 0.dp),
+                                ) {
+                                    Card {
+                                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                            if (!singleApp) {
+                                                RuleGroupHeader(
+                                                    number = null,
+                                                    name = group.name,
+                                                    count = cells.size,
+                                                    firstTargetLabel = firstTierLabel,
+                                                    effectivePackage = firstTierCells.firstOrNull()?.packageName.orEmpty(),
+                                                    onChangeAppClick = {
+                                                        priorityGroupId = group.id
+                                                        showPriorityDialog = true
+                                                    },
+                                                )
+                                            }
+                                            var lastTier = -1
+                                            cells.forEachIndexed { index, cell ->
+                                                val tier = cell.tier
+                                                if (cells.size > 1 && tier != lastTier) {
+                                                    lastTier = tier
+                                                    val sameTierCount = cells.count { it.tier == tier }
+                                                    RuleTierHeader(
+                                                        label = priorityTierLabel(tier),
+                                                        detail = if (sameTierCount > 1) {
+                                                            stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
+                                                        } else {
+                                                            ""
+                                                        },
+                                                    )
+                                                }
+                                                GroupCellRow(
+                                                    ordinal = ordinalStart + index,
+                                                    cell = cell,
+                                                    tier = tier,
+                                                    batchMode = batchMode,
+                                                    selectedIds = selectedRuleIds,
+                                                    expanded = expandedCellKey == groupCellKey(group.id, cell),
+                                                    showPreferred = !singleApp,
+                                                    onToggleSelection = { ids -> selectedRuleIds = toggleSelection(selectedRuleIds, ids) },
+                                                    onToggleExpand = {
+                                                        val cellKey = groupCellKey(group.id, cell)
+                                                        expandedCellKey = if (expandedCellKey == cellKey) "" else cellKey
+                                                    },
+                                                    onOpenRule = { rule -> openRuleEditor(context, rule) },
+                                                    onEnabledRulesChange = { targetRules, enabled ->
+                                                        targetRules.forEach { repository.setRuleEnabled(it.id, enabled) }
+                                                        rules = repository.readRules()
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
-                                    item(key = "row_${group.id}_${cell.rules.first().id}") {
-                                        GroupCellRow(
-                                            ordinal = ordinal,
-                                            cell = cell,
-                                            tier = tier,
-                                            batchMode = batchMode,
-                                            selectedIds = selectedRuleIds,
-                                            expanded = expandedCellKey == groupCellKey(group.id, cell),
-                                            onToggleSelection = { ids -> selectedRuleIds = toggleSelection(selectedRuleIds, ids) },
-                                            onToggleExpand = {
-                                                val cellKey = groupCellKey(group.id, cell)
-                                                expandedCellKey = if (expandedCellKey == cellKey) "" else cellKey
-                                            },
-                                            onOpenRule = { rule -> openRuleEditor(context, rule) },
-                                            onEnabledRulesChange = { targetRules, enabled ->
-                                                targetRules.forEach { repository.setRuleEnabled(it.id, enabled) }
-                                                rules = repository.readRules()
-                                            },
-                                        )
-                                    }
-                                }
-                            } else if (cells.size > 1) {
-                                // 同一优先级下有多个候选 App（比如一个组里十几个云取 App）：
-                                // 组标题要留着，否则看不出这些候选属于哪个组
-                                item(key = "grp_${group.id}") {
-                                    RuleGroupHeader(
-                                        number = null,
-                                        name = group.name,
-                                        count = cells.size,
-                                        firstTargetLabel = firstTierLabel,
-                                        effectivePackage = firstTierCells.firstOrNull()?.packageName.orEmpty(),
-                                        onChangeAppClick = {
-                                            priorityGroupId = group.id
-                                            showPriorityDialog = true
-                                        },
-                                    )
-                                }
-                                cells.forEach { cell ->
-                                    ruleOrdinal += 1
-                                    item(key = "row_${group.id}_${cell.rules.first().id}") {
-                                        GroupCellRow(
-                                            ordinal = ruleOrdinal,
-                                            cell = cell,
-                                            tier = cell.tier,
-                                            batchMode = batchMode,
-                                            selectedIds = selectedRuleIds,
-                                            expanded = expandedCellKey == groupCellKey(group.id, cell),
-                                            onToggleSelection = { ids -> selectedRuleIds = toggleSelection(selectedRuleIds, ids) },
-                                            onToggleExpand = {
-                                                val cellKey = groupCellKey(group.id, cell)
-                                                expandedCellKey = if (expandedCellKey == cellKey) "" else cellKey
-                                            },
-                                            onOpenRule = { rule -> openRuleEditor(context, rule) },
-                                            onEnabledRulesChange = { targetRules, enabled ->
-                                                targetRules.forEach { repository.setRuleEnabled(it.id, enabled) }
-                                                rules = repository.readRules()
-                                            },
-                                        )
-                                    }
-                                }
-                            } else {
-                                // 组里只有一个 App：组标题和这一行是同一个东西，只留行，不做容器也不重复标题
-                                val cell = cells.first()
-                                ruleOrdinal += 1
-                                item(key = "row_${group.id}_${cell.rules.first().id}") {
-                                    GroupCellRow(
-                                        ordinal = ruleOrdinal,
-                                        cell = cell,
-                                        tier = cell.tier,
-                                        batchMode = batchMode,
-                                        selectedIds = selectedRuleIds,
-                                        expanded = expandedCellKey == groupCellKey(group.id, cell),
-                                        onToggleSelection = { ids -> selectedRuleIds = toggleSelection(selectedRuleIds, ids) },
-                                        onToggleExpand = {
-                                            val cellKey = groupCellKey(group.id, cell)
-                                            expandedCellKey = if (expandedCellKey == cellKey) "" else cellKey
-                                        },
-                                        onOpenRule = { rule -> openRuleEditor(context, rule) },
-                                        onEnabledRulesChange = { targetRules, enabled ->
-                                            targetRules.forEach { repository.setRuleEnabled(it.id, enabled) }
-                                            rules = repository.readRules()
-                                        },
-                                    )
                                 }
                             }
                         }
@@ -1363,6 +1314,7 @@ private fun GroupCellRow(
     batchMode: Boolean,
     selectedIds: Set<String>,
     expanded: Boolean,
+    showPreferred: Boolean = true,
     onToggleSelection: (Set<String>) -> Unit,
     onToggleExpand: () -> Unit,
     onOpenRule: (RuleConfig) -> Unit,
@@ -1378,8 +1330,8 @@ private fun GroupCellRow(
             } else {
                 cell.packageName
             },
-            trailingLabel = if (tier == 1) stringResource(R.string.rule_priority_current) else "",
-            trailingHighlight = tier == 1,
+            trailingLabel = if (showPreferred && tier == 1) stringResource(R.string.rule_priority_current) else "",
+            trailingHighlight = showPreferred && tier == 1,
             enabled = cell.rules.any { it.enabled },
             tierIndent = (tier - 1).coerceIn(0, 3),
             selected = cell.rules.any { it.id in selectedIds },
