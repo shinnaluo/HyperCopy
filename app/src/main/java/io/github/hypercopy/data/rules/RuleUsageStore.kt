@@ -5,38 +5,62 @@ import androidx.core.content.edit
 import io.github.hypercopy.Config
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * 每条规则被命中过多少次。
  *
  * 只用来做「同层候选按使用频率排序」，不参与匹配判定：命中次数读不到、写失败都只是回到原来的顺序。
  * 计数存在 SharedPreferences 的一个 JSON 串里，内存里留一份，复制热路径上不碰磁盘。
+ *
+ * 落盘是合并的：每命中一次只加内存计数并登记一个 15 秒后的写盘任务，
+ * 连续复制只会产生一次 prefs 写入，不再「命中一次就整表序列化写一遍」。
  */
 object RuleUsageStore {
     private const val KEY_USAGE = "rule_usage_counts"
 
+    /** 计数只影响排序顺序，晚点落盘没有副作用，顺便把多次写入压成一次。 */
+    private const val PERSIST_DELAY_MILLIS = 15_000L
+
     @Volatile
     private var cache: MutableMap<String, Int>? = null
 
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "HyperCopyRuleUsage")
+    /** 计数版本号：每命中一次自增，排序缓存靠它判断要不要重排。 */
+    @Volatile
+    private var version = 0L
+
+    @Volatile
+    private var pendingPersist: ScheduledFuture<*>? = null
+
+    private val scheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "HyperCopyRuleUsage").also { it.isDaemon = true }
     }
 
     fun counts(context: Context): Map<String, Int> = load(context)
 
+    fun version(): Long = version
+
     fun record(context: Context, ruleId: String) {
         if (ruleId.isBlank()) return
         val map = load(context)
-        map[ruleId] = (map[ruleId] ?: 0) + 1
-        schedulePersist(context.applicationContext, map)
+        synchronized(map) { map[ruleId] = (map[ruleId] ?: 0) + 1 }
+        version++
+        schedulePersist(context.applicationContext)
     }
 
     /** 规则被删掉后清掉对应计数，免得 JSON 里越积越多。 */
     fun prune(context: Context, aliveIds: Set<String>) {
         val map = load(context)
-        if (map.keys.all { it in aliveIds }) return
-        map.keys.retainAll(aliveIds)
-        schedulePersist(context.applicationContext, map)
+        val changed = synchronized(map) {
+            if (map.keys.all { it in aliveIds }) {
+                false
+            } else {
+                map.keys.retainAll(aliveIds)
+                true
+            }
+        }
+        if (changed) schedulePersist(context.applicationContext)
     }
 
     private fun load(context: Context): MutableMap<String, Int> {
@@ -54,13 +78,29 @@ object RuleUsageStore {
         return map
     }
 
-    private fun schedulePersist(context: Context, map: MutableMap<String, Int>) {
-        val snapshot = JSONObject()
-        map.forEach { (key, value) -> snapshot.put(key, value) }
-        val payload = snapshot.toString()
-        executor.execute {
-            runCatching { preferences(context).edit(commit = false) { putString(KEY_USAGE, payload) } }
+    /**
+     * 只登记一个延迟写盘任务：一批连续命中在最后一次之后 15 秒写一次 prefs。
+     * 定时器不可用（极端情况）就同步写一次，别把计数彻底丢了。
+     */
+    private fun schedulePersist(context: Context) {
+        if (pendingPersist != null) return
+        val scheduled = runCatching {
+            scheduler.schedule({ flush(context) }, PERSIST_DELAY_MILLIS, TimeUnit.MILLISECONDS)
+        }.getOrNull()
+        if (scheduled == null) {
+            flush(context)
+            return
         }
+        pendingPersist = scheduled
+    }
+
+    private fun flush(context: Context) {
+        pendingPersist = null
+        val map = cache ?: return
+        val snapshot = JSONObject()
+        synchronized(map) { map.forEach { (key, value) -> snapshot.put(key, value) } }
+        val payload = snapshot.toString()
+        runCatching { preferences(context).edit(commit = false) { putString(KEY_USAGE, payload) } }
     }
 
     private fun preferences(context: Context) =

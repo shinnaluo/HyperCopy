@@ -49,6 +49,9 @@ public class HookEntry extends XposedModule {
     private volatile java.util.regex.Pattern[] anchoredTriggers = new java.util.regex.Pattern[0];
     private volatile boolean triggerMatchAll = true;
     private boolean triggerReceiverRegistered = false;
+    /** 上一次装载的触发索引指纹：内容没变就不重新编译几十条正则。 */
+    private volatile long triggerFingerprint = 0L;
+    private volatile boolean triggerIndexLoaded = false;
 
     /** uid → 包名缓存，省掉每次复制都问一遍 PackageManager。 */
     private static final java.util.Map<Integer, String> UID_PACKAGE_CACHE =
@@ -256,6 +259,13 @@ public class HookEntry extends XposedModule {
                     if (!Config.ACTION_SYNC_TRIGGERS.equals(intent.getAction())) return;
                     java.util.ArrayList<String> rawPatterns = intent.getStringArrayListExtra(Config.EXTRA_TRIGGER_PATTERNS);
                     boolean matchAll = intent.getBooleanExtra(Config.EXTRA_TRIGGER_MATCH_ALL, true);
+                    // 同一份触发列表在「连续复制几次」时会被反复下发（App 每次冷启动都同步一遍）。
+                    // 先算指纹，一样就直接返回，省掉几十次 Pattern.compile 和一条大合并正则的编译。
+                    long fingerprint = fingerprintOf(rawPatterns, matchAll);
+                    if (triggerIndexLoaded && fingerprint == triggerFingerprint) {
+                        logDebug("trigger index unchanged, reuse compiled patterns");
+                        return;
+                    }
                     java.util.List<java.util.regex.Pattern> compiled = new java.util.ArrayList<>();
                     java.util.List<java.util.regex.Pattern> anchored = new java.util.ArrayList<>();
                     StringBuilder union = new StringBuilder();
@@ -289,6 +299,8 @@ public class HookEntry extends XposedModule {
                     anchoredTriggers = anchored.toArray(new java.util.regex.Pattern[0]);
                     triggerPatterns.clear();
                     triggerPatterns.addAll(compiled);
+                    triggerFingerprint = fingerprint;
+                    triggerIndexLoaded = true;
                     logDebug("trigger index synced, patterns=" + compiled.size()
                         + ", matchAll=" + triggerMatchAll + ", invalid=" + invalid);
                 }
@@ -307,6 +319,17 @@ public class HookEntry extends XposedModule {
         if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2);
         if (trimmed.endsWith(".*")) trimmed = trimmed.substring(0, trimmed.length() - 2);
         return trimmed.isEmpty() ? pattern : trimmed;
+    }
+
+    /** 与 App 侧同构的轻量指纹：顺序敏感，只用来判断「这次下发和上次是不是同一份」。 */
+    private static long fingerprintOf(java.util.List<String> rawPatterns, boolean matchAll) {
+        long hash = 17L;
+        if (rawPatterns != null) {
+            for (String raw : rawPatterns) {
+                hash = hash * 31L + (raw == null ? 0 : raw.hashCode());
+            }
+        }
+        return hash * 31L + (matchAll ? 1L : 0L);
     }
 
     /** 粗筛：没有一条触发正则命中就不必唤醒 App，直接丢掉本次剪贴板事件。 */
@@ -334,6 +357,9 @@ public class HookEntry extends XposedModule {
         String value = text.toString().trim();
         if (value.isEmpty() || value.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) return;
 
+        // 息屏时的复制看不到通知、也打不开目标 App：不进粗筛、不发广播，省掉一次无意义的进程唤醒。
+        if (!isScreenInteractive(context)) return;
+
         if (!shouldForwardText(value)) {
             logDebug("prefilter: no trigger matched, skip waking app, length=" + value.length());
             return;
@@ -358,6 +384,17 @@ public class HookEntry extends XposedModule {
             context.sendBroadcastAsUser(intent, android.os.Process.myUserHandle());
         } finally {
             Binder.restoreCallingIdentity(identity);
+        }
+    }
+
+    /** 屏亮时 isInteractive 为 true；取不到 PowerManager 就按亮屏处理，别把功能关掉。 */
+    private static boolean isScreenInteractive(Context context) {
+        try {
+            android.os.PowerManager powerManager =
+                (android.os.PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return powerManager == null || powerManager.isInteractive();
+        } catch (Throwable ignored) {
+            return true;
         }
     }
 

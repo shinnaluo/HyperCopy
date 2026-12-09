@@ -55,11 +55,14 @@ class ClipboardFloatingActivity : Activity() {
     private fun readClipboardAndFinish() {
         if (handled) return
         handled = true
+        val source = intent.getStringExtra(ClipboardFocusRequester.EXTRA_SOURCE_PACKAGE).orEmpty()
+        // 把这次拿到的前台包回填给请求方：连着复制时下一次就不用再跑 dumpsys 取一遍
+        ClipboardFocusRequester.rememberForegroundPackage(source)
         val text = readPrimaryText()
         finishWithoutAnimation()
         if (!text.isNullOrBlank()) {
             Handler(Looper.getMainLooper()).postDelayed({
-                ClipboardTextHandler.handle(applicationContext, text, intent.getStringExtra(ClipboardFocusRequester.EXTRA_SOURCE_PACKAGE).orEmpty())
+                ClipboardTextHandler.handle(applicationContext, text, source)
             }, HANDLE_AFTER_FINISH_DELAY_MILLIS)
         }
     }

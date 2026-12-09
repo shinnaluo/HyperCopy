@@ -22,20 +22,35 @@ private val LEGACY_RULE_IDS = setOf(
 )
 
 class RuleRepository(private val context: Context) {
+    /** 一次复制会连着读 2~3 次规则文件；500ms 内直接复用上次结果，连三次 stat 都省掉。 */
+    @Volatile
+    private var statCache: StatCache? = null
+
     fun readRules(): List<RuleConfig> {
         // 有写盘任务在排队/执行时，内存里的那份才是最新，别拿旧文件覆盖回去
         val cached = cachedRules
         if (cached != null && pendingWrites.get() > 0) return cached.rules
+        val now = System.currentTimeMillis()
+        statCache?.let { hit ->
+            if (now - hit.at < STAT_CACHE_TTL_MILLIS) return hit.rules
+        }
         val file = rulesFile()
-        if (!file.exists()) return emptyList()
+        if (!file.exists()) {
+            statCache = StatCache(now, emptyList())
+            return emptyList()
+        }
         val modified = file.lastModified()
         val length = file.length()
         // 进程内缓存：同一份文件反复读取（一次复制会读 2~3 次）不再重复压盘+解析
         cached?.let { snapshot ->
-            if (snapshot.modified == modified && snapshot.length == length) return snapshot.rules
+            if (snapshot.modified == modified && snapshot.length == length) {
+                statCache = StatCache(now, snapshot.rules)
+                return snapshot.rules
+            }
         }
         val rules = runCatching { rulesFromJson(file.readText()) }.getOrDefault(emptyList())
         cachedRules = RulesCache(modified, length, rules)
+        statCache = StatCache(now, rules)
         return rules
     }
 
@@ -419,11 +434,13 @@ class RuleRepository(private val context: Context) {
         val json = rulesToJson(snapshot)
         pendingWrites.incrementAndGet()
         cachedRules = RulesCache(-1L, -1L, snapshot)
+        statCache = StatCache(System.currentTimeMillis(), snapshot)
         ioExecutor.execute {
             try {
                 val file = rulesFile()
                 file.writeText(json)
                 cachedRules = RulesCache(file.lastModified(), file.length(), snapshot)
+                statCache = StatCache(System.currentTimeMillis(), snapshot)
             } catch (throwable: Throwable) {
                 HyperLog.d("RuleRepository", "write rules failed", throwable)
             } finally {
@@ -443,6 +460,12 @@ class RuleRepository(private val context: Context) {
         val rules: List<RuleConfig>,
     )
 
+    /** 上一次 stat 的结果 + 时间戳，用来在同一个事件里复用读取结果。 */
+    private data class StatCache(
+        val at: Long,
+        val rules: List<RuleConfig>,
+    )
+
     companion object {
         private val ruleChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val changes = ruleChanges.asSharedFlow()
@@ -454,6 +477,9 @@ class RuleRepository(private val context: Context) {
 
         /** 还在排队/执行中的写盘任务数，>0 时内存缓存就是权威值 */
         private val pendingWrites = AtomicInteger(0)
+
+        /** 同一事件里重复读规则的复用窗口：够短，用户改完规则立刻能读到新值。 */
+        private const val STAT_CACHE_TTL_MILLIS = 500L
 
         @Volatile
         private var cachedRules: RulesCache? = null

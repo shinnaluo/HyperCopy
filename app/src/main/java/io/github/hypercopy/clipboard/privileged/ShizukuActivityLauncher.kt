@@ -4,6 +4,7 @@ import android.content.Intent
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuProcess
+import java.util.concurrent.TimeUnit
 
 object ShizukuActivityLauncher {
     private const val TAG = "HyperCopy"
@@ -15,7 +16,8 @@ object ShizukuActivityLauncher {
         return runCatching {
             HyperLog.d(TAG, "Shizuku start activity")
             val process = ShizukuProcess.start(arrayOf("sh", "-c", command)) ?: return false
-            val finished = waitForExit(process)
+            // 阻塞等待子进程退出，不再 50ms 一次轮询：省掉最多 5 秒的空转
+            val finished = process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
                 HyperLog.d(TAG, "Shizuku start activity timeout")
@@ -29,18 +31,5 @@ object ShizukuActivityLauncher {
             HyperLog.d(TAG, "Shizuku start activity exception", throwable)
             false
         }
-    }
-
-    private fun waitForExit(process: Process): Boolean {
-        val deadline = System.currentTimeMillis() + TIMEOUT_SECONDS * 1000L
-        while (System.currentTimeMillis() < deadline) {
-            val exited = runCatching {
-                process.exitValue()
-                true
-            }.getOrDefault(false)
-            if (exited) return true
-            runCatching { Thread.sleep(50L) }
-        }
-        return false
     }
 }

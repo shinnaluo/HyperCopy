@@ -7,16 +7,28 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.handling.ClipboardFloatingActivity
 import io.github.hypercopy.clipboard.privileged.IntentAmStartCommand
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 object ClipboardFocusRequester {
     private const val TAG = "HyperCopy"
     private const val REQUEST_DEBOUNCE_MILLIS = 800L
     private const val SHIZUKU_COMMAND_TIMEOUT_MILLIS = 3_000L
 
+    /**
+     * 前台包缓存：连续复制多半来自同一个 App。
+     * 命中缓存的那一次就不用再跑 dumpsys window（它会让 WMS 做一次全量 dump，比 am start 贵得多）。
+     */
+    private const val FOREGROUND_CACHE_TTL_MILLIS = 1_500L
+
     private var lastRequestAt = 0L
     private var pendingToken: String? = null
     private var pendingClearToken: String? = null
     private var pendingClearCallback: ((Boolean) -> Unit)? = null
+
+    @Volatile
+    private var lastForegroundPackage = ""
+    @Volatile
+    private var lastForegroundAt = 0L
 
     fun request(context: Context) {
         val now = System.currentTimeMillis()
@@ -24,9 +36,8 @@ object ClipboardFocusRequester {
         lastRequestAt = now
         val token = UUID.randomUUID().toString()
         pendingToken = token
-        val sourcePackage = foregroundPackageName(context)
-        if (ShizukuPermission.isGranted() && startByShizuku(context, token, sourcePackage)) return
-        runCatching { context.startActivity(floatingActivityIntent(context, token, sourcePackage)) }
+        if (ShizukuPermission.isGranted() && startByShizuku(context, token, ACTION_READ_CLIPBOARD, needSource = true)) return
+        runCatching { context.startActivity(floatingActivityIntent(context, token, "")) }
             .onFailure { HyperLog.d(TAG, "start clipboard floating activity failed", it) }
     }
 
@@ -42,7 +53,7 @@ object ClipboardFocusRequester {
         val token = UUID.randomUUID().toString()
         pendingClearToken = token
         pendingClearCallback = onComplete
-        return if (startByShizuku(context, token, "", ACTION_CLEAR_CLIPBOARD)) {
+        return if (startByShizuku(context, token, ACTION_CLEAR_CLIPBOARD, needSource = false)) {
             token
         } else {
             cancelClearToken(token)
@@ -69,34 +80,50 @@ object ClipboardFocusRequester {
         return token != null && token == pendingClearToken
     }
 
-    private fun startByShizuku(context: Context, token: String, sourcePackage: String, action: String = ACTION_READ_CLIPBOARD): Boolean {
+    /** 透明 Activity 拿到前台包就回填一份，下一次复制可以直接省掉一次 dumpsys。 */
+    fun rememberForegroundPackage(packageName: String) {
+        if (packageName.isBlank()) return
+        lastForegroundPackage = packageName
+        lastForegroundAt = System.currentTimeMillis()
+    }
+
+    private fun cachedForegroundPackage(): String {
+        if (lastForegroundPackage.isEmpty()) return ""
+        val fresh = System.currentTimeMillis() - lastForegroundAt < FOREGROUND_CACHE_TTL_MILLIS
+        return if (fresh) lastForegroundPackage else ""
+    }
+
+    /**
+     * 一条 shell 里同时取前台包 + 拉起透明 Activity。
+     * 以前是两次 fork（dumpsys 一次、am start 一次），现在合成一次：少一个进程、少一次 dumpsys；
+     * 前台包有缓存时直接只跑 am start。
+     */
+    private fun startByShizuku(
+        context: Context,
+        token: String,
+        action: String,
+        needSource: Boolean,
+    ): Boolean {
         val component = ComponentName(context.packageName, ClipboardFloatingActivity::class.java.name).flattenToString()
-        val commandParts = mutableListOf(
-            "am",
-            "start",
-            "--user",
-            "0",
-            "-n",
-            component,
-            "--es",
-            EXTRA_START_TOKEN,
-            token,
-            "--es",
-            EXTRA_ACTION,
-            action,
-        )
-        if (sourcePackage.isNotBlank()) {
-            commandParts += listOf("--es", EXTRA_SOURCE_PACKAGE, sourcePackage)
+        val amStart = buildString {
+            append("am start --user 0 -n ").append(IntentAmStartCommand.shellQuote(component))
+            append(" --es ").append(EXTRA_START_TOKEN).append(' ').append(IntentAmStartCommand.shellQuote(token))
+            append(" --es ").append(EXTRA_ACTION).append(' ').append(IntentAmStartCommand.shellQuote(action))
         }
-        commandParts += listOf(
-            "-f",
-            Intent.FLAG_ACTIVITY_NEW_TASK.toString(),
-        )
-        val command = commandParts.joinToString(" ") { IntentAmStartCommand.shellQuote(it) }
+        val flags = " -f " + Intent.FLAG_ACTIVITY_NEW_TASK
+        val cachedSource = if (needSource) cachedForegroundPackage() else ""
+        val command = when {
+            !needSource -> amStart + " --es " + EXTRA_SOURCE_PACKAGE + " \"\"" + flags
+            cachedSource.isNotEmpty() ->
+                amStart + " --es " + EXTRA_SOURCE_PACKAGE + " " +
+                    IntentAmStartCommand.shellQuote(cachedSource) + flags
+            else -> foregroundSnippet(context.packageName) + amStart +
+                " --es " + EXTRA_SOURCE_PACKAGE + " \"\$pkg\"" + flags
+        }
         return runCatching {
             HyperLog.d(TAG, "Shizuku start clipboard floating activity")
             val process = ShizukuProcess.start(arrayOf("sh", "-c", command)) ?: return false
-            if (!waitForExit(process)) {
+            if (!process.waitFor(SHIZUKU_COMMAND_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly()
                 HyperLog.d(TAG, "Shizuku start clipboard floating activity timeout")
                 return false
@@ -113,41 +140,19 @@ object ClipboardFocusRequester {
         }
     }
 
+    /** 在 shell 里取一次前台包名，单独结果写进 $pkg 供后面的 am start 直接用。 */
+    private fun foregroundSnippet(selfPackage: String): String =
+        "pkg=\$(dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'" +
+            " | grep -oE '[a-zA-Z0-9_]+(\\.[a-zA-Z0-9_]+)+'" +
+            " | grep -vF " + IntentAmStartCommand.shellQuote(selfPackage) +
+            " | head -n 1); "
+
     private fun floatingActivityIntent(context: Context, token: String, sourcePackage: String): Intent {
         return Intent(context, ClipboardFloatingActivity::class.java)
             .putExtra(EXTRA_START_TOKEN, token)
             .putExtra(EXTRA_SOURCE_PACKAGE, sourcePackage)
             .putExtra(EXTRA_ACTION, ACTION_READ_CLIPBOARD)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-
-    private fun foregroundPackageName(context: Context): String {
-        if (!ShizukuPermission.isGranted()) return ""
-        return runCatching {
-            val process = ShizukuProcess.start(arrayOf("sh", "-c", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"))
-                ?: return ""
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            if (!waitForExit(process)) process.destroyForcibly()
-            Regex("[a-zA-Z0-9_]+(?:\\.[a-zA-Z0-9_]+)+").findAll(output)
-                .map { it.value }
-                .firstOrNull { it != context.packageName } ?: ""
-        }.getOrElse { throwable ->
-            HyperLog.d(TAG, "read foreground package failed", throwable)
-            ""
-        }
-    }
-
-    private fun waitForExit(process: Process): Boolean {
-        val deadline = System.currentTimeMillis() + SHIZUKU_COMMAND_TIMEOUT_MILLIS
-        while (System.currentTimeMillis() < deadline) {
-            val exited = runCatching {
-                process.exitValue()
-                true
-            }.getOrDefault(false)
-            if (exited) return true
-            runCatching { Thread.sleep(50L) }
-        }
-        return false
     }
 
     const val EXTRA_START_TOKEN = "io.github.hypercopy.extra.FLOATING_START_TOKEN"

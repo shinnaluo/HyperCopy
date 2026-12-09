@@ -34,6 +34,17 @@ object ClipboardTextHandler {
     @Volatile
     private var rulesRepository: RuleRepository? = null
 
+    /**
+     * 按使用次数排好序的规则列表缓存。
+     *
+     * 排序会生成一个新的 List 实例，而 RuleEngine 的正则编译缓存是按列表实例命中的：
+     * 不缓存这个结果，每复制一次就要把全部规则的正则重编译一遍。
+     * 只有规则文件变了（列表实例换新）或命中计数变了才重排。
+     */
+    private var orderedRulesSource: List<RuleConfig>? = null
+    private var orderedRules: List<RuleConfig> = emptyList()
+    private var orderedUsageVersion = -1L
+
     private fun settingsFor(context: Context): SettingsRepository.ClipboardSettings {
         val now = System.currentTimeMillis()
         cachedSettings?.let { snapshot ->
@@ -45,8 +56,17 @@ object ClipboardTextHandler {
         return snapshot
     }
 
-    private fun rulesFor(context: Context): RuleRepository =
-        rulesRepository ?: RuleRepository(context).also { rulesRepository = it }
+    private fun rulesFor(context: Context, settings: SettingsRepository.ClipboardSettings): List<RuleConfig> {
+        val rawRules = (rulesRepository ?: RuleRepository(context).also { rulesRepository = it }).readRules()
+        if (!settings.usageOrdering) return rawRules
+        val usageVersion = RuleUsageStore.version()
+        if (rawRules === orderedRulesSource && usageVersion == orderedUsageVersion) return orderedRules
+        val ordered = orderRulesByUsage(rawRules, RuleUsageStore.counts(context))
+        orderedRulesSource = rawRules
+        orderedRules = ordered
+        orderedUsageVersion = usageVersion
+        return ordered
+    }
 
     fun handle(context: Context, text: String, source: String) {
         val input = text.trim()
@@ -69,12 +89,7 @@ object ClipboardTextHandler {
             }
         }
 
-        val rawRules = rulesFor(appContext).readRules()
-        val rules = if (settings.usageOrdering) {
-            orderRulesByUsage(rawRules, RuleUsageStore.counts(appContext))
-        } else {
-            rawRules
-        }
+        val rules = rulesFor(appContext, settings)
         val resolved = resolveRule(input, rules, appContext.packageManager) ?: return
         val rule = resolved.rule
         RuleUsageStore.record(appContext, rule.id)

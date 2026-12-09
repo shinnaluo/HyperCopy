@@ -12,16 +12,20 @@ private const val TAG = "HyperCopy"
 class ClipboardTextReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Config.ACTION_HANDLE_CLIPBOARD_TEXT) return
-        if (SettingsRepository(context.applicationContext).readClipboardMonitorMode() != Config.CLIPBOARD_MONITOR_MODE_LSPOSED) return
         val text = intent.getStringExtra(Config.EXTRA_CLIPBOARD_TEXT) ?: return
         val source = intent.getStringExtra(Config.EXTRA_CLIPBOARD_SOURCE) ?: "unknown"
-        // 广播是系统进程发来的前台广播，onReceive 有超时；读盘、跑规则、发通知全部挪到工作线程，
-        // 不再阻塞主线程，也避免主线程卡顿触发 ANR。
+        // 广播是系统进程发来的前台广播，onReceive 有超时；读盘、判监听模式、跑规则、发通知全部挪到工作线程，
+        // 主线程只做取 extra 这类纯内存操作，冷启动时不占主线程时间。
         val appContext = context.applicationContext
         val pendingResult = goAsync()
         Thread({
             try {
-                ClipboardTextHandler.handle(appContext, text, source)
+                val mode = SettingsRepository(appContext).readClipboardMonitorMode()
+                if (mode == Config.CLIPBOARD_MONITOR_MODE_LSPOSED) {
+                    ClipboardTextHandler.handle(appContext, text, source)
+                } else {
+                    HyperLog.d(TAG, "clipboard broadcast ignored, monitor mode=$mode")
+                }
             } catch (throwable: Throwable) {
                 HyperLog.d(TAG, "handle clipboard text failed", throwable)
             } finally {

@@ -5,6 +5,7 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuProcess
 import io.github.hypercopy.data.settings.SettingsRepository
+import java.util.concurrent.TimeUnit
 
 data class ShellResult(val exitCode: Int, val output: String)
 
@@ -22,7 +23,7 @@ object PrivilegedShell {
                 ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
             } ?: return ShellResult(-1, "no privileged shell")
 
-            val finished = waitForExit(process)
+            val finished = process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             if (!finished) {
                 runCatching { process.destroyForcibly() }
                 HyperLog.d(TAG, "privileged shell timeout: ${command.redactedShellCommand()}")
@@ -50,18 +51,5 @@ object PrivilegedShell {
     private fun String.redactedShellCommand(): String {
         return replace(Regex("(-d\\s+)'[^']*'")) { match -> "${match.groupValues[1]}'<redacted>'" }
             .replace(Regex("(--es\\s+'[^']+'\\s+)'[^']*'")) { match -> "${match.groupValues[1]}'<redacted>'" }
-    }
-
-    private fun waitForExit(process: Process): Boolean {
-        val deadline = System.currentTimeMillis() + TIMEOUT_SECONDS * 1000L
-        while (System.currentTimeMillis() < deadline) {
-            val exited = runCatching {
-                process.exitValue()
-                true
-            }.getOrDefault(false)
-            if (exited) return true
-            runCatching { Thread.sleep(50L) }
-        }
-        return false
     }
 }
