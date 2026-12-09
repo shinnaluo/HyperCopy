@@ -657,7 +657,7 @@ fun RulesPage(
                                         .padding(top = if (groupIndex > 0) 10.dp else 0.dp),
                                 ) {
                                     Card {
-                                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                                             if (!singleApp) {
                                                 RuleGroupHeader(
                                                     number = null,
