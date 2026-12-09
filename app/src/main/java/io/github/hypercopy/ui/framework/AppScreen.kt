@@ -232,10 +232,6 @@ fun AppScreen(
                                 },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + 16.dp,
-                                onOpenRules = {
-                                    selectedTab = Tab.Rules
-                                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Rules)) }
-                                },
                             )
                         }
                     }
