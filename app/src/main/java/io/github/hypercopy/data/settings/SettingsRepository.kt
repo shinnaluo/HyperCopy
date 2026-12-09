@@ -21,6 +21,8 @@ class SettingsRepository(private val context: Context) {
         val ignoreJumpApp: Boolean,
         val systemLinkHandling: Boolean,
         val systemLinkClearClipboardAfterJump: Boolean,
+        val stripTrackingParams: Boolean,
+        val usageOrdering: Boolean,
     )
 
     fun readClipboardSettings(): ClipboardSettings {
@@ -41,6 +43,11 @@ class SettingsRepository(private val context: Context) {
                 Config.KEY_SYSTEM_LINK_CLEAR_CLIPBOARD_AFTER_JUMP,
                 Config.DEFAULT_SYSTEM_LINK_CLEAR_CLIPBOARD_AFTER_JUMP,
             ),
+            stripTrackingParams = prefs.getBoolean(
+                Config.KEY_STRIP_TRACKING_PARAMS,
+                Config.DEFAULT_STRIP_TRACKING_PARAMS,
+            ),
+            usageOrdering = prefs.getBoolean(Config.KEY_USAGE_ORDERING, Config.DEFAULT_USAGE_ORDERING),
         )
     }
 
@@ -128,6 +135,25 @@ class SettingsRepository(private val context: Context) {
 
     fun persistMiuiIslandBypassRestriction(value: Boolean) {
         preferences().edit(commit = true) { putBoolean(Config.KEY_MIUI_ISLAND_BYPASS_RESTRICTION, value) }
+    }
+
+    fun readStripTrackingParams(): Boolean {
+        return preferences().getBoolean(
+            Config.KEY_STRIP_TRACKING_PARAMS,
+            Config.DEFAULT_STRIP_TRACKING_PARAMS,
+        )
+    }
+
+    fun persistStripTrackingParams(value: Boolean) {
+        preferences().edit(commit = true) { putBoolean(Config.KEY_STRIP_TRACKING_PARAMS, value) }
+    }
+
+    fun readUsageOrdering(): Boolean {
+        return preferences().getBoolean(Config.KEY_USAGE_ORDERING, Config.DEFAULT_USAGE_ORDERING)
+    }
+
+    fun persistUsageOrdering(value: Boolean) {
+        preferences().edit(commit = true) { putBoolean(Config.KEY_USAGE_ORDERING, value) }
     }
 
     fun readAppListWorkMode(): String {

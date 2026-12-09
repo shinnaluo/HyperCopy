@@ -27,8 +27,11 @@ import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Copy
+import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.ListView
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Theme
 import top.yukonga.miuix.kmp.icon.extended.Unpin
 import top.yukonga.miuix.kmp.icon.extended.Update
@@ -47,6 +50,8 @@ fun SettingsPage(
     miuiIslandBypassRestriction: Boolean,
     clipboardMonitorMode: ClipboardMonitorMode,
     jumpNotificationMode: JumpNotificationMode,
+    stripTrackingParams: Boolean,
+    usageOrdering: Boolean,
     onLogLevelChange: (Int) -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onHideFromRecentsChange: (Boolean) -> Unit,
@@ -55,6 +60,9 @@ fun SettingsPage(
     onClonedAppUserIdChange: (Int) -> Unit,
     onMiuiIslandBypassRestrictionChange: (Boolean) -> Unit,
     onJumpNotificationModeChange: (JumpNotificationMode) -> Unit,
+    onStripTrackingParamsChange: (Boolean) -> Unit,
+    onUsageOrderingChange: (Boolean) -> Unit,
+    onOpenDiagnostics: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenCloudRules: () -> Unit,
     onOpenAppList: () -> Unit,
@@ -117,6 +125,26 @@ fun SettingsPage(
                     title = stringResource(R.string.tab_cloud_rules),
                     summary = stringResource(R.string.settings_cloud_rules_summary),
                     onClick = onOpenCloudRules,
+                )
+                SettingsActionWithArrow(
+                    icon = MiuixIcons.Search,
+                    title = stringResource(R.string.settings_diagnostics),
+                    summary = stringResource(R.string.settings_diagnostics_summary),
+                    onClick = onOpenDiagnostics,
+                )
+                SwitchAction(
+                    icon = MiuixIcons.Delete,
+                    title = stringResource(R.string.settings_strip_tracking),
+                    summary = stringResource(R.string.settings_strip_tracking_summary),
+                    checked = stripTrackingParams,
+                    onCheckedChange = { onStripTrackingParamsChange(!stripTrackingParams) },
+                )
+                SwitchAction(
+                    icon = MiuixIcons.Refresh,
+                    title = stringResource(R.string.settings_usage_ordering),
+                    summary = stringResource(R.string.settings_usage_ordering_summary),
+                    checked = usageOrdering,
+                    onCheckedChange = { onUsageOrderingChange(!usageOrdering) },
                 )
                 SwitchAction(
                     icon = MiuixIcons.Update,

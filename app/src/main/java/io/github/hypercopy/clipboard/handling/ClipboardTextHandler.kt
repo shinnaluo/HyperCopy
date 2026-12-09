@@ -8,6 +8,9 @@ import io.github.hypercopy.clipboard.jump.PendingJumpCoordinator
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.data.rules.RuleUsageStore
+import io.github.hypercopy.data.rules.orderRulesByUsage
+import io.github.hypercopy.data.rules.stripTrackingParams
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.parseIntent
@@ -66,13 +69,20 @@ object ClipboardTextHandler {
             }
         }
 
-        val rules = rulesFor(appContext).readRules()
+        val rawRules = rulesFor(appContext).readRules()
+        val rules = if (settings.usageOrdering) {
+            orderRulesByUsage(rawRules, RuleUsageStore.counts(appContext))
+        } else {
+            rawRules
+        }
         val resolved = resolveRule(input, rules, appContext.packageManager) ?: return
         val rule = resolved.rule
+        RuleUsageStore.record(appContext, rule.id)
         when (rule.actionMode) {
             RuleActionMode.ParseAndOpen -> {
                 val match = resolved.match ?: return
-                val targetPackageName = jumpPackageName(appContext, rule.target.packageName, match.intent)
+                val intent = if (settings.stripTrackingParams) match.intent.stripTrackingParamsOrSelf() else match.intent
+                val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
                     HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
                     return
@@ -81,14 +91,15 @@ object ClipboardTextHandler {
                     appContext,
                     PendingJump.IntentJump(
                         title = rule.name,
-                        intent = match.intent,
+                        intent = intent,
                         packageName = targetPackageName,
                     ),
                     rule.clearClipboardAfterJump,
                 )
             }
             RuleActionMode.DirectOpen -> {
-                val intent = rule.directIntent(input, appContext.packageManager)
+                val directIntent = rule.directIntent(input, appContext.packageManager)
+                val intent = if (settings.stripTrackingParams) directIntent.stripTrackingParamsOrSelf() else directIntent
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
                     HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
@@ -106,13 +117,19 @@ object ClipboardTextHandler {
             }
             RuleActionMode.WebViewResolveAndOpen -> {
                 if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) return
-                startWebViewResolve(appContext, rule, input)
+                startWebViewResolve(appContext, rule, input, settings.stripTrackingParams)
             }
         }
     }
 
-    private fun startWebViewResolve(context: Context, rule: RuleConfig, input: String) {
-        val resolveUrl = rule.resolveInputUrl(input)
+    private fun startWebViewResolve(
+        context: Context,
+        rule: RuleConfig,
+        input: String,
+        stripTracking: Boolean,
+    ) {
+        val rawUrl = rule.resolveInputUrl(input)
+        val resolveUrl = if (stripTracking) stripTrackingParams(rawUrl) else rawUrl
         if (rule.parseAfterRedirect) {
             thread(name = "HyperCopyRedirectResolve") {
                 val redirectedUrl = OneRedirectResolver.resolve(resolveUrl)
@@ -170,6 +187,18 @@ object ClipboardTextHandler {
             Config.APP_LIST_WORK_MODE_WHITELIST -> source !in packages
             else -> false
         }
+    }
+
+    /**
+     * 打开前把 URL 里的跟踪参数摘掉。没变化就返回原 Intent，避免每次复制都多建一个对象。
+     */
+    private fun android.content.Intent.stripTrackingParamsOrSelf(): android.content.Intent {
+        val current = data ?: return this
+        val raw = current.toString()
+        val cleaned = stripTrackingParams(raw)
+        if (cleaned == raw) return this
+        HyperLog.d(TAG, "strip tracking params: $cleaned")
+        return android.content.Intent(this).setData(android.net.Uri.parse(cleaned))
     }
 
 }

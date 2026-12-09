@@ -41,11 +41,13 @@ class RuleRepository(private val context: Context) {
 
     fun saveRule(rule: RuleConfig) {
         // 新规则没有分组时按名称/包名自动归组，省得手动拖
-        val normalized = if (rule.groupKey.isNullOrBlank()) {
+        val grouped = if (rule.groupKey.isNullOrBlank()) {
             rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
         } else {
             rule
         }
+        // 记一下内容变更时间，规则包做版本对比时靠它判断哪条改过
+        val normalized = grouped.copy(updatedAt = System.currentTimeMillis())
         val currentRules = readRules()
         val rules = if (currentRules.any { it.id == normalized.id }) {
             currentRules.map { if (it.id == normalized.id) normalized else it }

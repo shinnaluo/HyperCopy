@@ -51,6 +51,7 @@ import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.update.UpdateCheckResult
 import io.github.hypercopy.data.update.UpdateRepository
 import io.github.hypercopy.ui.activities.AppListActivity
+import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
 import io.github.hypercopy.ui.pages.cloudrules.CloudRulesPage
 import io.github.hypercopy.ui.pages.home.HomePage
@@ -136,6 +137,8 @@ fun AppScreen(
     var jumpNotificationMode by remember {
         mutableStateOf(jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode()))
     }
+    var stripTrackingParams by remember { mutableStateOf(settingsRepository.readStripTrackingParams()) }
+    var usageOrdering by remember { mutableStateOf(settingsRepository.readUsageOrdering()) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
 
@@ -467,6 +470,8 @@ fun AppScreen(
                                 miuiIslandBypassRestriction = miuiIslandBypassRestriction,
                                 clipboardMonitorMode = clipboardMonitorMode,
                                 jumpNotificationMode = jumpNotificationMode,
+                                stripTrackingParams = stripTrackingParams,
+                                usageOrdering = usageOrdering,
                                 onLogLevelChange = {
                                     logLevel = it
                                     settingsRepository.persistLogLevel(it)
@@ -504,6 +509,17 @@ fun AppScreen(
                                     }
                                 },
                                 onOpenTheme = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) },
+                                onStripTrackingParamsChange = {
+                                    stripTrackingParams = it
+                                    settingsRepository.persistStripTrackingParams(it)
+                                },
+                                onUsageOrderingChange = {
+                                    usageOrdering = it
+                                    settingsRepository.persistUsageOrdering(it)
+                                },
+                                onOpenDiagnostics = {
+                                    context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
+                                },
                                 onOpenCloudRules = {
                                     selectedTab = Tab.Copy
                                     coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Copy)) }

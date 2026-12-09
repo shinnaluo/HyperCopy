@@ -20,6 +20,8 @@ object Config {
     const val KEY_SYSTEM_LINK_CLEAR_CLIPBOARD_AFTER_JUMP = "system_link_clear_clipboard_after_jump"
     const val KEY_SYSTEM_LINK_USER_ID = "system_link_user_id"
     const val KEY_APP_LIST_PACKAGES = "app_list_packages"
+    const val KEY_STRIP_TRACKING_PARAMS = "strip_tracking_params"
+    const val KEY_USAGE_ORDERING = "usage_ordering"
 
     const val ACTION_HANDLE_CLIPBOARD_TEXT = "io.github.hypercopy.action.HANDLE_CLIPBOARD_TEXT"
     const val ACTION_CLEAR_CLIPBOARD = "io.github.hypercopy.action.CLEAR_CLIPBOARD"
@@ -74,6 +76,12 @@ object Config {
     const val DEFAULT_SYSTEM_LINK_HANDLING = true
     const val DEFAULT_SYSTEM_LINK_CLEAR_CLIPBOARD_AFTER_JUMP = true
     const val DEFAULT_SYSTEM_LINK_USER_ID = 0
+
+    /** 打开前摘掉 utm_source / spm 这类跟踪参数，默认关：只在用户明确要的时候改变链接。 */
+    const val DEFAULT_STRIP_TRACKING_PARAMS = false
+
+    /** 同一优先级的候选按「实际命中次数」排，默认开。 */
+    const val DEFAULT_USAGE_ORDERING = true
 
     const val KEY_CLOUD_SOURCE = "cloud_source"
     const val CLOUD_SOURCE_GITHUB = "github"

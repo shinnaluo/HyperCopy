@@ -19,6 +19,8 @@ data class RuleConfig(
     val target: RuleTarget,
     val clearClipboardAfterJump: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
+    /** 规则内容最后一次变化的毫秒时间戳；0 表示没记录（老规则包）。 */
+    val updatedAt: Long = 0L,
     /** 所属分组（平台），为空时按规则名/包名自动推断。组内顺序就是优先级。 */
     val groupKey: String? = null,
     /**
@@ -69,6 +71,7 @@ fun RuleConfig.toJson(): JSONObject = JSONObject()
     .also { json -> if (priority > 0) json.put("priority", priority) }
     .put("target", target.toJson())
     .put("createdAt", createdAt)
+    .also { json -> if (updatedAt > 0) json.put("updatedAt", updatedAt) }
 
 private fun List<String>.toJsonArray(): JSONArray = JSONArray().also { array ->
     filter { it.isNotBlank() }.forEach { array.put(it) }
@@ -94,6 +97,7 @@ fun ruleConfigFromJson(json: JSONObject): RuleConfig = RuleConfig(
     target = ruleTargetFromJson(json.optJSONObject("target") ?: JSONObject()),
     clearClipboardAfterJump = json.optBoolean("clearClipboardAfterJump", false),
     createdAt = json.optLong("createdAt", System.currentTimeMillis()),
+    updatedAt = json.optLong("updatedAt", 0L),
     groupKey = json.optString("groupKey").takeIf { it.isNotBlank() },
     priority = json.optInt("priority", 0),
 )
@@ -134,11 +138,18 @@ fun ruleTargetFromJson(json: JSONObject): RuleTarget {
     )
 }
 
+/** 规则包当前格式版本：2 起带 schemaVersion 与每条规则的 updatedAt，方便做增量更新。 */
+const val RULES_SCHEMA_VERSION = 2
+
 fun rulesToJson(rules: List<RuleConfig>): String {
     val root = JSONObject()
     val items = JSONArray()
     rules.forEach { items.put(it.toJson()) }
-    return root.put("version", 1).put("rules", items).toString(2)
+    return root
+        .put("schemaVersion", RULES_SCHEMA_VERSION)
+        .put("version", RULES_SCHEMA_VERSION)
+        .put("rules", items)
+        .toString(2)
 }
 
 fun rulesFromJson(text: String): List<RuleConfig> {
