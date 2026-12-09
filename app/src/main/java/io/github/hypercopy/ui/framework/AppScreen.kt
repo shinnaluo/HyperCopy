@@ -11,19 +11,27 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -33,13 +41,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
@@ -67,8 +82,6 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -187,12 +200,6 @@ fun AppScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets.navigationBars,
-        bottomBar = {
-            BottomNavigation(DockTabs, selectedTab) { _, tab ->
-                selectedTab = tab
-                coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(tab)) }
-            }
-        },
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -231,7 +238,7 @@ fun AppScreen(
                                     }
                                 },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
-                                bottomContentPadding = pagePadding.calculateBottomPadding() + 16.dp,
+                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )
                         }
                     }
@@ -334,7 +341,7 @@ fun AppScreen(
                             CloudRulesPage(
                                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                                 topContentPadding = pagePadding.calculateTopPadding(),
-                                bottomContentPadding = 16.dp,
+                                bottomContentPadding = DockBottomInset,
                                 showInstalledOnly = showInstalledOnly,
                                 cloudSource = cloudSource,
                                 refreshTrigger = refreshTrigger,
@@ -437,7 +444,7 @@ fun AppScreen(
                                 onEditModeChange = { ruleEditMode = it },
                                 onRuleActionsAvailableChange = { ruleActionsAvailable = it },
                                 topContentPadding = pagePadding.calculateTopPadding(),
-                                bottomContentPadding = pagePadding.calculateBottomPadding() + 16.dp,
+                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                                 systemLinkUserId = systemLinkUserId,
                             )
                         }
@@ -523,12 +530,22 @@ fun AppScreen(
                                 },
                                 onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
-                                bottomContentPadding = pagePadding.calculateBottomPadding() + 16.dp,
+                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )
                         }
                     }
                 }
             }
+
+            FloatingDock(
+                tabs = DockTabs,
+                selectedTab = selectedTab,
+                onTabClick = { tab ->
+                    selectedTab = tab
+                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(tab)) }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
 
             updateDialog?.let { dialog ->
                 OverlayDialog(
@@ -574,23 +591,71 @@ private data class UpdateDialogState(
     val showOpenButton: Boolean = false,
 )
 
+/** 悬浮玻璃底栏：半透明渐变 + 高光描边 + 投影，内容从它下面穿过去。 */
 @Composable
-private fun BottomNavigation(
+private fun FloatingDock(
     tabs: List<Tab>,
     selectedTab: Tab,
-    onTabClick: (Int, Tab) -> Unit,
+    onTabClick: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    NavigationBar(color = MiuixTheme.colorScheme.surface, showDivider = false) {
-        tabs.forEachIndexed { index, tab ->
-            NavigationBarItem(
-                selected = tab == selectedTab,
-                onClick = { onTabClick(index, tab) },
-                icon = tab.icon,
-                label = stringResource(tab.labelRes),
+    val dark = isSystemInDarkTheme()
+    val scheme = MiuixTheme.colorScheme
+    val glassTop = if (dark) Color(0xFF303033).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.72f)
+    val glassBottom = if (dark) Color(0xFF161618).copy(alpha = 0.88f) else Color(0xFFF4F4F8).copy(alpha = 0.88f)
+    val borderTop = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.80f)
+    val borderBottom = if (dark) Color.White.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.22f)
+    val shape = RoundedCornerShape(26.dp)
+
+    Row(
+        modifier = modifier
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)
+            .fillMaxWidth()
+            .height(62.dp)
+            .shadow(
+                elevation = 12.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.14f),
+                spotColor = Color.Black.copy(alpha = 0.20f),
             )
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(glassTop, glassBottom)))
+            .border(1.dp, Brush.verticalGradient(listOf(borderTop, borderBottom)), shape)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { tab ->
+            val selected = tab == selectedTab
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                    .clickable(role = Role.Tab) { onTabClick(tab) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = null,
+                    tint = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(tab.labelRes),
+                    fontSize = 10.sp,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    color = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
     }
 }
+
+/** 底栏浮在内容上方，页面底部要留出它的高度，最后一项才不会被挡住。 */
+private val DockBottomInset = 96.dp
 
 @Composable
 fun appBackground(colorMode: AppColorMode = AppColorMode.System): Color {
