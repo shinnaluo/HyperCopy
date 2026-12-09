@@ -816,7 +816,7 @@ private fun DottedLeader(modifier: Modifier = Modifier) {
  */
 /** 目录行左缩进：基准 + 每级步进。层级越深越靠右，但幅度控制在看得清又不至于和右侧断开。 */
 private const val TocRowBaseIndent = 4
-private const val TocRowIndentStep = 18
+private const val TocRowIndentStep = 26
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
