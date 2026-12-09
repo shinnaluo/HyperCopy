@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.framework.AppLanguage
 import io.github.hypercopy.ui.framework.appLanguageFromValue
