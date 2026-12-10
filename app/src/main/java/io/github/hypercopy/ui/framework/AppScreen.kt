@@ -1,6 +1,8 @@
 package io.github.hypercopy.ui.framework
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -67,6 +69,7 @@ import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.update.UpdateCheckResult
 import io.github.hypercopy.data.update.UpdateRepository
+import io.github.hypercopy.sms.SmsCodeRecordStore
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
@@ -167,6 +170,9 @@ fun AppScreen(
     var smsCodeKeywords by remember { mutableStateOf(settingsRepository.readSmsCodeKeywords()) }
     var smsCodePattern by remember { mutableStateOf(settingsRepository.readSmsCodePattern()) }
     var smsCodeBlockedApps by remember { mutableStateOf(settingsRepository.readSmsCodeBlockedApps()) }
+    // 记录由 system_server 那边的提取链路写文件，这里每次打开设置页前重新读一次，
+    // 不在 App 里缓存成长期状态，免得和真实文件对不上
+    var smsCodeRecords by remember { mutableStateOf(SmsCodeRecordStore.load(context)) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
 
     DisposableEffect(Unit) {
@@ -499,6 +505,25 @@ fun AppScreen(
                                 smsCodeKeywords = smsCodeKeywords,
                                 smsCodePattern = smsCodePattern,
                                 smsCodeBlockedApps = smsCodeBlockedApps,
+                                smsCodeRecords = smsCodeRecords,
+                                onRefreshSmsCodeRecords = {
+                                    smsCodeRecords = SmsCodeRecordStore.load(context)
+                                },
+                                onCopySmsCode = { code ->
+                                    runCatching {
+                                        context.getSystemService(ClipboardManager::class.java)
+                                            ?.setPrimaryClip(
+                                                ClipData.newPlainText(
+                                                    Config.CLIP_LABEL_SMS_CODE,
+                                                    code,
+                                                ),
+                                            )
+                                    }
+                                },
+                                onClearSmsCodeRecords = {
+                                    SmsCodeRecordStore.clear(context)
+                                    smsCodeRecords = emptyList()
+                                },
                                 onLogLevelChange = {
                                     logLevel = it
                                     settingsRepository.persistLogLevel(it)

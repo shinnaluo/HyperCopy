@@ -1,0 +1,112 @@
+package io.github.hypercopy.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.hypercopy.R
+import io.github.hypercopy.sms.SmsCodeRecord
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 验证码记录：最近 50 条，点一条就把那条验证码重新放进剪贴板。
+ *
+ * 通知划掉、剪贴板被别的复制覆盖掉之后，这里是唯一还能找回上一个码的地方。
+ * 记录只存在本机应用私有目录，不进云、不上报。
+ */
+@Composable
+internal fun SmsCodeRecordsDialog(
+    show: Boolean,
+    records: List<SmsCodeRecord>,
+    onDismissRequest: () -> Unit,
+    onCopy: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    WindowDialog(
+        title = stringResource(R.string.sms_code_records_title),
+        summary = if (records.isEmpty()) {
+            stringResource(R.string.sms_code_records_empty)
+        } else {
+            stringResource(R.string.sms_code_records_summary, records.size)
+        },
+        show = show,
+        onDismissRequest = onDismissRequest,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (records.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp)) {
+                    items(records) { record ->
+                        RecordRow(record = record, onCopy = onCopy)
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    text = stringResource(R.string.sms_code_records_clear),
+                    onClick = onClear,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(20.dp))
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = onDismissRequest,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordRow(record: SmsCodeRecord, onCopy: (String) -> Unit) {
+    val time = remember(record.time) {
+        SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(record.time))
+    }
+    val source = record.company.ifBlank { record.sender }.ifBlank { "SMS" }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCopy(record.code) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = source,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "$time · ${record.code}",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Text(
+            text = if (record.filled) {
+                stringResource(R.string.sms_code_records_filled)
+            } else {
+                stringResource(R.string.sms_code_records_copied)
+            },
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+}

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeExtractor
+import io.github.hypercopy.sms.SmsCodeRecord
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.JumpNotificationMode
 import io.github.hypercopy.data.systemlink.AndroidUser
@@ -26,6 +27,7 @@ import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsAction
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsIcon
+import io.github.hypercopy.ui.components.SmsCodeRecordsDialog
 import io.github.hypercopy.ui.components.SmsCodeTestDialog
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchAction
@@ -71,6 +73,10 @@ fun SettingsPage(
     smsCodeKeywords: String,
     smsCodePattern: String,
     smsCodeBlockedApps: Set<String>,
+    smsCodeRecords: List<SmsCodeRecord>,
+    onRefreshSmsCodeRecords: () -> Unit,
+    onCopySmsCode: (String) -> Unit,
+    onClearSmsCodeRecords: () -> Unit,
     onLogLevelChange: (Int) -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onHideFromRecentsChange: (Boolean) -> Unit,
@@ -105,6 +111,7 @@ fun SettingsPage(
     var showPatternDialog by remember { mutableStateOf(false) }
     var showTestDialog by remember { mutableStateOf(false) }
     var showBlockedPicker by remember { mutableStateOf(false) }
+    var showRecordsDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -290,6 +297,19 @@ fun SettingsPage(
                         summary = stringResource(R.string.settings_sms_code_test_summary),
                         onClick = { showTestDialog = true },
                     )
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Search,
+                        title = stringResource(R.string.settings_sms_code_records),
+                        summary = if (smsCodeRecords.isEmpty()) {
+                            stringResource(R.string.settings_sms_code_records_summary)
+                        } else {
+                            stringResource(R.string.sms_code_records_summary, smsCodeRecords.size)
+                        },
+                        onClick = {
+                            onRefreshSmsCodeRecords()
+                            showRecordsDialog = true
+                        },
+                    )
                 }
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Search,
@@ -332,6 +352,13 @@ fun SettingsPage(
         keywords = smsCodeKeywords,
         pattern = smsCodePattern,
         onDismissRequest = { showTestDialog = false },
+    )
+    SmsCodeRecordsDialog(
+        show = showRecordsDialog,
+        records = smsCodeRecords,
+        onDismissRequest = { showRecordsDialog = false },
+        onCopy = onCopySmsCode,
+        onClear = onClearSmsCodeRecords,
     )
     PackagePickerDialog(
         show = showBlockedPicker,

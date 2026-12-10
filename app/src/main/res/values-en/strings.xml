@@ -431,4 +431,12 @@
     <string name="sms_code_test_run">Test</string>
     <string name="sms_code_test_hit">Detected: %1$s</string>
     <string name="sms_code_test_miss">No code detected</string>
+    <string name="settings_sms_code_records">Code history</string>
+    <string name="settings_sms_code_records_summary">Keep a copy of recent codes, tap one to copy it again</string>
+    <string name="sms_code_records_title">Code history</string>
+    <string name="sms_code_records_summary">Last %1$d, tap one to copy</string>
+    <string name="sms_code_records_empty">No record yet</string>
+    <string name="sms_code_records_clear">Clear</string>
+    <string name="sms_code_records_filled">Filled</string>
+    <string name="sms_code_records_copied">Copied</string>
 </resources>

@@ -476,4 +476,12 @@
     <string name="sms_code_test_run">测试</string>
     <string name="sms_code_test_hit">识别到：%1$s</string>
     <string name="sms_code_test_miss">没有识别到验证码</string>
+    <string name="settings_sms_code_records">验证码记录</string>
+    <string name="settings_sms_code_records_summary">最近提取的验证码都留一份，点一条重新复制</string>
+    <string name="sms_code_records_title">验证码记录</string>
+    <string name="sms_code_records_summary">最近 %1$d 条，点一条即可复制</string>
+    <string name="sms_code_records_empty">还没有提取记录</string>
+    <string name="sms_code_records_clear">清空</string>
+    <string name="sms_code_records_filled">已填入</string>
+    <string name="sms_code_records_copied">已复制</string>
 </resources>

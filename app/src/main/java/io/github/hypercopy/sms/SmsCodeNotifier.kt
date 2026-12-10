@@ -24,10 +24,12 @@ object SmsCodeNotifier {
     private const val TIMEOUT_MILLIS = 5 * 60 * 1000L
     private const val TAG = "HyperCopy"
 
-    fun show(context: Context, code: String, sender: String) {
+    /** @param company 短信签名（`【淘宝】` 里的「淘宝」），有就优先显示它，比 1069 开头的号码好认。 */
+    fun show(context: Context, code: String, sender: String, company: String = "") {
         ensureChannel(context)
-        val text = if (sender.isNotBlank()) {
-            context.getString(R.string.sms_code_notification_text_from, sender)
+        val source = company.ifBlank { sender }
+        val text = if (source.isNotBlank()) {
+            context.getString(R.string.sms_code_notification_text_from, source)
         } else {
             context.getString(R.string.sms_code_notification_text)
         }

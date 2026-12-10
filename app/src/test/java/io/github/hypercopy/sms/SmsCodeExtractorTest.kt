@@ -53,4 +53,42 @@ class SmsCodeExtractorTest {
         assertEquals("****56", SmsCodeExtractor.mask("123456"))
         assertEquals("**34", SmsCodeExtractor.mask("1234"))
     }
+
+    @Test
+    fun ignoresDecimalAsWholeNumber() {
+        // 金额 1234.56 不该被截成 1234
+        assertEquals(
+            "778899",
+            SmsCodeExtractor.extract("支付金额 1234.56 元，验证码 778899"),
+        )
+        assertNull(SmsCodeExtractor.extract("验证码 1234.56 已扣款"))
+    }
+
+    @Test
+    fun doesNotTruncateLongOrderNumber() {
+        assertEquals(
+            "654321",
+            SmsCodeExtractor.extract("订单号 2023121012345678，验证码 654321"),
+        )
+    }
+
+    @Test
+    fun joinsCodeSplitBySpaces() {
+        assertEquals("794706", SmsCodeExtractor.extract("【豆包】验证码 7 9 4 7 0 6，5 分钟内有效"))
+    }
+
+    @Test
+    fun deprioritizesDateLikeNumber() {
+        assertEquals(
+            "482910",
+            SmsCodeExtractor.extract("2024 年 12 月 10 日，您的验证码 482910"),
+        )
+    }
+
+    @Test
+    fun parsesCompanySignature() {
+        assertEquals("淘宝", SmsCodeExtractor.parseCompany("【淘宝】验证码 123456"))
+        assertEquals("Taobao Taobao", SmsCodeExtractor.parseCompany("[Taobao] code 8888 [Taobao]"))
+        assertEquals("", SmsCodeExtractor.parseCompany("验证码 123456"))
+    }
 }
