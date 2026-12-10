@@ -208,7 +208,7 @@ fun SettingsPage(
         R.string.settings_section_behaviour,
         R.string.clipboard_monitor_mode,
         R.string.settings_strip_tracking,
-        R.string.settings_cloud_rules,
+        R.string.settings_cloud_rules_summary,
     )
     val showAppearance = sectionVisible(
         R.string.settings_section_appearance,
