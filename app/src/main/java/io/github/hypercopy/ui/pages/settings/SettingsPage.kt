@@ -29,11 +29,13 @@ import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Theme
+import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Unpin
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -55,6 +57,8 @@ fun SettingsPage(
     usageOrdering: Boolean,
     smsCodeEnabled: Boolean,
     smsCodeAutoFill: Boolean,
+    smsCodeClipboard: Boolean,
+    smsCodeFillMode: String,
     onLogLevelChange: (Int) -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onHideFromRecentsChange: (Boolean) -> Unit,
@@ -67,6 +71,8 @@ fun SettingsPage(
     onUsageOrderingChange: (Boolean) -> Unit,
     onSmsCodeEnabledChange: (Boolean) -> Unit,
     onSmsCodeAutoFillChange: (Boolean) -> Unit,
+    onSmsCodeClipboardChange: (Boolean) -> Unit,
+    onSmsCodeFillModeChange: (String) -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenTheme: () -> Unit,
@@ -205,11 +211,29 @@ fun SettingsPage(
                 if (smsCodeEnabled) {
                     SwitchAction(
                         icon = MiuixIcons.Copy,
+                        title = stringResource(R.string.settings_sms_code_clipboard),
+                        summary = stringResource(R.string.settings_sms_code_clipboard_summary),
+                        checked = smsCodeClipboard,
+                        onCheckedChange = { onSmsCodeClipboardChange(!smsCodeClipboard) },
+                    )
+                    SwitchAction(
+                        icon = MiuixIcons.Edit,
                         title = stringResource(R.string.settings_sms_code_auto_fill),
                         summary = stringResource(R.string.settings_sms_code_auto_fill_summary),
                         checked = smsCodeAutoFill,
                         onCheckedChange = { onSmsCodeAutoFillChange(!smsCodeAutoFill) },
                     )
+                    if (smsCodeAutoFill) {
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.settings_sms_code_fill_mode),
+                            summary = stringResource(R.string.settings_sms_code_fill_mode_summary),
+                            items = smsFillModeOptions.map { it.label },
+                            selectedIndex = smsFillModeOptions.indexOfFirst { it.value == smsCodeFillMode }.coerceAtLeast(0),
+                            startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
+                            insideMargin = SettingsItemMargin,
+                            onSelectedIndexChange = { onSmsCodeFillModeChange(smsFillModeOptions[it].value) },
+                        )
+                    }
                 }
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Search,
@@ -224,6 +248,8 @@ fun SettingsPage(
 
 private data class LogLevelOption(val label: String, val value: Int)
 
+private data class SmsFillModeOption(val label: String, val value: String)
+
 private data class JumpNotificationModeOption(val label: String, val value: JumpNotificationMode)
 
 private data class ClonedAppUserOption(val label: String, val userId: Int)
@@ -233,6 +259,12 @@ private fun logLevelOptions() = listOf(
     LogLevelOption(stringResource(R.string.log_off), Config.LOG_LEVEL_OFF),
     LogLevelOption(stringResource(R.string.log_basic), Config.LOG_LEVEL_BASIC),
     LogLevelOption(stringResource(R.string.log_debug), Config.LOG_LEVEL_DEBUG),
+)
+
+@Composable
+private fun smsFillModeOptions() = listOf(
+    SmsFillModeOption(stringResource(R.string.sms_fill_mode_paste), Config.SMS_CODE_FILL_PASTE),
+    SmsFillModeOption(stringResource(R.string.sms_fill_mode_type), Config.SMS_CODE_FILL_TYPE),
 )
 
 @Composable

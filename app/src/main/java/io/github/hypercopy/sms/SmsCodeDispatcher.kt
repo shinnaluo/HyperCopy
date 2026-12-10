@@ -1,13 +1,17 @@
 package io.github.hypercopy.sms
 
 import android.content.Context
+import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 
 /**
- * 一条短信的完整处理链：提取 → 去重 → 写剪贴板 → 记一笔 → 弹通知 →（可选）自动键入。
+ * 一条短信的完整处理链：提取 → 去重 → 写剪贴板 → 记一笔 → 弹通知 →（可选）填入。
+ *
+ * 写到剪贴板和自动填入是两条独立的开关，各自互不影响；
+ * 填入方式分「一次性粘贴」和「逐字键入」，前者快，后者对分格框更稳。
  *
  * 提取不到就静默返回。垃圾短信远多于验证码短信，每条都弹「提取失败」只会让人把通知关掉。
  */
@@ -30,19 +34,43 @@ object SmsCodeDispatcher {
         lastCode = code
         lastHandledAt = now
 
-        val copied = PrivilegedClipboard.write(context, code)
-        HyperLog.d(TAG, "sms code extracted length=${code.length}, copied=$copied")
-        EventLogRepository.record(context, EventKind.SmsCode, detail(sender, code, copied))
+        val writeClipboard = settings.readSmsCodeClipboard()
+        val autoFill = settings.readSmsCodeAutoFill()
+        val fillMode = settings.readSmsCodeFillMode()
+
+        val copied = if (writeClipboard) PrivilegedClipboard.write(context, code) else false
+        HyperLog.d(TAG, "sms code extracted len=${code.length}, copied=$copied, mode=$fillMode")
+        EventLogRepository.record(
+            context,
+            EventKind.SmsCode,
+            detail(sender, code, writeClipboard, copied, autoFill, fillMode),
+        )
         SmsCodeNotifier.show(context, code, sender)
-        if (settings.readSmsCodeAutoFill()) {
-            PrivilegedClipboard.requestInject(context, code)
+        if (autoFill) {
+            PrivilegedClipboard.requestInject(context, code, fillMode, writeClipboard)
         }
     }
 
     /** 活动记录里不写完整验证码，只留位数和末两位。 */
-    private fun detail(sender: String, code: String, copied: Boolean): String {
+    private fun detail(
+        sender: String,
+        code: String,
+        writeClipboard: Boolean,
+        copied: Boolean,
+        autoFill: Boolean,
+        fillMode: String,
+    ): String {
         val source = if (sender.isBlank()) "SMS" else sender
-        val state = if (copied) "copied" else "manual"
-        return "$source · ${code.length} 位 · ${SmsCodeExtractor.mask(code)} · $state"
+        val copyState = when {
+            !writeClipboard -> "off"
+            copied -> "ok"
+            else -> "fail"
+        }
+        val fillState = when {
+            !autoFill -> "none"
+            fillMode == Config.SMS_CODE_FILL_PASTE -> "paste"
+            else -> "type"
+        }
+        return "$source · ${code.length}位 · ${SmsCodeExtractor.mask(code)} · copy:$copyState · fill:$fillState"
     }
 }

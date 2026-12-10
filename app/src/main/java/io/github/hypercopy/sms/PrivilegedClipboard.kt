@@ -33,10 +33,19 @@ object PrivilegedClipboard {
         return writeLocally(context, text)
     }
 
-    /** @return 是否把按键注入请求交给了 system_server。实际能不能落进输入框要看当时焦点。 */
-    fun requestInject(context: Context, text: String): Boolean {
+    /**
+     * @param mode [Config.SMS_CODE_FILL_PASTE] 一次性粘贴 / [Config.SMS_CODE_FILL_TYPE] 逐字键入
+     * @param keepClipboard 粘贴后是否把验证码留在剪贴板；false 时 system_server 用完会把原内容放回去
+     * @return 是否把按键注入请求交给了 system_server。实际能不能落进输入框要看当时焦点。
+     */
+    fun requestInject(
+        context: Context,
+        text: String,
+        mode: String,
+        keepClipboard: Boolean,
+    ): Boolean {
         if (text.isEmpty()) return false
-        return sendOrdered(context, Config.ACTION_INJECT_TEXT, text)
+        return sendOrdered(context, Config.ACTION_INJECT_TEXT, text, mode, keepClipboard)
     }
 
     private fun writeBySystemServer(context: Context, text: String): Boolean {
@@ -51,7 +60,13 @@ object PrivilegedClipboard {
      * 防伪造交给接收端：hook 侧注册 receiver 时带了 broadcastPermission，只有持有签名权限的
      * 发送方（也就是本应用）能把广播发进去，第三方应用发不进。
      */
-    private fun sendOrdered(context: Context, action: String, text: String): Boolean {
+    private fun sendOrdered(
+        context: Context,
+        action: String,
+        text: String,
+        mode: String? = null,
+        keepClipboard: Boolean = true,
+    ): Boolean {
         val latch = CountDownLatch(1)
         var accepted = false
         val resultReceiver = object : BroadcastReceiver() {
@@ -66,6 +81,8 @@ object PrivilegedClipboard {
                     // receiver 注册在 system_server 的 Context 上，包名就是 android
                     .setPackage("android")
                     .putExtra(Config.EXTRA_CLIP_TEXT, text)
+                    .putExtra(Config.EXTRA_INJECT_MODE, mode)
+                    .putExtra(Config.EXTRA_KEEP_CLIPBOARD, keepClipboard)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 null,
                 resultReceiver,

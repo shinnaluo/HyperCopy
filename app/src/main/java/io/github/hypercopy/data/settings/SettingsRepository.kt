@@ -172,6 +172,23 @@ class SettingsRepository(private val context: Context) {
         preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_AUTO_FILL, value) }
     }
 
+    fun readSmsCodeClipboard(): Boolean {
+        return preferences().getBoolean(Config.KEY_SMS_CODE_CLIPBOARD, Config.DEFAULT_SMS_CODE_CLIPBOARD)
+    }
+
+    fun persistSmsCodeClipboard(value: Boolean) {
+        preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_CLIPBOARD, value) }
+    }
+
+    fun readSmsCodeFillMode(): String {
+        return preferences().getString(Config.KEY_SMS_CODE_FILL_MODE, null)
+            ?: Config.DEFAULT_SMS_CODE_FILL_MODE
+    }
+
+    fun persistSmsCodeFillMode(value: String) {
+        preferences().edit(commit = true) { putString(Config.KEY_SMS_CODE_FILL_MODE, value) }
+    }
+
     fun readAppListWorkMode(): String {
         return preferences().getString(
             Config.KEY_APP_LIST_WORK_MODE,

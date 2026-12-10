@@ -94,12 +94,26 @@ object Config {
 
     const val KEY_SMS_CODE_ENABLED = "sms_code_enabled"
     const val KEY_SMS_CODE_AUTO_FILL = "sms_code_auto_fill"
+    const val KEY_SMS_CODE_CLIPBOARD = "sms_code_clipboard"
+    const val KEY_SMS_CODE_FILL_MODE = "sms_code_fill_mode"
 
     /** 默认关：装完不主动去碰短信，等用户自己打开。 */
     const val DEFAULT_SMS_CODE_ENABLED = false
 
     /** 默认开：收到验证码就复制并键入，短信应用在前台时只复制不键入。 */
     const val DEFAULT_SMS_CODE_AUTO_FILL = true
+
+    /** 默认开：提取到就放进剪贴板，用户可以随手粘。 */
+    const val DEFAULT_SMS_CODE_CLIPBOARD = true
+
+    /** 一次性粘贴：写剪贴板再发 Ctrl+V，整段文本一次落进输入框。 */
+    const val SMS_CODE_FILL_PASTE = "paste"
+
+    /** 逐字键入：一个字符一次按键，ShortX 用的就是这套。 */
+    const val SMS_CODE_FILL_TYPE = "type"
+
+    /** 默认粘贴：一次到位，分格验证码框也不用逐格跳。 */
+    const val DEFAULT_SMS_CODE_FILL_MODE = SMS_CODE_FILL_PASTE
 
     /** system_server 侧收到短信后转发给 App 的自定义广播。 */
     const val ACTION_SMS_CODE_DETECTED = "io.github.hypercopy.action.SMS_CODE_DETECTED"
@@ -120,6 +134,12 @@ object Config {
     const val EXTRA_SMS_SENDER = "io.github.hypercopy.extra.SMS_SENDER"
     const val EXTRA_SMS_CODE = "io.github.hypercopy.extra.SMS_CODE"
     const val EXTRA_CLIP_TEXT = "io.github.hypercopy.extra.CLIP_TEXT"
+
+    /** 注入方式：`paste` 一次性粘贴 / `type` 逐字键入。 */
+    const val EXTRA_INJECT_MODE = "io.github.hypercopy.extra.INJECT_MODE"
+
+    /** 粘贴后是否把验证码留在剪贴板；false 时用完恢复原内容。 */
+    const val EXTRA_KEEP_CLIPBOARD = "io.github.hypercopy.extra.KEEP_CLIPBOARD"
 
     /** 写剪贴板时带的标签，hook 侧据此跳过「验证码回流进规则引擎」。 */
     const val CLIP_LABEL_SMS_CODE = "hypercopy:sms-code"

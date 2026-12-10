@@ -161,6 +161,8 @@ fun AppScreen(
     var usageOrdering by remember { mutableStateOf(settingsRepository.readUsageOrdering()) }
     var smsCodeEnabled by remember { mutableStateOf(settingsRepository.readSmsCodeEnabled()) }
     var smsCodeAutoFill by remember { mutableStateOf(settingsRepository.readSmsCodeAutoFill()) }
+    var smsCodeClipboard by remember { mutableStateOf(settingsRepository.readSmsCodeClipboard()) }
+    var smsCodeFillMode by remember { mutableStateOf(settingsRepository.readSmsCodeFillMode()) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
 
     DisposableEffect(Unit) {
@@ -487,6 +489,8 @@ fun AppScreen(
                                 usageOrdering = usageOrdering,
                                 smsCodeEnabled = smsCodeEnabled,
                                 smsCodeAutoFill = smsCodeAutoFill,
+                                smsCodeClipboard = smsCodeClipboard,
+                                smsCodeFillMode = smsCodeFillMode,
                                 onLogLevelChange = {
                                     logLevel = it
                                     settingsRepository.persistLogLevel(it)
@@ -543,6 +547,14 @@ fun AppScreen(
                                 onSmsCodeAutoFillChange = {
                                     smsCodeAutoFill = it
                                     settingsRepository.persistSmsCodeAutoFill(it)
+                                },
+                                onSmsCodeClipboardChange = {
+                                    smsCodeClipboard = it
+                                    settingsRepository.persistSmsCodeClipboard(it)
+                                },
+                                onSmsCodeFillModeChange = {
+                                    smsCodeFillMode = it
+                                    settingsRepository.persistSmsCodeFillMode(it)
                                 },
                                 onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
                                 onOpenDiagnostics = {
