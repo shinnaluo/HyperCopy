@@ -180,9 +180,17 @@ class SettingsRepository(private val context: Context) {
         preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_CLIPBOARD, value) }
     }
 
+    /**
+     * 填充方式固定逐字键入。
+     *
+     * 一次性粘贴要让目标应用读剪贴板，HyperOS 会拉起剪贴板浮层，那个浮层在真机上会把
+     * 系统界面带崩（HyperCeiler 之类挂在 SystemUI 上的模块会跟着失效），所以停用；
+     * 老版本存下来的 "paste" 一并按逐字键入处理，用户不用手动改。
+     */
     fun readSmsCodeFillMode(): String {
-        return preferences().getString(Config.KEY_SMS_CODE_FILL_MODE, null)
-            ?: Config.DEFAULT_SMS_CODE_FILL_MODE
+        val stored = preferences().getString(Config.KEY_SMS_CODE_FILL_MODE, null)
+        if (stored == Config.SMS_CODE_FILL_PASTE) return Config.SMS_CODE_FILL_TYPE
+        return stored ?: Config.DEFAULT_SMS_CODE_FILL_MODE
     }
 
     fun persistSmsCodeFillMode(value: String) {
