@@ -425,7 +425,7 @@
     <string name="settings_sms_code_clipboard">写入剪贴板</string>
     <string name="settings_sms_code_clipboard_summary">提取到验证码后直接复制，随时可粘</string>
     <string name="settings_sms_code_fill_mode">填充方式</string>
-    <string name="settings_sms_code_fill_mode_summary">一次性粘贴更快；逐字键入兼容性更好</string>
+    <string name="settings_sms_code_fill_mode_summary">逐字键入不碰剪贴板，推荐；一次性粘贴会读剪贴板，可能弹出系统的剪贴板提示</string>
     <string name="sms_fill_mode_paste">一次性粘贴</string>
     <string name="sms_fill_mode_type">逐字键入</string>
     <string name="settings_sms_code_auto_fill">自动填入</string>

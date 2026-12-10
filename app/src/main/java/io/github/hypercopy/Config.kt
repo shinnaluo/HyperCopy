@@ -112,8 +112,11 @@ object Config {
     /** 逐字键入：一个字符一次按键，ShortX 用的就是这套。 */
     const val SMS_CODE_FILL_TYPE = "type"
 
-    /** 默认粘贴：一次到位，分格验证码框也不用逐格跳。 */
-    const val DEFAULT_SMS_CODE_FILL_MODE = SMS_CODE_FILL_PASTE
+    /**
+     * 默认键入：粘贴这条路上，目标应用要读剪贴板，HyperOS 会拉起剪贴板访问提示浮层
+     * 并给背景铺一层模糊，填入成功后整屏会糊掉一片。键入不碰剪贴板就没有这个问题。
+     */
+    const val DEFAULT_SMS_CODE_FILL_MODE = SMS_CODE_FILL_TYPE
 
     /** system_server 侧收到短信后转发给 App 的自定义广播。 */
     const val ACTION_SMS_CODE_DETECTED = "io.github.hypercopy.action.SMS_CODE_DETECTED"

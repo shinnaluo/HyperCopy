@@ -264,8 +264,8 @@ private fun logLevelOptions() = listOf(
 
 @Composable
 private fun smsFillModeOptions() = listOf(
-    SmsFillModeOption(stringResource(R.string.sms_fill_mode_paste), Config.SMS_CODE_FILL_PASTE),
     SmsFillModeOption(stringResource(R.string.sms_fill_mode_type), Config.SMS_CODE_FILL_TYPE),
+    SmsFillModeOption(stringResource(R.string.sms_fill_mode_paste), Config.SMS_CODE_FILL_PASTE),
 )
 
 @Composable

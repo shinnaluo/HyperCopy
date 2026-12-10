@@ -380,7 +380,7 @@
     <string name="settings_sms_code_clipboard">Copy to clipboard</string>
     <string name="settings_sms_code_clipboard_summary">Put the extracted code on the clipboard right away</string>
     <string name="settings_sms_code_fill_mode">Fill method</string>
-    <string name="settings_sms_code_fill_mode_summary">Paste is faster; typing is more compatible</string>
+    <string name="settings_sms_code_fill_mode_summary">Typing never touches the clipboard and is recommended; pasting reads the clipboard and may show the system clipboard prompt</string>
     <string name="sms_fill_mode_paste">Paste at once</string>
     <string name="sms_fill_mode_type">Type character by character</string>
     <string name="settings_sms_code_auto_fill">Auto type</string>
