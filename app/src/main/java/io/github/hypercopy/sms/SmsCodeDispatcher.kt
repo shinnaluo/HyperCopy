@@ -30,7 +30,13 @@ object SmsCodeDispatcher {
             SmsCodeExtractor.parsePattern(settings.readSmsCodePattern()),
         )
         if (code == null) {
-            if (SmsCodeExtractor.hasKeyword(body, keywords)) {
+            // 两个条件一起卡：正文里得真有数字（「验证码已过期，快来领券」这种不算），
+            // 同一发送方 10 分钟只记一条，避免把活动记录刷满
+            val looksLikeCode = body.any { it.isDigit() }
+            if (looksLikeCode &&
+                SmsCodeExtractor.hasKeyword(body, keywords) &&
+                SmsCodeDeduplicator.acceptMiss(sender, System.currentTimeMillis())
+            ) {
                 EventLogRepository.record(
                     context,
                     EventKind.SmsCode,

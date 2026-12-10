@@ -16,6 +16,7 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
+import android.provider.Telephony;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyCharacterMap;
@@ -42,6 +43,19 @@ public class HookEntry extends XposedModule {
     private static final long INSTALL_RETRY_DELAY_MILLIS = 1000L;
     private static final int CLEAR_RECEIVER_RETRY_LIMIT = 30;
     private static final long CLEAR_RECEIVER_RETRY_DELAY_MILLIS = 1000L;
+
+    /**
+     * 常见短信应用包名。系统默认短信应用优先（`Telephony.Sms.getDefaultSmsPackage`），
+     * 这张表是它取不到时的兜底。
+     */
+    private static final String[] SMS_PACKAGES = {
+        "com.android.mms",
+        "com.android.messaging",
+        "com.google.android.apps.messaging",
+        "com.samsung.android.messaging",
+        "com.oneplus.mms",
+        "com.miui.smsextra",
+    };
 
     private static String lastText = "";
     private static long lastSentAt = 0L;
@@ -691,11 +705,31 @@ public class HookEntry extends XposedModule {
      * 收到验证码短信时用户往往正停在别的 App 的验证码输入框上，键盘焦点就在那儿，注入正好落进去。
      * 但如果他正在短信界面里看那条短信，注入会把验证码打进短信的搜索框，所以这种情况跳过。
      * 查不到前台包名时按「不是短信应用」处理——宁可照常注入，也别把功能卡死。
+     *
+     * 不用「包名里带 sms / mms 就算」那种判断：`com.smsbackup`、`ru.smsforward` 这类第三方
+     * 应用会一起被误判成短信前台，结果该填的地方不填。这里以系统默认短信应用为准，
+     * 再兜一份常见短信包名。
      */
     private boolean isSmsAppForeground() {
         String pkg = topPackageName();
         if (pkg == null) return false;
-        return pkg.contains("sms") || pkg.contains("mms") || pkg.contains("messaging");
+        String defaultSms = defaultSmsPackage();
+        if (defaultSms != null && defaultSms.equals(pkg)) return true;
+        for (String candidate : SMS_PACKAGES) {
+            if (candidate.equals(pkg)) return true;
+        }
+        return false;
+    }
+
+    /** 系统默认短信应用；拿不到返回 null。 */
+    private String defaultSmsPackage() {
+        Context context = cachedContext;
+        if (context == null) return null;
+        try {
+            return Telephony.Sms.getDefaultSmsPackage(context);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     /** 前台是不是用户排除掉的那些应用（逗号分隔的包名）。 */

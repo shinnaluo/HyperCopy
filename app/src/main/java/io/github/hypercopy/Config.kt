@@ -137,8 +137,11 @@ object Config {
     /** 让 system_server 往当前焦点注入一段按键。 */
     const val ACTION_INJECT_TEXT = "io.github.hypercopy.action.INJECT_TEXT"
 
-    /** 通知上的「填入」按钮。 */
+    /** 通知上的「填入」按钮，也用于点通知本体时的「只复制」。 */
     const val ACTION_SMS_CODE_FILL = "io.github.hypercopy.action.SMS_CODE_FILL"
+
+    /** 置 true 表示只复制、不键入——点通知本体走这条，不往输入框里打字。 */
+    const val EXTRA_SMS_CODE_COPY_ONLY = "io.github.hypercopy.extra.SMS_CODE_COPY_ONLY"
 
     const val PERMISSION_WRITE_CLIPBOARD = "io.github.hypercopy.permission.WRITE_CLIPBOARD"
     const val PERMISSION_INJECT_TEXT = "io.github.hypercopy.permission.INJECT_TEXT"

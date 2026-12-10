@@ -7,28 +7,38 @@ import io.github.hypercopy.Config
 import io.github.hypercopy.data.settings.SettingsRepository
 
 /**
- * 通知上的「填入」按钮。
+ * 通知上的动作入口，两条路：
  *
- * 点击时用户通常正停在目标 App 的验证码输入框上，这时注入按键才打得准。
- * 先补一次剪贴板（通知挂了几分钟，中间可能复制过别的东西），再注入。
+ * - 点「填入」按钮：补一次剪贴板，再往当前焦点键入。用户这时通常正停在目标 App 的验证码
+ *   输入框上，注入才打得准。
+ * - 点通知本体：只复制，不键入。停在别的页面时打字会落到不该打的地方。
  *
- * 这次注入带 `manual = true`：用户已经明确点了按钮，就不该再被「停在短信界面不填」
- * 和「排除名单不填」这两条自动策略拦住——它们要防的是自动行为，不是一次点击。
+ * 两条路都带 `manual = true`：用户已经明确点了，就不该再被「停在短信界面不填」和
+ * 「排除名单不填」这两条自动策略拦住——它们要防的是自动行为，不是一次点击。
+ *
+ * 手动触发也不等延迟：延迟是给「刚打开页面、输入框还没出现」的自动场景留的，
+ * 用户点完按钮再等两秒，只会以为没反应。
  */
 class SmsCodeFillReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Config.ACTION_SMS_CODE_FILL) return
         val code = intent.getStringExtra(Config.EXTRA_SMS_CODE).orEmpty()
         if (code.isBlank()) return
+        val copyOnly = intent.getBooleanExtra(Config.EXTRA_SMS_CODE_COPY_ONLY, false)
         val pending = goAsync()
         Thread {
             try {
+                if (copyOnly) {
+                    PrivilegedClipboard.write(context, code)
+                    SmsCodeNotifier.cancel(context)
+                    SmsCodeRecordStore.markCopied(context, code)
+                    return@Thread
+                }
                 val settings = SettingsRepository(context)
                 if (settings.readSmsCodeClipboard()) PrivilegedClipboard.write(context, code)
                 val injected = PrivilegedClipboard.requestInject(
                     context,
                     code,
-                    settings.readSmsCodeFillDelay(),
                     manual = true,
                 )
                 if (injected) {

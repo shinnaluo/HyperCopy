@@ -48,10 +48,22 @@ object SmsCodeNotifier {
             fillIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // 点通知本体只复制、不键入：这时用户可能停在任何页面，打字会落错地方
+        val copyIntent = Intent(context, SmsCodeFillReceiver::class.java)
+            .setAction(Config.ACTION_SMS_CODE_FILL)
+            .putExtra(Config.EXTRA_SMS_CODE, code)
+            .putExtra(Config.EXTRA_SMS_CODE_COPY_ONLY, true)
+        val copyPendingIntent = PendingIntent.getBroadcast(
+            context,
+            code.hashCode() xor 0x5f,
+            copyIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_upload)
             .setContentTitle(title)
             .setContentText(text)
+            .setContentIntent(copyPendingIntent)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             // 0 表示一直留着，直到用户点掉或被下一条替换

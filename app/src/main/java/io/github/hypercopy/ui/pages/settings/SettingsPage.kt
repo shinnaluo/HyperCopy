@@ -73,6 +73,7 @@ fun SettingsPage(
     smsCodePattern: String,
     smsCodeBlockedApps: Set<String>,
     smsCodeNotifyMinutes: Int,
+    smsCodeNotifyGranted: Boolean,
     smsCodeRecords: List<SmsCodeRecord>,
     onRefreshSmsCodeRecords: () -> Unit,
     onCopySmsCode: (String) -> Unit,
@@ -96,6 +97,7 @@ fun SettingsPage(
     onSmsCodePatternChange: (String) -> Unit,
     onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,
     onSmsCodeNotifyMinutesChange: (Int) -> Unit,
+    onRequestSmsCodeNotifyPermission: () -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenTheme: () -> Unit,
@@ -239,6 +241,14 @@ fun SettingsPage(
                     onCheckedChange = { onSmsCodeEnabledChange(!smsCodeEnabled) },
                 )
                 if (smsCodeEnabled) {
+                    if (!smsCodeNotifyGranted) {
+                        SettingsActionWithArrow(
+                            icon = MiuixIcons.Theme,
+                            title = stringResource(R.string.settings_sms_code_notify_permission),
+                            summary = stringResource(R.string.settings_sms_code_notify_permission_summary),
+                            onClick = onRequestSmsCodeNotifyPermission,
+                        )
+                    }
                     SwitchAction(
                         icon = MiuixIcons.Copy,
                         title = stringResource(R.string.settings_sms_code_clipboard),

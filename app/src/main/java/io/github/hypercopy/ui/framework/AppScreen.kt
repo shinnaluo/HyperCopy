@@ -52,11 +52,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
@@ -173,12 +177,28 @@ fun AppScreen(
     // 不在 App 里缓存成长期状态，免得和真实文件对不上
     var smsCodeRecords by remember { mutableStateOf(SmsCodeRecordStore.load(context)) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
+    // 通知被关掉时，验证码通知（连同「填入」按钮）根本不会出现，得在设置页里显式提示
+    var smsCodeNotifyGranted by remember { mutableStateOf(smsCodeNotifyAllowed(context)) }
 
     DisposableEffect(Unit) {
         val listener: (XposedService?) -> Unit = { service -> xposedService = service }
         App.addServiceListener(listener)
         onDispose { App.removeServiceListener(listener) }
     }
+
+    // 从系统设置里回来时刷新一次：用户可能刚在那边把通知打开或关掉
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) smsCodeNotifyGranted = smsCodeNotifyAllowed(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val smsNotifyPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { smsCodeNotifyGranted = smsCodeNotifyAllowed(context) }
 
     LaunchedEffect(pagerState.settledPage) {
         selectedTab = tabs[pagerState.settledPage]
@@ -504,12 +524,16 @@ fun AppScreen(
                                 smsCodePattern = smsCodePattern,
                                 smsCodeBlockedApps = smsCodeBlockedApps,
                                 smsCodeNotifyMinutes = smsCodeNotifyMinutes,
+                                smsCodeNotifyGranted = smsCodeNotifyGranted,
                                 smsCodeRecords = smsCodeRecords,
                                 onRefreshSmsCodeRecords = {
                                     smsCodeRecords = SmsCodeRecordStore.load(context)
                                 },
                                 onCopySmsCode = { code ->
                                     PrivilegedClipboard.copyLocally(context, code)
+                                    // 复制过的记录要标上，不然列表里一直写着没复制过
+                                    SmsCodeRecordStore.markCopied(context, code)
+                                    smsCodeRecords = SmsCodeRecordStore.load(context)
                                     Toast.makeText(context, R.string.sms_code_records_copied, Toast.LENGTH_SHORT).show()
                                 },
                                 onDeleteSmsCodeRecord = { time ->
@@ -600,6 +624,25 @@ fun AppScreen(
                                 onSmsCodeNotifyMinutesChange = {
                                     smsCodeNotifyMinutes = it
                                     settingsRepository.persistSmsCodeNotifyMinutes(it)
+                                },
+                                onRequestSmsCodeNotifyPermission = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS,
+                                        ) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        smsNotifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        // 权限有了但还是不弹，说明是被系统设置里关掉的，只能跳过去手动开
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                            )
+                                        }
+                                    }
                                 },
                                 onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
                                 onOpenDiagnostics = {
@@ -757,6 +800,23 @@ private fun openSmsCodeGuard(context: Context) {
         Uri.fromParts("package", packageName, null),
     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(details) }
+}
+
+/**
+ * 验证码通知到底能不能弹出来：运行时权限和应用级通知开关都得开着。
+ *
+ * 只看权限不够——权限给了但用户在系统设置里把本应用的通知关掉，照样什么都看不到。
+ */
+private fun smsCodeNotifyAllowed(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) != PackageManager.PERMISSION_GRANTED
+    ) {
+        return false
+    }
+    return NotificationManagerCompat.from(context.applicationContext).areNotificationsEnabled()
 }
 
 @Composable

@@ -481,4 +481,6 @@
     <string name="sms_notify_minutes_10">10 分钟</string>
     <string name="sms_code_records_delete">删除</string>
     <string name="sms_code_records_clear_confirm">再点一次清空</string>
+    <string name="settings_sms_code_notify_permission">通知权限没开</string>
+    <string name="settings_sms_code_notify_permission_summary">没开通知就看不到验证码通知和「填入」按钮，点这里去打开</string>
 </resources>

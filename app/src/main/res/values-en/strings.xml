@@ -436,4 +436,37 @@
     <string name="sms_notify_minutes_10">10 min</string>
     <string name="sms_code_records_delete">Delete</string>
     <string name="sms_code_records_clear_confirm">Tap again to clear</string>
+    <string name="settings_sms_code_notify_permission">Notifications are off</string>
+    <string name="settings_sms_code_notify_permission_summary">Without notifications the code banner and its Fill button never appear. Tap to enable.</string>
+    <!-- 诊断页与逐条设置项：早期只做了中文，这里补齐 -->
+<string name="settings_diagnostics">Rule diagnostics</string>
+    <string name="settings_diagnostics_summary">Paste a link to see which rule it hits and where it gets stuck</string>
+    <string name="settings_strip_tracking">Strip tracking parameters</string>
+    <string name="settings_strip_tracking_summary">Drops share-tracking parameters such as utm_source and spm before opening. Business parameters are never touched.</string>
+    <string name="settings_usage_ordering">Order same-tier candidates by usage</string>
+    <string name="settings_usage_ordering_summary">Within one priority tier, the most-used rules come first. Priority tiers themselves do not change.</string>
+    <string name="diagnostics_input_hint">Paste a link or share text</string>
+    <string name="diagnostics_idle">Diagnostics start automatically once you type</string>
+    <string name="diagnostics_no_rules">The rule library is empty. Import rules before running diagnostics.</string>
+    <string name="diagnostics_hit">Will use “%1$s”</string>
+    <string name="diagnostics_hit_target">Target %1$s · priority %2$d</string>
+    <string name="diagnostics_hit_none">No rule matched</string>
+    <string name="diagnostics_hit_none_summary">%1$d blocked by trigger regex, %2$d with the target app missing, %3$d disabled</string>
+    <string name="diagnostics_final_url">Final URL: %1$s</string>
+    <string name="diagnostics_cleaned_url">After stripping tracking: %1$s</string>
+    <string name="diagnostics_hits">Matched %1$d times</string>
+    <string name="diagnostics_app_list_skipped">The source app is on the app list, so it is skipped at runtime and never reaches the rules</string>
+    <string name="diagnostics_system_link">System link handling is on; the official app may take this link first</string>
+    <string name="diagnostics_verdict_disabled">Disabled</string>
+    <string name="diagnostics_verdict_trigger_miss">Trigger regex did not match</string>
+    <string name="diagnostics_verdict_extract_miss">Could not extract parameters</string>
+    <string name="diagnostics_verdict_target_missing">Target app not installed</string>
+    <string name="diagnostics_verdict_matched">Matched</string>
+    <string name="diagnostics_pattern">Trigger regex: %1$s</string>
+    <string name="diagnostics_params">Extracted parameters: %1$s</string>
+    <string name="diagnostics_shadowed">A rule already matched above; this one is only a same-tier alternative</string>
+    <string name="diagnostics_show_all">Show all %1$d</string>
+    <string name="diagnostics_show_key">Show key entries only</string>
+    <string name="diagnostics_copy_url">Copy URL</string>
+    <string name="diagnostics_copied">Copied</string>
 </resources>
