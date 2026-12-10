@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
-import io.github.hypercopy.data.settings.SettingsBackup
+import io.github.hypercopy.data.settings.FullBackup
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.sms.SmsCodeExtractor
@@ -149,13 +149,13 @@ fun SettingsPage(
     var showRecordsDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(SettingsBackup.MIME_TYPE),
+        ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val text = settingsRepository.exportSettings()
+                    val text = FullBackup.export(context)
                     context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
                 }.getOrDefault(false)
             }
@@ -167,20 +167,26 @@ fun SettingsPage(
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
-            val applied = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = context.contentResolver.openInputStream(uri)
                         ?.bufferedReader()
                         ?.use { it.readText() }
                         .orEmpty()
-                    settingsRepository.importSettings(text)
+                    FullBackup.import(context, text)
                 }.getOrNull()
             }
-            if (applied == null || applied < 0) {
+            if (result == null || result.prefsApplied < 0) {
                 context.toast(R.string.settings_backup_failed)
             } else {
                 // 界面上的开关是各自 remember 住的，导入完必须重建一次才看得到新值
-                context.toast(context.getString(R.string.settings_backup_import_done, applied))
+                context.toast(
+                    context.getString(
+                        R.string.settings_backup_import_done,
+                        result.prefsApplied.coerceAtLeast(0),
+                        result.rulesAdded + result.rulesUpdated,
+                    ),
+                )
                 findActivity(context)?.recreate()
             }
         }
@@ -189,25 +195,44 @@ fun SettingsPage(
     var query by remember { mutableStateOf("") }
     val trimmedQuery = query.trim()
 
-    // 设置项按分组过滤：搜「短信」「剪贴板」「主题」这种词就能把整段拉到眼前
+    // 按条目匹配，而不是只认分组的固定几个词：每一行用到的标题和说明都算关键词，
+    // 这样搜「导入」「延时」「冻结」这种只出现在说明里的词也能把整段拉出来。
     fun sectionVisible(vararg keywords: Int): Boolean =
         trimmedQuery.isEmpty() || keywords.any { context.getString(it).contains(trimmedQuery, ignoreCase = true) }
 
     val showNotify = sectionVisible(
         R.string.settings_section_notify,
         R.string.jump_notification_mode,
+        R.string.jump_notification_mode_summary,
         R.string.miui_island_bypass_restriction,
+        R.string.miui_island_bypass_restriction_summary,
     )
     val showSms = sectionVisible(
         R.string.settings_sms_code,
-        R.string.sms_code_records_title,
+        R.string.settings_sms_code_summary,
+        R.string.settings_sms_code_notify_permission,
+        R.string.settings_sms_code_clipboard,
+        R.string.settings_sms_code_island,
         R.string.settings_sms_code_auto_fill,
+        R.string.settings_sms_code_fill_delay,
+        R.string.settings_sms_code_blocked,
         R.string.settings_sms_code_keywords,
+        R.string.settings_sms_code_pattern,
+        R.string.settings_sms_code_test,
+        R.string.settings_sms_code_records,
+        R.string.sms_code_records_title,
+        R.string.settings_sms_code_notify_minutes,
+        R.string.settings_sms_code_guard,
     )
     val showJump = sectionVisible(
         R.string.settings_section_behaviour,
         R.string.clipboard_monitor_mode,
         R.string.settings_strip_tracking,
+        R.string.settings_usage_ordering,
+        R.string.detect_cloned_app,
+        R.string.cloned_app_user,
+        R.string.app_list,
+        R.string.tab_cloud_rules,
         R.string.settings_cloud_rules_summary,
     )
     val showAppearance = sectionVisible(
@@ -222,9 +247,15 @@ fun SettingsPage(
         R.string.log_level,
         R.string.auto_check_update,
         R.string.settings_about,
-        R.string.settings_backup_export,
     )
-    val anySectionVisible = showNotify || showSms || showJump || showAppearance || showMaintenance
+    // 备份以前挂在「维护」的开关上，搜「导入」命不中；现在它自己一份关键词
+    val showBackup = sectionVisible(
+        R.string.settings_backup_export,
+        R.string.settings_backup_export_summary,
+        R.string.settings_backup_import,
+        R.string.settings_backup_import_summary,
+    )
+    val anySectionVisible = showNotify || showSms || showJump || showAppearance || showMaintenance || showBackup
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -275,8 +306,7 @@ fun SettingsPage(
                         )
                     }
                 }
-        }
-
+            }
         }
         if (showSms) {
             // ---- 短信验证码 ----
@@ -403,8 +433,7 @@ fun SettingsPage(
                         onClick = onOpenSmsCodeGuard,
                     )
                 }
-        }
-
+            }
         }
         if (showJump) {
             // ---- 跳转行为 ----
@@ -465,8 +494,7 @@ fun SettingsPage(
                         onClick = onOpenCloudRules,
                     )
                 }
-        }
-
+            }
         }
         if (showAppearance) {
             // ---- 界面与外观 ----
@@ -494,8 +522,7 @@ fun SettingsPage(
                         onCheckedChange = { onDesktopIconHiddenChange(!desktopIconHidden) },
                     )
                 }
-        }
-
+            }
         }
         if (showMaintenance) {
             // ---- 维护与诊断 ----
@@ -531,10 +558,9 @@ fun SettingsPage(
                         onClick = { uriHandler.openUri(ABOUT_PROJECT_URL) },
                     )
                 }
+            }
         }
-
-        }
-        if (showMaintenance) {
+        if (showBackup) {
             // ---- 备份 ----
             item {
                 Card {
@@ -542,7 +568,7 @@ fun SettingsPage(
                         icon = MiuixIcons.File,
                         title = stringResource(R.string.settings_backup_export),
                         summary = stringResource(R.string.settings_backup_export_summary),
-                        onClick = { exportLauncher.launch(SettingsBackup.defaultFileName()) },
+                        onClick = { exportLauncher.launch(FullBackup.defaultFileName()) },
                     )
                     SettingsActionWithArrow(
                         icon = MiuixIcons.Refresh,
@@ -551,7 +577,7 @@ fun SettingsPage(
                         onClick = { importLauncher.launch(arrayOf(SettingsBackup.MIME_TYPE)) },
                     )
                 }
-        }
+            }
         }
     }
 

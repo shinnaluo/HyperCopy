@@ -51,10 +51,15 @@ internal fun SmsCodeRecordsDialog(
     // 清空不可逆：第一次点只换成确认文案，再点一次才真删
     var confirmingClear by remember(show) { mutableStateOf(false) }
 
+    // 「刚刚 / N 分钟前」需要一个随时间走的 now。以前每行各起一个 30 秒循环，
+    // 列满 50 条就是 50 个协程；现在只在弹窗这一层留一个，往下传。
+    var now by remember(show) { mutableStateOf(System.currentTimeMillis()) }
+
     // 弹窗开着的时候来新短信就看不到，定期读一次，关掉页面就停
     LaunchedEffect(show) {
         while (show) {
             delay(2_000)
+            now = System.currentTimeMillis()
             onRefresh()
         }
     }
@@ -73,7 +78,7 @@ internal fun SmsCodeRecordsDialog(
             if (records.isNotEmpty()) {
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     items(records) { record ->
-                        RecordRow(record = record, onCopy = onCopy, onDelete = onDelete)
+                        RecordRow(record = record, now = now, onCopy = onCopy, onDelete = onDelete)
                     }
                 }
             }
@@ -108,20 +113,14 @@ internal fun SmsCodeRecordsDialog(
 @Composable
 private fun RecordRow(
     record: SmsCodeRecord,
+    now: Long,
     onCopy: (String) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     val time = remember(record.time) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(record.time))
     }
-    // 翻记录时最想知道的是「这个码还有没有效」，所以把相对时间顶到前面，30 秒刷一次
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(record.time) {
-        while (true) {
-            delay(30_000)
-            now = System.currentTimeMillis()
-        }
-    }
+    // 翻记录时最想知道的是「这个码还有没有效」，所以把相对时间顶到前面
     val age = ageLabel(record.time, now)
     val source = record.company.ifBlank { record.sender }.ifBlank { "SMS" }
     Row(

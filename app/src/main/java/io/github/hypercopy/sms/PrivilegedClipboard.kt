@@ -2,13 +2,11 @@ package io.github.hypercopy.sms
 
 import android.app.Activity
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.PersistableBundle
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.clipboard.AppClipboard
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -41,8 +39,8 @@ object PrivilegedClipboard {
      */
     fun write(context: Context, text: String): Boolean {
         if (text.isEmpty()) return false
-        writeLocally(context, text)
-        if (readLocally(context) == text) return true
+        AppClipboard.write(context, text, Config.CLIP_LABEL_SMS_CODE, sensitive = true)
+        if (AppClipboard.read(context) == text) return true
         return verifyBySystemServer(context, text)
     }
 
@@ -81,24 +79,12 @@ object PrivilegedClipboard {
      * 不校验就会对着没写进去的结果弹「已复制」。
      */
     fun copyLocally(context: Context, text: String): Boolean {
-        if (text.isEmpty()) return false
-        writeLocally(context, text)
-        return readLocally(context) == text
-    }
-
-    /** 读回剪贴板当前文本，用来验证刚写进去的内容真的在。 */
-    private fun readLocally(context: Context): String? {
-        val text = runCatching {
-            val manager = context.applicationContext
-                .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = manager.primaryClip
-            if (clip == null || clip.itemCount == 0) {
-                null
-            } else {
-                clip.getItemAt(0).coerceToText(context.applicationContext)?.toString()
-            }
-        }.onFailure { HyperLog.d(TAG, "local clipboard read failed", it) }.getOrNull()
-        return text
+        return AppClipboard.copyVerified(
+            context = context,
+            text = text,
+            label = Config.CLIP_LABEL_SMS_CODE,
+            sensitive = true,
+        )
     }
 
     /** 让 system_server 读回来确认一次；内容对不上说明 App 那次没写进去，它才补写。 */
@@ -154,35 +140,4 @@ object PrivilegedClipboard {
         if (!completed) HyperLog.d(TAG, "$action timed out")
         return accepted
     }
-
-    /**
-     * App 自己写剪贴板，所有权留在 App 这边，系统不会当成「系统复制」去弹预览浮层。
-     *
-     * 后台调用不会抛异常、也不保证真写进去，所以这里不读回校验——读回的确认交给
-     * system_server 那次 [verifyBySystemServer]，它读得到、内容不对才补写。
-     */
-    private fun writeLocally(context: Context, text: String) {
-        runCatching {
-            val manager = context.applicationContext
-                .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            manager.setPrimaryClip(smsCodeClip(text))
-        }.onFailure { HyperLog.d(TAG, "local clipboard write failed", it) }
-    }
 }
-
-/**
- * 构造验证码的 ClipData，顺带打上「敏感内容」标记。
- *
- * 系统剪贴板浮层遇到敏感内容就不再显示正文，少一道把内容摊在锁屏和横幅上的风险，
- * 部分 HyperOS 版本也会因此不去拼那段预览。
- */
-private fun smsCodeClip(text: String): ClipData {
-    val clip = ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text)
-    runCatching {
-        clip.description.extras = PersistableBundle().apply { putBoolean(KEY_IS_SENSITIVE, true) }
-    }
-    return clip
-}
-
-/** 与 ClipDescription.EXTRA_IS_SENSITIVE 取值一致。 */
-private const val KEY_IS_SENSITIVE = "android.extra.IS_SENSITIVE"

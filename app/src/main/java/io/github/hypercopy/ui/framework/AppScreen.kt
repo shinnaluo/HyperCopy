@@ -563,8 +563,11 @@ fun AppScreen(
                                     }
                                 },
                                 onClearSmsCodeRecords = {
-                                    SmsCodeRecordStore.clear(context)
+                                    // 删文件不能挂在主线程上，和上面几条保持同一套写法
                                     smsCodeRecords = emptyList()
+                                    coroutineScope.launch {
+                                        withContext(Dispatchers.IO) { SmsCodeRecordStore.clear(context) }
+                                    }
                                 },
                                 onLogLevelChange = {
                                     logLevel = it

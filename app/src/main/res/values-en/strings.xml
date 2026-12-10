@@ -123,6 +123,8 @@
     <string name="rule_test_title">Test copied %1$s content</string>
     <string name="rule_empty_title">No %1$s rules yet</string>
     <string name="rule_selected_count">%1$d selected</string>
+    <string name="rule_action_enable">Enable</string>
+    <string name="rule_action_disable">Disable</string>
     <string name="rule_menu_browser">Simulated browser</string>
     <string name="rule_system_link_title">System link handling</string>
     <string name="rule_system_link_summary">When enabled, normal copied web links are first handled by Android Open supported links. If no dedicated app handles them, rule matching continues.</string>
@@ -310,6 +312,8 @@
     <string name="events_title">Activity</string>
     <string name="events_empty">No activity yet</string>
     <string name="events_empty_summary">Each clipboard handled will be listed here</string>
+    <string name="events_show_all">Show all %1$d</string>
+    <string name="events_show_less">Show less</string>
     <string name="events_section_events">Recent events</string>
     <string name="events_section_jumps">Successful jumps</string>
     <string name="event_matched">Jumped</string>
@@ -431,6 +435,9 @@
     <string name="diagnostics_show_all">Show all %1$d</string>
     <string name="diagnostics_show_key">Show key entries only</string>
     <string name="diagnostics_copied">Copied</string>
+    <string name="diagnostics_log_export">Export runtime log</string>
+    <string name="diagnostics_log_export_summary">Keeps the last 500 lines for troubleshooting</string>
+    <string name="diagnostics_log_exported">Log exported</string>
 
     <!-- Settings sections -->
     <string name="settings_section_notify">Notifications &amp; codes</string>
@@ -439,12 +446,12 @@
     <string name="settings_section_maintenance">Maintenance</string>
 
     <!-- Settings backup -->
-    <string name="settings_backup_export">Export settings</string>
-    <string name="settings_backup_export_summary">Save every setting into a JSON file</string>
-    <string name="settings_backup_import">Import settings</string>
+    <string name="settings_backup_export">Export backup</string>
+    <string name="settings_backup_export_summary">Settings and rules in one JSON file for the next phone</string>
+    <string name="settings_backup_import">Import backup</string>
     <string name="settings_backup_import_summary">Restore from a JSON file; the UI restarts afterwards</string>
     <string name="settings_backup_export_done">Settings exported</string>
-    <string name="settings_backup_import_done">Imported %1$d settings</string>
+    <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules</string>
     <string name="settings_backup_failed">Could not read or write the backup file</string>
 
     <!-- Super island -->

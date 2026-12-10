@@ -136,6 +136,8 @@
     <string name="rule_test_title">测试%1$s复制内容</string>
     <string name="rule_empty_title">还没有%1$s规则</string>
     <string name="rule_selected_count">已选择 %1$d 项</string>
+    <string name="rule_action_enable">启用</string>
+    <string name="rule_action_disable">停用</string>
     <string name="rule_menu_browser">模拟浏览器</string>
     <string name="rule_system_link_title">系统链接处理</string>
     <string name="rule_system_link_summary">开启后，复制普通网页链接时优先交给安卓“打开受支持的链接”处理；没有专属 App 处理时再继续匹配规则。</string>
@@ -349,6 +351,9 @@
     <string name="diagnostics_show_all">显示全部 %1$d 条</string>
     <string name="diagnostics_show_key">只看关键几条</string>
     <string name="diagnostics_copied">已复制</string>
+    <string name="diagnostics_log_export">导出运行日志</string>
+    <string name="diagnostics_log_export_summary">保留最近 500 行，排查看不到的现象时用</string>
+    <string name="diagnostics_log_exported">日志已导出</string>
     <string name="requirement_tap_to_grant">点按重新申请</string>
     <string name="home_events">活动记录</string>
     <string name="home_events_empty">暂无记录</string>
@@ -357,6 +362,8 @@
     <string name="events_title">活动记录</string>
     <string name="events_empty">还没有活动记录</string>
     <string name="events_empty_summary">复制链接触发一次处理后会记在这里</string>
+    <string name="events_show_all">显示全部 %1$d 条</string>
+    <string name="events_show_less">收起</string>
     <string name="events_section_events">最近事件</string>
     <string name="events_section_jumps">成功跳转</string>
     <string name="event_matched">已跳转</string>
@@ -457,12 +464,12 @@
     <string name="settings_section_maintenance">维护与诊断</string>
 
     <!-- 设置备份 -->
-    <string name="settings_backup_export">导出设置</string>
-    <string name="settings_backup_export_summary">把当前所有设置存成一个 JSON 文件</string>
-    <string name="settings_backup_import">导入设置</string>
+    <string name="settings_backup_export">导出备份</string>
+    <string name="settings_backup_export_summary">设置和规则一起存进一个 JSON 文件，换机只带一个</string>
+    <string name="settings_backup_import">导入备份</string>
     <string name="settings_backup_import_summary">从 JSON 文件恢复，导入后界面会自动重开</string>
     <string name="settings_backup_export_done">设置已导出</string>
-    <string name="settings_backup_import_done">已导入 %1$d 项设置</string>
+    <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则</string>
     <string name="settings_backup_failed">备份文件读写失败</string>
 
     <!-- 超级岛 -->

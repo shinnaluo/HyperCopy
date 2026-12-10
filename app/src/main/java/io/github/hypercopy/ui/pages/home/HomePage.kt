@@ -62,6 +62,8 @@ import io.github.hypercopy.sms.PrivilegedClipboard
 import io.github.hypercopy.sms.SmsCodeRecord
 import io.github.hypercopy.sms.SmsCodeRecordStore
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
+import io.github.hypercopy.ui.components.SettingsArrow
+import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
@@ -341,8 +343,8 @@ private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifi
     // 底色直接由状态色降透明度得到：浅色下是淡彩底，深色下自动变成暗底上的微光，两边都不刺眼
     val statusBackground = statusColor.copy(alpha = if (dark) 0.20f else 0.12f)
     val titleColor = if (dark) Color.White.copy(alpha = 0.92f) else Color(0xFF101010)
+    // 深色下的警告色已经由 StatusColors 换成 #FFB340，这里不再单独兜底
     val subtitleColor = when {
-        warning && dark -> Color(0xFFFFB340)
         warning -> StatusColors.Warning
         dark -> Color.White.copy(alpha = 0.72f)
         else -> Color(0xFF2F3A32).copy(alpha = 0.78f)
@@ -409,7 +411,7 @@ private fun MonitorModeCard(
                 summary = stringResource(R.string.clipboard_monitor_mode_summary),
                 items = options.map { it.label },
                 selectedIndex = options.indexOfFirst { it.value == selectedMode }.coerceAtLeast(0),
-                insideMargin = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                insideMargin = PaddingValues(horizontal = CardInnerPadding, vertical = 14.dp),
                 onSelectedIndexChange = { onModeChange(options[it].value) },
             )
             if (showPermissionStatus) {
@@ -434,33 +436,21 @@ private fun MonitorModeCard(
     }
 }
 
+/**
+ * 首页的行动行直接复用设置页那套 [SettingsRow]：图标在左、标题走 headline1、尾部箭头。
+ *
+ * 以前这里自绘了一个 Row，图标放右边、字号用手写 20sp/14sp + FontWeight，和设置页
+ * 是两种观感；同一个人从首页点进设置会觉得「换了个 App」。
+ */
 @Composable
 private fun HomeLinkAction(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = CardInnerPadding, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(
-                text = title,
-                fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = summary,
-                fontSize = MiuixTheme.textStyles.body2.fontSize,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.size(24.dp),
-        )
-    }
+    SettingsRow(
+        icon = icon,
+        title = title,
+        summary = summary,
+        onClick = onClick,
+        trailing = { SettingsArrow() },
+    )
 }
 
 @Composable
@@ -471,38 +461,40 @@ private fun StatusActionRow(
     actionContentDescription: String,
     onActionClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            InfoText(title = title, content = content, bottomPadding = 0.dp)
-        }
-        if (showAction) {
-            IconButton(
-                onClick = onActionClick,
-                minWidth = 32.dp,
-                minHeight = 32.dp,
-                cornerRadius = 16.dp,
-                backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
-                modifier = Modifier.padding(start = 10.dp),
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.ChevronForward,
-                    contentDescription = actionContentDescription,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.size(16.dp),
-                )
+    // 也用 SettingsRow：以前这里手写 18dp 横距 + 5dp 竖距，文字比同卡片里的其它行右移 4dp
+    SettingsRow(
+        title = title,
+        summary = content,
+        onClick = if (showAction) onActionClick else null,
+        trailing = if (!showAction) {
+            null
+        } else {
+            {
+                IconButton(
+                    onClick = onActionClick,
+                    minWidth = 32.dp,
+                    minHeight = 32.dp,
+                    cornerRadius = 16.dp,
+                    backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    modifier = Modifier.padding(start = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = actionContentDescription,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
 private fun StatCard(title: String, content: String, modifier: Modifier = Modifier) {
     Card(modifier = modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(14.dp),
+            modifier = Modifier.fillMaxSize().padding(CardInnerPadding),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
@@ -632,15 +624,16 @@ private fun InfoText(
     bottomPadding: Dp = 24.dp,
     contentColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
 ) {
+    // 走 textStyles 而不是手写 fontSize + Medium：设置页的标题是 headline1 的常规字重，
+    // 这里多压一道 Medium 会让同一个字号看起来比别处更粗
     Text(
         text = title,
-        fontSize = MiuixTheme.textStyles.headline1.fontSize,
-        fontWeight = FontWeight.Medium,
+        style = MiuixTheme.textStyles.headline1,
         color = MiuixTheme.colorScheme.onSurface,
     )
     Text(
         text = content,
-        fontSize = MiuixTheme.textStyles.body2.fontSize,
+        style = MiuixTheme.textStyles.body2,
         color = contentColor,
         modifier = Modifier.padding(top = 2.dp, bottom = bottomPadding),
     )

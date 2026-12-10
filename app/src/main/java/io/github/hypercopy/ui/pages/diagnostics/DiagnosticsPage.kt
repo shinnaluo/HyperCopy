@@ -1,6 +1,8 @@
 package io.github.hypercopy.ui.pages.diagnostics
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.rules.DiagnosticsReport
 import io.github.hypercopy.data.rules.RuleDiagnosis
 import io.github.hypercopy.data.rules.RuleRepository
@@ -36,6 +40,7 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.ui.components.HyperSearchBar
+import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.toast
@@ -45,7 +50,12 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 规则诊断：把「这条链接会被哪条规则接走、其它规则卡在哪一步」直接摊开。
@@ -67,6 +77,23 @@ fun DiagnosticsPage(
     var query by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<DiagnosticsReport?>(null) }
     var showAll by remember { mutableStateOf(false) }
+
+    val coroutineScope = rememberCoroutineScope()
+    // 报「没跳转」的时候 logcat 早滚没了，抓 logcat 又得连电脑，所以直接导出内存里的缓冲
+    val exportLogLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = HyperLog.dump()
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
+                }.getOrDefault(false)
+            }
+            context.toast(if (ok) R.string.diagnostics_log_exported else R.string.settings_backup_failed)
+        }
+    }
 
     LaunchedEffect(query) {
         val input = query.trim()
@@ -133,6 +160,17 @@ fun DiagnosticsPage(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
+            }
+        }
+
+        item {
+            Card {
+                SettingsActionWithArrow(
+                    icon = MiuixIcons.File,
+                    title = stringResource(R.string.diagnostics_log_export),
+                    summary = stringResource(R.string.diagnostics_log_export_summary),
+                    onClick = { exportLogLauncher.launch(logFileName()) },
+                )
             }
         }
 
@@ -281,8 +319,12 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
                 TextButton(
                     text = stringResource(R.string.diagnostics_copy_report),
                     onClick = {
-                        AppClipboard.copy(context, buildReportText(context, report))
-                        context.toast(context.getString(R.string.diagnostics_copied))
+                        val copied = AppClipboard.copyVerified(context, buildReportText(context, report))
+                        context.toast(
+                            context.getString(
+                                if (copied) R.string.diagnostics_copied else R.string.sms_code_copy_failed,
+                            ),
+                        )
                     },
                 )
             }
@@ -403,6 +445,12 @@ private fun HintLine(text: String) {
         style = MiuixTheme.textStyles.body2,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
+}
+
+/** 日志文件名带上时间，连着导两次不会互相覆盖。 */
+private fun logFileName(): String {
+    val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+    return "hypercopy-log-$stamp.txt"
 }
 
 private val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = 14.dp)

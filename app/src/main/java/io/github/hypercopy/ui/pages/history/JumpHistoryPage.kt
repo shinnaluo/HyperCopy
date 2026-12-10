@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,9 +33,11 @@ import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.eventKindColor
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,6 +46,9 @@ import java.util.Locale
 /**
  * 活动记录：上半部分是「最近事件」（命中/未命中/跳过/超时/监听重建），
  * 下半部分才是「成功跳转」的链接明细。一个入口把「为什么没跳」也讲清楚。
+ *
+ * 两段各留 100 条，以前是把 200 行一次性组合进同一个 Card，进页面必然顿一下；
+ * 现在默认只铺最近 [COLLAPSED_COUNT] 条，要往前翻得自己点开。
  */
 @Composable
 fun JumpHistoryPage(
@@ -63,6 +70,9 @@ fun JumpHistoryPage(
         return
     }
 
+    var eventsExpanded by remember { mutableStateOf(false) }
+    var entriesExpanded by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -77,9 +87,15 @@ fun JumpHistoryPage(
             item { SectionTitle(stringResource(R.string.events_section_events)) }
             item {
                 Card {
-                    events.forEach { event ->
+                    val visible = if (eventsExpanded) events else events.take(COLLAPSED_COUNT)
+                    visible.forEach { event ->
                         EventRow(event = event, timeText = timeFormatter.format(Date(event.at)))
                     }
+                    ExpandToggle(
+                        total = events.size,
+                        expanded = eventsExpanded,
+                        onToggle = { eventsExpanded = !eventsExpanded },
+                    )
                 }
             }
         }
@@ -87,18 +103,32 @@ fun JumpHistoryPage(
             item { SectionTitle(stringResource(R.string.events_section_jumps)) }
             item {
                 Card {
-                    entries.forEach { entry ->
-                        JumpHistoryRow(
-                            entry = entry,
+                    val visible = if (entriesExpanded) entries else entries.take(COLLAPSED_COUNT)
+                    visible.forEach { entry ->
+                        HistoryRow(
+                            leading = { PackageIcon(packageName = entry.packageName) },
+                            title = entry.appLabel.ifBlank { entry.packageName },
                             timeText = timeFormatter.format(Date(entry.at)),
+                            lines = listOfNotNull(
+                                entry.ruleName.takeIf { it.isNotBlank() },
+                                entry.link.takeIf { it.isNotBlank() },
+                            ),
                             onClick = { onEntryClick(entry) },
                         )
                     }
+                    ExpandToggle(
+                        total = entries.size,
+                        expanded = entriesExpanded,
+                        onToggle = { entriesExpanded = !entriesExpanded },
+                    )
                 }
             }
         }
     }
 }
+
+/** 折叠时每段各铺这么多条；要往下翻的多半是刚发生的事，没必要一次铺满 100 条。 */
+private const val COLLAPSED_COUNT = 20
 
 @Composable
 private fun SectionTitle(text: String) {
@@ -109,60 +139,64 @@ private fun SectionTitle(text: String) {
     )
 }
 
+/** 只在真的还有没显示的内容时才出现；展开后给一条「收起」，省得滑回顶部。 */
 @Composable
-private fun EventRow(event: EventEntry, timeText: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(eventKindColor(event.kind)),
+private fun ExpandToggle(total: Int, expanded: Boolean, onToggle: () -> Unit) {
+    if (total <= COLLAPSED_COUNT) return
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        TextButton(
+            text = if (expanded) {
+                stringResource(R.string.events_show_less)
+            } else {
+                stringResource(R.string.events_show_all, total)
+            },
+            onClick = onToggle,
         )
-        Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = eventKindLabel(event.kind),
-                    style = MiuixTheme.textStyles.headline1,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = timeText,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            if (event.detail.isNotBlank()) {
-                Text(
-                    text = event.detail,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
     }
 }
 
 @Composable
-private fun JumpHistoryRow(entry: JumpHistoryEntry, timeText: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = CardInnerPadding, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PackageIcon(packageName = entry.packageName)
+private fun EventRow(event: EventEntry, timeText: String) {
+    HistoryRow(
+        leading = {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(eventKindColor(event.kind)),
+            )
+        },
+        title = eventKindLabel(event.kind),
+        timeText = timeText,
+        lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
+    )
+}
+
+/**
+ * 事件与跳转共用的一行：左边一个标记（圆点或应用图标），右边标题 + 时间，
+ * 下面最多两行说明。两种记录本来只有左边那个标记不一样，没必要各写一份。
+ */
+@Composable
+private fun HistoryRow(
+    leading: @Composable () -> Unit,
+    title: String,
+    timeText: String,
+    lines: List<String>,
+    onClick: (() -> Unit)? = null,
+) {
+    val base = Modifier.fillMaxWidth()
+    val rowModifier = if (onClick == null) {
+        base.padding(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding)
+    } else {
+        base.clickable(onClick = onClick)
+            .padding(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding)
+    }
+    Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
+        leading()
         Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = entry.appLabel.ifBlank { entry.packageName },
+                    text = title,
                     style = MiuixTheme.textStyles.headline1,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -175,22 +209,14 @@ private fun JumpHistoryRow(entry: JumpHistoryEntry, timeText: String, onClick: (
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            Text(
-                text = entry.ruleName.ifBlank { entry.packageName },
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            if (entry.link.isNotBlank()) {
+            lines.take(2).forEachIndexed { index, line ->
                 Text(
-                    text = entry.link,
+                    text = line,
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = if (index == 0) 2.dp else 0.dp),
                 )
             }
         }

@@ -239,7 +239,7 @@ internal fun SystemLinkDomainCard(
 @Composable
 internal fun EmptyRulesCard(category: RulePageCategory) {
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text = stringResource(R.string.rule_empty_title, stringResource(category.titleRes())), style = MiuixTheme.textStyles.title3)
             Text(
                 text = stringResource(category.emptyDescriptionRes()),
@@ -260,6 +260,7 @@ internal fun RuleSelectionBar(
     onDeleteClick: () -> Unit,
     onChangePackageClick: (() -> Unit)? = null,
     onMoveToGroupClick: (() -> Unit)? = null,
+    onSetEnabledClick: ((Boolean) -> Unit)? = null,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -288,6 +289,18 @@ internal fun RuleSelectionBar(
                 style = MiuixTheme.textStyles.headline1,
                 modifier = Modifier.weight(1f),
             )
+            // 批量启用 / 停用：图标集里没有 Check、Block 这类可用图形，直接上文字，
+            // 免得为了两个按钮去引一套新图标
+            if (onSetEnabledClick != null) {
+                TextButton(
+                    text = stringResource(R.string.rule_action_enable),
+                    onClick = { onSetEnabledClick(true) },
+                )
+                TextButton(
+                    text = stringResource(R.string.rule_action_disable),
+                    onClick = { onSetEnabledClick(false) },
+                )
+            }
             if (onChangePackageClick != null) {
                 IconButton(
                     onClick = onChangePackageClick,

@@ -1,5 +1,7 @@
 package io.github.hypercopy.ui.framework
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
@@ -14,9 +16,36 @@ val PagePadding = 12.dp
 /** 卡片内容区的左右内边距。 */
 val CardInnerPadding = 14.dp
 
-/** 状态色只在这里定义一次，页面里不要再写十六进制。 */
+/**
+ * 列表行统一的纵向内边距。
+ *
+ * 以前每页各写一个值：设置 14、历史 12、应用列表 12、云规则 14，同一类东西在四个页面
+ * 里有三种行高。行内上下留白只认这一个常量。
+ */
+val ListRowVerticalPadding = 14.dp
+
+/**
+ * 状态色只在这里定义一次，页面里不要再写十六进制。
+ *
+ * 深色下必须换一组更亮的取值：`#E07000` 那种橙色压在半透明暗底上对比度不到 3:1，
+ * 首页之前为此单独写了个 `#FFB340` 兜底，其它页面没有，于是同一个"警告"有两种颜色。
+ * 现在统一在这里按明暗出值，调用方无感。
+ */
 object StatusColors {
-    val Success = Color(0xFF36D167)
-    val Warning = Color(0xFFE07000)
-    val Danger = Color(0xFFFF5A52)
+    private val SuccessLight = Color(0xFF36D167)
+    private val WarningLight = Color(0xFFE07000)
+    private val DangerLight = Color(0xFFFF5A52)
+
+    private val SuccessDark = Color(0xFF3DDC74)
+    private val WarningDark = Color(0xFFFFB340)
+    private val DangerDark = Color(0xFFFF6B63)
+
+    val Success: Color
+        @Composable get() = if (isSystemInDarkTheme()) SuccessDark else SuccessLight
+
+    val Warning: Color
+        @Composable get() = if (isSystemInDarkTheme()) WarningDark else WarningLight
+
+    val Danger: Color
+        @Composable get() = if (isSystemInDarkTheme()) DangerDark else DangerLight
 }

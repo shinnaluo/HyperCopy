@@ -437,6 +437,13 @@ fun RulesPage(
                     onMoveToGroupClick = {
                         if (selectedRuleIds.isNotEmpty()) showMoveGroupDialog = true
                     },
+                    onSetEnabledClick = { enabled ->
+                        if (selectedRuleIds.isNotEmpty()) {
+                            repository.setRulesEnabled(selectedRuleIds, enabled)
+                            selectedRuleIds = emptySet()
+                            rules = repository.readRules()
+                        }
+                    },
                 )
 
                 else -> RuleCategoryTabs(

@@ -41,8 +41,10 @@ import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleCategoryTabs
+import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.components.titleRes
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.StatusColors
 import kotlinx.coroutines.Dispatchers
@@ -329,7 +331,7 @@ private fun CloudRulesError(message: String, onRetry: () -> Unit, bottomContentP
 private fun CloudRulesEmptyCard(isSearching: Boolean) {
     Card {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(CardInnerPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
@@ -356,48 +358,41 @@ private fun CloudRuleCard(
     downloading: Boolean,
     onDownload: () -> Unit,
 ) {
+    // 布局直接复用设置页那行：左边图标槽、标题 + 副标题、右侧放操作。
+    // 以前这里是自绘 Row 且横距写 16dp，和本地规则卡的 14dp 对不齐。
     Card {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PackageIcon(
-                packageName = rule.packageName,
-                modifier = Modifier.padding(end = 12.dp),
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = rule.name, style = MiuixTheme.textStyles.headline1)
-                Text(
-                    text = rule.packageName.ifBlank { stringResource(R.string.cloud_generic_rule) },
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-            if (downloading) {
-                CircularProgressIndicator(
-                    size = 20.dp,
-                    strokeWidth = 2.dp,
-                )
-            } else {
-                IconButton(
-                    onClick = onDownload,
-                    minWidth = 36.dp,
-                    minHeight = 36.dp,
-                    cornerRadius = 18.dp,
-                    backgroundColor = if (downloaded) {
-                        StatusColors.Success.copy(alpha = 0.12f)
-                    } else {
-                        MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
-                    },
-                ) {
-                    Icon(
-                        imageVector = if (downloaded) MiuixIcons.Basic.Check else MiuixIcons.Download,
-                        contentDescription = stringResource(if (downloaded) R.string.action_update_rule else R.string.action_download_rule),
-                        tint = if (downloaded) StatusColors.Success else MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
+        SettingsRow(
+            title = rule.name,
+            summary = rule.packageName.ifBlank { stringResource(R.string.cloud_generic_rule) },
+            leading = { PackageIcon(packageName = rule.packageName, modifier = Modifier.padding(end = 12.dp)) },
+            onClick = if (downloading) null else onDownload,
+            trailing = {
+                if (downloading) {
+                    CircularProgressIndicator(
+                        size = 20.dp,
+                        strokeWidth = 2.dp,
                     )
+                } else {
+                    IconButton(
+                        onClick = onDownload,
+                        minWidth = 36.dp,
+                        minHeight = 36.dp,
+                        cornerRadius = 18.dp,
+                        backgroundColor = if (downloaded) {
+                            StatusColors.Success.copy(alpha = 0.12f)
+                        } else {
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                        },
+                    ) {
+                        Icon(
+                            imageVector = if (downloaded) MiuixIcons.Basic.Check else MiuixIcons.Download,
+                            contentDescription = stringResource(if (downloaded) R.string.action_update_rule else R.string.action_download_rule),
+                            tint = if (downloaded) StatusColors.Success else MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
-            }
-        }
+            },
+        )
     }
 }

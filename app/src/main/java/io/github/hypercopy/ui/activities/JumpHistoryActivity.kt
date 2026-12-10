@@ -85,8 +85,10 @@ class JumpHistoryActivity : ComponentActivity() {
                         bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
                         onEntryClick = { entry ->
                             if (entry.link.isNotBlank()) {
-                                copyToClipboard(context, entry.link)
-                                context.toast(R.string.jump_history_copied)
+                                val copied = copyToClipboard(context, entry.link)
+                                context.toast(
+                                    if (copied) R.string.jump_history_copied else R.string.sms_code_copy_failed,
+                                )
                             }
                         },
                     )
@@ -95,7 +97,7 @@ class JumpHistoryActivity : ComponentActivity() {
         }
     }
 
-    private fun copyToClipboard(context: Context, text: String) {
-        AppClipboard.copy(context, text)
+    private fun copyToClipboard(context: Context, text: String): Boolean {
+        return AppClipboard.copyVerified(context, text)
     }
 }

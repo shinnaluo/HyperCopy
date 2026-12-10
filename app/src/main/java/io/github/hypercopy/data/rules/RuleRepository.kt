@@ -79,6 +79,26 @@ class RuleRepository(private val context: Context) {
         persistRules(rules)
     }
 
+    /**
+     * 批量启用 / 停用。只落一次盘，别在循环里调 [setRuleEnabled]。
+     *
+     * @return 实际改动的条数，全是同一个状态时返回 0，调用方也没什么可提示的。
+     */
+    fun setRulesEnabled(ruleIds: Set<String>, enabled: Boolean): Int {
+        if (ruleIds.isEmpty()) return 0
+        var changed = 0
+        val rules = readRules().map { rule ->
+            if (rule.id in ruleIds && rule.enabled != enabled) {
+                changed++
+                rule.copy(enabled = enabled)
+            } else {
+                rule
+            }
+        }
+        if (changed > 0) persistRules(rules)
+        return changed
+    }
+
     fun deleteRules(ruleIds: Set<String>) {
         if (ruleIds.isEmpty()) return
         persistRules(readRules().filterNot { it.id in ruleIds })

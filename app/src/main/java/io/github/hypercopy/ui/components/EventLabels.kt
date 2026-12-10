@@ -23,6 +23,7 @@ fun eventKindLabel(kind: EventKind): String = stringResource(
     },
 )
 
+@Composable
 fun eventKindColor(kind: EventKind): Color = when (kind) {
     EventKind.Matched -> StatusColors.Success
     EventKind.NoMatch -> StatusColors.Warning

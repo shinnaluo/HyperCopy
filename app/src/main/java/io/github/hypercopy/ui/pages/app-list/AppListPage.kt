@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
+import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -149,4 +151,5 @@ private fun loadInstalledApps(packageManager: PackageManager): List<InstalledApp
 
 private data class InstalledApp(val label: String, val packageName: String)
 
-private val AppListItemMargin = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+// 和其它列表行对齐：应用选择列表以前是 18/12，比设置页往右 4dp
+private val AppListItemMargin = PaddingValues(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding)
