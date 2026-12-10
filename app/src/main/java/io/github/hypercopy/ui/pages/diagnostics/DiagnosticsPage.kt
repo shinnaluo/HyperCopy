@@ -215,7 +215,6 @@ fun DiagnosticsPage(
 }
 
 @Composable
-@Composable
 private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
     val context = LocalContext.current
     val chosen = report.chosen

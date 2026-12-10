@@ -44,6 +44,7 @@ import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.components.titleRes
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.StatusColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
