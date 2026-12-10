@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +92,8 @@ fun SettingsPage(
     smsCodeNotifyMinutes: Int,
     smsCodeNotifyGranted: Boolean,
     mailCodeGranted: Boolean,
+    /** 大于 0 时打开验证码记录弹窗，由首页「查看全部」传进来。 */
+    openRecordsRequest: Int = 0,
     smsCodeRecords: List<SmsCodeRecord>,
     onRefreshSmsCodeRecords: () -> Unit,
     onCopySmsCode: (String) -> Unit,
@@ -149,6 +152,11 @@ fun SettingsPage(
     var showTestDialog by remember { mutableStateOf(false) }
     var showBlockedPicker by remember { mutableStateOf(false) }
     var showRecordsDialog by remember { mutableStateOf(false) }
+    // 首页「查看全部验证码」切到本页时把这个计数加一，本页据此直接把记录弹窗拉起来，
+    // 不然用户切过来还得自己在设置里翻到那一行
+    LaunchedEffect(openRecordsRequest) {
+        if (openRecordsRequest > 0) showRecordsDialog = true
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),

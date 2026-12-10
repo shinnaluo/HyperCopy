@@ -23,14 +23,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeRecord
+import io.github.hypercopy.ui.framework.AppTimeText
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 验证码记录：最近 50 条，点一条就把那条验证码重新放进剪贴板。
@@ -117,9 +115,7 @@ private fun RecordRow(
     onCopy: (String) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
-    val time = remember(record.time) {
-        SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(record.time))
-    }
+    val time = remember(record.time) { AppTimeText.stamp(record.time) }
     // 翻记录时最想知道的是「这个码还有没有效」，所以把相对时间顶到前面
     val age = ageLabel(record.time, now)
     val source = record.company.ifBlank { record.sender }.ifBlank { "SMS" }

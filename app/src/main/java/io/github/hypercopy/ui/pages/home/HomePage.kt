@@ -63,6 +63,7 @@ import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.components.SettingsArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.eventKindLabel
+import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.PagePadding
@@ -85,9 +86,6 @@ import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun HomePage(
@@ -109,7 +107,6 @@ fun HomePage(
     val workMode = clipboardMonitorMode.value
     val isShizukuMode = clipboardMonitorMode == ClipboardMonitorMode.Shizuku
     val monitorModeOptions = clipboardMonitorModeOptions()
-    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     var enabledRuleCount by remember { mutableIntStateOf(0) }
     var rootGranted by remember { mutableStateOf(false) }
     var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
@@ -218,12 +215,12 @@ fun HomePage(
                         } else {
                             stringResource(
                                 R.string.home_latest_code_summary_time,
-                                timeFormatter.format(Date(record.time)),
+                                AppTimeText.clock(record.time),
                             )
                         },
                         onClick = {
                             val copied = PrivilegedClipboard.copyLocally(context, record.code)
-                            context.toast(if (copied) R.string.home_latest_code_copied else R.string.sms_code_copy_failed)
+                            context.toast(if (copied) R.string.home_latest_code_copied else R.string.clipboard_copy_failed)
                         },
                     )
                     HomeLinkAction(
@@ -244,7 +241,7 @@ fun HomePage(
                         eventCount <= 0 -> stringResource(R.string.home_events_empty)
                         latestEvent != null -> stringResource(
                             R.string.home_events_summary,
-                            timeFormatter.format(Date(latestEvent!!.at)),
+                            AppTimeText.clock(latestEvent!!.at),
                             eventKindLabel(latestEvent!!.kind),
                         )
                         else -> stringResource(R.string.home_events_summary_count, eventCount)

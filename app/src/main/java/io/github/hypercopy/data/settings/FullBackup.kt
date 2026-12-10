@@ -103,6 +103,16 @@ object FullBackup {
             RuleRepository(context).importRules(rules)
         }
 
+        // 分组段缺失时（v3 之前的备份），导进来的 groupKey 全是悬空的：界面上像未分组，
+        // 但按组改目标、按组排序这些操作都是按 groupKey 精确匹配，悬空就一律失效。
+        // 这里按当前分组表重判一次，让它们落到真实存在的组里。
+        if (!groupsRestored) {
+            runCatching {
+                val known = RuleGroupRepository(context).read().groups.map { it.id }.toSet()
+                RuleRepository(context).realignGroupKeys(known)
+            }
+        }
+
         return ImportResult(
             prefsApplied = applied,
             rulesAdded = result.added,

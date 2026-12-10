@@ -1268,7 +1268,7 @@ fun RulesPage(
                         label = context.getString(R.string.action_export_rules),
                     )
                     onDismissExportDialog()
-                    context.toast(if (copied) R.string.rule_toast_exported else R.string.sms_code_copy_failed)
+                    context.toast(if (copied) R.string.rule_toast_exported else R.string.clipboard_copy_failed)
                 },
                 modifier = Modifier.fillMaxWidth(),
             )

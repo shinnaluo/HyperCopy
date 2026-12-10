@@ -2,9 +2,7 @@ package io.github.hypercopy
 
 import android.content.Context
 import android.util.Log
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import io.github.hypercopy.data.FileStamp
 
 /**
  * 日志开关。
@@ -28,7 +26,6 @@ object HyperLog {
 
     private val buffer = ArrayDeque<String>(MAX_LINES)
     private val bufferLock = Any()
-    private val timeFormat = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
 
     fun init(context: Context) {
         this.context = context.applicationContext
@@ -99,7 +96,7 @@ object HyperLog {
     }
 
     private fun record(level: String, tag: String, message: String) {
-        val line = "${timeFormat.format(Date())} $level/$tag $message"
+        val line = "${FileStamp.logTimestamp()} $level/$tag $message"
         synchronized(bufferLock) {
             if (buffer.size >= MAX_LINES) buffer.removeFirst()
             buffer.addLast(line)

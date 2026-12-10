@@ -360,7 +360,7 @@
     <string name="sms_code_island_source">SMS</string>
     <string name="sms_code_fill_failed">No input box found, the code was not typed in</string>
     <string name="sms_code_fill_failed_copied">No input box found, the code is copied</string>
-    <string name="sms_code_copy_failed">Copy failed, tap again</string>
+    <string name="clipboard_copy_failed">Could not write to the clipboard, tap again</string>
     <string name="action_save">Save</string>
     <string name="settings_sms_code_fill_delay">Fill delay</string>
     <string name="settings_sms_code_fill_delay_summary">Wait a moment before typing when the field is not on screen yet</string>
@@ -454,7 +454,7 @@
     <string name="settings_backup_import">Import backup</string>
     <string name="settings_backup_import_summary">Restore from a JSON file; groups are written before rules</string>
     <string name="settings_backup_export_done">Settings exported</string>
-    <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules; this backup has no groups, so rules land in Ungrouped</string>
+    <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules; this backup has no groups, so rules were re-grouped by name</string>
     <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules</string>
     <string name="settings_backup_failed">Could not read or write the backup file</string>
 

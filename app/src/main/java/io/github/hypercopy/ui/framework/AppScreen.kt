@@ -187,6 +187,8 @@ fun AppScreen(
     var mailCodeGranted by remember { mutableStateOf(MailCodeAccess.isGranted(context)) }
     /** 库被整包导入改过之后加一，规则页据此重读；不需要重建 Activity。 */
     var dataVersion by remember { mutableIntStateOf(0) }
+    /** 首页点「查看全部验证码」时加一，设置页据此自己把记录弹窗打开。 */
+    var openRecordsRequest by remember { mutableIntStateOf(0) }
 
     /**
      * 把这一屏的开关状态按磁盘上的值整体重读一遍。
@@ -326,6 +328,7 @@ fun AppScreen(
                                 onClipboardMonitorModeChange = applyClipboardMonitorMode,
                                 // 首页只放最近一条码，想看历史得去设置里的记录，这里给一条明确出口
                                 onOpenCodeRecords = {
+                                    openRecordsRequest++
                                     selectedTab = Tab.Settings
                                     coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Settings)) }
                                 },
@@ -581,6 +584,7 @@ fun AppScreen(
                                 smsCodeNotifyMinutes = smsCodeNotifyMinutes,
                                 smsCodeNotifyGranted = smsCodeNotifyGranted,
                                 mailCodeGranted = mailCodeGranted,
+                                openRecordsRequest = openRecordsRequest,
                                 smsCodeRecords = smsCodeRecords,
                                 onRefreshSmsCodeRecords = {
                                     // 记录页开着时 2 秒刷一次，读文件走 IO 线程，别挂在主线程上
@@ -592,7 +596,7 @@ fun AppScreen(
                                 onCopySmsCode = { code ->
                                     // 只有真写进剪贴板才标「已复制」并提示成功，否则会骗人
                                     val copied = PrivilegedClipboard.copyLocally(context, code)
-                                    context.toast(if (copied) R.string.sms_code_records_copied else R.string.sms_code_copy_failed)
+                                    context.toast(if (copied) R.string.sms_code_records_copied else R.string.clipboard_copy_failed)
                                     coroutineScope.launch {
                                         val records = withContext(Dispatchers.IO) {
                                             if (copied) SmsCodeRecordStore.markCopied(context, code)

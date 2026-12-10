@@ -410,7 +410,7 @@
     <string name="sms_code_island_source">短信</string>
     <string name="sms_code_fill_failed">没找到输入框，验证码没填进去</string>
     <string name="sms_code_fill_failed_copied">没找到输入框，验证码已复制</string>
-    <string name="sms_code_copy_failed">复制失败，再点一次试试</string>
+    <string name="clipboard_copy_failed">复制到剪贴板失败，再点一次试试</string>
     <string name="action_save">保存</string>
     <string name="settings_sms_code_fill_delay">填入延迟</string>
     <string name="settings_sms_code_fill_delay_summary">登录页刚打开、输入框还没出来时，等一会儿再填</string>
@@ -472,7 +472,7 @@
     <string name="settings_backup_import">导入备份</string>
     <string name="settings_backup_import_summary">从 JSON 文件恢复，分组先于规则写入；导入后当前页面不跳走</string>
     <string name="settings_backup_export_done">设置已导出</string>
-    <string name="settings_backup_import_legacy">已恢复 %1$d 项设置、%2$d 条规则；这份备份不含分组，规则暂归到未分组</string>
+    <string name="settings_backup_import_legacy">已恢复 %1$d 项设置、%2$d 条规则；这份备份不含分组，规则已按现有分组重新归类</string>
     <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则</string>
     <string name="settings_backup_failed">备份文件读写失败</string>
 

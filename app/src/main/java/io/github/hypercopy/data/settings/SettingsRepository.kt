@@ -324,7 +324,19 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun readDesktopIconHidden(): Boolean {
-        return preferences().getBoolean(
+        val prefs = preferences()
+        if (!prefs.contains(Config.KEY_HIDE_DESKTOP_ICON)) {
+            // 升级迁移：以前隐藏图标只改组件状态、不写 prefs，这里若直接按默认值读成 false，
+            // 启动时的 applyDerivedSettings 会把用户手动藏起来的图标重新放出来。
+            // 首次读不到就以组件实况为准，并立刻落盘一次，之后以 prefs 为唯一真相。
+            val hidden = runCatching {
+                context.packageManager.getComponentEnabledSetting(desktopIconComponent()) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }.getOrDefault(false)
+            prefs.edit(commit = true) { putBoolean(Config.KEY_HIDE_DESKTOP_ICON, hidden) }
+            return hidden
+        }
+        return prefs.getBoolean(
             Config.KEY_HIDE_DESKTOP_ICON,
             Config.DEFAULT_HIDE_DESKTOP_ICON,
         )

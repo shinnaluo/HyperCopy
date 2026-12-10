@@ -144,6 +144,32 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
+     * 把 groupKey 指向不存在的分组的规则重新归类。
+     *
+     * 只在整包导入后用：v3 之前的备份不带分组段，导进来的规则会挂着几十个空的 groupKey，
+     * 界面上看着像「未分组」，但改分组、按组替换目标这些操作都按 groupKey 精确匹配，
+     * 悬空引用会让它们全部落空。这里按现有分组表重判一次，重判结果写回磁盘。
+     *
+     * 返回改动的条数，0 表示本来就是干净的。
+     */
+    fun realignGroupKeys(knownGroupIds: Set<String>): Int {
+        if (knownGroupIds.isEmpty()) return 0
+        val rules = readRules()
+        var changed = 0
+        val realigned = rules.map { rule ->
+            val key = rule.groupKey
+            if (key.isNullOrBlank() || key in knownGroupIds) {
+                rule
+            } else {
+                changed++
+                rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
+            }
+        }
+        if (changed > 0) persistRules(realigned)
+        return changed
+    }
+
+    /**
      * 清掉规则包里已经下线的历史规则。
      *
      * 规则包只能新增/覆盖，没法表达删除：v1.20 删掉的老「阿里云盘」规则（id `databox_15`）

@@ -58,7 +58,7 @@ class JumpHistoryActivity : ComponentActivity() {
                             if (entry.link.isNotBlank()) {
                                 val copied = copyToClipboard(context, entry.link)
                                 context.toast(
-                                    if (copied) R.string.jump_history_copied else R.string.sms_code_copy_failed,
+                                    if (copied) R.string.jump_history_copied else R.string.clipboard_copy_failed,
                                 )
                             }
                         },

@@ -1,10 +1,8 @@
 package io.github.hypercopy.clipboard.monitor
 
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.FileStamp
 import java.io.BufferedReader
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ShizukuLogcatClipboardDetector(
@@ -31,7 +29,7 @@ class ShizukuLogcatClipboardDetector(
 
     private fun readLoop() {
         runCatching {
-            val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+            val since = FileStamp.logTimestamp()
             HyperLog.d(TAG, "start Shizuku logcat clipboard detector")
             process = processStarter(arrayOf("logcat", "-T", since, "ClipboardService:E", "*:S"))
             if (process == null) {

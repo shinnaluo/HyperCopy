@@ -32,6 +32,7 @@ import io.github.hypercopy.ui.components.EmptyPage
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.eventKindColor
 import io.github.hypercopy.ui.components.eventKindLabel
+import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
@@ -39,9 +40,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 活动记录：上半部分是「最近事件」（命中/未命中/跳过/超时/监听重建），
@@ -59,8 +57,6 @@ fun JumpHistoryPage(
     bottomContentPadding: Dp = 16.dp,
     onEntryClick: (JumpHistoryEntry) -> Unit = {},
 ) {
-    val timeFormatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
-
     if (entries.isEmpty() && events.isEmpty()) {
         EmptyPage(
             title = stringResource(R.string.events_empty),
@@ -89,7 +85,7 @@ fun JumpHistoryPage(
                 Card {
                     val visible = if (eventsExpanded) events else events.take(COLLAPSED_COUNT)
                     visible.forEach { event ->
-                        EventRow(event = event, timeText = timeFormatter.format(Date(event.at)))
+                        EventRow(event = event, timeText = AppTimeText.stamp(event.at))
                     }
                     ExpandToggle(
                         total = events.size,
@@ -108,7 +104,7 @@ fun JumpHistoryPage(
                         HistoryRow(
                             leading = { PackageIcon(packageName = entry.packageName) },
                             title = entry.appLabel.ifBlank { entry.packageName },
-                            timeText = timeFormatter.format(Date(entry.at)),
+                            timeText = AppTimeText.stamp(entry.at),
                             lines = listOfNotNull(
                                 entry.ruleName.takeIf { it.isNotBlank() },
                                 entry.link.takeIf { it.isNotBlank() },

@@ -1,0 +1,23 @@
+package io.github.hypercopy.ui.framework
+
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 界面上的时间显示只在这里格式化。
+ *
+ * 之前记录弹窗和跳转历史各自 `remember` 一个 `SimpleDateFormat("MM-dd HH:mm")`，首页又是
+ * 另一套 `HH:mm`；三处格式各不相同，同一时刻在三个页面看会有三种写法。这里按用途收成三个，
+ * 新代码直接调，不再在页面里 new 格式化器。
+ */
+object AppTimeText {
+    /** 列表里的绝对时间：09-21 14:32 */
+    fun stamp(millis: Long): String = format("MM-dd HH:mm", millis)
+
+    /** 首页这种「今天发生的」场景只要时分：14:32 */
+    fun clock(millis: Long): String = format("HH:mm", millis)
+
+    private fun format(pattern: String, millis: Long): String =
+        SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
+}

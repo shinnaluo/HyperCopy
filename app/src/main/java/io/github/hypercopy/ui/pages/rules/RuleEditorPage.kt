@@ -109,7 +109,7 @@ fun RuleEditorPage(
                             text = editingRule.toJson().toString(2),
                             label = context.getString(R.string.action_export_rule),
                         )
-                        context.toast(if (copied) R.string.rule_toast_exported else R.string.sms_code_copy_failed)
+                        context.toast(if (copied) R.string.rule_toast_exported else R.string.clipboard_copy_failed)
                     },
                 ) {
                     Icon(imageVector = MiuixIcons.Forward, contentDescription = stringResource(R.string.action_export_rule))
