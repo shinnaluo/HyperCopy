@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -477,10 +478,17 @@ public class HookEntry extends XposedModule {
         }
         try {
             KeyCharacterMap keyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
-            KeyEvent[] events = keyCharacterMap.getEvents(text.toCharArray());
-            if (events == null || events.length == 0) {
+            KeyEvent[] raw = keyCharacterMap.getEvents(text.toCharArray());
+            if (raw == null || raw.length == 0) {
                 logDebug("inject text: no key events produced");
                 return false;
+            }
+            // getEvents 出来的事件 source 是 UNKNOWN，重造一遍补上键盘来源，否则会被丢掉
+            KeyEvent[] events = new KeyEvent[raw.length];
+            long now = SystemClock.uptimeMillis();
+            for (int i = 0; i < raw.length; i++) {
+                KeyEvent source = raw[i];
+                events[i] = keyboardEvent(now, source.getAction(), source.getKeyCode(), source.getMetaState());
             }
             return injectEvents(events);
         } catch (Throwable throwable) {
@@ -516,8 +524,8 @@ public class HookEntry extends XposedModule {
             long now = SystemClock.uptimeMillis();
             // 只给 META_CTRL_ON 不够，hasModifiers 还会比对左右 ctrl 位
             int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON;
-            KeyEvent down = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_V, 0, meta);
-            KeyEvent up = new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_V, 0, meta);
+            KeyEvent down = keyboardEvent(now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_V, meta);
+            KeyEvent up = keyboardEvent(now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_V, meta);
             boolean ok = injectEvents(new KeyEvent[] { down, up });
             if (ok && !keepClipboard && hadClipboard) {
                 restoreClipboard(clipboard, backup);
@@ -555,25 +563,101 @@ public class HookEntry extends XposedModule {
         }
     }
 
+    /**
+     * 造一个能真正被 InputDispatcher 接受的按键事件。
+     *
+     * 这里必须显式带 deviceId = VIRTUAL_KEYBOARD 和 source = SOURCE_KEYBOARD。
+     * KeyCharacterMap.getEvents() 造出来的事件 source 是 UNKNOWN，InputDispatcher 认不出是键盘输入，
+     * 事件会被直接丢弃——表现出来就是「注入没报错，但输入框一个字都没进去」。
+     */
+    private static KeyEvent keyboardEvent(long now, int action, int keyCode, int metaState) {
+        return new KeyEvent(
+            now,
+            now,
+            action,
+            keyCode,
+            0,
+            metaState,
+            KeyCharacterMap.VIRTUAL_KEYBOARD,
+            0,
+            0,
+            InputDevice.SOURCE_KEYBOARD
+        );
+    }
+
     /** 统一的按键注入入口：INJECT_EVENTS 只有系统身份持有。 */
     private boolean injectEvents(KeyEvent[] events) {
         try {
-            Class<?> inputManagerClass = Class.forName("android.hardware.input.InputManager");
-            Method getInstance = inputManagerClass.getDeclaredMethod("getInstance");
-            getInstance.setAccessible(true);
-            Object inputManager = getInstance.invoke(null);
-            if (inputManager == null) return false;
-            Method injectInputEvent =
-                inputManagerClass.getMethod("injectInputEvent", InputEvent.class, int.class);
+            Object inputManager = resolveInputManager();
+            if (inputManager == null) {
+                logDebug("inject: input manager unavailable");
+                return false;
+            }
+            Method injectInputEvent = findInjectMethod(inputManager);
+            if (injectInputEvent == null) {
+                logDebug("inject: injectInputEvent unavailable on " + inputManager.getClass().getName());
+                return false;
+            }
+            boolean ok = true;
             for (KeyEvent event : events) {
                 // 0 == INJECT_INPUT_EVENT_MODE_ASYNC
-                injectInputEvent.invoke(inputManager, event, 0);
+                Object result = injectInputEvent.invoke(inputManager, event, 0);
+                if (result instanceof Boolean && !((Boolean) result)) ok = false;
             }
-            return true;
+            if (!ok) logDebug("inject: some events rejected");
+            return ok;
         } catch (Throwable throwable) {
             logWarn("inject events failed", throwable);
             return false;
         }
+    }
+
+    /**
+     * 找一个能注入事件的入口。
+     *
+     * Android 14 起 `InputManager.getInstance()` 被整个删掉了，老的反射写法在 HyperOS 上直接
+     * NoSuchMethodException，注入静默失败。所以按可用性依次退：
+     * IInputManager 的 binder（一直存在，最稳）→ InputManagerGlobal → 老 InputManager。
+     */
+    private Object resolveInputManager() {
+        try {
+            Object binder = Class.forName("android.os.ServiceManager")
+                .getMethod("getService", String.class)
+                .invoke(null, "input");
+            if (binder != null) return binder;
+        } catch (Throwable ignored) {
+        }
+        try {
+            Class<?> globalClass = Class.forName("android.hardware.input.InputManagerGlobal");
+            Method getInstance = globalClass.getDeclaredMethod("getInstance");
+            getInstance.setAccessible(true);
+            Object global = getInstance.invoke(null);
+            if (global != null) return global;
+        } catch (Throwable ignored) {
+        }
+        try {
+            Class<?> managerClass = Class.forName("android.hardware.input.InputManager");
+            Method getInstance = managerClass.getDeclaredMethod("getInstance");
+            getInstance.setAccessible(true);
+            return getInstance.invoke(null);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** binder 代理、InputManagerGlobal、InputManagerImpl 的继承层可能不一样，逐层找。 */
+    private static Method findInjectMethod(Object target) {
+        Class<?> current = target.getClass();
+        while (current != null) {
+            try {
+                Method method = current.getDeclaredMethod("injectInputEvent", InputEvent.class, int.class);
+                method.setAccessible(true);
+                return method;
+            } catch (NoSuchMethodException ignored) {
+                current = current.getSuperclass();
+            }
+        }
+        return null;
     }
 
     /**
