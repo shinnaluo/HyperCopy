@@ -66,6 +66,7 @@ import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
