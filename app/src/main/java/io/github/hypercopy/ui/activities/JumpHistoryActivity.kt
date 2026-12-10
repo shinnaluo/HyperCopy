@@ -17,11 +17,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.framework.appColorModeFromValue
 import io.github.hypercopy.ui.framework.colorSchemeModeOf
+import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.pages.history.JumpHistoryPage
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -84,7 +86,7 @@ class JumpHistoryActivity : ComponentActivity() {
                         onEntryClick = { entry ->
                             if (entry.link.isNotBlank()) {
                                 copyToClipboard(context, entry.link)
-                                Toast.makeText(context, R.string.jump_history_copied, Toast.LENGTH_SHORT).show()
+                                context.toast(R.string.jump_history_copied)
                             }
                         },
                     )
@@ -94,7 +96,6 @@ class JumpHistoryActivity : ComponentActivity() {
     }
 
     private fun copyToClipboard(context: Context, text: String) {
-        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        manager.setPrimaryClip(ClipData.newPlainText("HyperCopy", text))
+        AppClipboard.copy(context, text)
     }
 }

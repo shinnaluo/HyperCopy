@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import io.github.hypercopy.Config
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
 import io.github.hypercopy.data.settings.SettingsRepository
 
@@ -71,8 +72,7 @@ class ClipboardFloatingActivity : Activity() {
         if (handled) return
         handled = true
         val cleared = runCatching {
-            val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            manager.setPrimaryClip(ClipData.newPlainText("", ""))
+            AppClipboard.clear(this)
         }.isSuccess
         ClipboardFocusRequester.consumeClearToken(
             intent.getStringExtra(ClipboardFocusRequester.EXTRA_START_TOKEN),

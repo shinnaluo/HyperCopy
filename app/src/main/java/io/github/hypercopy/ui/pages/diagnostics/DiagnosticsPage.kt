@@ -32,6 +32,7 @@ import io.github.hypercopy.data.rules.RuleVerdict
 import io.github.hypercopy.data.rules.diagnoseRules
 import io.github.hypercopy.data.rules.stripTrackingParams
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.framework.PagePadding
 import kotlinx.coroutines.Dispatchers
@@ -106,6 +107,28 @@ fun DiagnosticsPage(
                 label = stringResource(R.string.diagnostics_input_hint),
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+
+        // 超级岛到底有没有被系统剥掉，以前只写日志；这里直接给结论，省得用户猜
+        item {
+            Card {
+                Column(modifier = Modifier.padding(DiagnosticsMargin)) {
+                    Text(
+                        text = stringResource(R.string.diagnostics_island_probe),
+                        style = MiuixTheme.textStyles.headline1,
+                    )
+                    Text(
+                        text = when (SmsCodeNotifier.islandProbeState()) {
+                            null -> stringResource(R.string.diagnostics_island_unknown)
+                            true -> stringResource(R.string.diagnostics_island_blocked)
+                            false -> stringResource(R.string.diagnostics_island_ok)
+                        },
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
         }
 
         val current = report

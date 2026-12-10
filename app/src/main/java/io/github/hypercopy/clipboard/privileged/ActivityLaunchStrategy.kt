@@ -6,6 +6,7 @@ import android.widget.Toast
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.settings.SettingsRepository
 
 object ActivityLaunchStrategy {
@@ -21,14 +22,14 @@ object ActivityLaunchStrategy {
             RootActivityLauncher.launch(resolvedIntent) || launchNormally(context, resolvedIntent)
         }
         if (!launched && usesPrivilegedLauncher) HyperLog.d(TAG, "Privileged start returned failure; suppress toast to avoid false negatives")
-        if (!launched && !usesPrivilegedLauncher) Toast.makeText(context, R.string.toast_open_target_failed, Toast.LENGTH_SHORT).show()
+        if (!launched && !usesPrivilegedLauncher) context.toast(R.string.toast_open_target_failed)
         return launched
     }
 
     private fun launchPrivileged(context: Context, intent: Intent, userId: Int): Boolean {
         val usesShizuku = SettingsRepository(context.applicationContext).readClipboardMonitorMode() == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU
         val launched = if (usesShizuku) ShizukuActivityLauncher.launch(intent, userId) else RootActivityLauncher.launch(intent, userId)
-        if (!launched) Toast.makeText(context, R.string.toast_open_target_failed, Toast.LENGTH_SHORT).show()
+        if (!launched) context.toast(R.string.toast_open_target_failed)
         return launched
     }
 

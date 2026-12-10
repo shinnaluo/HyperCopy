@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
@@ -120,7 +121,7 @@ fun RuleEditorPage(
                                     editingRule.toJson().toString(2),
                                 ),
                             )
-                            Toast.makeText(context, R.string.rule_toast_exported, Toast.LENGTH_SHORT).show()
+                            context.toast(R.string.rule_toast_exported)
                         },
                     ) {
                         Icon(imageVector = MiuixIcons.Forward, contentDescription = stringResource(R.string.action_export_rule))
@@ -199,11 +200,11 @@ fun RuleEditorPage(
                         text = stringResource(R.string.action_save_rule),
                         onClick = {
                             if (isLinkDirectOpen && targetTemplate.isBlank() && packageName.isBlank()) {
-                                Toast.makeText(context, R.string.rule_toast_template_or_package_required, Toast.LENGTH_SHORT).show()
+                                context.toast(R.string.rule_toast_template_or_package_required)
                                 return@TextButton
                             }
                             if (isCategoryDirectAppOpen && packageName.isBlank()) {
-                                Toast.makeText(context, R.string.rule_toast_package_required, Toast.LENGTH_SHORT).show()
+                                context.toast(R.string.rule_toast_package_required)
                                 return@TextButton
                             }
                             val rule = RuleConfig(
@@ -226,7 +227,7 @@ fun RuleEditorPage(
                                 groupKey = editingRule?.groupKey,
                             )
                             repository.saveRule(rule)
-                            Toast.makeText(context, R.string.rule_toast_saved, Toast.LENGTH_SHORT).show()
+                            context.toast(R.string.rule_toast_saved)
                             onBack()
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -378,7 +379,7 @@ private fun PlaceholderHelpCard() {
                         .fillMaxWidth()
                         .clickable {
                             clipboard.setPrimaryClip(ClipData.newPlainText(item.placeholder, item.placeholder))
-                            Toast.makeText(context, context.getString(R.string.editor_placeholder_copied, item.placeholder), Toast.LENGTH_SHORT).show()
+                            context.toast(context.getString(R.string.editor_placeholder_copied, item.placeholder))
                         }
                         .padding(vertical = 4.dp),
                 )

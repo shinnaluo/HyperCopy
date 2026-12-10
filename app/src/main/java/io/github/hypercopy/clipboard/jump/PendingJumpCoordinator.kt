@@ -22,6 +22,7 @@ import io.github.hypercopy.AppIconCache
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
 import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
@@ -29,6 +30,7 @@ import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
+import io.github.hypercopy.notify.AppNotificationChannels
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.TimeUnit
@@ -176,7 +178,16 @@ object PendingJumpCoordinator {
             .apply { flags = flags or Notification.FLAG_ONGOING_EVENT }
         // Xiaomi Super Island mode: add MIUI focus extras before notify().
         if (notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND) {
-            MiuiSuperIslandNotification.apply(context, notification, title, content, entry.jump.packageName, actions)
+            MiuiSuperIslandNotification.apply(
+                context = context,
+                notification = notification,
+                title = title,
+                content = content,
+                packageName = entry.jump.packageName,
+                jumpActions = actions,
+                ticker = context.getString(R.string.island_jump_ticker),
+                centerTitle = context.getString(R.string.island_jump_title),
+            )
         }
         // Normal notification mode reaches notify() below without live or MIUI extras.
         val notificationManager = NotificationManagerCompat.from(context)
@@ -352,43 +363,16 @@ object PendingJumpCoordinator {
     }
 
     private fun writeEmptyClipboardByApp(context: Context) {
-        val clipboard = context.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+        AppClipboard.clear(context)
         HyperLog.d(TAG, "clipboard replaced with empty text by app")
     }
 
     private fun createChannel(context: Context, notificationMode: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        // 同一渠道创建一次就够，重复调用每次都是一次系统 IPC
-        val id = channelId(notificationMode)
-        if (!readyChannels.add(id)) return
-        val (nameRes, descriptionRes) = when (notificationMode) {
-            Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND -> R.string.notification_channel_jump_miui_island_name to R.string.notification_channel_jump_miui_island_description
-            Config.JUMP_NOTIFICATION_MODE_NORMAL -> R.string.notification_channel_jump_normal_name to R.string.notification_channel_jump_normal_description
-            else -> R.string.notification_channel_jump_live_name to R.string.notification_channel_jump_live_description
-        }
-        val channel = NotificationChannel(
-            channelId(notificationMode),
-            context.getString(nameRes),
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = context.getString(descriptionRes)
-        }
-        runCatching {
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }.onFailure {
-            // 失败就允许下次重试
-            readyChannels.remove(id)
-        }
+        AppNotificationChannels.ensure(context, channelId(notificationMode))
     }
 
-    private fun channelId(notificationMode: String): String {
-        return when (notificationMode) {
-            Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND -> MIUI_ISLAND_CHANNEL_ID
-            Config.JUMP_NOTIFICATION_MODE_NORMAL -> NORMAL_CHANNEL_ID
-            else -> LIVE_CHANNEL_ID
-        }
-    }
+    private fun channelId(notificationMode: String): String = AppNotificationChannels.idForJumpMode(notificationMode)
 
     private fun NotificationCompat.Builder.requestPromotedOngoing(): NotificationCompat.Builder {
         runCatching {

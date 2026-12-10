@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.history.JumpHistoryEntry
+import io.github.hypercopy.ui.components.EmptyPage
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.eventKindColor
 import io.github.hypercopy.ui.components.eventKindLabel
@@ -54,23 +55,11 @@ fun JumpHistoryPage(
     val timeFormatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
 
     if (entries.isEmpty() && events.isEmpty()) {
-        Column(
-            modifier = modifier.fillMaxSize().padding(top = topContentPadding, bottom = bottomContentPadding),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.events_empty),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            Text(
-                text = stringResource(R.string.events_empty_summary),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
+        EmptyPage(
+            title = stringResource(R.string.events_empty),
+            summary = stringResource(R.string.events_empty_summary),
+            modifier = modifier.padding(top = topContentPadding, bottom = bottomContentPadding),
+        )
         return
     }
 

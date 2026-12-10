@@ -56,10 +56,15 @@ import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.sms.PrivilegedClipboard
+import io.github.hypercopy.sms.SmsCodeRecord
+import io.github.hypercopy.sms.SmsCodeRecordStore
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.components.eventKindLabel
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.toast
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -108,6 +113,7 @@ fun HomePage(
     var jumpNotificationMode by remember { mutableStateOf(settingsRepository.readJumpNotificationMode()) }
     var latestEvent by remember { mutableStateOf<EventEntry?>(null) }
     var eventCount by remember { mutableIntStateOf(0) }
+    var latestCode by remember { mutableStateOf<SmsCodeRecord?>(null) }
 
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
         batteryUnrestricted = isBatteryUnrestricted(context)
@@ -117,9 +123,10 @@ fun HomePage(
         latestEvent = events.firstOrNull()
         eventCount = events.size
         coroutineScope.launch {
-            enabledRuleCount = withContext(Dispatchers.IO) {
-                ruleRepository.readRules().count { it.enabled }
-            }
+            val rules = withContext(Dispatchers.IO) { ruleRepository.readRules() }
+            val records = withContext(Dispatchers.IO) { SmsCodeRecordStore.load(context) }
+            enabledRuleCount = rules.count { it.enabled }
+            latestCode = records.firstOrNull()
         }
         if (isShizukuMode) {
             ShizukuPermission.waitForAvailable { available ->
@@ -189,6 +196,33 @@ fun HomePage(
                 jumpNotificationMode = jumpNotificationMode,
                 appVersion = systemInfo.appVersion,
             )
+        }
+        // 最近一条验证码：不用再钻进设置→记录去找，点一下就复制
+        latestCode?.let { record ->
+            item {
+                Card {
+                    HomeLinkAction(
+                        icon = MiuixIcons.Copy,
+                        title = stringResource(R.string.home_latest_code),
+                        summary = if (record.company.isNotBlank()) {
+                            stringResource(
+                                R.string.home_latest_code_summary,
+                                record.company,
+                                record.code,
+                            )
+                        } else {
+                            stringResource(
+                                R.string.home_latest_code_summary_time,
+                                timeFormatter.format(Date(record.time)),
+                            )
+                        },
+                        onClick = {
+                            val copied = PrivilegedClipboard.copyLocally(context, record.code)
+                            context.toast(if (copied) R.string.home_latest_code_copied else R.string.sms_code_copy_failed)
+                        },
+                    )
+                }
+            }
         }
         item {
             Card {
@@ -395,7 +429,7 @@ private fun MonitorModeCard(
 @Composable
 private fun HomeLinkAction(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = CardInnerPadding, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {

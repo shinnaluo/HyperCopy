@@ -277,7 +277,7 @@ public class HookEntry extends XposedModule {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                             clipboard.clearPrimaryClip();
                         } else {
-                            clipboard.setPrimaryClip(ClipData.newPlainText("", ""));
+                            clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_CLEAR, ""));
                         }
                         setResultCode(Activity.RESULT_OK);
                         logDebug("clipboard cleared in system_server by LSPosed");

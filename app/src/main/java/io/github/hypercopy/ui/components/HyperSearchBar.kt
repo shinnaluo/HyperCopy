@@ -36,7 +36,8 @@ fun HyperSearchBar(
                     Icon(
                         modifier = Modifier.padding(start = 12.dp, end = 8.dp),
                         imageVector = MiuixIcons.Search,
-                        contentDescription = "搜索",
+                        // 读屏文案跟着界面语言走，别再写死中文
+                        contentDescription = label,
                     )
                 },
             )

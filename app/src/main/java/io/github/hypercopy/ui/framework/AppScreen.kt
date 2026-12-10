@@ -65,6 +65,7 @@ import androidx.core.content.ContextCompat
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
@@ -113,12 +114,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private enum class Tab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val labelRes: Int) {
     Home(MiuixIcons.Backup, R.string.tab_home),
     // 云规则不是日常入口，从底部 Dock 摘出来，改由「设置 → 云规则」进入
-    Copy(MiuixIcons.Carrier, R.string.tab_cloud_rules),
+    CloudRules(MiuixIcons.Carrier, R.string.tab_cloud_rules),
     Rules(MiuixIcons.AppRecording, R.string.tab_rules),
     Settings(MiuixIcons.Settings, R.string.tab_settings),
 }
 
-/** 底部 Dock 只留三个高频入口；云规则用 Tab.Copy 承载，但不出现在 Dock 上。 */
+/** 底部 Dock 只留三个高频入口；云规则用 Tab.CloudRules 承载，但不出现在 Dock 上。 */
 private val DockTabs = listOf(Tab.Home, Tab.Rules, Tab.Settings)
 
 @Composable
@@ -206,7 +207,7 @@ fun AppScreen(
     }
 
     // 云规则是二级页面，返回键回到「设置」而不是直接退出 App
-    BackHandler(enabled = selectedTab == Tab.Copy) {
+    BackHandler(enabled = selectedTab == Tab.CloudRules) {
         selectedTab = Tab.Settings
         coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Settings)) }
     }
@@ -239,6 +240,20 @@ fun AppScreen(
 
     val backgroundColor = appBackground(colorMode)
 
+    // 剪贴板监听模式首页和设置页都能改，切换逻辑只留这一份
+    val applyClipboardMonitorMode: (ClipboardMonitorMode) -> Unit = { mode ->
+        clipboardMonitorMode = mode
+        settingsRepository.persistClipboardMonitorMode(mode.value)
+        if (mode == ClipboardMonitorMode.Shizuku &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            shizukuNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            ClipboardMonitorController.onModeChanged(context.applicationContext, mode.value)
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets.navigationBars,
     ) { paddingValues ->
@@ -266,25 +281,14 @@ fun AppScreen(
                                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                                 xposedService = xposedService,
                                 clipboardMonitorMode = clipboardMonitorMode,
-                                onClipboardMonitorModeChange = {
-                                    clipboardMonitorMode = it
-                                    settingsRepository.persistClipboardMonitorMode(it.value)
-                                    if (it == ClipboardMonitorMode.Shizuku &&
-                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                    ) {
-                                        shizukuNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        ClipboardMonitorController.onModeChanged(context.applicationContext, it.value)
-                                    }
-                                },
+                                onClipboardMonitorModeChange = applyClipboardMonitorMode,
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )
                         }
                     }
 
-                    Tab.Copy -> {
+                    Tab.CloudRules -> {
                         val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
                         var showCloudMenu by remember { mutableStateOf(false) }
                         var showCloudSourcePopup by remember { mutableStateOf(false) }
@@ -514,6 +518,7 @@ fun AppScreen(
                                 clonedAppUsers = clonedAppUsers,
                                 miuiIslandBypassRestriction = miuiIslandBypassRestriction,
                                 clipboardMonitorMode = clipboardMonitorMode,
+                                onClipboardMonitorModeChange = applyClipboardMonitorMode,
                                 jumpNotificationMode = jumpNotificationMode,
                                 stripTrackingParams = stripTrackingParams,
                                 usageOrdering = usageOrdering,
@@ -538,11 +543,7 @@ fun AppScreen(
                                 onCopySmsCode = { code ->
                                     // 只有真写进剪贴板才标「已复制」并提示成功，否则会骗人
                                     val copied = PrivilegedClipboard.copyLocally(context, code)
-                                    Toast.makeText(
-                                        context,
-                                        if (copied) R.string.sms_code_records_copied else R.string.sms_code_copy_failed,
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
+                                    context.toast(if (copied) R.string.sms_code_records_copied else R.string.sms_code_copy_failed)
                                     coroutineScope.launch {
                                         val records = withContext(Dispatchers.IO) {
                                             if (copied) SmsCodeRecordStore.markCopied(context, code)
@@ -673,8 +674,8 @@ fun AppScreen(
                                     context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
                                 },
                                 onOpenCloudRules = {
-                                    selectedTab = Tab.Copy
-                                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Copy)) }
+                                    selectedTab = Tab.CloudRules
+                                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.CloudRules)) }
                                 },
                                 onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
@@ -817,7 +818,7 @@ private fun openSmsCodeGuard(context: Context) {
         putExtra("extra_pkgname", packageName)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    Toast.makeText(context, R.string.sms_code_guard_hint, Toast.LENGTH_LONG).show()
+    context.toastLong(R.string.sms_code_guard_hint)
     if (runCatching { context.startActivity(miuiPermissionEditor) }.isSuccess) return
     val details = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

@@ -12,6 +12,7 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.notify.AppNotificationChannels
 
 /**
  * 没填进去时弹一条通知：验证码放在标题里，动作是「填入」。
@@ -25,7 +26,6 @@ import io.github.hypercopy.data.settings.SettingsRepository
  */
 object SmsCodeNotifier {
     const val NOTIFICATION_ID = 1201
-    private const val CHANNEL_ID = "hypercopy_sms_code"
     private const val TAG = "HyperCopy"
     private const val FOCUS_PARAM = "miui.focus.param"
 
@@ -35,7 +35,16 @@ object SmsCodeNotifier {
      * `null` 还没测过：第一条验证码发出去后看系统有没有保留 `miui.focus.param`，
      * 据此决定以后要不要走断网绕过。免得每条验证码都拉起一次 app_process、断一次网。
      */
+    @Volatile
     private var islandNeedsBypass: Boolean? = null
+
+    /** 给诊断页看：null = 还没测过，true = 会被拦（要走断网绕过），false = 正常。 */
+    fun islandProbeState(): Boolean? = islandNeedsBypass
+
+    /** 探测要等 350ms，放主线程会把广播接收卡住，这里单独开一条守护线程。 */
+    private val probeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "HyperCopyIslandProbe").apply { isDaemon = true }
+    }
 
     /**
      * @param company 短信签名（`【淘宝】` 里的「淘宝」），有就优先显示它，比 1069 开头的号码好认。
@@ -50,7 +59,7 @@ object SmsCodeNotifier {
         island: Boolean = false,
         clipboardWritten: Boolean = true,
     ) {
-        ensureChannel(context)
+        AppNotificationChannels.ensure(context, AppNotificationChannels.SMS_CODE)
         val source = company.ifBlank { sender }
         val text = when {
             source.isBlank() && clipboardWritten -> context.getString(R.string.sms_code_notification_text)
@@ -79,7 +88,7 @@ object SmsCodeNotifier {
             copyIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, AppNotificationChannels.SMS_CODE)
             .setSmallIcon(android.R.drawable.ic_menu_upload)
             .setContentTitle(title)
             .setContentText(text)
@@ -139,20 +148,23 @@ object SmsCodeNotifier {
             true -> MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context, postNow)
             null -> {
                 postNow()
-                Thread.sleep(350)
-                val kept = runCatching {
-                    manager.activeNotifications
-                        .firstOrNull { it.id == NOTIFICATION_ID }
-                        ?.notification
-                        ?.extras
-                        ?.getString(FOCUS_PARAM)
-                }.getOrNull()
-                val blocked = kept.isNullOrEmpty()
-                islandNeedsBypass = blocked
-                HyperLog.d(TAG, "miui island probe blocked=$blocked")
-                if (blocked) {
-                    // 参数被剥掉了，这条得断网重发一次，岛才出得来
-                    MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context, postNow)
+                // 读回通知得等系统处理完，这 350ms 绝不能挂在调用线程上（广播接收是主线程）
+                probeExecutor.execute {
+                    Thread.sleep(350)
+                    val kept = runCatching {
+                        manager.activeNotifications
+                            .firstOrNull { it.id == NOTIFICATION_ID }
+                            ?.notification
+                            ?.extras
+                            ?.getString(FOCUS_PARAM)
+                    }.getOrNull()
+                    val blocked = kept.isNullOrEmpty()
+                    islandNeedsBypass = blocked
+                    HyperLog.d(TAG, "miui island probe blocked=$blocked")
+                    if (blocked) {
+                        // 参数被剥掉了，这条得断网重发一次，岛才出得来
+                        MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context, postNow)
+                    }
                 }
             }
         }
@@ -160,18 +172,5 @@ object SmsCodeNotifier {
 
     fun cancel(context: Context) {
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
-    }
-
-    private fun ensureChannel(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            context.getString(R.string.sms_code_channel_name),
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = context.getString(R.string.sms_code_channel_description)
-        }
-        runCatching { manager.createNotificationChannel(channel) }
     }
 }

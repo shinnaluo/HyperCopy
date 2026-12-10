@@ -7,6 +7,8 @@ import androidx.core.content.edit
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.libxposed.service.XposedService
+import org.json.JSONArray
+import org.json.JSONObject
 
 class SettingsRepository(private val context: Context) {
     /**
@@ -340,6 +342,69 @@ class SettingsRepository(private val context: Context) {
 
     fun persistCloudSource(value: String) {
         preferences().edit(commit = true) { putString(Config.KEY_CLOUD_SOURCE, value) }
+    }
+
+    /**
+     * 把整份 SharedPreferences 导成 JSON。
+     *
+     * 不做逐项映射：设置项有四十来个，手写映射表迟早漏一项；直接按类型遍历 `prefs.all`，
+     * 以后加新开关也不用回来改这里。
+     */
+    fun exportSettings(): String {
+        val keys = JSONObject()
+        preferences().all.forEach { (key, value) ->
+            val entry = when (value) {
+                is Boolean -> JSONObject().put("t", "b").put("v", value)
+                is Int -> JSONObject().put("t", "i").put("v", value)
+                is Long -> JSONObject().put("t", "l").put("v", value)
+                is Float -> JSONObject().put("t", "f").put("v", value.toDouble())
+                is String -> JSONObject().put("t", "t").put("v", value)
+                is Set<*> -> JSONObject().put("t", "s").put(
+                    "v",
+                    JSONArray().apply { value.filterNotNull().forEach { put(it.toString()) } },
+                )
+                else -> null
+            } ?: return@forEach
+            keys.put(key, entry)
+        }
+        return JSONObject()
+            .put("app", Config.APPLICATION_ID)
+            .put("format", SettingsBackup.FORMAT_VERSION)
+            .put("prefs", keys)
+            .toString(2)
+    }
+
+    /**
+     * 导入设置，返回实际写入的条数；格式不认识返回 -1。
+     *
+     * 直接覆盖同名键，不清空其它键——这样旧版本导出的备份拿到新版本上，
+     * 新版本独有的设置项还能保持默认值。
+     */
+    fun importSettings(text: String): Int {
+        val root = runCatching { JSONObject(text) }.getOrNull() ?: return -1
+        val keys = root.optJSONObject("prefs") ?: return -1
+        var applied = 0
+        preferences().edit(commit = true) {
+            keys.keys().forEach { key ->
+                val entry = keys.optJSONObject(key) ?: return@forEach
+                when (entry.optString("t")) {
+                    "b" -> putBoolean(key, entry.optBoolean("v"))
+                    "i" -> putInt(key, entry.optInt("v"))
+                    "l" -> putLong(key, entry.optLong("v"))
+                    "f" -> putFloat(key, entry.optDouble("v").toFloat())
+                    "t" -> putString(key, entry.optString("v"))
+                    "s" -> {
+                        val array = entry.optJSONArray("v") ?: JSONArray()
+                        putStringSet(key, (0 until array.length()).map { array.optString(it) }.toSet())
+                    }
+                    else -> return@forEach
+                }
+                applied++
+            }
+        }
+        // 日志级别是内存缓存的，导入后要让 HyperLog 重新读
+        io.github.hypercopy.HyperLog.invalidateLevel()
+        return applied
     }
 
     private fun desktopIconComponent() = ComponentName(context.packageName, DESKTOP_ICON_ALIAS)

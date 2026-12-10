@@ -481,4 +481,36 @@
     <string name="diagnostics_show_key">Show key entries only</string>
     <string name="diagnostics_copy_url">Copy URL</string>
     <string name="diagnostics_copied">Copied</string>
+
+    <!-- Settings sections -->
+    <string name="settings_section_notify">Notifications &amp; codes</string>
+    <string name="settings_section_behaviour">Jump behaviour</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_maintenance">Maintenance</string>
+
+    <!-- Settings backup -->
+    <string name="settings_backup_export">Export settings</string>
+    <string name="settings_backup_export_summary">Save every setting into a JSON file</string>
+    <string name="settings_backup_import">Import settings</string>
+    <string name="settings_backup_import_summary">Restore from a JSON file; the UI restarts afterwards</string>
+    <string name="settings_backup_export_done">Settings exported</string>
+    <string name="settings_backup_import_done">Imported %1$d settings</string>
+    <string name="settings_backup_failed">Could not read or write the backup file</string>
+
+    <!-- Super island -->
+    <string name="island_jump_title">Open</string>
+    <string name="island_jump_ticker">Open</string>
+
+    <!-- Latest code on home -->
+    <string name="home_latest_code">Latest code</string>
+    <string name="home_latest_code_empty">No verification code yet</string>
+    <string name="home_latest_code_summary">%1$s · %2$s · tap to copy</string>
+    <string name="home_latest_code_summary_time">%1$s · tap to copy</string>
+    <string name="home_latest_code_copied">Code copied</string>
+
+    <!-- Island probe -->
+    <string name="diagnostics_island_probe">Super island probe</string>
+    <string name="diagnostics_island_unknown">No code notification sent yet, nothing to judge</string>
+    <string name="diagnostics_island_blocked">Blocked by the system; the network bypass is used instead</string>
+    <string name="diagnostics_island_ok">Fine, nothing blocked it</string>
 </resources>

@@ -171,4 +171,10 @@ object Config {
 
     /** 写剪贴板时带的标签，hook 侧据此跳过「验证码回流进规则引擎」。 */
     const val CLIP_LABEL_SMS_CODE = "hypercopy:sms-code"
+
+    /** 普通文本复制的标签；同一份文本不再到处写 `"HyperCopy"` / 空串。 */
+    const val CLIP_LABEL_TEXT = "HyperCopy"
+
+    /** 清空剪贴板用的空标签；和上面的普通复制区分开，避免被当成一次用户复制。 */
+    const val CLIP_LABEL_CLEAR = ""
 }

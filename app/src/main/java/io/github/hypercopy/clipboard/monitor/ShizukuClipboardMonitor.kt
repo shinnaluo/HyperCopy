@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 
@@ -69,7 +70,7 @@ object ShizukuClipboardMonitor {
                 startDetector(appContext, generation, Status.RunningShizuku, onStatusChanged) { command -> ShizukuProcess.start(command) }
             } else {
                 updateStatus(Status.PermissionDenied, onStatusChanged)
-                Toast.makeText(appContext, R.string.toast_shizuku_permission_denied, Toast.LENGTH_SHORT).show()
+                appContext.toast(R.string.toast_shizuku_permission_denied)
                 HyperLog.d(TAG, "Shizuku permission denied")
                 runCatching {
                     EventLogRepository.record(
@@ -88,7 +89,7 @@ object ShizukuClipboardMonitor {
             startDetector(appContext, generation, Status.RunningReadLogs, onStatusChanged) { command -> Runtime.getRuntime().exec(command) }
         } else {
             updateStatus(Status.Unavailable, onStatusChanged)
-            Toast.makeText(appContext, R.string.toast_shizuku_unavailable, Toast.LENGTH_SHORT).show()
+            appContext.toast(R.string.toast_shizuku_unavailable)
             HyperLog.d(TAG, "Shizuku unavailable and READ_LOGS not granted")
         }
     }

@@ -73,6 +73,16 @@ fun SettingsRow(
     }
 }
 
+/** 卡片之间的分组标题；和卡片左边缘对齐 4dp，和卡片里文字左边缘对齐 18dp。 */
+@Composable
+fun SettingsSectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.title3,
+        modifier = modifier.padding(start = 4.dp, top = 4.dp),
+    )
+}
+
 /** 只是可点的一行，尾部什么都没有。 */
 @Composable
 fun SettingsAction(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {

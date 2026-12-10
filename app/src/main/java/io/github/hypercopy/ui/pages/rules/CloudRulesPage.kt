@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.CloudRuleException
@@ -108,7 +109,7 @@ fun CloudRulesPage(
                     rulesCache[category] = it
                     cloudRules = it
                     if (showSuccessToast) {
-                        Toast.makeText(context, R.string.cloud_toast_refresh_success, Toast.LENGTH_SHORT).show()
+                        context.toast(R.string.cloud_toast_refresh_success)
                     }
                 }
                 .onFailure { error = (it as? CloudRuleException)?.message ?: context.getString(R.string.cloud_error_load) }
@@ -121,7 +122,7 @@ fun CloudRulesPage(
         val installedRules = cloudRules.filter { it.packageName in installedPackageNames }
         val rules = installedRules.filter { it.stableId() !in downloadedIds && downloadingIds[it.fileName] != true }
         if (rules.isEmpty()) {
-            Toast.makeText(context, R.string.cloud_toast_no_installed_rules_to_download, Toast.LENGTH_SHORT).show()
+            context.toast(R.string.cloud_toast_no_installed_rules_to_download)
             return
         }
         scope.launch {
@@ -136,7 +137,7 @@ fun CloudRulesPage(
                 downloadingIds[rule.fileName] = false
             }
             refreshDownloadedIds()
-            Toast.makeText(context, context.getString(R.string.cloud_toast_batch_added, successCount), Toast.LENGTH_SHORT).show()
+            context.toast(context.getString(R.string.cloud_toast_batch_added, successCount))
         }
     }
 
@@ -184,14 +185,10 @@ fun CloudRulesPage(
                 .onSuccess { config ->
                     localRepository.saveRule(config)
                     refreshDownloadedIds()
-                    Toast.makeText(context, context.getString(R.string.cloud_toast_added, config.name), Toast.LENGTH_SHORT).show()
+                    context.toast(context.getString(R.string.cloud_toast_added, config.name))
                 }
                 .onFailure {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.cloud_toast_download_failed, (it as? CloudRuleException)?.message ?: it.message),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    context.toast(context.getString(R.string.cloud_toast_download_failed, (it as? CloudRuleException)?.message ?: it.message))
             }
             downloadingIds[rule.fileName] = false
         }

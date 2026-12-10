@@ -495,4 +495,36 @@
     <string name="sms_code_records_clear_confirm">再点一次清空</string>
     <string name="settings_sms_code_notify_permission">通知权限没开</string>
     <string name="settings_sms_code_notify_permission_summary">没开通知就看不到验证码通知和「填入」按钮，点这里去打开</string>
+
+    <!-- 设置页分组 -->
+    <string name="settings_section_notify">通知与验证码</string>
+    <string name="settings_section_behaviour">跳转行为</string>
+    <string name="settings_section_appearance">界面与外观</string>
+    <string name="settings_section_maintenance">维护与诊断</string>
+
+    <!-- 设置备份 -->
+    <string name="settings_backup_export">导出设置</string>
+    <string name="settings_backup_export_summary">把当前所有设置存成一个 JSON 文件</string>
+    <string name="settings_backup_import">导入设置</string>
+    <string name="settings_backup_import_summary">从 JSON 文件恢复，导入后界面会自动重开</string>
+    <string name="settings_backup_export_done">设置已导出</string>
+    <string name="settings_backup_import_done">已导入 %1$d 项设置</string>
+    <string name="settings_backup_failed">备份文件读写失败</string>
+
+    <!-- 超级岛 -->
+    <string name="island_jump_title">跳转</string>
+    <string name="island_jump_ticker">跳转</string>
+
+    <!-- 首页最近验证码 -->
+    <string name="home_latest_code">最近验证码</string>
+    <string name="home_latest_code_empty">还没有收到验证码</string>
+    <string name="home_latest_code_summary">%1$s · %2$s · 点一下复制</string>
+    <string name="home_latest_code_summary_time">%1$s · 点一下复制</string>
+    <string name="home_latest_code_copied">验证码已复制</string>
+
+    <!-- 超级岛探测状态 -->
+    <string name="diagnostics_island_probe">超级岛探测</string>
+    <string name="diagnostics_island_unknown">还没发出过验证码通知，暂时判断不了</string>
+    <string name="diagnostics_island_blocked">会被系统拦，已自动改走断网绕过</string>
+    <string name="diagnostics_island_ok">正常，没有被拦</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.HyperLog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -194,17 +196,9 @@ fun RulesPage(
                 stream.use { it.write(content.toByteArray()) }
                 repository.readRules().size
             }.onSuccess { count ->
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.rule_toast_exported_count, count),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                context.toast(context.getString(R.string.rule_toast_exported_count, count))
             }.onFailure {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.rule_toast_export_failed, it.message.orEmpty()),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                context.toast(context.getString(R.string.rule_toast_export_failed, it.message.orEmpty()))
             }
         }
     }
@@ -217,11 +211,7 @@ fun RulesPage(
                     ?: throw IllegalStateException(context.getString(R.string.rule_transfer_stream_failed))
             }.onSuccess { importText = it }
                 .onFailure {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
                 }
         }
     }
@@ -837,12 +827,12 @@ fun RulesPage(
                     }
                 },
                 onPageLoaded = {
-                    Toast.makeText(context, R.string.rule_toast_page_loaded, Toast.LENGTH_SHORT).show()
+                    context.toast(R.string.rule_toast_page_loaded)
                 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(320.dp),
+                    .heightIn(max = 320.dp),
             )
         }
 
@@ -863,7 +853,7 @@ fun RulesPage(
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
-                LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     var lastTier = -1
                     priorityCells.forEachIndexed { index, cell ->
                         val tier = cell.tier
@@ -907,14 +897,10 @@ fun RulesPage(
                                     if (groupId != null) {
                                         val changed = repository.setAppFirstPriority(groupId, cell.packageName)
                                         rules = repository.readRules()
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(
+                                        context.toast(context.getString(
                                                 if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
                                                 cell.label,
-                                            ),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
+                                            ))
                                     }
                                 },
                                 onLongClick = {},
@@ -1002,14 +988,10 @@ fun RulesPage(
                     rules = repository.readRules()
                     priorityGroupId = variantGroupId
                     showPriorityDialog = variant != null
-                    Toast.makeText(
-                        context,
-                        context.getString(
+                    context.toast(context.getString(
                             if (variant != null) R.string.rule_toast_variant_added else R.string.rule_toast_variant_exists,
                             pickedPackage,
-                        ),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                        ))
                 } else {
                     val changed = if (groupId != null) {
                         repository.replacePackageByGroup(groupId, pickedPackage)
@@ -1018,11 +1000,7 @@ fun RulesPage(
                     }
                     rules = repository.readRules()
                     selectedRuleIds = emptySet()
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.rule_toast_package_replaced, changed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    context.toast(context.getString(R.string.rule_toast_package_replaced, changed))
                 }
             },
         )
@@ -1079,7 +1057,7 @@ fun RulesPage(
                         }
                     }
                 }
-                LazyColumn(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
                     if (pickedGroups.isEmpty()) {
                         item(key = "mv_empty") {
                             Text(
@@ -1132,11 +1110,7 @@ fun RulesPage(
                             rules = repository.readRules()
                             selectedRuleIds = emptySet()
                             showMoveGroupDialog = false
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.rule_toast_group_moved, targetName),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            context.toast(context.getString(R.string.rule_toast_group_moved, targetName))
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1236,9 +1210,9 @@ fun RulesPage(
                                     plan.skipped.size,
                                 )
                             }
-                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            context.toastLong(message)
                         }.onFailure {
-                            Toast.makeText(context, context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()), Toast.LENGTH_SHORT).show()
+                            context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
                         }
                     },
                     modifier = Modifier.weight(1f),
@@ -1271,7 +1245,7 @@ fun RulesPage(
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.action_export_rules), content))
                     onDismissExportDialog()
-                    Toast.makeText(context, R.string.rule_toast_exported, Toast.LENGTH_SHORT).show()
+                    context.toast(R.string.rule_toast_exported)
                 },
                 modifier = Modifier.fillMaxWidth(),
             )

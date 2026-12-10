@@ -8,6 +8,7 @@ import android.os.Looper
 import android.widget.Toast
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.settings.SettingsRepository
 
 /**
@@ -69,7 +70,7 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
     /** 广播回调在子线程，Toast 得回主线程弹。 */
     private fun toast(context: Context, text: String) {
         Handler(Looper.getMainLooper()).post {
-            runCatching { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+            runCatching { context.toast(text) }
         }
     }
 }
