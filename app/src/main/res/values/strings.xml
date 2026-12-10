@@ -486,4 +486,5 @@
     <string name="sms_code_age_hours">%1$d 小时前</string>
     <string name="sms_code_age_days">%1$d 天前</string>
     <string name="settings_about">关于</string>
-    <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string></resources>
+    <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string>    <string name="settings_search_hint">搜索设置</string>
+    <string name="settings_search_empty">没有匹配的设置项</string></resources>

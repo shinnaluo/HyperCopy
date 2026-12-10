@@ -30,11 +30,13 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.hypercopy.sms.SmsCodeRecord
+import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.components.SettingsSectionTitle
+import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SmsCodeRecordsDialog
 import io.github.hypercopy.ui.components.SmsCodeTestDialog
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
@@ -184,6 +186,46 @@ fun SettingsPage(
         }
     }
 
+    var query by remember { mutableStateOf("") }
+    val trimmedQuery = query.trim()
+
+    // 设置项按分组过滤：搜「短信」「剪贴板」「主题」这种词就能把整段拉到眼前
+    fun sectionVisible(vararg keywords: Int): Boolean =
+        trimmedQuery.isEmpty() || keywords.any { context.getString(it).contains(trimmedQuery, ignoreCase = true) }
+
+    val showNotify = sectionVisible(
+        R.string.settings_section_notify,
+        R.string.jump_notification_mode,
+        R.string.miui_island_bypass_restriction,
+    )
+    val showSms = sectionVisible(
+        R.string.settings_sms_code,
+        R.string.sms_code_records_title,
+        R.string.settings_sms_code_auto_fill,
+        R.string.settings_sms_code_keywords,
+    )
+    val showJump = sectionVisible(
+        R.string.settings_section_behaviour,
+        R.string.clipboard_monitor_mode,
+        R.string.settings_strip_tracking,
+        R.string.settings_cloud_rules,
+    )
+    val showAppearance = sectionVisible(
+        R.string.settings_section_appearance,
+        R.string.theme,
+        R.string.hide_from_recents,
+        R.string.hide_desktop_icon,
+    )
+    val showMaintenance = sectionVisible(
+        R.string.settings_section_maintenance,
+        R.string.settings_diagnostics,
+        R.string.log_level,
+        R.string.auto_check_update,
+        R.string.settings_about,
+        R.string.settings_backup_export,
+    )
+    val anySectionVisible = showNotify || showSms || showJump || showAppearance || showMaintenance
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -194,295 +236,322 @@ fun SettingsPage(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // ---- 通知与提醒 ----
-        item { SettingsSectionTitle(stringResource(R.string.settings_section_notify)) }
         item {
-            Card {
-                OverlayDropdownPreference(
-                    title = stringResource(R.string.jump_notification_mode),
-                    summary = stringResource(R.string.jump_notification_mode_summary),
-                    items = jumpNotificationModeOptions.map { it.label },
-                    selectedIndex = jumpNotificationModeOptions.indexOfFirst { it.value == jumpNotificationMode }.coerceAtLeast(0),
-                    startAction = { SettingsIcon(imageVector = MiuixIcons.Community) },
-                    insideMargin = SettingsItemMargin,
-                    onSelectedIndexChange = { onJumpNotificationModeChange(jumpNotificationModeOptions[it].value) },
-                )
-                if (jumpNotificationMode == JumpNotificationMode.MiuiIsland && clipboardMonitorMode == ClipboardMonitorMode.Shizuku) {
-                    SwitchAction(
-                        icon = MiuixIcons.Community,
-                        title = stringResource(R.string.miui_island_bypass_restriction),
-                        summary = stringResource(R.string.miui_island_bypass_restriction_summary),
-                        checked = miuiIslandBypassRestriction,
-                        onCheckedChange = { onMiuiIslandBypassRestrictionChange(!miuiIslandBypassRestriction) },
-                    )
+            HyperSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                label = stringResource(R.string.settings_search_hint),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (!anySectionVisible) {
+            item {
+                Card {
+                    SettingsStatus(text = stringResource(R.string.settings_search_empty))
                 }
             }
         }
-
-        // ---- 短信验证码 ----
-        item {
-            Card {
-                SwitchAction(
-                    icon = MiuixIcons.Carrier,
-                    title = stringResource(R.string.settings_sms_code),
-                    summary = stringResource(R.string.settings_sms_code_summary),
-                    checked = smsCodeEnabled,
-                    onCheckedChange = { onSmsCodeEnabledChange(!smsCodeEnabled) },
-                )
-                if (smsCodeEnabled) {
-                    if (!smsCodeNotifyGranted) {
-                        SettingsActionWithArrow(
-                            icon = MiuixIcons.Theme,
-                            title = stringResource(R.string.settings_sms_code_notify_permission),
-                            summary = stringResource(R.string.settings_sms_code_notify_permission_summary),
-                            onClick = onRequestSmsCodeNotifyPermission,
+        if (showNotify) {
+            // ---- 通知与提醒 ----
+            item { SettingsSectionTitle(stringResource(R.string.settings_section_notify)) }
+            item {
+                Card {
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.jump_notification_mode),
+                        summary = stringResource(R.string.jump_notification_mode_summary),
+                        items = jumpNotificationModeOptions.map { it.label },
+                        selectedIndex = jumpNotificationModeOptions.indexOfFirst { it.value == jumpNotificationMode }.coerceAtLeast(0),
+                        startAction = { SettingsIcon(imageVector = MiuixIcons.Community) },
+                        insideMargin = SettingsItemMargin,
+                        onSelectedIndexChange = { onJumpNotificationModeChange(jumpNotificationModeOptions[it].value) },
+                    )
+                    if (jumpNotificationMode == JumpNotificationMode.MiuiIsland && clipboardMonitorMode == ClipboardMonitorMode.Shizuku) {
+                        SwitchAction(
+                            icon = MiuixIcons.Community,
+                            title = stringResource(R.string.miui_island_bypass_restriction),
+                            summary = stringResource(R.string.miui_island_bypass_restriction_summary),
+                            checked = miuiIslandBypassRestriction,
+                            onCheckedChange = { onMiuiIslandBypassRestrictionChange(!miuiIslandBypassRestriction) },
                         )
                     }
+                }
+        }
+
+        }
+        if (showSms) {
+            // ---- 短信验证码 ----
+            item {
+                Card {
                     SwitchAction(
-                        icon = MiuixIcons.Copy,
-                        title = stringResource(R.string.settings_sms_code_clipboard),
-                        summary = stringResource(R.string.settings_sms_code_clipboard_summary),
-                        checked = smsCodeClipboard,
-                        onCheckedChange = { onSmsCodeClipboardChange(!smsCodeClipboard) },
+                        icon = MiuixIcons.Carrier,
+                        title = stringResource(R.string.settings_sms_code),
+                        summary = stringResource(R.string.settings_sms_code_summary),
+                        checked = smsCodeEnabled,
+                        onCheckedChange = { onSmsCodeEnabledChange(!smsCodeEnabled) },
                     )
-                    // 只在没开写剪贴板、而且确实是小米机型时才露出来：
-                    // 非 MIUI 上焦点通知参数会被系统忽略，开关摆着只会让人以为坏了
-                    if (!smsCodeClipboard && miuiIslandSupported) {
+                    if (smsCodeEnabled) {
+                        if (!smsCodeNotifyGranted) {
+                            SettingsActionWithArrow(
+                                icon = MiuixIcons.Theme,
+                                title = stringResource(R.string.settings_sms_code_notify_permission),
+                                summary = stringResource(R.string.settings_sms_code_notify_permission_summary),
+                                onClick = onRequestSmsCodeNotifyPermission,
+                            )
+                        }
                         SwitchAction(
                             icon = MiuixIcons.Copy,
-                            title = stringResource(R.string.settings_sms_code_island),
-                            summary = stringResource(R.string.settings_sms_code_island_summary),
-                            checked = smsCodeIsland,
-                            onCheckedChange = { onSmsCodeIslandChange(!smsCodeIsland) },
+                            title = stringResource(R.string.settings_sms_code_clipboard),
+                            summary = stringResource(R.string.settings_sms_code_clipboard_summary),
+                            checked = smsCodeClipboard,
+                            onCheckedChange = { onSmsCodeClipboardChange(!smsCodeClipboard) },
                         )
-                    }
-                    SwitchAction(
-                        icon = MiuixIcons.Edit,
-                        title = stringResource(R.string.settings_sms_code_auto_fill),
-                        summary = stringResource(R.string.settings_sms_code_auto_fill_summary),
-                        checked = smsCodeAutoFill,
-                        onCheckedChange = { onSmsCodeAutoFillChange(!smsCodeAutoFill) },
-                    )
-                    if (smsCodeAutoFill) {
-                        OverlayDropdownPreference(
-                            title = stringResource(R.string.settings_sms_code_fill_delay),
-                            summary = stringResource(R.string.settings_sms_code_fill_delay_summary),
-                            items = fillDelayOptions.map { it.label },
-                            selectedIndex = fillDelayOptions.indexOfFirst { it.value == smsCodeFillDelay }.coerceAtLeast(0),
-                            startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
-                            insideMargin = SettingsItemMargin,
-                            onSelectedIndexChange = { onSmsCodeFillDelayChange(fillDelayOptions[it].value) },
+                        // 只在没开写剪贴板、而且确实是小米机型时才露出来：
+                        // 非 MIUI 上焦点通知参数会被系统忽略，开关摆着只会让人以为坏了
+                        if (!smsCodeClipboard && miuiIslandSupported) {
+                            SwitchAction(
+                                icon = MiuixIcons.Copy,
+                                title = stringResource(R.string.settings_sms_code_island),
+                                summary = stringResource(R.string.settings_sms_code_island_summary),
+                                checked = smsCodeIsland,
+                                onCheckedChange = { onSmsCodeIslandChange(!smsCodeIsland) },
+                            )
+                        }
+                        SwitchAction(
+                            icon = MiuixIcons.Edit,
+                            title = stringResource(R.string.settings_sms_code_auto_fill),
+                            summary = stringResource(R.string.settings_sms_code_auto_fill_summary),
+                            checked = smsCodeAutoFill,
+                            onCheckedChange = { onSmsCodeAutoFillChange(!smsCodeAutoFill) },
+                        )
+                        if (smsCodeAutoFill) {
+                            OverlayDropdownPreference(
+                                title = stringResource(R.string.settings_sms_code_fill_delay),
+                                summary = stringResource(R.string.settings_sms_code_fill_delay_summary),
+                                items = fillDelayOptions.map { it.label },
+                                selectedIndex = fillDelayOptions.indexOfFirst { it.value == smsCodeFillDelay }.coerceAtLeast(0),
+                                startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
+                                insideMargin = SettingsItemMargin,
+                                onSelectedIndexChange = { onSmsCodeFillDelayChange(fillDelayOptions[it].value) },
+                            )
+                            SettingsActionWithArrow(
+                                icon = MiuixIcons.Unpin,
+                                title = stringResource(R.string.settings_sms_code_blocked),
+                                summary = if (smsCodeBlockedApps.isEmpty()) {
+                                    stringResource(R.string.settings_sms_code_blocked_none)
+                                } else {
+                                    stringResource(R.string.settings_sms_code_blocked_summary, smsCodeBlockedApps.size)
+                                },
+                                onClick = { showBlockedPicker = true },
+                            )
+                        }
+                        SettingsActionWithArrow(
+                            icon = MiuixIcons.Edit,
+                            title = stringResource(R.string.settings_sms_code_keywords),
+                            summary = if (smsCodeKeywords.isBlank()) {
+                                stringResource(R.string.settings_sms_code_keywords_summary)
+                            } else {
+                                stringResource(
+                                    R.string.settings_sms_code_keywords_count,
+                                    SmsCodeExtractor.parseKeywords(smsCodeKeywords).size,
+                                )
+                            },
+                            onClick = { showKeywordsDialog = true },
                         )
                         SettingsActionWithArrow(
-                            icon = MiuixIcons.Unpin,
-                            title = stringResource(R.string.settings_sms_code_blocked),
-                            summary = if (smsCodeBlockedApps.isEmpty()) {
-                                stringResource(R.string.settings_sms_code_blocked_none)
+                            icon = MiuixIcons.File,
+                            title = stringResource(R.string.settings_sms_code_pattern),
+                            summary = stringResource(R.string.settings_sms_code_pattern_summary),
+                            onClick = { showPatternDialog = true },
+                        )
+                        SettingsActionWithArrow(
+                            icon = MiuixIcons.Search,
+                            title = stringResource(R.string.settings_sms_code_test),
+                            summary = stringResource(R.string.settings_sms_code_test_summary),
+                            onClick = { showTestDialog = true },
+                        )
+                        SettingsActionWithArrow(
+                            icon = MiuixIcons.ListView,
+                            title = stringResource(R.string.settings_sms_code_records),
+                            summary = if (smsCodeRecords.isEmpty()) {
+                                stringResource(R.string.settings_sms_code_records_summary)
                             } else {
-                                stringResource(R.string.settings_sms_code_blocked_summary, smsCodeBlockedApps.size)
+                                stringResource(R.string.sms_code_records_summary, smsCodeRecords.size)
                             },
-                            onClick = { showBlockedPicker = true },
+                            onClick = {
+                                onRefreshSmsCodeRecords()
+                                showRecordsDialog = true
+                            },
+                        )
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.settings_sms_code_notify_minutes),
+                            summary = stringResource(R.string.settings_sms_code_notify_minutes_summary),
+                            items = notifyMinutesOptions.map { it.label },
+                            selectedIndex = notifyMinutesOptions
+                                .indexOfFirst { it.value == smsCodeNotifyMinutes }
+                                .coerceAtLeast(0),
+                            startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
+                            insideMargin = SettingsItemMargin,
+                            onSelectedIndexChange = {
+                                onSmsCodeNotifyMinutesChange(notifyMinutesOptions[it].value)
+                            },
                         )
                     }
                     SettingsActionWithArrow(
-                        icon = MiuixIcons.Edit,
-                        title = stringResource(R.string.settings_sms_code_keywords),
-                        summary = if (smsCodeKeywords.isBlank()) {
-                            stringResource(R.string.settings_sms_code_keywords_summary)
-                        } else {
-                            stringResource(
-                                R.string.settings_sms_code_keywords_count,
-                                SmsCodeExtractor.parseKeywords(smsCodeKeywords).size,
-                            )
-                        },
-                        onClick = { showKeywordsDialog = true },
-                    )
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.File,
-                        title = stringResource(R.string.settings_sms_code_pattern),
-                        summary = stringResource(R.string.settings_sms_code_pattern_summary),
-                        onClick = { showPatternDialog = true },
-                    )
-                    SettingsActionWithArrow(
                         icon = MiuixIcons.Search,
-                        title = stringResource(R.string.settings_sms_code_test),
-                        summary = stringResource(R.string.settings_sms_code_test_summary),
-                        onClick = { showTestDialog = true },
+                        title = stringResource(R.string.settings_sms_code_guard),
+                        summary = stringResource(R.string.settings_sms_code_guard_summary),
+                        onClick = onOpenSmsCodeGuard,
                     )
+                }
+        }
+
+        }
+        if (showJump) {
+            // ---- 跳转行为 ----
+            item { SettingsSectionTitle(stringResource(R.string.settings_section_behaviour)) }
+            item {
+                Card {
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.clipboard_monitor_mode),
+                        summary = stringResource(R.string.clipboard_monitor_mode_summary),
+                        items = monitorModeOptions.map { it.label },
+                        selectedIndex = monitorModeOptions.indexOfFirst { it.value == clipboardMonitorMode }.coerceAtLeast(0),
+                        startAction = { SettingsIcon(imageVector = MiuixIcons.Community) },
+                        insideMargin = SettingsItemMargin,
+                        onSelectedIndexChange = { onClipboardMonitorModeChange(monitorModeOptions[it].value) },
+                    )
+                    SwitchAction(
+                        icon = MiuixIcons.Delete,
+                        title = stringResource(R.string.settings_strip_tracking),
+                        summary = stringResource(R.string.settings_strip_tracking_summary),
+                        checked = stripTrackingParams,
+                        onCheckedChange = { onStripTrackingParamsChange(!stripTrackingParams) },
+                    )
+                    SwitchAction(
+                        icon = MiuixIcons.Refresh,
+                        title = stringResource(R.string.settings_usage_ordering),
+                        summary = stringResource(R.string.settings_usage_ordering_summary),
+                        checked = usageOrdering,
+                        onCheckedChange = { onUsageOrderingChange(!usageOrdering) },
+                    )
+                    SwitchAction(
+                        icon = MiuixIcons.Copy,
+                        title = stringResource(R.string.detect_cloned_app),
+                        summary = stringResource(R.string.detect_cloned_app_summary),
+                        checked = detectClonedApp,
+                        onCheckedChange = { onDetectClonedAppChange(!detectClonedApp) },
+                    )
+                    if (detectClonedApp) {
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.cloned_app_user),
+                            summary = stringResource(R.string.cloned_app_user_summary),
+                            items = clonedAppUserOptions.map { it.label },
+                            selectedIndex = clonedAppUserOptions.indexOfFirst { it.userId == clonedAppUserId }.coerceAtLeast(0),
+                            startAction = { SettingsIcon(imageVector = MiuixIcons.Copy) },
+                            insideMargin = SettingsItemMargin,
+                            onSelectedIndexChange = { onClonedAppUserIdChange(clonedAppUserOptions[it].userId) },
+                        )
+                    }
                     SettingsActionWithArrow(
                         icon = MiuixIcons.ListView,
-                        title = stringResource(R.string.settings_sms_code_records),
-                        summary = if (smsCodeRecords.isEmpty()) {
-                            stringResource(R.string.settings_sms_code_records_summary)
-                        } else {
-                            stringResource(R.string.sms_code_records_summary, smsCodeRecords.size)
-                        },
-                        onClick = {
-                            onRefreshSmsCodeRecords()
-                            showRecordsDialog = true
-                        },
+                        title = stringResource(R.string.app_list),
+                        summary = stringResource(R.string.app_list_summary),
+                        onClick = onOpenAppList,
                     )
-                    OverlayDropdownPreference(
-                        title = stringResource(R.string.settings_sms_code_notify_minutes),
-                        summary = stringResource(R.string.settings_sms_code_notify_minutes_summary),
-                        items = notifyMinutesOptions.map { it.label },
-                        selectedIndex = notifyMinutesOptions
-                            .indexOfFirst { it.value == smsCodeNotifyMinutes }
-                            .coerceAtLeast(0),
-                        startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
-                        insideMargin = SettingsItemMargin,
-                        onSelectedIndexChange = {
-                            onSmsCodeNotifyMinutesChange(notifyMinutesOptions[it].value)
-                        },
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Carrier,
+                        title = stringResource(R.string.tab_cloud_rules),
+                        summary = stringResource(R.string.settings_cloud_rules_summary),
+                        onClick = onOpenCloudRules,
                     )
                 }
-                SettingsActionWithArrow(
-                    icon = MiuixIcons.Search,
-                    title = stringResource(R.string.settings_sms_code_guard),
-                    summary = stringResource(R.string.settings_sms_code_guard_summary),
-                    onClick = onOpenSmsCodeGuard,
-                )
-            }
         }
 
-        // ---- 跳转行为 ----
-        item { SettingsSectionTitle(stringResource(R.string.settings_section_behaviour)) }
-        item {
-            Card {
-                OverlayDropdownPreference(
-                    title = stringResource(R.string.clipboard_monitor_mode),
-                    summary = stringResource(R.string.clipboard_monitor_mode_summary),
-                    items = monitorModeOptions.map { it.label },
-                    selectedIndex = monitorModeOptions.indexOfFirst { it.value == clipboardMonitorMode }.coerceAtLeast(0),
-                    startAction = { SettingsIcon(imageVector = MiuixIcons.Community) },
-                    insideMargin = SettingsItemMargin,
-                    onSelectedIndexChange = { onClipboardMonitorModeChange(monitorModeOptions[it].value) },
-                )
-                SwitchAction(
-                    icon = MiuixIcons.Delete,
-                    title = stringResource(R.string.settings_strip_tracking),
-                    summary = stringResource(R.string.settings_strip_tracking_summary),
-                    checked = stripTrackingParams,
-                    onCheckedChange = { onStripTrackingParamsChange(!stripTrackingParams) },
-                )
-                SwitchAction(
-                    icon = MiuixIcons.Refresh,
-                    title = stringResource(R.string.settings_usage_ordering),
-                    summary = stringResource(R.string.settings_usage_ordering_summary),
-                    checked = usageOrdering,
-                    onCheckedChange = { onUsageOrderingChange(!usageOrdering) },
-                )
-                SwitchAction(
-                    icon = MiuixIcons.Copy,
-                    title = stringResource(R.string.detect_cloned_app),
-                    summary = stringResource(R.string.detect_cloned_app_summary),
-                    checked = detectClonedApp,
-                    onCheckedChange = { onDetectClonedAppChange(!detectClonedApp) },
-                )
-                if (detectClonedApp) {
-                    OverlayDropdownPreference(
-                        title = stringResource(R.string.cloned_app_user),
-                        summary = stringResource(R.string.cloned_app_user_summary),
-                        items = clonedAppUserOptions.map { it.label },
-                        selectedIndex = clonedAppUserOptions.indexOfFirst { it.userId == clonedAppUserId }.coerceAtLeast(0),
-                        startAction = { SettingsIcon(imageVector = MiuixIcons.Copy) },
-                        insideMargin = SettingsItemMargin,
-                        onSelectedIndexChange = { onClonedAppUserIdChange(clonedAppUserOptions[it].userId) },
+        }
+        if (showAppearance) {
+            // ---- 界面与外观 ----
+            item { SettingsSectionTitle(stringResource(R.string.settings_section_appearance)) }
+            item {
+                Card {
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Theme,
+                        title = stringResource(R.string.theme),
+                        summary = stringResource(R.string.theme_summary),
+                        onClick = onOpenTheme,
+                    )
+                    SwitchAction(
+                        icon = MiuixIcons.Unpin,
+                        title = stringResource(R.string.hide_from_recents),
+                        summary = stringResource(R.string.hide_from_recents_summary),
+                        checked = hideFromRecents,
+                        onCheckedChange = { onHideFromRecentsChange(!hideFromRecents) },
+                    )
+                    SwitchAction(
+                        icon = MiuixIcons.AppRecording,
+                        title = stringResource(R.string.hide_desktop_icon),
+                        summary = stringResource(R.string.hide_desktop_icon_summary),
+                        checked = desktopIconHidden,
+                        onCheckedChange = { onDesktopIconHiddenChange(!desktopIconHidden) },
                     )
                 }
-                SettingsActionWithArrow(
-                    icon = MiuixIcons.ListView,
-                    title = stringResource(R.string.app_list),
-                    summary = stringResource(R.string.app_list_summary),
-                    onClick = onOpenAppList,
-                )
-                SettingsActionWithArrow(
-                    icon = MiuixIcons.Carrier,
-                    title = stringResource(R.string.tab_cloud_rules),
-                    summary = stringResource(R.string.settings_cloud_rules_summary),
-                    onClick = onOpenCloudRules,
-                )
-            }
         }
 
-        // ---- 界面与外观 ----
-        item { SettingsSectionTitle(stringResource(R.string.settings_section_appearance)) }
-        item {
-            Card {
-                SettingsActionWithArrow(
-                    icon = MiuixIcons.Theme,
-                    title = stringResource(R.string.theme),
-                    summary = stringResource(R.string.theme_summary),
-                    onClick = onOpenTheme,
-                )
-                SwitchAction(
-                    icon = MiuixIcons.Unpin,
-                    title = stringResource(R.string.hide_from_recents),
-                    summary = stringResource(R.string.hide_from_recents_summary),
-                    checked = hideFromRecents,
-                    onCheckedChange = { onHideFromRecentsChange(!hideFromRecents) },
-                )
-                SwitchAction(
-                    icon = MiuixIcons.AppRecording,
-                    title = stringResource(R.string.hide_desktop_icon),
-                    summary = stringResource(R.string.hide_desktop_icon_summary),
-                    checked = desktopIconHidden,
-                    onCheckedChange = { onDesktopIconHiddenChange(!desktopIconHidden) },
-                )
-            }
+        }
+        if (showMaintenance) {
+            // ---- 维护与诊断 ----
+            item { SettingsSectionTitle(stringResource(R.string.settings_section_maintenance)) }
+            item {
+                Card {
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Search,
+                        title = stringResource(R.string.settings_diagnostics),
+                        summary = stringResource(R.string.settings_diagnostics_summary),
+                        onClick = onOpenDiagnostics,
+                    )
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.log_level),
+                        summary = stringResource(R.string.log_level_summary),
+                        items = logLevelOptions.map { it.label },
+                        selectedIndex = logLevelOptions.indexOfFirst { it.value == logLevel }.coerceAtLeast(0),
+                        startAction = { SettingsIcon(imageVector = MiuixIcons.File) },
+                        insideMargin = SettingsItemMargin,
+                        onSelectedIndexChange = { onLogLevelChange(logLevelOptions[it].value) },
+                    )
+                    SwitchAction(
+                        icon = MiuixIcons.Update,
+                        title = stringResource(R.string.auto_check_update),
+                        summary = stringResource(R.string.auto_check_update_summary),
+                        checked = autoCheckUpdate,
+                        onCheckedChange = { onAutoCheckUpdateChange(!autoCheckUpdate) },
+                    )
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Community,
+                        title = stringResource(R.string.settings_about),
+                        summary = stringResource(R.string.settings_about_summary, versionLabel),
+                        onClick = { uriHandler.openUri(ABOUT_PROJECT_URL) },
+                    )
+                }
         }
 
-        // ---- 维护与诊断 ----
-        item { SettingsSectionTitle(stringResource(R.string.settings_section_maintenance)) }
-        item {
-            Card {
-                SettingsActionWithArrow(
-                    icon = MiuixIcons.Search,
-                    title = stringResource(R.string.settings_diagnostics),
-                    summary = stringResource(R.string.settings_diagnostics_summary),
-                    onClick = onOpenDiagnostics,
-                )
-                OverlayDropdownPreference(
-                    title = stringResource(R.string.log_level),
-                    summary = stringResource(R.string.log_level_summary),
-                    items = logLevelOptions.map { it.label },
-                    selectedIndex = logLevelOptions.indexOfFirst { it.value == logLevel }.coerceAtLeast(0),
-                    startAction = { SettingsIcon(imageVector = MiuixIcons.File) },
-                    insideMargin = SettingsItemMargin,
-                    onSelectedIndexChange = { onLogLevelChange(logLevelOptions[it].value) },
-                )
-                SwitchAction(
-                    icon = MiuixIcons.Update,
-                    title = stringResource(R.string.auto_check_update),
-                    summary = stringResource(R.string.auto_check_update_summary),
-                    checked = autoCheckUpdate,
-                    onCheckedChange = { onAutoCheckUpdateChange(!autoCheckUpdate) },
-                )
-                SettingsActionWithArrow(
-                    icon = MiuixIcons.Community,
-                    title = stringResource(R.string.settings_about),
-                    summary = stringResource(R.string.settings_about_summary, versionLabel),
-                    onClick = { uriHandler.openUri(ABOUT_PROJECT_URL) },
-                )
-            }
         }
-
-        // ---- 备份 ----
-        item {
-            Card {
-                SettingsActionWithArrow(
-                    icon = MiuixIcons.File,
-                    title = stringResource(R.string.settings_backup_export),
-                    summary = stringResource(R.string.settings_backup_export_summary),
-                    onClick = { exportLauncher.launch(SettingsBackup.defaultFileName()) },
-                )
-                SettingsActionWithArrow(
-                    icon = MiuixIcons.Refresh,
-                    title = stringResource(R.string.settings_backup_import),
-                    summary = stringResource(R.string.settings_backup_import_summary),
-                    onClick = { importLauncher.launch(arrayOf(SettingsBackup.MIME_TYPE)) },
-                )
-            }
+        if (showMaintenance) {
+            // ---- 备份 ----
+            item {
+                Card {
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.File,
+                        title = stringResource(R.string.settings_backup_export),
+                        summary = stringResource(R.string.settings_backup_export_summary),
+                        onClick = { exportLauncher.launch(SettingsBackup.defaultFileName()) },
+                    )
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Refresh,
+                        title = stringResource(R.string.settings_backup_import),
+                        summary = stringResource(R.string.settings_backup_import_summary),
+                        onClick = { importLauncher.launch(arrayOf(SettingsBackup.MIME_TYPE)) },
+                    )
+                }
+        }
         }
     }
 

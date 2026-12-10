@@ -1,7 +1,7 @@
 package io.github.hypercopy.data.events
 
 import android.content.Context
-import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.JsonListStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -102,24 +102,14 @@ object EventLogRepository {
     private fun load(context: Context): MutableList<EventEntry> {
         cache?.let { return it }
         val list = mutableListOf<EventEntry>()
-        val file = context.filesDir.resolve(FILE_NAME)
-        if (file.exists()) {
-            val text = runCatching { file.readText() }.getOrNull()
-            if (!text.isNullOrBlank()) {
-                runCatching {
-                    val array = JSONArray(text)
-                    for (index in 0 until array.length()) {
-                        val item = array.optJSONObject(index) ?: continue
-                        list.add(
-                            EventEntry(
-                                at = item.optLong("at", 0L),
-                                kind = EventKind.fromName(item.optString("kind")),
-                                detail = item.optString("detail"),
-                            ),
-                        )
-                    }
-                }.onFailure { HyperLog.w(TAG, "read events failed: ${it.message}") }
-            }
+        JsonListStore.readItems(context, FILE_NAME, TAG).forEach { item ->
+            list.add(
+                EventEntry(
+                    at = item.optLong("at", 0L),
+                    kind = EventKind.fromName(item.optString("kind")),
+                    detail = item.optString("detail"),
+                ),
+            )
         }
         cache = list
         return list
@@ -136,9 +126,6 @@ object EventLogRepository {
                 },
             )
         }
-        val file = context.filesDir.resolve(FILE_NAME)
-        return runCatching { file.writeText(array.toString()) }
-            .onFailure { HyperLog.w(TAG, "write events failed: ${it.message}") }
-            .isSuccess
+        return JsonListStore.write(context, FILE_NAME, array, TAG)
     }
 }

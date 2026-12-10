@@ -1,7 +1,7 @@
 package io.github.hypercopy.data.history
 
 import android.content.Context
-import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.JsonListStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,32 +22,17 @@ data class JumpHistoryEntry(
 class JumpHistoryRepository(private val context: Context) {
 
     @Synchronized
-    fun read(): List<JumpHistoryEntry> {
-        val file = context.filesDir.resolve(FILE_NAME)
-        if (!file.exists()) return emptyList()
-        val text = runCatching { file.readText() }.getOrNull() ?: return emptyList()
-        return runCatching {
-            val array = JSONArray(text)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    add(
-                        JumpHistoryEntry(
-                            at = item.optLong("at", 0L),
-                            ruleName = item.optString("ruleName"),
-                            appLabel = item.optString("appLabel"),
-                            packageName = item.optString("packageName"),
-                            link = item.optString("link"),
-                            trigger = item.optString("trigger"),
-                        ),
-                    )
-                }
-            }
-        }.getOrElse {
-            HyperLog.w(TAG, "read jump history failed: ${it.message}")
-            emptyList()
+    fun read(): List<JumpHistoryEntry> =
+        JsonListStore.readItems(context, FILE_NAME, TAG).map { item ->
+            JumpHistoryEntry(
+                at = item.optLong("at", 0L),
+                ruleName = item.optString("ruleName"),
+                appLabel = item.optString("appLabel"),
+                packageName = item.optString("packageName"),
+                link = item.optString("link"),
+                trigger = item.optString("trigger"),
+            )
         }
-    }
 
     @Synchronized
     fun record(
@@ -76,21 +61,19 @@ class JumpHistoryRepository(private val context: Context) {
     }
 
     private fun persist(entries: List<JumpHistoryEntry>) {
-        runCatching {
-            val array = JSONArray()
-            entries.forEach { entry ->
-                array.put(
-                    JSONObject()
-                        .put("at", entry.at)
-                        .put("ruleName", entry.ruleName)
-                        .put("appLabel", entry.appLabel)
-                        .put("packageName", entry.packageName)
-                        .put("link", entry.link)
-                        .put("trigger", entry.trigger),
-                )
-            }
-            context.filesDir.resolve(FILE_NAME).writeText(array.toString())
-        }.onFailure { HyperLog.w(TAG, "write jump history failed: ${it.message}") }
+        val array = JSONArray()
+        entries.forEach { entry ->
+            array.put(
+                JSONObject()
+                    .put("at", entry.at)
+                    .put("ruleName", entry.ruleName)
+                    .put("appLabel", entry.appLabel)
+                    .put("packageName", entry.packageName)
+                    .put("link", entry.link)
+                    .put("trigger", entry.trigger),
+            )
+        }
+        JsonListStore.write(context, FILE_NAME, array, TAG)
     }
 
     companion object {
