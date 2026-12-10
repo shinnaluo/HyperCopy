@@ -181,14 +181,14 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
-     * 填充方式：`type` 逐字键入（默认）/ `paste` 一次性粘贴。
+     * 填充方式：只剩 `type` 逐字键入。
      *
-     * 粘贴快，但目标应用读剪贴板时 HyperOS 会拉起剪贴板提示浮层，那个浮层在部分机器上会把
-     * 系统界面带崩。默认给键入，需要快的时候由用户自己切到粘贴。
+     * 一次性粘贴（发 Ctrl+V 让目标应用读剪贴板）会拉起 HyperOS 的剪贴板浮层，那层浮层在真机上
+     * 会把系统界面带崩，连带别的模块 hook 一起丢。这条路整个废掉，老偏好里存的 `paste`
+     * 也一律按键入处理，用户不用手动改。
      */
     fun readSmsCodeFillMode(): String {
-        return preferences().getString(Config.KEY_SMS_CODE_FILL_MODE, null)
-            ?: Config.DEFAULT_SMS_CODE_FILL_MODE
+        return Config.SMS_CODE_FILL_TYPE
     }
 
     fun persistSmsCodeFillMode(value: String) {

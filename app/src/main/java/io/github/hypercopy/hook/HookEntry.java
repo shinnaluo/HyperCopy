@@ -12,6 +12,7 @@ import android.app.Activity;
 import android.os.Binder;
 import android.os.Build;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
@@ -51,6 +52,17 @@ public class HookEntry extends XposedModule {
     private boolean injectTextRegistered = false;
     /** 反射拿到的系统 Context 缓存下来，避免每次复制都遍历字段找 Context。 */
     private static volatile Context cachedContext;
+    /** 注入专用后台线程：同步等待式的按键注入不能占着 system_server 的主线程。 */
+    private static Handler injectHandler;
+
+    private static synchronized Handler injectHandler() {
+        if (injectHandler == null) {
+            HandlerThread thread = new HandlerThread("HyperCopyInject");
+            thread.start();
+            injectHandler = new Handler(thread.getLooper());
+        }
+        return injectHandler;
+    }
     /** 触发索引：App 同步过来的启用规则触发正则，先在系统进程里粗筛。 */
     private final java.util.concurrent.CopyOnWriteArrayList<java.util.regex.Pattern> triggerPatterns =
         new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -462,12 +474,24 @@ public class HookEntry extends XposedModule {
                 @Override
                 public void onReceive(Context ctx, Intent intent) {
                     if (!Config.ACTION_INJECT_TEXT.equals(intent.getAction())) return;
-                    String text = intent.getStringExtra(Config.EXTRA_CLIP_TEXT);
-                    String mode = intent.getStringExtra(Config.EXTRA_INJECT_MODE);
-                    boolean ok = Config.SMS_CODE_FILL_PASTE.equals(mode)
-                        ? injectPaste(text)
-                        : injectText(text);
-                    setResultCode(ok ? Activity.RESULT_OK : Activity.RESULT_CANCELED);
+                    final String text = intent.getStringExtra(Config.EXTRA_CLIP_TEXT);
+                    // 注入用的是同步等待模式，会一直阻塞到事件真正投递完成。
+                    // 这里是 system_server 的主线程，卡住就直接变成系统级 ANR，所以挪到后台线程去等。
+                    final BroadcastReceiver.PendingResult pending = goAsync();
+                    injectHandler().post(new Runnable() {
+                        @Override
+                        public void run() {
+                            boolean ok = injectText(text);
+                            try {
+                                pending.setResultCode(ok ? Activity.RESULT_OK : Activity.RESULT_CANCELED);
+                            } catch (Throwable ignored) {
+                            }
+                            try {
+                                pending.finish();
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
                 }
             }, filter, Config.PERMISSION_INJECT_TEXT, null, Context.RECEIVER_EXPORTED);
             injectTextRegistered = true;
@@ -503,40 +527,13 @@ public class HookEntry extends XposedModule {
             long now = SystemClock.uptimeMillis();
             for (int i = 0; i < raw.length; i++) {
                 KeyEvent source = raw[i];
-                events[i] = keyboardEvent(now, source.getAction(), source.getKeyCode(), source.getMetaState());
+                // 每个事件的时间戳必须错开。以前全用同一个 now，等于告诉系统「这些键是同时按下的」，
+                // 应用侧只能自己消化，表现就是一格一格慢慢跳。
+                events[i] = keyboardEvent(now + i, source.getAction(), source.getKeyCode(), source.getMetaState());
             }
-            return injectEvents(events);
+            return injectEvents(events, resolveInjectMode());
         } catch (Throwable throwable) {
             logWarn("inject text failed", throwable);
-            return false;
-        }
-    }
-
-    /**
-     * 一次性粘贴：只发一个 Ctrl+V，验证码由调用方提前放进剪贴板。
-     *
-     * 这里**不碰剪贴板**。以前在这一步 setPrimaryClip 再按 Ctrl+V，等于系统身份复制了一次内容，
-     * Android 13 起会被当成「系统复制」拉起剪贴板预览浮层，HyperOS 还给那个浮层铺了背景模糊，
-     * 表现就是填入成功的同时整屏糊掉一片。剪贴板交给 App 自己写，所有权留在 App 这边，系统不弹。
-     *
-     * 分格框以外的输入框（搜索框、Compose 输入框、WebView）一次到位，不用一个个字符敲。
-     * 代价是目标必须认 Ctrl+V 这组快捷键，不认的场合用户可以在设置里切回逐字键入。
-     */
-    private boolean injectPaste(String text) {
-        if (text == null || text.isEmpty()) return false;
-        if (isSmsAppForeground()) {
-            logDebug("inject skipped: sms app is foreground");
-            return false;
-        }
-        try {
-            long now = SystemClock.uptimeMillis();
-            // 只给 META_CTRL_ON 不够，hasModifiers 还会比对左右 ctrl 位
-            int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON;
-            KeyEvent down = keyboardEvent(now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_V, meta);
-            KeyEvent up = keyboardEvent(now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_V, meta);
-            return injectEvents(new KeyEvent[] { down, up });
-        } catch (Throwable throwable) {
-            logWarn("inject paste failed", throwable);
             return false;
         }
     }
@@ -563,8 +560,19 @@ public class HookEntry extends XposedModule {
         );
     }
 
-    /** 统一的按键注入入口：INJECT_EVENTS 只有系统身份持有。 */
+    /**
+     * 统一的按键注入入口：INJECT_EVENTS 只有系统身份持有。
+     *
+     * 用 WAIT_FOR_FINISH 同步模式：派发一个事件后，等它真正送进目标窗口再发下一个。
+     * 这是照 XposedSmsCode 的 InputHelper 的做法——它的自动填入也是一次一个按键，但同步，
+     * 所以 6 位数字毫秒级落地、顺序不乱。以前这里用 ASYNC 一口气塞队列，没有背压，
+     * 分格框就会一格一格慢慢跳，Compose 输入框还可能把连着来的字符合并。
+     */
     private boolean injectEvents(KeyEvent[] events) {
+        return injectEvents(events, resolveInjectMode());
+    }
+
+    private boolean injectEvents(KeyEvent[] events, int mode) {
         try {
             Object inputManager = resolveInputManager();
             if (inputManager == null) {
@@ -578,8 +586,7 @@ public class HookEntry extends XposedModule {
             }
             boolean ok = true;
             for (KeyEvent event : events) {
-                // 0 == INJECT_INPUT_EVENT_MODE_ASYNC
-                Object result = injectInputEvent.invoke(inputManager, event, 0);
+                Object result = injectInputEvent.invoke(inputManager, event, mode);
                 if (result instanceof Boolean && !((Boolean) result)) ok = false;
             }
             if (!ok) logDebug("inject: some events rejected");
@@ -587,6 +594,22 @@ public class HookEntry extends XposedModule {
         } catch (Throwable throwable) {
             logWarn("inject events failed", throwable);
             return false;
+        }
+    }
+
+    /**
+     * 取 INJECT_INPUT_EVENT_MODE_WAIT_FOR_FINISH（=1，同步等待模式）。
+     *
+     * 拿不到常量就用 1 兜底：AOSP 从 API 16 到现在一直是这个值。
+     * 退一步说，万一某个机型不接受这个模式，注入会返回 false，调用方会按填入失败处理，
+     * 不会静默打出半截验证码——这比误填更难查。
+     */
+    private static int resolveInjectMode() {
+        try {
+            Class<?> managerClass = Class.forName("android.hardware.input.InputManager");
+            return managerClass.getField("INJECT_INPUT_EVENT_MODE_WAIT_FOR_FINISH").getInt(null);
+        } catch (Throwable ignored) {
+            return 1;
         }
     }
 

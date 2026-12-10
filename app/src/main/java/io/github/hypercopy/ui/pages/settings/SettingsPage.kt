@@ -223,18 +223,6 @@ fun SettingsPage(
                         checked = smsCodeAutoFill,
                         onCheckedChange = { onSmsCodeAutoFillChange(!smsCodeAutoFill) },
                     )
-                    if (smsCodeAutoFill) {
-                        val fillModes = smsFillModeOptions()
-                        OverlayDropdownPreference(
-                            title = stringResource(R.string.settings_sms_code_fill_mode),
-                            summary = stringResource(R.string.settings_sms_code_fill_mode_summary),
-                            items = fillModes.map { it.label },
-                            selectedIndex = fillModes.indexOfFirst { it.value == smsCodeFillMode }.coerceAtLeast(0),
-                            startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
-                            insideMargin = SettingsItemMargin,
-                            onSelectedIndexChange = { onSmsCodeFillModeChange(fillModes[it].value) },
-                        )
-                    }
                 }
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Search,
@@ -249,8 +237,6 @@ fun SettingsPage(
 
 private data class LogLevelOption(val label: String, val value: Int)
 
-private data class SmsFillModeOption(val label: String, val value: String)
-
 private data class JumpNotificationModeOption(val label: String, val value: JumpNotificationMode)
 
 private data class ClonedAppUserOption(val label: String, val userId: Int)
@@ -260,12 +246,6 @@ private fun logLevelOptions() = listOf(
     LogLevelOption(stringResource(R.string.log_off), Config.LOG_LEVEL_OFF),
     LogLevelOption(stringResource(R.string.log_basic), Config.LOG_LEVEL_BASIC),
     LogLevelOption(stringResource(R.string.log_debug), Config.LOG_LEVEL_DEBUG),
-)
-
-@Composable
-private fun smsFillModeOptions() = listOf(
-    SmsFillModeOption(stringResource(R.string.sms_fill_mode_type), Config.SMS_CODE_FILL_TYPE),
-    SmsFillModeOption(stringResource(R.string.sms_fill_mode_paste), Config.SMS_CODE_FILL_PASTE),
 )
 
 @Composable
