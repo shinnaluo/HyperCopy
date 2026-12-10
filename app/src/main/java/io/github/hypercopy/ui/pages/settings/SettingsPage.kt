@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
+import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.hypercopy.sms.SmsCodeRecord
@@ -113,6 +114,7 @@ fun SettingsPage(
     val clonedAppUserOptions = clonedAppUserOptions(clonedAppUsers)
     val fillDelayOptions = smsFillDelayOptions()
     val notifyMinutesOptions = smsNotifyMinutesOptions()
+    val miuiIslandSupported = remember { MiuiDevice.supportsFocusNotification() }
     var showKeywordsDialog by remember { mutableStateOf(false) }
     var showPatternDialog by remember { mutableStateOf(false) }
     var showTestDialog by remember { mutableStateOf(false) }
@@ -258,8 +260,9 @@ fun SettingsPage(
                         checked = smsCodeClipboard,
                         onCheckedChange = { onSmsCodeClipboardChange(!smsCodeClipboard) },
                     )
-                    // 只在没开写剪贴板时才有意义：那时验证码全靠这条通知去复制
-                    if (!smsCodeClipboard) {
+                    // 只在没开写剪贴板、而且确实是小米机型时才露出来：
+                    // 非 MIUI 上焦点通知参数会被系统忽略，开关摆着只会让人以为坏了
+                    if (!smsCodeClipboard && miuiIslandSupported) {
                         SwitchAction(
                             icon = MiuixIcons.Copy,
                             title = stringResource(R.string.settings_sms_code_island),

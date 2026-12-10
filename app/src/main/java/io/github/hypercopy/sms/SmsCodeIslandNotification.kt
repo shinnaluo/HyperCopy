@@ -21,11 +21,11 @@ object SmsCodeIslandNotification {
     private const val ACTION_KEY = "miui.focus.action_sms_code_copy"
     private const val PIC_APP_ICON = "miui.focus.pic_app_icon"
     private const val PIC_COPY = "miui.focus.pic_copy_right"
-    private const val TICKER = "验证码"
 
     /**
      * @param source 短信签名或号码，显示在验证码前面当出处
      * @param hint 验证码后面那句提示，例如「点右侧复制」
+     * @param ticker 岛上那句类型标签（「验证码」/「Code」），从资源取，别写死中文
      */
     fun apply(
         context: Context,
@@ -34,6 +34,7 @@ object SmsCodeIslandNotification {
         source: String,
         hint: String,
         copyActionTitle: String,
+        ticker: String,
         copyPendingIntent: PendingIntent,
     ) {
         val extras = Bundle()
@@ -42,7 +43,7 @@ object SmsCodeIslandNotification {
         notification.extras.putAll(extras)
         notification.extras.putString(
             "miui.focus.param",
-            islandParams(code = code, source = source, hint = hint, actionTitle = copyActionTitle),
+            islandParams(code = code, source = source, hint = hint, actionTitle = copyActionTitle, ticker = ticker),
         )
     }
 
@@ -73,7 +74,13 @@ object SmsCodeIslandNotification {
         return Icon.createWithResource(context, iconRes)
     }
 
-    private fun islandParams(code: String, source: String, hint: String, actionTitle: String): String {
+    private fun islandParams(
+        code: String,
+        source: String,
+        hint: String,
+        actionTitle: String,
+        ticker: String,
+    ): String {
         val actionArray = JSONArray().put(
             JSONObject()
                 .put("type", 2)
@@ -86,7 +93,7 @@ object SmsCodeIslandNotification {
             .put("protocol", 3)
             .put("business", "code")
             .put("updatable", true)
-            .put("ticker", TICKER)
+            .put("ticker", ticker)
             .put("enableFloat", true)
             .put("isShowNotification", true)
             .put("islandFirstFloat", true)
@@ -163,7 +170,7 @@ object SmsCodeIslandNotification {
             .put(
                 "baseInfo",
                 JSONObject()
-                    .put("title", "$TICKER $code")
+                    .put("title", "$ticker $code")
                     .put("content", source)
                     .put("type", 2),
             )

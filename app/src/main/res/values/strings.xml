@@ -440,9 +440,12 @@
     <string name="sms_code_notification_title">验证码 %1$s</string>
     <string name="sms_code_notification_text">已复制，点「填入」直接写好</string>
     <string name="sms_code_notification_text_from">来自 %1$s · 已复制</string>
+    <string name="sms_code_notification_text_plain">未写剪贴板，点「填入」或右侧复制</string>
+    <string name="sms_code_notification_text_from_plain">来自 %1$s · 未复制</string>
     <string name="sms_code_action_fill">填入</string>
     <string name="sms_code_action_copy">复制</string>
     <string name="sms_code_island_hint">点右侧复制</string>
+    <string name="sms_code_island_ticker">验证码</string>
     <string name="sms_code_island_source">短信</string>
     <string name="sms_code_fill_failed">没找到输入框，验证码没填进去</string>
     <string name="sms_code_fill_failed_copied">没找到输入框，验证码已复制</string>

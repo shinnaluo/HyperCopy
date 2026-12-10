@@ -27,8 +27,20 @@ object SmsCodeNotifier {
     const val NOTIFICATION_ID = 1201
     private const val CHANNEL_ID = "hypercopy_sms_code"
     private const val TAG = "HyperCopy"
+    private const val FOCUS_PARAM = "miui.focus.param"
 
-    /** @param company 短信签名（`【淘宝】` 里的「淘宝」），有就优先显示它，比 1069 开头的号码好认。 */
+    /**
+     * 这台机器上第三方焦点通知会不会被 xmsf 拦。
+     *
+     * `null` 还没测过：第一条验证码发出去后看系统有没有保留 `miui.focus.param`，
+     * 据此决定以后要不要走断网绕过。免得每条验证码都拉起一次 app_process、断一次网。
+     */
+    private var islandNeedsBypass: Boolean? = null
+
+    /**
+     * @param company 短信签名（`【淘宝】` 里的「淘宝」），有就优先显示它，比 1069 开头的号码好认。
+     * @param clipboardWritten 这次有没有真把码写进剪贴板；关掉写剪贴板时文案不能再写「已复制」。
+     */
     fun show(
         context: Context,
         code: String,
@@ -36,13 +48,15 @@ object SmsCodeNotifier {
         company: String = "",
         notifyMinutes: Int = Config.DEFAULT_SMS_CODE_NOTIFY_MINUTES,
         island: Boolean = false,
+        clipboardWritten: Boolean = true,
     ) {
         ensureChannel(context)
         val source = company.ifBlank { sender }
-        val text = if (source.isNotBlank()) {
-            context.getString(R.string.sms_code_notification_text_from, source)
-        } else {
-            context.getString(R.string.sms_code_notification_text)
+        val text = when {
+            source.isBlank() && clipboardWritten -> context.getString(R.string.sms_code_notification_text)
+            source.isBlank() -> context.getString(R.string.sms_code_notification_text_plain)
+            clipboardWritten -> context.getString(R.string.sms_code_notification_text_from, source)
+            else -> context.getString(R.string.sms_code_notification_text_from_plain, source)
         }
         val title = context.getString(R.string.sms_code_notification_title, code)
         val fillIntent = Intent(context, SmsCodeFillReceiver::class.java)
@@ -93,19 +107,55 @@ object SmsCodeNotifier {
                     source = source.ifBlank { context.getString(R.string.sms_code_island_source) },
                     hint = context.getString(R.string.sms_code_island_hint),
                     copyActionTitle = context.getString(R.string.sms_code_action_copy),
+                    ticker = context.getString(R.string.sms_code_island_ticker),
                     copyPendingIntent = copyPendingIntent,
                 )
             }
-            val manager = NotificationManagerCompat.from(context)
-            val post = { manager.notify(NOTIFICATION_ID, notification) }
-            // 小米会把第三方应用的焦点通知拦掉，开关打开时先临时断开 xmsf 网络；
-            // 没给 Shizuku 授权会自己退回直接发送，不会卡住。
-            if (island && SettingsRepository(context).readMiuiIslandBypassRestriction()) {
-                MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context, post)
-            } else {
-                post()
-            }
+            post(context, notification, island)
         }.onFailure { HyperLog.d(TAG, "post sms code notification failed", it) }
+    }
+
+    /**
+     * 发通知，并在需要时处理小米的焦点通知限制。
+     *
+     * 用户没开「绕过超级岛限制」就直接发。开了的话：第一次先正常发，看系统有没有把
+     * `miui.focus.param` 剥掉；被剥掉才断网重发，并把结论缓存下来给后面几条用——
+     * 而不是每条验证码都拉起 app_process、断一次网。
+     */
+    private fun post(context: Context, notification: android.app.Notification, island: Boolean) {
+        val manager = NotificationManagerCompat.from(context)
+        val postNow = { manager.notify(NOTIFICATION_ID, notification) }
+        if (!island) {
+            postNow()
+            return
+        }
+        val bypassEnabled = SettingsRepository(context).readMiuiIslandBypassRestriction()
+        if (!bypassEnabled) {
+            postNow()
+            return
+        }
+        when (islandNeedsBypass) {
+            false -> postNow()
+            true -> MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context, postNow)
+            null -> {
+                postNow()
+                Thread.sleep(350)
+                val kept = runCatching {
+                    manager.activeNotifications
+                        .firstOrNull { it.id == NOTIFICATION_ID }
+                        ?.notification
+                        ?.extras
+                        ?.getString(FOCUS_PARAM)
+                }.getOrNull()
+                val blocked = kept.isNullOrEmpty()
+                islandNeedsBypass = blocked
+                HyperLog.d(TAG, "miui island probe blocked=$blocked")
+                if (blocked) {
+                    // 参数被剥掉了，这条得断网重发一次，岛才出得来
+                    MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context, postNow)
+                }
+            }
+        }
     }
 
     fun cancel(context: Context) {

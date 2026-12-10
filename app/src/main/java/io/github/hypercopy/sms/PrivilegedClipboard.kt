@@ -32,10 +32,17 @@ object PrivilegedClipboard {
     /** 设置里最多给 5 秒延迟，再长不如让用户点通知上的「填入」。 */
     private const val MAX_INJECT_DELAY_MILLIS = 5_000
 
-    /** @return 是否真的写进剪贴板。App 那次写失败时由 system_server 补写。 */
+    /**
+     * @return 是否真的写进剪贴板。App 那次写失败时由 system_server 补写。
+     *
+     * 先自己写、自己读回来比对：对上了就直接返回，省掉一次跨进程广播往返（约 1.2s）。
+     * 短信链路整个跑在 `goAsync` 的 10 秒窗口里，这一步能实打实腾出余量；
+     * 读不回来说明真没写进去，才让 system_server 补。
+     */
     fun write(context: Context, text: String): Boolean {
         if (text.isEmpty()) return false
         writeLocally(context, text)
+        if (readLocally(context) == text) return true
         return verifyBySystemServer(context, text)
     }
 

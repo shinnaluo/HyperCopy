@@ -529,24 +529,36 @@ fun AppScreen(
                                 smsCodeNotifyGranted = smsCodeNotifyGranted,
                                 smsCodeRecords = smsCodeRecords,
                                 onRefreshSmsCodeRecords = {
-                                    smsCodeRecords = SmsCodeRecordStore.load(context)
+                                    // 记录页开着时 2 秒刷一次，读文件走 IO 线程，别挂在主线程上
+                                    coroutineScope.launch {
+                                        val records = withContext(Dispatchers.IO) { SmsCodeRecordStore.load(context) }
+                                        smsCodeRecords = records
+                                    }
                                 },
                                 onCopySmsCode = { code ->
                                     // 只有真写进剪贴板才标「已复制」并提示成功，否则会骗人
                                     val copied = PrivilegedClipboard.copyLocally(context, code)
-                                    if (copied) {
-                                        SmsCodeRecordStore.markCopied(context, code)
-                                    }
-                                    smsCodeRecords = SmsCodeRecordStore.load(context)
                                     Toast.makeText(
                                         context,
                                         if (copied) R.string.sms_code_records_copied else R.string.sms_code_copy_failed,
                                         Toast.LENGTH_SHORT,
                                     ).show()
+                                    coroutineScope.launch {
+                                        val records = withContext(Dispatchers.IO) {
+                                            if (copied) SmsCodeRecordStore.markCopied(context, code)
+                                            SmsCodeRecordStore.load(context)
+                                        }
+                                        smsCodeRecords = records
+                                    }
                                 },
                                 onDeleteSmsCodeRecord = { time ->
-                                    SmsCodeRecordStore.remove(context, time)
-                                    smsCodeRecords = SmsCodeRecordStore.load(context)
+                                    coroutineScope.launch {
+                                        val records = withContext(Dispatchers.IO) {
+                                            SmsCodeRecordStore.remove(context, time)
+                                            SmsCodeRecordStore.load(context)
+                                        }
+                                        smsCodeRecords = records
+                                    }
                                 },
                                 onClearSmsCodeRecords = {
                                     SmsCodeRecordStore.clear(context)

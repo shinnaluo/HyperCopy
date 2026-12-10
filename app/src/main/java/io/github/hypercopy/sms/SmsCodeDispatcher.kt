@@ -2,6 +2,7 @@ package io.github.hypercopy.sms
 
 import android.content.Context
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.settings.SettingsRepository
@@ -98,7 +99,9 @@ object SmsCodeDispatcher {
                 company,
                 settings.readSmsCodeNotifyMinutes(),
                 // 没开写剪贴板时才用超级岛：开了的话普通通知已经带「填入」，够了
-                island = !writeClipboard && settings.readSmsCodeIsland(),
+                island = !writeClipboard && settings.readSmsCodeIsland() && MiuiDevice.supportsFocusNotification(),
+                // 没复制成功就别在文案里说「已复制」
+                clipboardWritten = copied,
             )
         }
     }
