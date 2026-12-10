@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.pages.diagnostics
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,13 +34,17 @@ import io.github.hypercopy.data.rules.diagnoseRules
 import io.github.hypercopy.data.rules.stripTrackingParams
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.SmsCodeNotifier
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.ui.components.HyperSearchBar
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -210,7 +215,9 @@ fun DiagnosticsPage(
 }
 
 @Composable
+@Composable
 private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
+    val context = LocalContext.current
     val chosen = report.chosen
     Card {
         Column(
@@ -270,8 +277,41 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
                     )
                 }
             }
+            // 排查问题要贴给别人看，逐条截图太费劲
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    text = stringResource(R.string.diagnostics_copy_report),
+                    onClick = {
+                        AppClipboard.copy(context, buildReportText(context, report))
+                        context.toast(context.getString(R.string.diagnostics_copied))
+                    },
+                )
+            }
         }
     }
+}
+
+private fun buildReportText(context: Context, report: DiagnosticsReport): String {
+    val sb = StringBuilder()
+    val chosen = report.chosen
+    if (chosen == null) {
+        sb.appendLine(context.getString(R.string.diagnostics_hit_none))
+    } else {
+        sb.appendLine(context.getString(R.string.diagnostics_hit, chosen.rule.name))
+        sb.appendLine(
+            context.getString(
+                R.string.diagnostics_hit_target,
+                chosen.rule.target.packageName.ifBlank { "—" },
+                chosen.tier,
+            ),
+        )
+        chosen.resolvedUrl?.let { sb.appendLine(context.getString(R.string.diagnostics_final_url, it)) }
+    }
+    report.items.forEach { item ->
+        sb.append("- ").append(item.rule.name).append(": ")
+            .append(context.getString(verdictRes(item.verdict))).appendLine()
+    }
+    return sb.toString().trim()
 }
 
 @Composable
@@ -347,12 +387,14 @@ private fun DiagnosisItemCard(item: RuleDiagnosis) {
 }
 
 @Composable
-private fun verdictLabel(item: RuleDiagnosis): String = when (item.verdict) {
-    RuleVerdict.Matched -> stringResource(R.string.diagnostics_verdict_matched)
-    RuleVerdict.Disabled -> stringResource(R.string.diagnostics_verdict_disabled)
-    RuleVerdict.TriggerMiss -> stringResource(R.string.diagnostics_verdict_trigger_miss)
-    RuleVerdict.ExtractMiss -> stringResource(R.string.diagnostics_verdict_extract_miss)
-    RuleVerdict.TargetMissing -> stringResource(R.string.diagnostics_verdict_target_missing)
+private fun verdictLabel(item: RuleDiagnosis): String = stringResource(verdictRes(item.verdict))
+
+private fun verdictRes(verdict: RuleVerdict): Int = when (verdict) {
+    RuleVerdict.Matched -> R.string.diagnostics_verdict_matched
+    RuleVerdict.Disabled -> R.string.diagnostics_verdict_disabled
+    RuleVerdict.TriggerMiss -> R.string.diagnostics_verdict_trigger_miss
+    RuleVerdict.ExtractMiss -> R.string.diagnostics_verdict_extract_miss
+    RuleVerdict.TargetMissing -> R.string.diagnostics_verdict_target_missing
 }
 
 @Composable
@@ -364,4 +406,4 @@ private fun HintLine(text: String) {
     )
 }
 
-private val DiagnosticsMargin = PaddingValues(horizontal = 18.dp, vertical = 14.dp)
+private val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = 14.dp)

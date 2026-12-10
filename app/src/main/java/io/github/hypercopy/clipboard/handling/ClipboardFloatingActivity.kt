@@ -22,7 +22,7 @@ class ClipboardFloatingActivity : Activity() {
             finish()
             return
         }
-        if (SettingsRepository(applicationContext).readClipboardMonitorMode() != Config.CLIPBOARD_MONITOR_MODE_SHIZUKU) {
+        if (!SettingsRepository(applicationContext).isShizukuMode()) {
             finish()
             return
         }

@@ -16,12 +16,7 @@
     <string name="status_battery_abnormal">省电设置异常</string>
 
     <!-- 首页信息 -->
-    <string name="info_system_version">系统版本</string>
     <string name="info_app_version">应用版本</string>
-    <string name="info_android_version">Android 版本</string>
-    <string name="info_lsposed_version">LSPosed 版本</string>
-    <string name="info_device_model">设备型号</string>
-    <string name="info_unknown">未知</string>
     <string name="home_work_mode">工作模式</string>
     <string name="home_rule_count">规则</string>
     <string name="home_enabled_rule_count">已启用 %1$d 条</string>
@@ -32,12 +27,6 @@
     <string name="battery_status">省电设置</string>
 
     <!-- 外观设置 -->
-    <string name="appearance">外观</string>
-    <string name="language">语言</string>
-    <string name="language_summary">选择软件显示的语言</string>
-    <string name="language_system">跟随系统</string>
-    <string name="language_chinese">中文</string>
-    <string name="language_english">英文</string>
     <string name="theme">主题</string>
     <string name="theme_summary">颜色模式</string>
     <string name="color_mode">颜色模式</string>
@@ -47,7 +36,6 @@
     <string name="color_mode_dark">暗色</string>
 
     <!-- 软件设置 -->
-    <string name="software_settings">软件设置</string>
     <string name="clipboard_monitor_mode">监听方案</string>
     <string name="clipboard_monitor_mode_summary">选择监听剪贴板变化的方案</string>
     <string name="clipboard_monitor_mode_lsposed">LSPosed</string>
@@ -72,8 +60,6 @@
     <string name="log_off">关闭</string>
     <string name="log_basic">基础</string>
     <string name="log_debug">调试</string>
-    <string name="check_update">检查更新</string>
-    <string name="check_update_summary">通过 GitHub Release 检查最新版本</string>
     <string name="auto_check_update">自动检查更新</string>
     <string name="auto_check_update_summary">启动时检查 GitHub Release 是否有新版本</string>
     <string name="hide_from_recents">从最近任务隐藏</string>
@@ -91,15 +77,12 @@
     <string name="app_list_whitelist">白名单</string>
     <string name="app_list_blacklist">黑名单</string>
     <string name="app_list_ignore_jump">避免跳回来源应用</string>
-    <string name="app_list_ignore_jump_summary">复制内容的来源应用与链接目标应用相同时，不显示跳转提示</string>
 
     <!-- 主页链接 -->
     <string name="open_home_page">当前项目主页</string>
     <string name="open_home_page_summary">GitHub · shinnaluo/HyperCopy</string>
     <string name="original_author_project">原作者项目</string>
     <string name="original_author_project_summary">GitHub · 1812z/HyperCopy</string>
-    <string name="info_original_author">原作者</string>
-    <string name="info_current_maintainer">当前维护</string>
     <string name="home_credits">原作者 %1$s　·　当前维护 %2$s</string>
     <string name="requirement_module">模块连接</string>
     <string name="requirement_disconnected">未连接</string>
@@ -167,7 +150,6 @@
     <string name="rule_system_app_link_allowed_summary">控制该应用是否允许接管受支持链接</string>
     <string name="rule_system_user_menu">系统链接用户</string>
     <string name="rule_sort_tip">规则从上往下顺序命中</string>
-    <string name="rule_system_user_0">主用户 user 0</string>
     <string name="rule_result_waiting">等待测试</string>
     <string name="rule_result_input_required">请输入要测试的%1$s内容</string>
     <string name="rule_result_no_match">未命中%1$s规则</string>
@@ -182,7 +164,6 @@
     <string name="rule_result_webview_fallback">WebView 未解析到跳转，改为直接打开：%1$s</string>
     <string name="rule_result_launch_failed">启动失败：%1$s</string>
     <string name="rule_toast_page_loaded">页面已加载，如无跳转可改用直接打开模式</string>
-    <string name="rule_toast_imported">已导入 %1$d 条规则</string>
     <string name="rule_toast_import_failed">导入失败：%1$s</string>
     <string name="rule_toast_exported">规则 JSON 已复制到剪贴板</string>
     <string name="rule_import_empty">没有可导入的规则</string>
@@ -211,8 +192,6 @@
     <string name="editor_title_add">添加%1$s规则</string>
     <string name="editor_title_edit">编辑%1$s规则</string>
     <string name="editor_label_name">名称</string>
-    <string name="editor_label_match_regex">匹配正则</string>
-    <string name="editor_label_parameter_regex">参数正则</string>
     <string name="editor_label_trigger_regexes">触发正则</string>
     <string name="editor_label_extraction_regexes">提取正则</string>
     <string name="editor_label_target_template">URL 跳转模板</string>
@@ -258,17 +237,12 @@
     <string name="browser_label_jump">跳转</string>
 
     <!-- 默认规则名 -->
-    <string name="default_address_rule_name">默认地址规则</string>
-    <string name="default_express_rule_name">默认快递规则</string>
 
     <!-- 云规则 -->
     <string name="cloud_rules_count">%1$d 条%2$s规则</string>
     <string name="cloud_loading">正在加载云端规则…</string>
     <string name="cloud_load_failed">加载失败</string>
     <string name="cloud_error_load">加载失败</string>
-    <string name="cloud_error_download">下载失败</string>
-    <string name="cloud_error_network">网络错误</string>
-    <string name="cloud_error_missing_url">缺少下载地址</string>
     <string name="cloud_empty">云端暂无规则</string>
     <string name="cloud_empty_hint">仓库还没有上传规则。可在 https://github.com/shinnaluo/HyperCopy_Rules 提交。</string>
     <string name="cloud_no_match">没有匹配的规则</string>
@@ -292,9 +266,6 @@
     <string name="toast_shizuku_permission_denied">Shizuku 授权被拒绝</string>
     <string name="update_new_version">发现新版本</string>
     <string name="update_current_latest_version">当前版本：%1$s\n最新版本：%2$s</string>
-    <string name="update_latest_version">已是最新版本</string>
-    <string name="update_current_version">当前版本：%1$s</string>
-    <string name="update_check_failed">检查更新失败</string>
     <string name="notification_channel_jump_normal_name">跳转普通通知</string>
     <string name="notification_channel_jump_normal_description">复制命中规则后的普通跳转确认</string>
     <string name="notification_channel_jump_live_name">跳转实时通知</string>
@@ -341,14 +312,8 @@
     <string name="rule_priority_tier_candidates">%1$d 个候选</string>
     <string name="rule_priority_current">首选</string>
     <string name="rule_app_rules_count">%1$s · %2$d 条规则</string>
-    <string name="jump_history_title">跳转历史</string>
-    <string name="jump_history_empty">还没有跳转记录</string>
-    <string name="jump_history_empty_summary">复制链接触发一次跳转后就会记在这里</string>
     <string name="jump_history_clear">清空</string>
     <string name="jump_history_copied">已复制链接</string>
-    <string name="home_jump_history">最近跳转</string>
-    <string name="home_jump_history_summary">共 %1$d 条记录，点开查看全部</string>
-    <string name="home_jump_history_empty">还没有跳转记录</string>
     <string name="rule_priority_set_first">设为第一</string>
     <string name="rule_priority_add_variant">添加候选应用</string>
     <string name="rule_priority_replace_all">整组换成同一个 App</string>
@@ -372,7 +337,6 @@
     <string name="diagnostics_final_url">最终地址：%1$s</string>
     <string name="diagnostics_cleaned_url">去除跟踪参数后：%1$s</string>
     <string name="diagnostics_hits">历史命中 %1$d 次</string>
-    <string name="diagnostics_app_list_skipped">来源 App 在应用名单里，运行时会被直接跳过，不会走到规则</string>
     <string name="diagnostics_system_link">系统链接处理已开启，官方 App 可能先接走这条链接</string>
     <string name="diagnostics_verdict_disabled">已停用</string>
     <string name="diagnostics_verdict_trigger_miss">触发正则不匹配</string>
@@ -384,15 +348,8 @@
     <string name="diagnostics_shadowed">前面已有规则命中，这条只是同层备选</string>
     <string name="diagnostics_show_all">显示全部 %1$d 条</string>
     <string name="diagnostics_show_key">只看关键几条</string>
-    <string name="diagnostics_copy_url">复制地址</string>
     <string name="diagnostics_copied">已复制</string>
-    <string name="status_monitor_connected">监听服务运行中</string>
-    <string name="home_open_rules">规则列表</string>
-    <string name="home_open_rules_summary">已启用 %1$d 条，点开管理</string>
-    <string name="requirement_connected">已连接</string>
     <string name="requirement_tap_to_grant">点按重新申请</string>
-    <string name="requirement_battery_summary_ok">已允许后台运行</string>
-    <string name="requirement_battery_summary_limited">点按去设置里放行</string>
     <string name="home_events">活动记录</string>
     <string name="home_events_empty">暂无记录</string>
     <string name="home_events_summary">最近 %1$s · %2$s</string>
@@ -426,13 +383,10 @@
     <string name="settings_sms_code_clipboard_summary">提取到验证码后直接复制，随时可粘</string>
     <string name="settings_sms_code_island">验证码用超级岛提醒</string>
     <string name="settings_sms_code_island_summary">没开写入剪贴板时，验证码以小米超级岛弹出，右侧按钮直接复制</string>
-    <string name="sms_fill_mode_paste">一次性粘贴</string>
-    <string name="sms_fill_mode_type">逐字键入</string>
     <string name="settings_sms_code_auto_fill">自动填入</string>
     <string name="settings_sms_code_auto_fill_summary">收到后直接键入当前输入框，停在短信界面时只复制</string>
     <string name="settings_sms_code_guard">验证码安全保护</string>
     <string name="settings_sms_code_guard_summary">厂商拦截验证码短信时在此放行；本模块走系统广播，通常不受影响</string>
-    <string name="settings_sms_code_guard_status">去设置</string>
     <string name="sms_code_guard_hint">在本应用的短信权限里勾选「通知类短信」</string>
 
     <string name="sms_code_channel_name">验证码提取</string>
@@ -517,7 +471,6 @@
 
     <!-- 首页最近验证码 -->
     <string name="home_latest_code">最近验证码</string>
-    <string name="home_latest_code_empty">还没有收到验证码</string>
     <string name="home_latest_code_summary">%1$s · %2$s · 点一下复制</string>
     <string name="home_latest_code_summary_time">%1$s · 点一下复制</string>
     <string name="home_latest_code_copied">验证码已复制</string>
@@ -527,4 +480,10 @@
     <string name="diagnostics_island_unknown">还没发出过验证码通知，暂时判断不了</string>
     <string name="diagnostics_island_blocked">会被系统拦，已自动改走断网绕过</string>
     <string name="diagnostics_island_ok">正常，没有被拦</string>
-</resources>
+    <string name="diagnostics_copy_report">复制诊断报告</string>
+    <string name="sms_code_age_now">刚刚</string>
+    <string name="sms_code_age_minutes">%1$d 分钟前</string>
+    <string name="sms_code_age_hours">%1$d 小时前</string>
+    <string name="sms_code_age_days">%1$d 天前</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string></resources>

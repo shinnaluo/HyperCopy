@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -123,8 +124,15 @@ fun SettingsPage(
     bottomContentPadding: Dp = 16.dp,
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
     val settingsRepository = remember { SettingsRepository(context.applicationContext) }
+    val versionLabel = remember(context) {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            "${info.versionName} (${info.longVersionCode})"
+        }.getOrDefault("")
+    }
     val logLevelOptions = logLevelOptions()
     val jumpNotificationModeOptions = jumpNotificationModeOptions()
     val clonedAppUserOptions = clonedAppUserOptions(clonedAppUsers)
@@ -450,6 +458,12 @@ fun SettingsPage(
                     checked = autoCheckUpdate,
                     onCheckedChange = { onAutoCheckUpdateChange(!autoCheckUpdate) },
                 )
+                SettingsActionWithArrow(
+                    icon = MiuixIcons.Community,
+                    title = stringResource(R.string.settings_about),
+                    summary = stringResource(R.string.settings_about_summary, versionLabel),
+                    onClick = { uriHandler.openUri(ABOUT_PROJECT_URL) },
+                )
             }
         }
 
@@ -598,3 +612,5 @@ private fun clonedAppUserOptions(users: List<AndroidUser>): List<ClonedAppUserOp
             ClonedAppUserOption(stringResource(R.string.cloned_app_user_format, name, user.id), user.id)
         }
 }
+
+private const val ABOUT_PROJECT_URL = "https://github.com/shinnaluo/HyperCopy"

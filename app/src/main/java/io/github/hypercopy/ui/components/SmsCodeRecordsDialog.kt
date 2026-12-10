@@ -114,6 +114,15 @@ private fun RecordRow(
     val time = remember(record.time) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(record.time))
     }
+    // 翻记录时最想知道的是「这个码还有没有效」，所以把相对时间顶到前面，30 秒刷一次
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(record.time) {
+        while (true) {
+            delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    val age = ageLabel(record.time, now)
     val source = record.company.ifBlank { record.sender }.ifBlank { "SMS" }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -130,7 +139,7 @@ private fun RecordRow(
                 color = MiuixTheme.colorScheme.onSurface,
             )
             Text(
-                text = "$time · ${record.code}",
+                text = "$age · $time · ${record.code}",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -153,5 +162,16 @@ private fun RecordRow(
                 modifier = Modifier.clickable { onDelete(record.time) },
             )
         }
+    }
+}
+
+@Composable
+private fun ageLabel(time: Long, now: Long): String {
+    val minutes = ((now - time) / 60_000L).coerceAtLeast(0L)
+    return when {
+        minutes < 1L -> stringResource(R.string.sms_code_age_now)
+        minutes < 60L -> stringResource(R.string.sms_code_age_minutes, minutes.toInt())
+        minutes < 24L * 60L -> stringResource(R.string.sms_code_age_hours, (minutes / 60L).toInt())
+        else -> stringResource(R.string.sms_code_age_days, (minutes / (24L * 60L)).toInt())
     }
 }

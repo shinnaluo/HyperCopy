@@ -15,7 +15,7 @@ object ActivityLaunchStrategy {
     fun launch(context: Context, intent: Intent, userId: Int? = null): Boolean {
         val resolvedIntent = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).withResolvedActivity(context.packageManager)
         if (userId != null) return launchPrivileged(context, resolvedIntent, userId)
-        val usesPrivilegedLauncher = SettingsRepository(context.applicationContext).readClipboardMonitorMode() == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU
+        val usesPrivilegedLauncher = SettingsRepository(context.applicationContext).isShizukuMode()
         val launched = if (usesPrivilegedLauncher) {
             ShizukuActivityLauncher.launch(resolvedIntent) || launchNormally(context, resolvedIntent)
         } else {
@@ -27,7 +27,7 @@ object ActivityLaunchStrategy {
     }
 
     private fun launchPrivileged(context: Context, intent: Intent, userId: Int): Boolean {
-        val usesShizuku = SettingsRepository(context.applicationContext).readClipboardMonitorMode() == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU
+        val usesShizuku = SettingsRepository(context.applicationContext).isShizukuMode()
         val launched = if (usesShizuku) ShizukuActivityLauncher.launch(intent, userId) else RootActivityLauncher.launch(intent, userId)
         if (!launched) context.toast(R.string.toast_open_target_failed)
         return launched

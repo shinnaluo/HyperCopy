@@ -193,7 +193,7 @@ object PendingJumpCoordinator {
         val notificationManager = NotificationManagerCompat.from(context)
         val settingsRepository = SettingsRepository(context)
         val shouldBypassMiuiIslandRestriction = notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND &&
-            settingsRepository.readClipboardMonitorMode() == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU &&
+            settingsRepository.isShizukuMode() &&
             settingsRepository.readMiuiIslandBypassRestriction()
         if (shouldBypassMiuiIslandRestriction) {
             MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context) {
@@ -339,7 +339,7 @@ object PendingJumpCoordinator {
     }
 
     private fun launchAfterShizukuForegroundClear(context: Context, launch: () -> Unit): Boolean {
-        if (SettingsRepository(context.applicationContext).readClipboardMonitorMode() != Config.CLIPBOARD_MONITOR_MODE_SHIZUKU) return false
+        if (!SettingsRepository(context.applicationContext).isShizukuMode()) return false
         var completed = false
         val token = ClipboardFocusRequester.requestClear(context.applicationContext) { success ->
             if (completed) return@requestClear

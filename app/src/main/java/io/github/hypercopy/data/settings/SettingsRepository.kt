@@ -2,6 +2,7 @@ package io.github.hypercopy.data.settings
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import androidx.core.content.edit
 import io.github.hypercopy.App
@@ -116,6 +117,9 @@ class SettingsRepository(private val context: Context) {
     fun persistClipboardMonitorMode(value: String) {
         preferences().edit(commit = true) { putString(Config.KEY_CLIPBOARD_MONITOR_MODE, value) }
     }
+
+    /** 全项目只有这一个地方判断工作模式，别再各自拿常量比字符串。 */
+    fun isShizukuMode(): Boolean = readClipboardMonitorMode() == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU
 
     fun readJumpNotificationMode(): String {
         return preferences().getString(
@@ -409,9 +413,26 @@ class SettingsRepository(private val context: Context) {
 
     private fun desktopIconComponent() = ComponentName(context.packageName, DESKTOP_ICON_ALIAS)
 
-    private fun preferences() = context.getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE)
+    /**
+     * 一个应用只该有一份 SharedPreferences 句柄：这个仓库被 new 了三十多次，
+     * 而 getSharedPreferences 每次都要走一次系统缓存查找。
+     */
+    private fun preferences(): SharedPreferences = cachedPrefs(context)
 
     private companion object {
         const val DESKTOP_ICON_ALIAS = "io.github.hypercopy.ui.framework.MainActivityAlias"
+    }
+}
+
+@Volatile
+private var cachedPreferences: SharedPreferences? = null
+
+private fun cachedPrefs(context: Context): SharedPreferences {
+    cachedPreferences?.let { return it }
+    synchronized(SettingsRepository::class.java) {
+        cachedPreferences?.let { return it }
+        val prefs = context.applicationContext.getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE)
+        cachedPreferences = prefs
+        return prefs
     }
 }

@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.HyperLog
@@ -403,14 +405,14 @@ fun RulesPage(
         Column(modifier = Modifier.fillMaxSize()) {
             when {
                 sortMode && selectedCategory != RulePageCategory.System -> RuleEditBar(
-                    modifier = Modifier.padding(start = 12.dp, top = topContentPadding, end = 12.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
                     onCloseClick = { onSortModeChange(false) },
                 )
 
                 batchMode && selectedCategory != RulePageCategory.System -> RuleSelectionBar(
                     selectedCount = selectedRuleIds.size,
                     allSelected = visibleRuleIds.isNotEmpty() && selectedRuleIds.containsAll(visibleRuleIds),
-                    modifier = Modifier.padding(start = 12.dp, top = topContentPadding, end = 12.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
                     onCloseClick = {
                         selectedRuleIds = emptySet()
                         if (editMode) onEditModeChange(false)
@@ -446,7 +448,7 @@ fun RulesPage(
                         selectedRuleIds = emptySet()
                         if (it == RulePageCategory.System) loadSystemLinks()
                     },
-                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = topContentPadding, end = 12.dp, bottom = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
                     colors = TabRowDefaults.tabRowColors(
                         backgroundColor = MiuixTheme.colorScheme.surface,
                         contentColor = MiuixTheme.colorScheme.onSurfaceContainerHigh,
@@ -467,15 +469,15 @@ fun RulesPage(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 2.dp),
+                        .padding(start = PagePadding, top = 2.dp, end = PagePadding, bottom = 2.dp),
                 )
             }
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
-                    start = 12.dp,
+                    start = PagePadding,
                     top = 4.dp,
-                    end = 12.dp,
+                    end = PagePadding,
                     bottom = bottomContentPadding + 84.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -962,7 +964,7 @@ fun RulesPage(
                         showDeleteDialog = false
                     },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColors(textColor = Color(0xFFFF5A52)),
+                    colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
                 )
             }
         }

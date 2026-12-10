@@ -99,7 +99,7 @@ internal fun TestRuleCard(
     onExecute: () -> Unit,
 ) {
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(text = stringResource(R.string.rule_test_title, stringResource(category.titleRes())), style = MiuixTheme.textStyles.title3)
             TextField(
                 value = value,
@@ -182,7 +182,7 @@ internal fun SystemLinkDomainCard(
     onDomainEnabledChange: (String, Boolean) -> Unit,
 ) {
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (showHeader) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp))
@@ -422,7 +422,7 @@ internal fun RuleCard(
                         )
                     }
                 }
-                .padding(horizontal = CardInnerPadding, vertical = 16.dp),
+                .padding(CardInnerPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PackageIcon(

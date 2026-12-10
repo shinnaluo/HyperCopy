@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.components.isWebUrl
@@ -51,7 +52,7 @@ fun RuleBrowserPage(onBack: () -> Unit) {
 
     Scaffold { paddingValues ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(12.dp),
+            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(PagePadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -147,7 +148,7 @@ private fun InterceptedJumpSheet(jump: InterceptedJump, onDismiss: () -> Unit, o
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Card(modifier = Modifier.fillMaxWidth().wrapContentHeight()) {
             Column(
-                modifier = Modifier.padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.padding(PagePadding).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(text = stringResource(R.string.browser_dialog_jump_detected), style = MiuixTheme.textStyles.title3)

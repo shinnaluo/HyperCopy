@@ -96,7 +96,7 @@ fun RuleEditorPage(
 
     Scaffold { paddingValues ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(12.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(PagePadding).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -137,7 +137,7 @@ fun RuleEditorPage(
             }
 
             Card {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.editor_label_name), singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (category == RuleCategory.Link) {
                         ActionModeSelector(selected = actionMode, onSelected = { actionMode = it })
@@ -368,7 +368,7 @@ private fun PlaceholderHelpCard() {
         PlaceholderHelp("${'$'}{code}", stringResource(R.string.editor_placeholder_help_code)),
     )
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text = stringResource(R.string.editor_placeholder_help_title), style = MiuixTheme.textStyles.headline1)
             Text(text = stringResource(R.string.editor_placeholder_help_copy_hint), style = MiuixTheme.textStyles.body2)
             placeholders.forEach { item ->

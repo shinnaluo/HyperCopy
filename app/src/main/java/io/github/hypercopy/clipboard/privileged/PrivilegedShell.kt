@@ -15,7 +15,7 @@ object PrivilegedShell {
 
     fun run(settingsRepository: SettingsRepository, command: String): ShellResult {
         return runCatching {
-            val useShizuku = settingsRepository.readClipboardMonitorMode() == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU && ShizukuPermission.isGranted()
+            val useShizuku = settingsRepository.isShizukuMode() && ShizukuPermission.isGranted()
             HyperLog.d(TAG, "privileged shell ${if (useShizuku) "shizuku" else "root"}: ${command.redactedShellCommand()}")
             val process = if (useShizuku) {
                 ShizukuProcess.start(arrayOf("sh", "-c", "$command 2>&1"))

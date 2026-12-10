@@ -12,13 +12,7 @@
     <string name="status_module_connected">Module service connected</string>
     <string name="status_module_disconnected">Module service disconnected</string>
     <string name="status_battery_abnormal">Battery settings abnormal</string>
-
-    <string name="info_system_version">System version</string>
     <string name="info_app_version">App version</string>
-    <string name="info_android_version">Android version</string>
-    <string name="info_lsposed_version">LSPosed version</string>
-    <string name="info_device_model">Device model</string>
-    <string name="info_unknown">Unknown</string>
     <string name="home_work_mode">Work mode</string>
     <string name="home_rule_count">Rules</string>
     <string name="home_enabled_rule_count">%1$d enabled</string>
@@ -27,13 +21,6 @@
     <string name="permission_granted">Granted</string>
     <string name="permission_missing">Permission missing</string>
     <string name="battery_status">Battery settings</string>
-
-    <string name="appearance">Appearance</string>
-    <string name="language">Language</string>
-    <string name="language_summary">Choose the language displayed by the app</string>
-    <string name="language_system">Follow system</string>
-    <string name="language_chinese">Chinese</string>
-    <string name="language_english">English</string>
     <string name="theme">Theme</string>
     <string name="theme_summary">Color mode</string>
     <string name="color_mode">Color mode</string>
@@ -41,8 +28,6 @@
     <string name="color_mode_system">Follow system</string>
     <string name="color_mode_light">Light</string>
     <string name="color_mode_dark">Dark</string>
-
-    <string name="software_settings">Software Settings</string>
     <string name="clipboard_monitor_mode">Monitoring method</string>
     <string name="clipboard_monitor_mode_summary">Choose how clipboard changes are monitored</string>
     <string name="clipboard_monitor_mode_lsposed">LSPosed</string>
@@ -67,8 +52,6 @@
     <string name="log_off">Off</string>
     <string name="log_basic">Basic</string>
     <string name="log_debug">Debug</string>
-    <string name="check_update">Check for updates</string>
-    <string name="check_update_summary">Check the latest version from GitHub Releases</string>
     <string name="auto_check_update">Check updates automatically</string>
     <string name="auto_check_update_summary">Check GitHub Releases for new versions on startup</string>
     <string name="hide_from_recents">Hide from recents</string>
@@ -85,14 +68,11 @@
     <string name="app_list_whitelist">Whitelist</string>
     <string name="app_list_blacklist">Blacklist</string>
     <string name="app_list_ignore_jump">Prevent jumps back to source app</string>
-    <string name="app_list_ignore_jump_summary">Do not show a jump prompt when the source app is also the link target</string>
 
     <string name="open_home_page">Project homepage</string>
     <string name="open_home_page_summary">GitHub · shinnaluo/HyperCopy</string>
     <string name="original_author_project">Original project</string>
     <string name="original_author_project_summary">GitHub · 1812z/HyperCopy</string>
-    <string name="info_original_author">Original author</string>
-    <string name="info_current_maintainer">Maintained by</string>
     <string name="home_credits">Original author %1$s · Maintained by %2$s</string>
     <string name="requirement_module">Module</string>
     <string name="requirement_disconnected">Not connected</string>
@@ -157,7 +137,6 @@
     <string name="rule_system_app_link_allowed_summary">Control whether this app is allowed to handle supported links</string>
     <string name="rule_system_user_menu">System link user</string>
     <string name="rule_sort_tip">Rules match from top to bottom</string>
-    <string name="rule_system_user_0">Main user 0</string>
     <string name="rule_result_waiting">Waiting for test</string>
     <string name="rule_result_input_required">Please enter %1$s content to test</string>
     <string name="rule_result_no_match">No %1$s rule matched</string>
@@ -172,7 +151,6 @@
     <string name="rule_result_webview_fallback">WebView found no jump, opening directly instead: %1$s</string>
     <string name="rule_result_launch_failed">Launch failed: %1$s</string>
     <string name="rule_toast_page_loaded">Page loaded. If it does not jump, switch to direct open mode.</string>
-    <string name="rule_toast_imported">Imported %1$d rules</string>
     <string name="rule_toast_import_failed">Import failed: %1$s</string>
     <string name="rule_toast_exported">Rule JSON copied to clipboard</string>
     <string name="rule_import_empty">No rules to import</string>
@@ -200,8 +178,6 @@
     <string name="editor_title_add">Add %1$s rule</string>
     <string name="editor_title_edit">Edit %1$s rule</string>
     <string name="editor_label_name">Name</string>
-    <string name="editor_label_match_regex">Match regex</string>
-    <string name="editor_label_parameter_regex">Parameter regex</string>
     <string name="editor_label_trigger_regexes">Trigger regexes</string>
     <string name="editor_label_extraction_regexes">Extraction regexes</string>
     <string name="editor_label_target_template">URL jump template</string>
@@ -245,16 +221,10 @@
     <string name="browser_label_web_page">Web page</string>
     <string name="browser_label_jump">Jump</string>
 
-    <string name="default_address_rule_name">Default address rule</string>
-    <string name="default_express_rule_name">Default express rule</string>
-
     <string name="cloud_rules_count">%1$d %2$s rules</string>
     <string name="cloud_loading">Loading cloud rules...</string>
     <string name="cloud_load_failed">Load failed</string>
     <string name="cloud_error_load">Load failed</string>
-    <string name="cloud_error_download">Download failed</string>
-    <string name="cloud_error_network">Network error</string>
-    <string name="cloud_error_missing_url">Missing download URL</string>
     <string name="cloud_empty">No cloud rules yet</string>
     <string name="cloud_empty_hint">The repository has no uploaded rules yet. You can submit them at https://github.com/shinnaluo/HyperCopy_Rules.</string>
     <string name="cloud_no_match">No matching rules</string>
@@ -277,9 +247,6 @@
     <string name="toast_shizuku_permission_denied">Shizuku permission denied</string>
     <string name="update_new_version">New version found</string>
     <string name="update_current_latest_version">Current version: %1$s\nLatest version: %2$s</string>
-    <string name="update_latest_version">Already up to date</string>
-    <string name="update_current_version">Current version: %1$s</string>
-    <string name="update_check_failed">Update check failed</string>
     <string name="notification_channel_jump_normal_name">Normal jump notification</string>
     <string name="notification_channel_jump_normal_description">Normal jump confirmation after copied content matches a rule</string>
     <string name="notification_channel_jump_live_name">Live jump notification</string>
@@ -326,14 +293,8 @@
     <string name="rule_priority_tier_candidates">%1$d candidates</string>
     <string name="rule_priority_current">Primary</string>
     <string name="rule_app_rules_count">%1$s · %2$d rules</string>
-    <string name="jump_history_title">Jump history</string>
-    <string name="jump_history_empty">No jumps yet</string>
-    <string name="jump_history_empty_summary">Jumps triggered from copied links will show up here</string>
     <string name="jump_history_clear">Clear</string>
     <string name="jump_history_copied">Link copied</string>
-    <string name="home_jump_history">Recent jumps</string>
-    <string name="home_jump_history_summary">%1$d records, tap to view all</string>
-    <string name="home_jump_history_empty">No jumps yet</string>
     <string name="rule_priority_set_first">Make first</string>
     <string name="rule_priority_add_variant">Add candidate app</string>
     <string name="rule_priority_replace_all">Replace the whole group with one app</string>
@@ -341,13 +302,7 @@
     <string name="rule_toast_variant_exists">%1$s is already in this group</string>
     <string name="rule_toast_priority_set">%1$s is now first priority</string>
     <string name="rule_toast_priority_already">%1$s is already primary</string>
-    <string name="status_monitor_connected">Monitor service is running</string>
-    <string name="home_open_rules">Rules</string>
-    <string name="home_open_rules_summary">%1$d enabled, tap to manage</string>
-    <string name="requirement_connected">Connected</string>
     <string name="requirement_tap_to_grant">Tap to request again</string>
-    <string name="requirement_battery_summary_ok">Background running allowed</string>
-    <string name="requirement_battery_summary_limited">Tap to allow in system settings</string>
     <string name="home_events">Activity</string>
     <string name="home_events_empty">Nothing yet</string>
     <string name="home_events_summary">Last %1$s · %2$s</string>
@@ -381,13 +336,10 @@
     <string name="settings_sms_code_clipboard_summary">Put the extracted code on the clipboard right away</string>
     <string name="settings_sms_code_island">Show codes on HyperIsland</string>
     <string name="settings_sms_code_island_summary">When clipboard writing is off, show the code on a Xiaomi HyperIsland notification with a copy button on the right</string>
-    <string name="sms_fill_mode_paste">Paste at once</string>
-    <string name="sms_fill_mode_type">Type character by character</string>
     <string name="settings_sms_code_auto_fill">Auto type</string>
     <string name="settings_sms_code_auto_fill_summary">Type the code into the focused field; only copy while the SMS app is open</string>
     <string name="settings_sms_code_guard">Code protection</string>
     <string name="settings_sms_code_guard_summary">Allow this app there if code SMS gets blocked; the module usually bypasses it</string>
-    <string name="settings_sms_code_guard_status">Open</string>
     <string name="sms_code_guard_hint">Tick “notification SMS” under this app\'s SMS permissions</string>
 
     <string name="sms_code_channel_name">Code capture</string>
@@ -467,7 +419,6 @@
     <string name="diagnostics_final_url">Final URL: %1$s</string>
     <string name="diagnostics_cleaned_url">After stripping tracking: %1$s</string>
     <string name="diagnostics_hits">Matched %1$d times</string>
-    <string name="diagnostics_app_list_skipped">The source app is on the app list, so it is skipped at runtime and never reaches the rules</string>
     <string name="diagnostics_system_link">System link handling is on; the official app may take this link first</string>
     <string name="diagnostics_verdict_disabled">Disabled</string>
     <string name="diagnostics_verdict_trigger_miss">Trigger regex did not match</string>
@@ -479,7 +430,6 @@
     <string name="diagnostics_shadowed">A rule already matched above; this one is only a same-tier alternative</string>
     <string name="diagnostics_show_all">Show all %1$d</string>
     <string name="diagnostics_show_key">Show key entries only</string>
-    <string name="diagnostics_copy_url">Copy URL</string>
     <string name="diagnostics_copied">Copied</string>
 
     <!-- Settings sections -->
@@ -503,7 +453,6 @@
 
     <!-- Latest code on home -->
     <string name="home_latest_code">Latest code</string>
-    <string name="home_latest_code_empty">No verification code yet</string>
     <string name="home_latest_code_summary">%1$s · %2$s · tap to copy</string>
     <string name="home_latest_code_summary_time">%1$s · tap to copy</string>
     <string name="home_latest_code_copied">Code copied</string>
@@ -513,4 +462,10 @@
     <string name="diagnostics_island_unknown">No code notification sent yet, nothing to judge</string>
     <string name="diagnostics_island_blocked">Blocked by the system; the network bypass is used instead</string>
     <string name="diagnostics_island_ok">Fine, nothing blocked it</string>
-</resources>
+    <string name="diagnostics_copy_report">Copy report</string>
+    <string name="sms_code_age_now">just now</string>
+    <string name="sms_code_age_minutes">%1$d min ago</string>
+    <string name="sms_code_age_hours">%1$d h ago</string>
+    <string name="sms_code_age_days">%1$d d ago</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_summary">Version %1$s · original author 1812z</string></resources>

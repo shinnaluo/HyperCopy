@@ -7,12 +7,14 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,6 +66,7 @@ import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
@@ -329,15 +332,20 @@ private fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode: 
 @Composable
 private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifier: Modifier = Modifier) {
     val warning = active && !batteryUnrestricted
+    val dark = isSystemInDarkTheme()
     val statusColor = when {
-        warning -> Color(0xFFFF9F0A)
-        active -> Color(0xFF36D167)
-        else -> Color(0xFFFF5A52)
+        warning -> StatusColors.Warning
+        active -> StatusColors.Success
+        else -> StatusColors.Danger
     }
-    val statusBackground = when {
-        warning -> Color(0xFFFFF1D6)
-        active -> Color(0xFFDFFAE4)
-        else -> Color(0xFFFFE5E3)
+    // 底色直接由状态色降透明度得到：浅色下是淡彩底，深色下自动变成暗底上的微光，两边都不刺眼
+    val statusBackground = statusColor.copy(alpha = if (dark) 0.20f else 0.12f)
+    val titleColor = if (dark) Color.White.copy(alpha = 0.92f) else Color(0xFF101010)
+    val subtitleColor = when {
+        warning && dark -> Color(0xFFFFB340)
+        warning -> StatusColors.Warning
+        dark -> Color.White.copy(alpha = 0.72f)
+        else -> Color(0xFF2F3A32).copy(alpha = 0.78f)
     }
 
     Card(
@@ -356,12 +364,12 @@ private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifi
                     tint = statusColor.copy(alpha = 0.78f),
                 )
             }
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding(CardInnerPadding)) {
                 Text(
                     text = stringResource(if (active) R.string.status_working else R.string.status_not_active),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF101010),
+                    color = titleColor,
                 )
                 Text(
                     text = stringResource(
@@ -373,7 +381,7 @@ private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifi
                     ),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (warning) Color(0xFFE07000) else Color(0xFF2F3A32).copy(alpha = 0.78f),
+                    color = subtitleColor,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -523,13 +531,15 @@ private fun RequirementCard(
     jumpNotificationMode: String,
     appVersion: String,
 ) {
+    val context = LocalContext.current
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding)) {
             if (isShizukuMode) {
                 RequirementRow(
                     title = stringResource(R.string.permission_shizuku_status),
                     content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
                     ready = permissionGranted,
+                    onClick = { openAppDetails(context) },
                 )
             } else {
                 val moduleDetail = lsposedVersion(xposedService)
@@ -543,17 +553,20 @@ private fun RequirementCard(
                         moduleDetail
                     },
                     ready = xposedService != null,
+                    onClick = { openLsposedManager(context) },
                 )
                 RequirementRow(
                     title = stringResource(R.string.permission_root_status),
                     content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
                     ready = permissionGranted,
+                    onClick = { openAppDetails(context) },
                 )
             }
             RequirementRow(
                 title = stringResource(R.string.requirement_notification),
                 content = stringResource(if (notificationsEnabled) R.string.permission_granted else R.string.permission_missing),
                 ready = notificationsEnabled,
+                onClick = { openNotificationSettings(context) },
             )
             RequirementRow(
                 title = stringResource(R.string.battery_status),
@@ -561,6 +574,7 @@ private fun RequirementCard(
                     if (batteryUnrestricted) R.string.battery_state_ok else R.string.battery_state_limited,
                 ),
                 ready = batteryUnrestricted,
+                onClick = { openBatterySettings(context) },
             )
             RequirementRow(
                 title = stringResource(R.string.requirement_jump_notification),
@@ -578,13 +592,37 @@ private fun RequirementCard(
 }
 
 @Composable
-private fun RequirementRow(title: String, content: String, ready: Boolean, bottomPadding: Dp = 20.dp) {
-    InfoText(
-        title = title,
-        content = content,
-        contentColor = if (ready) Color(0xFF36D167) else Color(0xFFE07000),
-        bottomPadding = bottomPadding,
-    )
+private fun RequirementRow(
+    title: String,
+    content: String,
+    ready: Boolean,
+    bottomPadding: Dp = 20.dp,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            InfoText(
+                title = title,
+                content = content,
+                contentColor = if (ready) StatusColors.Success else StatusColors.Warning,
+                bottomPadding = 0.dp,
+            )
+        }
+        if (onClick != null) {
+            Icon(
+                modifier = Modifier.padding(start = 6.dp).size(16.dp),
+                imageVector = MiuixIcons.ChevronForward,
+                contentDescription = stringResource(R.string.requirement_tap_to_grant),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+    if (bottomPadding > 0.dp) Spacer(Modifier.height(bottomPadding))
 }
 
 @Composable
@@ -642,6 +680,36 @@ private fun areNotificationsEnabled(context: Context): Boolean =
 private fun isBatteryUnrestricted(context: Context): Boolean {
     val powerManager = context.getSystemService(PowerManager::class.java) ?: return true
     return powerManager.isIgnoringBatteryOptimizations(context.packageName)
+}
+
+private fun openAppDetails(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+private fun openNotificationSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+/** 三件套里最容易卡住的是「模块没在作用域里」，所以这一行直接跳到 LSPosed 管理器。 */
+private fun openLsposedManager(context: Context) {
+    val launcher = context.packageManager.getLaunchIntentForPackage("org.lsposed.manager")
+    if (launcher == null) {
+        openAppDetails(context)
+        return
+    }
+    runCatching { context.startActivity(launcher.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { openAppDetails(context) }
 }
 
 private fun openBatterySettings(context: Context) {

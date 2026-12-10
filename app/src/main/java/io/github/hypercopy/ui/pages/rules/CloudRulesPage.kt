@@ -215,9 +215,9 @@ fun CloudRulesPage(
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 12.dp,
+                        start = PagePadding,
                         top = 4.dp,
-                        end = 12.dp,
+                        end = PagePadding,
                         bottom = bottomContentPadding,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -269,7 +269,7 @@ private fun CloudRulesHeader(
         selectedCategory = selectedCategory,
         includeSystem = false,
         onSelected = onSelected,
-        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = topContentPadding, end = 12.dp, bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
         colors = TabRowDefaults.tabRowColors(
             backgroundColor = MiuixTheme.colorScheme.surface,
             contentColor = MiuixTheme.colorScheme.onSurfaceContainerHigh,
@@ -384,7 +384,7 @@ private fun CloudRuleCard(
                     minHeight = 36.dp,
                     cornerRadius = 18.dp,
                     backgroundColor = if (downloaded) {
-                        Color(0xFF36D167).copy(alpha = 0.12f)
+                        StatusColors.Success.copy(alpha = 0.12f)
                     } else {
                         MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
                     },
@@ -392,7 +392,7 @@ private fun CloudRuleCard(
                     Icon(
                         imageVector = if (downloaded) MiuixIcons.Basic.Check else MiuixIcons.Download,
                         contentDescription = stringResource(if (downloaded) R.string.action_update_rule else R.string.action_download_rule),
-                        tint = if (downloaded) Color(0xFF36D167) else MiuixTheme.colorScheme.onSurface,
+                        tint = if (downloaded) StatusColors.Success else MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(18.dp),
                     )
                 }
