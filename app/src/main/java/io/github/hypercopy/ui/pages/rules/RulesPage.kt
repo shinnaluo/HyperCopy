@@ -1,7 +1,5 @@
 package io.github.hypercopy.ui.pages.rules
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -45,10 +43,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
@@ -132,6 +133,8 @@ fun RulesPage(
     topContentPadding: Dp = 12.dp,
     bottomContentPadding: Dp = 16.dp,
     systemLinkUserId: Int = 0,
+    /** 上层在整包导入后加一，这里据此重读规则和分组，不用重启应用。 */
+    refreshKey: Int = 0,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -167,6 +170,13 @@ fun RulesPage(
     var selectedGroupCategoryId by remember { mutableStateOf<String?>(null) }
     // 分组视图里同一个 App 的多条规则会合并成一行；点开这一行能看到它下面全部规则
     var expandedCellKey by remember { mutableStateOf("") }
+
+    // 整包导入会从外部改写规则和分组文件，这里跟着重读一次，别让用户看到导入前的列表
+    LaunchedEffect(refreshKey) {
+        if (refreshKey == 0) return@LaunchedEffect
+        rules = withContext(Dispatchers.IO) { repository.readRules() }
+        groupConfig = withContext(Dispatchers.IO) { groupRepository.read() }
+    }
 
     // 首次进入把还没有分组的规则按名称/包名归到内置分组，规则本身的正则不改编
     LaunchedEffect(Unit) {
@@ -1252,10 +1262,13 @@ fun RulesPage(
                 text = stringResource(R.string.rule_dialog_export_copy),
                 onClick = {
                     val content = RuleTransfer.exportBundle(repository.readRules())
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.action_export_rules), content))
+                    val copied = AppClipboard.copyVerified(
+                        context = context,
+                        text = content,
+                        label = context.getString(R.string.action_export_rules),
+                    )
                     onDismissExportDialog()
-                    context.toast(R.string.rule_toast_exported)
+                    context.toast(if (copied) R.string.rule_toast_exported else R.string.sms_code_copy_failed)
                 },
                 modifier = Modifier.fillMaxWidth(),
             )

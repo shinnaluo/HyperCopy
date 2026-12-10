@@ -197,7 +197,30 @@ class RuleGroupRepository(private val context: Context) {
         }
     }
 
+    /**
+     * 导出分组配置。
+     *
+     * 分组存在独立文件 `rule_groups.json` 里，规则那一份 JSON 只记 `groupKey` 字符串；
+     * 整包备份如果只带规则，换机后规则就全成了「未分组」，自定义的分组名和顺序也一起丢。
+     */
+    fun exportText(): String = toJson(read()).toString()
+
+    /**
+     * 导入分组配置。整份覆盖，不是合并：分组是有序列表，合并会留下两份同名同 id 的组。
+     * 文件读不出来返回 false，调用方据此决定是「整包成功」还是「只恢复了设置和规则」。
+     */
+    fun importText(text: String): Boolean = runCatching {
+        val config = parse(text)
+        if (config.groups.isEmpty()) return false
+        persist(config)
+        true
+    }.getOrDefault(false)
+
     fun persist(config: RuleGroupConfig) {
+        context.filesDir.resolve(FILE_NAME).writeText(toJson(config).toString(2))
+    }
+
+    private fun toJson(config: RuleGroupConfig): JSONObject {
         val root = JSONObject().put("version", 1)
         root.put("categories", JSONArray().also { array ->
             config.categories.forEach { category ->
@@ -220,7 +243,7 @@ class RuleGroupRepository(private val context: Context) {
                 )
             }
         })
-        context.filesDir.resolve(FILE_NAME).writeText(root.toString(2))
+        return root
     }
 
     /**

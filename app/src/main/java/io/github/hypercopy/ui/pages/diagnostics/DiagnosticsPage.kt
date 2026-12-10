@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.FileStamp
 import io.github.hypercopy.data.rules.DiagnosticsReport
 import io.github.hypercopy.data.rules.RuleDiagnosis
 import io.github.hypercopy.data.rules.RuleRepository
@@ -54,9 +55,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 规则诊断：把「这条链接会被哪条规则接走、其它规则卡在哪一步」直接摊开。
@@ -449,9 +447,6 @@ private fun HintLine(text: String) {
 }
 
 /** 日志文件名带上时间，连着导两次不会互相覆盖。 */
-private fun logFileName(): String {
-    val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-    return "hypercopy-log-$stamp.txt"
-}
+private fun logFileName(): String = FileStamp.fileName("hypercopy-log", "txt")
 
-private val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = 14.dp)
+private val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = CardInnerPadding)

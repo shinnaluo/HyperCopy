@@ -1,9 +1,6 @@
 package io.github.hypercopy.clipboard.handling
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -88,16 +85,7 @@ class ClipboardFloatingActivity : Activity() {
         overridePendingTransition(0, 0)
     }
 
-    private fun readPrimaryText(): String? {
-        val manager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = manager.primaryClip ?: return null
-        return clip.firstTextItem()?.coerceToText(this)?.toString()
-    }
-
-    private fun ClipData.firstTextItem(): ClipData.Item? {
-        if (itemCount <= 0) return null
-        return getItemAt(0)
-    }
+    private fun readPrimaryText(): String? = AppClipboard.read(this)
 
     private companion object {
         const val HANDLE_AFTER_FINISH_DELAY_MILLIS = 120L

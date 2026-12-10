@@ -7,6 +7,13 @@ object Config {
     const val KEY_LOG_LEVEL = "log_level"
     const val KEY_AUTO_CHECK_UPDATE = "auto_check_update"
     const val KEY_HIDE_FROM_RECENTS = "hide_from_recents"
+    /**
+     * 桌面图标隐藏。
+     *
+     * 原来只存在组件启用状态里，备份导不出来也恢复不了；现在和别的开关一样进 prefs，
+     * 组件状态由它推出来，导入后重放一次就能对上。
+     */
+    const val KEY_HIDE_DESKTOP_ICON = "hide_desktop_icon"
     const val KEY_APP_LANGUAGE = "app_language"
     const val KEY_COLOR_MODE = "color_mode"
     const val KEY_CLIPBOARD_MONITOR_MODE = "clipboard_monitor_mode"
@@ -63,6 +70,7 @@ object Config {
     const val DEFAULT_LOG_LEVEL = LOG_LEVEL_BASIC
     const val DEFAULT_AUTO_CHECK_UPDATE = true
     const val DEFAULT_HIDE_FROM_RECENTS = false
+    const val DEFAULT_HIDE_DESKTOP_ICON = false
     const val DEFAULT_APP_LANGUAGE = APP_LANGUAGE_SYSTEM
     const val DEFAULT_COLOR_MODE = COLOR_MODE_SYSTEM
     const val DEFAULT_CLIPBOARD_MONITOR_MODE = CLIPBOARD_MONITOR_MODE_LSPOSED

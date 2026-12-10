@@ -1,6 +1,5 @@
 package io.github.hypercopy.clipboard.monitor
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -16,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.ui.framework.MainActivity
 
 private const val TAG = "HyperCopy"
@@ -40,7 +40,7 @@ class ClipboardMonitorForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        AppNotificationChannels.ensure(this, AppNotificationChannels.FOREGROUND_SERVICE)
         updateNotification(ShizukuClipboardMonitor.Status.Checking, startForeground = true)
         ContextCompat.registerReceiver(
             this,
@@ -112,7 +112,7 @@ class ClipboardMonitorForegroundService : Service() {
         } else {
             getString(status.textResource())
         }
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, AppNotificationChannels.FOREGROUND_SERVICE)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(getString(R.string.notification_foreground_service_title))
             .setContentText(text)
@@ -141,24 +141,8 @@ class ClipboardMonitorForegroundService : Service() {
         ShizukuClipboardMonitor.Status.Stopped -> R.string.notification_foreground_service_stopped
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        // 换了新 id：只有新建渠道才能真的把重要性降到 MIN，旧渠道用户已设置过就不会再变
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.notification_channel_foreground_service_name),
-            NotificationManager.IMPORTANCE_MIN,
-        ).apply {
-            description = getString(R.string.notification_channel_foreground_service_description)
-            setShowBadge(false)
-            setSound(null, null)
-            enableVibration(false)
-        }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-    }
 
     private companion object {
-        const val CHANNEL_ID = "clipboard_monitor_service_v2"
         const val NOTIFICATION_ID = 1002
     }
 }

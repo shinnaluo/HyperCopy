@@ -1,7 +1,5 @@
 package io.github.hypercopy.ui.pages.rules
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.Context
 import android.net.Uri
@@ -28,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
@@ -41,11 +40,11 @@ import io.github.hypercopy.data.rules.triggerPatterns
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
@@ -95,48 +94,40 @@ fun RuleEditorPage(
     }
     val usesTemplate = usesExtraction || isLinkDirectOpen
 
-    Scaffold { paddingValues ->
+    SecondaryPageScaffold(
+        title = stringResource(
+            if (editingRule == null) R.string.editor_title_add else R.string.editor_title_edit,
+            stringResource(category.labelRes()),
+        ),
+        onBack = onBack,
+        actions = {
+            if (editingRule != null) {
+                IconButton(
+                    onClick = {
+                        val copied = AppClipboard.copyVerified(
+                            context = context,
+                            text = editingRule.toJson().toString(2),
+                            label = context.getString(R.string.action_export_rule),
+                        )
+                        context.toast(if (copied) R.string.rule_toast_exported else R.string.sms_code_copy_failed)
+                    },
+                ) {
+                    Icon(imageVector = MiuixIcons.Forward, contentDescription = stringResource(R.string.action_export_rule))
+                }
+                IconButton(
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, githubRuleSubmissionUri(editingRule)))
+                    },
+                ) {
+                    Icon(imageVector = MiuixIcons.UploadCloud, contentDescription = stringResource(R.string.action_share_rule))
+                }
+            }
+        },
+    ) { paddingValues, _ ->
         Column(
             modifier = Modifier.fillMaxSize().padding(paddingValues).padding(PagePadding).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IconButton(onClick = onBack) {
-                    Icon(imageVector = MiuixIcons.Back, contentDescription = stringResource(R.string.action_back))
-                }
-                Text(
-                    text = stringResource(
-                        if (editingRule == null) R.string.editor_title_add else R.string.editor_title_edit,
-                        stringResource(category.labelRes()),
-                    ),
-                    style = MiuixTheme.textStyles.title1,
-                    modifier = Modifier.weight(1f),
-                )
-                if (editingRule != null) {
-                    IconButton(
-                        onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(
-                                ClipData.newPlainText(
-                                    context.getString(R.string.action_export_rule),
-                                    editingRule.toJson().toString(2),
-                                ),
-                            )
-                            context.toast(R.string.rule_toast_exported)
-                        },
-                    ) {
-                        Icon(imageVector = MiuixIcons.Forward, contentDescription = stringResource(R.string.action_export_rule))
-                    }
-                    IconButton(
-                        onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, githubRuleSubmissionUri(editingRule)))
-                        },
-                    ) {
-                        Icon(imageVector = MiuixIcons.UploadCloud, contentDescription = stringResource(R.string.action_share_rule))
-                    }
-                }
-            }
-
             Card {
                 Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.editor_label_name), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -357,7 +348,6 @@ private fun RegexListEditor(
 @Composable
 private fun PlaceholderHelpCard() {
     val context = LocalContext.current
-    val clipboard = remember { context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
     val placeholders = listOf(
         PlaceholderHelp("${'$'}{input}", stringResource(R.string.editor_placeholder_help_input)),
         PlaceholderHelp("${'$'}{url:input}", stringResource(R.string.editor_placeholder_help_url_input)),
@@ -379,7 +369,7 @@ private fun PlaceholderHelpCard() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            clipboard.setPrimaryClip(ClipData.newPlainText(item.placeholder, item.placeholder))
+                            AppClipboard.copyVerified(context, item.placeholder, item.placeholder)
                             context.toast(context.getString(R.string.editor_placeholder_copied, item.placeholder))
                         }
                         .padding(vertical = 4.dp),

@@ -156,13 +156,13 @@
     <string name="rule_toast_import_failed">Import failed: %1$s</string>
     <string name="rule_toast_exported">Rule JSON copied to clipboard</string>
     <string name="rule_import_empty">No rules to import</string>
-    <string name="rule_dialog_import_title">Import rules</string>
-    <string name="rule_dialog_import_summary">Paste a single rule JSON, a rule array, or rule file content containing a rules field.</string>
+    <string name="rule_dialog_import_title">Import rule file</string>
+    <string name="rule_dialog_import_summary">Adds rules only; settings and groups stay untouched. Paste a single rule, a rule array, or a file containing a rules field.</string>
     <string name="rule_dialog_import_hint">Rule JSON</string>
     <string name="rule_dialog_import_pick_file">Pick a file</string>
     <string name="action_export_rules">Export all rules</string>
-    <string name="rule_dialog_export_title">Export rules</string>
-    <string name="rule_dialog_export_summary">%1$d rules in total. Export them as one JSON file, hand it off for refinement, then import it back. Rules with the same id are overwritten.</string>
+    <string name="rule_dialog_export_title">Share rule file</string>
+    <string name="rule_dialog_export_summary">%1$d rules, rules only and no settings. Hand the JSON off for refinement, then import it back; same ids are overwritten. Use Export backup for a full device backup.</string>
     <string name="rule_dialog_export_save">Save to file</string>
     <string name="rule_dialog_export_copy">Copy to clipboard</string>
     <string name="rule_toast_exported_count">Exported %1$d rules</string>
@@ -406,6 +406,9 @@
     <string name="sms_code_records_clear_confirm">Tap again to clear</string>
     <string name="settings_sms_code_notify_permission">Notifications are off</string>
     <string name="settings_sms_code_notify_permission_summary">Without notifications the code banner and its Fill button never appear. Tap to enable.</string>
+    <string name="settings_mail_code">Email codes</string>
+    <string name="settings_mail_code_granted">On. Code emails from QQ Mail, NetEase Mail, Gmail and Outlook are handled like SMS.</string>
+    <string name="settings_mail_code_summary">Off. Tap to grant notification access so email codes can be extracted too.</string>
     <!-- 诊断页与逐条设置项：早期只做了中文，这里补齐 -->
 <string name="settings_diagnostics">Rule diagnostics</string>
     <string name="settings_diagnostics_summary">Paste a link to see which rule it hits and where it gets stuck</string>
@@ -447,10 +450,11 @@
 
     <!-- Settings backup -->
     <string name="settings_backup_export">Export backup</string>
-    <string name="settings_backup_export_summary">Settings and rules in one JSON file for the next phone</string>
+    <string name="settings_backup_export_summary">Settings, rules and groups in one JSON file for the next phone</string>
     <string name="settings_backup_import">Import backup</string>
-    <string name="settings_backup_import_summary">Restore from a JSON file; the UI restarts afterwards</string>
+    <string name="settings_backup_import_summary">Restore from a JSON file; groups are written before rules</string>
     <string name="settings_backup_export_done">Settings exported</string>
+    <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules; this backup has no groups, so rules land in Ungrouped</string>
     <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules</string>
     <string name="settings_backup_failed">Could not read or write the backup file</string>
 
@@ -463,6 +467,8 @@
     <string name="home_latest_code_summary">%1$s · %2$s · tap to copy</string>
     <string name="home_latest_code_summary_time">%1$s · tap to copy</string>
     <string name="home_latest_code_copied">Code copied</string>
+    <string name="home_latest_code_all">All codes</string>
+    <string name="home_latest_code_all_summary">Latest 50, copy or delete one by one</string>
 
     <!-- Island probe -->
     <string name="diagnostics_island_probe">Super island probe</string>

@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import androidx.core.content.edit
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.libxposed.service.XposedService
 import org.json.JSONArray
 import org.json.JSONObject
@@ -322,19 +324,26 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun readDesktopIconHidden(): Boolean {
-        return context.packageManager.getComponentEnabledSetting(desktopIconComponent()) ==
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        return preferences().getBoolean(
+            Config.KEY_HIDE_DESKTOP_ICON,
+            Config.DEFAULT_HIDE_DESKTOP_ICON,
+        )
     }
 
     fun persistDesktopIconHidden(value: Boolean) {
-        val state = if (value) {
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        } else {
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        }
+        preferences().edit(commit = true) { putBoolean(Config.KEY_HIDE_DESKTOP_ICON, value) }
+        applyDesktopIconComponent(value)
+    }
+
+    /** 组件状态只是 prefs 的投影：备份里带的是布尔值，恢复时按它改组件。 */
+    private fun applyDesktopIconComponent(hidden: Boolean) {
         context.packageManager.setComponentEnabledSetting(
             desktopIconComponent(),
-            state,
+            if (hidden) {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            },
             PackageManager.DONT_KILL_APP,
         )
     }
@@ -373,7 +382,7 @@ class SettingsRepository(private val context: Context) {
         }
         return JSONObject()
             .put("app", Config.APPLICATION_ID)
-            .put("format", SettingsBackup.FORMAT_VERSION)
+            .put("format", FullBackup.PREFS_FORMAT_VERSION)
             .put("prefs", keys)
             .toString(2)
     }
@@ -409,6 +418,22 @@ class SettingsRepository(private val context: Context) {
         // 日志级别是内存缓存的，导入后要让 HyperLog 重新读
         io.github.hypercopy.HyperLog.invalidateLevel()
         return applied
+    }
+
+    /**
+     * 把「有副作用」的设置按当前值重放一遍。
+     *
+     * 导入备份只写了 SharedPreferences，而桌面图标、日志级别、监听服务这三项不是读值时就生效的：
+     * 桌面图标靠 `setComponentEnabledSetting`，日志级别要推给 system_server，监听服务要重建。
+     * 不重放的话设置页显示已经改好、实际行为还是旧的，只有等用户手动再拨一次开关才会对。
+     */
+    fun applyDerivedSettings() {
+        runCatching { applyDesktopIconComponent(readDesktopIconHidden()) }
+        HyperLog.invalidateLevel()
+        runCatching { syncLogLevelToLsposed(App.xposedService, readLogLevel()) }
+        runCatching {
+            ClipboardMonitorController.onModeChanged(context.applicationContext, readClipboardMonitorMode())
+        }
     }
 
     private fun desktopIconComponent() = ComponentName(context.packageName, DESKTOP_ICON_ALIAS)

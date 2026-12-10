@@ -157,6 +157,20 @@
         <receiver
             android:name=".sms.SmsCodeFillReceiver"
             android:exported="false" />
+
+        <!--
+            邮箱验证码：只读邮件 App 的通知正文，不碰收件箱、不存邮箱账号。
+            需要用户在系统「通知使用权」里放行，没授权时系统根本不会绑定这个服务。
+        -->
+        <service
+            android:name=".mail.MailCodeNotificationListener"
+            android:exported="false"
+            android:label="@string/settings_mail_code"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

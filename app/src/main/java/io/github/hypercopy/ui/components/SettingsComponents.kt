@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
@@ -169,7 +170,9 @@ fun SettingsIcon(imageVector: ImageVector) {
     }
 }
 
-internal val SettingsItemMargin = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+// 设置页的列表行内边距：以前这里又写死一个 14dp，和 CardInnerPadding 是同一个数值的两份定义，
+// 改一处另一处就不跟了。现在直接引用 CardInnerPadding，字号/留白只有一个来源。
+internal val SettingsItemMargin = PaddingValues(all = CardInnerPadding)
 
 private val SettingsIconSlotWidth = 32.dp
 private val SettingsTextStartPadding = 8.dp

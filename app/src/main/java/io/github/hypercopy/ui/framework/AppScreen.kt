@@ -74,6 +74,7 @@ import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.update.UpdateCheckResult
 import io.github.hypercopy.data.update.UpdateRepository
 import io.github.hypercopy.sms.PrivilegedClipboard
+import io.github.hypercopy.mail.MailCodeAccess
 import io.github.hypercopy.sms.SmsCodeRecordStore
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
@@ -182,6 +183,43 @@ fun AppScreen(
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
     // 通知被关掉时，验证码通知（连同「填入」按钮）根本不会出现，得在设置页里显式提示
     var smsCodeNotifyGranted by remember { mutableStateOf(smsCodeNotifyAllowed(context)) }
+    // 邮箱验证码靠「通知使用权」，同样是从系统设置回来才变，和通知权限一起刷新
+    var mailCodeGranted by remember { mutableStateOf(MailCodeAccess.isGranted(context)) }
+    /** 库被整包导入改过之后加一，规则页据此重读；不需要重建 Activity。 */
+    var dataVersion by remember { mutableIntStateOf(0) }
+
+    /**
+     * 把这一屏的开关状态按磁盘上的值整体重读一遍。
+     *
+     * 导入备份、恢复默认都只写 SharedPreferences，而页面上的开关是各自 `remember` 的；
+     * 以前的做法是 `recreate()`，代价是被弹回首页、导入前的位置全丢。这里就地重读，
+     * 再让仓库把桌面图标/日志级别/监听服务这些副作用重放一次。
+     */
+    fun reloadSettings() {
+        logLevel = settingsRepository.readLogLevel()
+        autoCheckUpdate = settingsRepository.readAutoCheckUpdate()
+        hideFromRecents = settingsRepository.readHideFromRecents()
+        desktopIconHidden = settingsRepository.readDesktopIconHidden()
+        detectClonedApp = settingsRepository.readDetectClonedApp()
+        clonedAppUserId = settingsRepository.readClonedAppUserId()
+        miuiIslandBypassRestriction = settingsRepository.readMiuiIslandBypassRestriction()
+        clipboardMonitorMode = clipboardMonitorModeFromValue(settingsRepository.readClipboardMonitorMode())
+        jumpNotificationMode = jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode())
+        stripTrackingParams = settingsRepository.readStripTrackingParams()
+        usageOrdering = settingsRepository.readUsageOrdering()
+        smsCodeEnabled = settingsRepository.readSmsCodeEnabled()
+        smsCodeAutoFill = settingsRepository.readSmsCodeAutoFill()
+        smsCodeClipboard = settingsRepository.readSmsCodeClipboard()
+        smsCodeIsland = settingsRepository.readSmsCodeIsland()
+        smsCodeFillDelay = settingsRepository.readSmsCodeFillDelay()
+        smsCodeKeywords = settingsRepository.readSmsCodeKeywords()
+        smsCodePattern = settingsRepository.readSmsCodePattern()
+        smsCodeBlockedApps = settingsRepository.readSmsCodeBlockedApps()
+        smsCodeNotifyMinutes = settingsRepository.readSmsCodeNotifyMinutes()
+        smsCodeRecords = SmsCodeRecordStore.load(context)
+        settingsRepository.applyDerivedSettings()
+        dataVersion++
+    }
 
     DisposableEffect(Unit) {
         val listener: (XposedService?) -> Unit = { service -> xposedService = service }
@@ -193,7 +231,10 @@ fun AppScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) smsCodeNotifyGranted = smsCodeNotifyAllowed(context)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                smsCodeNotifyGranted = smsCodeNotifyAllowed(context)
+                mailCodeGranted = MailCodeAccess.isGranted(context)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -283,6 +324,11 @@ fun AppScreen(
                                 xposedService = xposedService,
                                 clipboardMonitorMode = clipboardMonitorMode,
                                 onClipboardMonitorModeChange = applyClipboardMonitorMode,
+                                // 首页只放最近一条码，想看历史得去设置里的记录，这里给一条明确出口
+                                onOpenCodeRecords = {
+                                    selectedTab = Tab.Settings
+                                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Settings)) }
+                                },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )
@@ -492,6 +538,7 @@ fun AppScreen(
                                 topContentPadding = pagePadding.calculateTopPadding(),
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                                 systemLinkUserId = systemLinkUserId,
+                                refreshKey = dataVersion,
                             )
                         }
                     }
@@ -533,6 +580,7 @@ fun AppScreen(
                                 smsCodeBlockedApps = smsCodeBlockedApps,
                                 smsCodeNotifyMinutes = smsCodeNotifyMinutes,
                                 smsCodeNotifyGranted = smsCodeNotifyGranted,
+                                mailCodeGranted = mailCodeGranted,
                                 smsCodeRecords = smsCodeRecords,
                                 onRefreshSmsCodeRecords = {
                                     // 记录页开着时 2 秒刷一次，读文件走 IO 线程，别挂在主线程上
@@ -673,6 +721,7 @@ fun AppScreen(
                                         }
                                     }
                                 },
+                                onRequestMailCodeAccess = { MailCodeAccess.openSettings(context) },
                                 onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
                                 onOpenDiagnostics = {
                                     context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
@@ -682,6 +731,7 @@ fun AppScreen(
                                     coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.CloudRules)) }
                                 },
                                 onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
+                                onSettingsImported = { reloadSettings() },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )

@@ -1,8 +1,5 @@
 package io.github.hypercopy.ui.pages.settings
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +54,7 @@ import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.File
+import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Search
@@ -92,6 +90,7 @@ fun SettingsPage(
     smsCodeBlockedApps: Set<String>,
     smsCodeNotifyMinutes: Int,
     smsCodeNotifyGranted: Boolean,
+    mailCodeGranted: Boolean,
     smsCodeRecords: List<SmsCodeRecord>,
     onRefreshSmsCodeRecords: () -> Unit,
     onCopySmsCode: (String) -> Unit,
@@ -117,11 +116,14 @@ fun SettingsPage(
     onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,
     onSmsCodeNotifyMinutesChange: (Int) -> Unit,
     onRequestSmsCodeNotifyPermission: () -> Unit,
+    onRequestMailCodeAccess: () -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenCloudRules: () -> Unit,
     onOpenAppList: () -> Unit,
+    /** 导入备份后让上层把各开关的 remember 状态重新读一遍，不需要重建 Activity。 */
+    onSettingsImported: () -> Unit = {},
     topContentPadding: Dp = 12.dp,
     bottomContentPadding: Dp = 16.dp,
 ) {
@@ -179,15 +181,24 @@ fun SettingsPage(
             if (result == null || result.prefsApplied < 0) {
                 context.toast(R.string.settings_backup_failed)
             } else {
-                // 界面上的开关是各自 remember 住的，导入完必须重建一次才看得到新值
+                // 开关各自 remember 着，导入完让上层重读；不重建 Activity 是为了留在设置页，
+                // 也顺带把桌面图标、日志级别、监听服务这些副作用重放一遍
+                onSettingsImported()
                 context.toast(
-                    context.getString(
-                        R.string.settings_backup_import_done,
-                        result.prefsApplied.coerceAtLeast(0),
-                        result.rulesAdded + result.rulesUpdated,
-                    ),
+                    if (result.groupsRestored) {
+                        context.getString(
+                            R.string.settings_backup_import_done,
+                            result.prefsApplied.coerceAtLeast(0),
+                            result.rulesAdded + result.rulesUpdated,
+                        )
+                    } else {
+                        context.getString(
+                            R.string.settings_backup_import_legacy,
+                            result.prefsApplied.coerceAtLeast(0),
+                            result.rulesAdded + result.rulesUpdated,
+                        )
+                    },
                 )
-                findActivity(context)?.recreate()
             }
         }
     }
@@ -328,6 +339,16 @@ fun SettingsPage(
                                 onClick = onRequestSmsCodeNotifyPermission,
                             )
                         }
+                        // 邮箱验证码走通知监听：已授权就只当说明行，没授权才是可点的授权入口
+                        SettingsActionWithArrow(
+                            icon = MiuixIcons.Forward,
+                            title = stringResource(R.string.settings_mail_code),
+                            summary = stringResource(
+                                if (mailCodeGranted) R.string.settings_mail_code_granted
+                                else R.string.settings_mail_code_summary,
+                            ),
+                            onClick = onRequestMailCodeAccess,
+                        )
                         SwitchAction(
                             icon = MiuixIcons.Copy,
                             title = stringResource(R.string.settings_sms_code_clipboard),
@@ -638,15 +659,6 @@ fun SettingsPage(
             showBlockedPicker = false
         },
     )
-}
-
-private fun findActivity(context: Context): Activity? {
-    var current: Context = context
-    while (current is ContextWrapper) {
-        if (current is Activity) return current
-        current = current.baseContext
-    }
-    return null
 }
 
 private data class LogLevelOption(val label: String, val value: Int)

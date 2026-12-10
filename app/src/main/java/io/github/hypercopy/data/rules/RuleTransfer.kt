@@ -1,9 +1,7 @@
 package io.github.hypercopy.data.rules
 
+import io.github.hypercopy.data.FileStamp
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** 导入计划：解析并清洗后的规则，以及被跳过的规则说明。 */
 data class RuleImportPlan(
@@ -25,10 +23,8 @@ object RuleTransfer {
     const val MIME_TYPE = "application/json"
 
     /** 默认文件名，例如 hypercopy-rules-20261206-1030.json */
-    fun defaultFileName(now: Long = System.currentTimeMillis()): String {
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(now))
-        return "hypercopy-rules-$stamp.json"
-    }
+    fun defaultFileName(now: Long = System.currentTimeMillis()): String =
+        FileStamp.fileName("hypercopy-rules", "json", now)
 
     /** 导出全部规则，附带导出时间便于排查版本。rulesFromJson 会忽略额外字段。 */
     fun exportBundle(rules: List<RuleConfig>, now: Long = System.currentTimeMillis()): String {

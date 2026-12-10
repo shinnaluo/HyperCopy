@@ -169,13 +169,13 @@
     <string name="rule_toast_import_failed">导入失败：%1$s</string>
     <string name="rule_toast_exported">规则 JSON 已复制到剪贴板</string>
     <string name="rule_import_empty">没有可导入的规则</string>
-    <string name="rule_dialog_import_title">导入规则</string>
-    <string name="rule_dialog_import_summary">粘贴单条规则 JSON、规则数组，或包含 rules 字段的规则文件内容。</string>
+    <string name="rule_dialog_import_title">导入规则文件</string>
+    <string name="rule_dialog_import_summary">只加规则，不动设置和分组；可粘贴单条规则、规则数组，或含 rules 字段的文件内容。</string>
     <string name="rule_dialog_import_hint">规则 JSON</string>
     <string name="rule_dialog_import_pick_file">从文件选择</string>
     <string name="action_export_rules">导出全部规则</string>
-    <string name="rule_dialog_export_title">导出规则</string>
-    <string name="rule_dialog_export_summary">当前共 %1$d 条规则。导出为一份 JSON 后可整包发给他人修改，改完再导入回来，同 id 会覆盖。</string>
+    <string name="rule_dialog_export_title">分享规则文件</string>
+    <string name="rule_dialog_export_summary">当前共 %1$d 条规则，只含规则、不含设置。给他人修改后再导回来，同 id 会覆盖；备份整机请用设置的「导出备份」。</string>
     <string name="rule_dialog_export_save">保存为文件</string>
     <string name="rule_dialog_export_copy">复制到剪贴板</string>
     <string name="rule_toast_exported_count">已导出 %1$d 条规则</string>
@@ -456,6 +456,9 @@
     <string name="sms_code_records_clear_confirm">再点一次清空</string>
     <string name="settings_sms_code_notify_permission">通知权限没开</string>
     <string name="settings_sms_code_notify_permission_summary">没开通知就看不到验证码通知和「填入」按钮，点这里去打开</string>
+    <string name="settings_mail_code">邮箱验证码</string>
+    <string name="settings_mail_code_granted">已开启，QQ 邮箱、网易邮箱、Gmail、Outlook 的验证码邮件会和短信一样处理</string>
+    <string name="settings_mail_code_summary">未开启。点一下去系统里给「通知使用权」，之后邮箱验证码也能提取</string>
 
     <!-- 设置页分组 -->
     <string name="settings_section_notify">通知与验证码</string>
@@ -465,10 +468,11 @@
 
     <!-- 设置备份 -->
     <string name="settings_backup_export">导出备份</string>
-    <string name="settings_backup_export_summary">设置和规则一起存进一个 JSON 文件，换机只带一个</string>
+    <string name="settings_backup_export_summary">设置、规则和分组一起存进一个 JSON 文件，换机只带一个</string>
     <string name="settings_backup_import">导入备份</string>
-    <string name="settings_backup_import_summary">从 JSON 文件恢复，导入后界面会自动重开</string>
+    <string name="settings_backup_import_summary">从 JSON 文件恢复，分组先于规则写入；导入后当前页面不跳走</string>
     <string name="settings_backup_export_done">设置已导出</string>
+    <string name="settings_backup_import_legacy">已恢复 %1$d 项设置、%2$d 条规则；这份备份不含分组，规则暂归到未分组</string>
     <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则</string>
     <string name="settings_backup_failed">备份文件读写失败</string>
 
@@ -481,6 +485,8 @@
     <string name="home_latest_code_summary">%1$s · %2$s · 点一下复制</string>
     <string name="home_latest_code_summary_time">%1$s · 点一下复制</string>
     <string name="home_latest_code_copied">验证码已复制</string>
+    <string name="home_latest_code_all">查看全部验证码</string>
+    <string name="home_latest_code_all_summary">最近 50 条，逐条复制或删除</string>
 
     <!-- 超级岛探测状态 -->
     <string name="diagnostics_island_probe">超级岛探测</string>

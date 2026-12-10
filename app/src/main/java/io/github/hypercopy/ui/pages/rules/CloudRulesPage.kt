@@ -306,7 +306,7 @@ private fun CloudRulesError(message: String, onRetry: () -> Unit, bottomContentP
         item {
             Card {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(CardInnerPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

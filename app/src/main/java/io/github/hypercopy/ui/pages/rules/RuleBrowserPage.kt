@@ -35,6 +35,7 @@ import io.github.hypercopy.ui.components.isWebUrl
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -56,10 +57,10 @@ fun RuleBrowserPage(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Card(modifier = Modifier.size(42.dp), onClick = onBack) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(imageVector = MiuixIcons.Back, contentDescription = stringResource(R.string.action_back))
-                    }
+                // 这一行是浏览器地址栏，不是标题栏，所以保留自绘；但返回键和别处一样用 IconButton，
+                // 之前是 42dp 的 Card，点击区和观感都和其它页的返回不一致
+                IconButton(onClick = onBack) {
+                    Icon(imageVector = MiuixIcons.Back, contentDescription = stringResource(R.string.action_back))
                 }
                 TextField(
                     value = address,

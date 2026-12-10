@@ -40,11 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.Lifecycle
@@ -84,6 +82,7 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
@@ -96,6 +95,7 @@ fun HomePage(
     xposedService: XposedService?,
     clipboardMonitorMode: ClipboardMonitorMode,
     onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
+    onOpenCodeRecords: () -> Unit = {},
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
 ) {
@@ -226,6 +226,12 @@ fun HomePage(
                             context.toast(if (copied) R.string.home_latest_code_copied else R.string.sms_code_copy_failed)
                         },
                     )
+                    HomeLinkAction(
+                        icon = MiuixIcons.ListView,
+                        title = stringResource(R.string.home_latest_code_all),
+                        summary = stringResource(R.string.home_latest_code_all_summary),
+                        onClick = onOpenCodeRecords,
+                    )
                 }
             }
         }
@@ -266,7 +272,7 @@ fun HomePage(
         item {
             Text(
                 text = stringResource(R.string.home_credits, ORIGINAL_AUTHOR_NAME, CURRENT_MAINTAINER_NAME),
-                fontSize = 12.sp,
+                style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
@@ -342,13 +348,10 @@ private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifi
     }
     // 底色直接由状态色降透明度得到：浅色下是淡彩底，深色下自动变成暗底上的微光，两边都不刺眼
     val statusBackground = statusColor.copy(alpha = if (dark) 0.20f else 0.12f)
-    val titleColor = if (dark) Color.White.copy(alpha = 0.92f) else Color(0xFF101010)
+    // 标题和副标题都走 colorScheme：以前这里写死 #101010 / #2F3A32，主题换了底色不跟着变
+    val titleColor = MiuixTheme.colorScheme.onSurface
     // 深色下的警告色已经由 StatusColors 换成 #FFB340，这里不再单独兜底
-    val subtitleColor = when {
-        warning -> StatusColors.Warning
-        dark -> Color.White.copy(alpha = 0.72f)
-        else -> Color(0xFF2F3A32).copy(alpha = 0.78f)
-    }
+    val subtitleColor = if (warning) StatusColors.Warning else MiuixTheme.colorScheme.onSurfaceVariantSummary
 
     Card(
         modifier = modifier,
@@ -369,8 +372,7 @@ private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifi
             Column(modifier = Modifier.fillMaxSize().padding(CardInnerPadding)) {
                 Text(
                     text = stringResource(if (active) R.string.status_working else R.string.status_not_active),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MiuixTheme.textStyles.title1,
                     color = titleColor,
                 )
                 Text(
@@ -381,8 +383,7 @@ private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifi
                             else -> R.string.status_module_disconnected
                         },
                     ),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = MiuixTheme.textStyles.body2,
                     color = subtitleColor,
                     modifier = Modifier.padding(top = 2.dp),
                 )
@@ -499,13 +500,12 @@ private fun StatCard(title: String, content: String, modifier: Modifier = Modifi
         ) {
             Text(
                 text = title,
-                fontSize = 13.sp,
+                style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Text(
                 text = content,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MiuixTheme.textStyles.headline1,
                 color = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 4.dp),
             )
