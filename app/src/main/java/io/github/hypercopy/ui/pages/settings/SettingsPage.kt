@@ -8,18 +8,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
+import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.JumpNotificationMode
 import io.github.hypercopy.data.systemlink.AndroidUser
+import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsAction
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsIcon
+import io.github.hypercopy.ui.components.SmsCodeTestDialog
+import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.framework.PagePadding
 import top.yukonga.miuix.kmp.basic.Card
@@ -59,6 +67,10 @@ fun SettingsPage(
     smsCodeAutoFill: Boolean,
     smsCodeClipboard: Boolean,
     smsCodeFillMode: String,
+    smsCodeFillDelay: Int,
+    smsCodeKeywords: String,
+    smsCodePattern: String,
+    smsCodeBlockedApps: Set<String>,
     onLogLevelChange: (Int) -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onHideFromRecentsChange: (Boolean) -> Unit,
@@ -73,6 +85,10 @@ fun SettingsPage(
     onSmsCodeAutoFillChange: (Boolean) -> Unit,
     onSmsCodeClipboardChange: (Boolean) -> Unit,
     onSmsCodeFillModeChange: (String) -> Unit,
+    onSmsCodeFillDelayChange: (Int) -> Unit,
+    onSmsCodeKeywordsChange: (String) -> Unit,
+    onSmsCodePatternChange: (String) -> Unit,
+    onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenTheme: () -> Unit,
@@ -84,6 +100,11 @@ fun SettingsPage(
     val logLevelOptions = logLevelOptions()
     val jumpNotificationModeOptions = jumpNotificationModeOptions()
     val clonedAppUserOptions = clonedAppUserOptions(clonedAppUsers)
+    val fillDelayOptions = smsFillDelayOptions()
+    var showKeywordsDialog by remember { mutableStateOf(false) }
+    var showPatternDialog by remember { mutableStateOf(false) }
+    var showTestDialog by remember { mutableStateOf(false) }
+    var showBlockedPicker by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -223,6 +244,52 @@ fun SettingsPage(
                         checked = smsCodeAutoFill,
                         onCheckedChange = { onSmsCodeAutoFillChange(!smsCodeAutoFill) },
                     )
+                    if (smsCodeAutoFill) {
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.settings_sms_code_fill_delay),
+                            summary = stringResource(R.string.settings_sms_code_fill_delay_summary),
+                            items = fillDelayOptions.map { it.label },
+                            selectedIndex = fillDelayOptions.indexOfFirst { it.value == smsCodeFillDelay }.coerceAtLeast(0),
+                            startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
+                            insideMargin = SettingsItemMargin,
+                            onSelectedIndexChange = { onSmsCodeFillDelayChange(fillDelayOptions[it].value) },
+                        )
+                        SettingsActionWithArrow(
+                            icon = MiuixIcons.Unpin,
+                            title = stringResource(R.string.settings_sms_code_blocked),
+                            summary = if (smsCodeBlockedApps.isEmpty()) {
+                                stringResource(R.string.settings_sms_code_blocked_none)
+                            } else {
+                                stringResource(R.string.settings_sms_code_blocked_summary, smsCodeBlockedApps.size)
+                            },
+                            onClick = { showBlockedPicker = true },
+                        )
+                    }
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Edit,
+                        title = stringResource(R.string.settings_sms_code_keywords),
+                        summary = if (smsCodeKeywords.isBlank()) {
+                            stringResource(R.string.settings_sms_code_keywords_summary)
+                        } else {
+                            stringResource(
+                                R.string.settings_sms_code_keywords_count,
+                                SmsCodeExtractor.parseKeywords(smsCodeKeywords).size,
+                            )
+                        },
+                        onClick = { showKeywordsDialog = true },
+                    )
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.File,
+                        title = stringResource(R.string.settings_sms_code_pattern),
+                        summary = stringResource(R.string.settings_sms_code_pattern_summary),
+                        onClick = { showPatternDialog = true },
+                    )
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Search,
+                        title = stringResource(R.string.settings_sms_code_test),
+                        summary = stringResource(R.string.settings_sms_code_test_summary),
+                        onClick = { showTestDialog = true },
+                    )
                 }
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Search,
@@ -233,6 +300,55 @@ fun SettingsPage(
             }
         }
     }
+
+    SmsCodeTextDialog(
+        show = showKeywordsDialog,
+        title = stringResource(R.string.settings_sms_code_keywords),
+        summary = stringResource(R.string.settings_sms_code_keywords_summary),
+        initial = smsCodeKeywords,
+        placeholder = stringResource(R.string.sms_code_keywords_hint),
+        singleLine = false,
+        onDismissRequest = { showKeywordsDialog = false },
+        onSave = {
+            onSmsCodeKeywordsChange(it)
+            showKeywordsDialog = false
+        },
+    )
+    SmsCodeTextDialog(
+        show = showPatternDialog,
+        title = stringResource(R.string.settings_sms_code_pattern),
+        summary = stringResource(R.string.settings_sms_code_pattern_summary),
+        initial = smsCodePattern,
+        placeholder = stringResource(R.string.sms_code_pattern_hint),
+        singleLine = true,
+        onDismissRequest = { showPatternDialog = false },
+        onSave = {
+            onSmsCodePatternChange(it)
+            showPatternDialog = false
+        },
+    )
+    SmsCodeTestDialog(
+        show = showTestDialog,
+        keywords = smsCodeKeywords,
+        pattern = smsCodePattern,
+        onDismissRequest = { showTestDialog = false },
+    )
+    PackagePickerDialog(
+        show = showBlockedPicker,
+        title = stringResource(R.string.sms_code_blocked_pick_title),
+        onDismissRequest = { showBlockedPicker = false },
+        onPick = { packageName ->
+            // 同一个应用再点一次就是取消排除，省一个删除入口
+            onSmsCodeBlockedAppsChange(
+                if (smsCodeBlockedApps.contains(packageName)) {
+                    smsCodeBlockedApps - packageName
+                } else {
+                    smsCodeBlockedApps + packageName
+                },
+            )
+            showBlockedPicker = false
+        },
+    )
 }
 
 private data class LogLevelOption(val label: String, val value: Int)
@@ -240,6 +356,16 @@ private data class LogLevelOption(val label: String, val value: Int)
 private data class JumpNotificationModeOption(val label: String, val value: JumpNotificationMode)
 
 private data class ClonedAppUserOption(val label: String, val userId: Int)
+
+private data class FillDelayOption(val label: String, val value: Int)
+
+@Composable
+private fun smsFillDelayOptions() = listOf(
+    FillDelayOption(stringResource(R.string.sms_fill_delay_immediate), 0),
+    FillDelayOption(stringResource(R.string.sms_fill_delay_1), 500),
+    FillDelayOption(stringResource(R.string.sms_fill_delay_2), 1000),
+    FillDelayOption(stringResource(R.string.sms_fill_delay_3), 2000),
+)
 
 @Composable
 private fun logLevelOptions() = listOf(

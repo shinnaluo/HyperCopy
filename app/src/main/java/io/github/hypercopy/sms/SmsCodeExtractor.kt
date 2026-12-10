@@ -6,6 +6,9 @@ package io.github.hypercopy.sms
  * 逻辑照 ShortX 的「验证码提取综合」搬过来：先用关键词定位，再在全文里找 4-8 位验证码形状的串，
  * 取离关键词**最近**的那一个。关键词表覆盖简体 / 繁体 / 英文三种写法。
  *
+ * 用户可以在设置里追加自己的关键词、换掉验证码正则——内置表再全也总有漏的公司写法，
+ * 这两项就是把漏的地方补掉。
+ *
  * 这里是纯函数，不碰 Android API，方便单测。
  */
 object SmsCodeExtractor {
@@ -30,18 +33,50 @@ object SmsCodeExtractor {
     )
 
     /**
+     * 把设置里存的那串文本拆成关键词：逗号、顿号、分号、换行都当分隔符。
+     *
+     * 顺手去掉空项和纯空白项——用户多敲一个逗号不该让一个空关键词去匹配整篇正文。
+     */
+    fun parseKeywords(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(',', '，', '、', ';', '；', '\n', '\r')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    }
+
+    /** 用户自定义的正则解析不出来就返回 null，让调用方退回内置那条，别让整条链路因为手误失效。 */
+    fun parsePattern(raw: String?): Regex? {
+        if (raw.isNullOrBlank()) return null
+        return runCatching { Regex(raw) }.getOrNull()
+    }
+
+    /**
+     * @param extraKeywords 用户在设置里追加的关键词。
+     * @param customPattern 用户自定义的验证码正则，null 或非法时用内置的。
      * @return 命中的验证码；没有任何关键词或没有任何候选时返回 null。
      */
-    fun extract(text: String): String? {
+    fun extract(
+        text: String,
+        extraKeywords: List<String> = emptyList(),
+        customPattern: Regex? = null,
+    ): String? {
         if (text.isBlank()) return null
-        val matches = CODE_PATTERN.findAll(text).toList()
+        val pattern = customPattern ?: CODE_PATTERN
+        val matches = pattern.findAll(text).filter { it.value.isNotEmpty() }.toList()
         if (matches.isEmpty()) return null
+
+        // 自定义关键词排前面：用户特意加的，命中优先于内置那些通用词
+        val keywords = if (extraKeywords.isEmpty()) {
+            KEYWORDS
+        } else {
+            extraKeywords.sortedByDescending { it.length } + KEYWORDS
+        }
 
         var best: String? = null
         var bestDistance = Int.MAX_VALUE
         var bestAfterKeyword = false
 
-        for (keyword in KEYWORDS) {
+        for (keyword in keywords) {
             var keywordIndex = text.indexOf(keyword)
             while (keywordIndex >= 0) {
                 for (match in matches) {
@@ -65,6 +100,11 @@ object SmsCodeExtractor {
             }
         }
         return best
+    }
+
+    /** 设置页里那个「测试」用：带上用户当前的关键词和正则跑一遍。 */
+    fun test(text: String, rawKeywords: String?, rawPattern: String?): String? {
+        return extract(text, parseKeywords(rawKeywords), parsePattern(rawPattern))
     }
 
     /** 日志 / 活动记录里用，只留长度和末两位，避免把完整验证码写进本地文件。 */

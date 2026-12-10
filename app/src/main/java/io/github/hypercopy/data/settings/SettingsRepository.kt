@@ -195,6 +195,49 @@ class SettingsRepository(private val context: Context) {
         preferences().edit(commit = true) { putString(Config.KEY_SMS_CODE_FILL_MODE, value) }
     }
 
+    /** 用户追加的关键词原文（逗号 / 换行分隔）；拆词交给 `SmsCodeExtractor.parseKeywords`。 */
+    fun readSmsCodeKeywords(): String {
+        return preferences().getString(Config.KEY_SMS_CODE_KEYWORDS, "").orEmpty()
+    }
+
+    fun persistSmsCodeKeywords(value: String) {
+        preferences().edit(commit = true) { putString(Config.KEY_SMS_CODE_KEYWORDS, value) }
+    }
+
+    /** 用户自定义的验证码正则原文，空串表示用内置。 */
+    fun readSmsCodePattern(): String {
+        return preferences().getString(Config.KEY_SMS_CODE_PATTERN, "").orEmpty()
+    }
+
+    fun persistSmsCodePattern(value: String) {
+        preferences().edit(commit = true) { putString(Config.KEY_SMS_CODE_PATTERN, value) }
+    }
+
+    /** 注入前的等待毫秒数，默认 0（收到就填）。 */
+    fun readSmsCodeFillDelay(): Int {
+        return preferences().getInt(Config.KEY_SMS_CODE_FILL_DELAY, 0)
+    }
+
+    fun persistSmsCodeFillDelay(value: Int) {
+        preferences().edit(commit = true) { putInt(Config.KEY_SMS_CODE_FILL_DELAY, value) }
+    }
+
+    /** 不自动填入的应用；这些应用在前台时只复制、不键入。 */
+    fun readSmsCodeBlockedApps(): Set<String> {
+        val raw = preferences().getString(Config.KEY_SMS_CODE_BLOCKED_APPS, "").orEmpty()
+        if (raw.isBlank()) return emptySet()
+        return raw.split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+
+    fun persistSmsCodeBlockedApps(value: Set<String>) {
+        preferences().edit(commit = true) {
+            putString(Config.KEY_SMS_CODE_BLOCKED_APPS, value.joinToString(","))
+        }
+    }
+
     fun readAppListWorkMode(): String {
         return preferences().getString(
             Config.KEY_APP_LIST_WORK_MODE,

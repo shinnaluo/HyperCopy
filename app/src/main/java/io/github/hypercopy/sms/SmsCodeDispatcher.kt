@@ -27,7 +27,11 @@ object SmsCodeDispatcher {
         val settings = SettingsRepository(context)
         if (!settings.readSmsCodeEnabled()) return
 
-        val code = SmsCodeExtractor.extract(body) ?: return
+        val code = SmsCodeExtractor.extract(
+            body,
+            SmsCodeExtractor.parseKeywords(settings.readSmsCodeKeywords()),
+            SmsCodeExtractor.parsePattern(settings.readSmsCodePattern()),
+        ) ?: return
         val now = System.currentTimeMillis()
         // 同一条短信会从系统广播和 system_server 转发两条路进来，只处理第一条
         if (code == lastCode && now - lastHandledAt < DUPLICATE_WINDOW_MILLIS) return
@@ -49,7 +53,13 @@ object SmsCodeDispatcher {
         )
         // 先注入：注入走一次有序广播，正常几十毫秒就回来了，拿到结果才知道该不该弹通知
         val filled = if (autoFill) {
-            PrivilegedClipboard.requestInject(context, code, fillMode)
+            PrivilegedClipboard.requestInject(
+                context,
+                code,
+                fillMode,
+                settings.readSmsCodeFillDelay(),
+                settings.readSmsCodeBlockedApps(),
+            )
         } else {
             false
         }

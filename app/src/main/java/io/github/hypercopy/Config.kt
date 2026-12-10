@@ -97,6 +97,18 @@ object Config {
     const val KEY_SMS_CODE_CLIPBOARD = "sms_code_clipboard"
     const val KEY_SMS_CODE_FILL_MODE = "sms_code_fill_mode"
 
+    /** 用户自己追加的关键词，逗号 / 换行分隔，和内置 41 个一起用。 */
+    const val KEY_SMS_CODE_KEYWORDS = "sms_code_keywords"
+
+    /** 用户自定义的验证码正则；留空用内置那条。 */
+    const val KEY_SMS_CODE_PATTERN = "sms_code_pattern"
+
+    /** 收到短信后延迟多少毫秒再注入，给刚打开、输入框还没出来的页面留时间。 */
+    const val KEY_SMS_CODE_FILL_DELAY = "sms_code_fill_delay"
+
+    /** 不自动填入的应用包名，逗号分隔——这些应用前台时只复制不键入。 */
+    const val KEY_SMS_CODE_BLOCKED_APPS = "sms_code_blocked_apps"
+
     /** 默认关：装完不主动去碰短信，等用户自己打开。 */
     const val DEFAULT_SMS_CODE_ENABLED = false
 
@@ -140,6 +152,12 @@ object Config {
 
     /** 注入方式：`paste` 一次性粘贴 / `type` 逐字键入。 */
     const val EXTRA_INJECT_MODE = "io.github.hypercopy.extra.INJECT_MODE"
+
+    /** 注入前等多少毫秒，system_server 侧在注入线程上 sleep，不占主线程。 */
+    const val EXTRA_INJECT_DELAY = "io.github.hypercopy.extra.INJECT_DELAY"
+
+    /** 不自动填入的应用包名，逗号分隔；前台命中这些就跳过注入。 */
+    const val EXTRA_INJECT_BLOCKED = "io.github.hypercopy.extra.INJECT_BLOCKED"
 
     /** 粘贴后是否把验证码留在剪贴板；false 时用完恢复原内容。 */
     const val EXTRA_KEEP_CLIPBOARD = "io.github.hypercopy.extra.KEEP_CLIPBOARD"

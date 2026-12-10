@@ -163,6 +163,10 @@ fun AppScreen(
     var smsCodeAutoFill by remember { mutableStateOf(settingsRepository.readSmsCodeAutoFill()) }
     var smsCodeClipboard by remember { mutableStateOf(settingsRepository.readSmsCodeClipboard()) }
     var smsCodeFillMode by remember { mutableStateOf(settingsRepository.readSmsCodeFillMode()) }
+    var smsCodeFillDelay by remember { mutableStateOf(settingsRepository.readSmsCodeFillDelay()) }
+    var smsCodeKeywords by remember { mutableStateOf(settingsRepository.readSmsCodeKeywords()) }
+    var smsCodePattern by remember { mutableStateOf(settingsRepository.readSmsCodePattern()) }
+    var smsCodeBlockedApps by remember { mutableStateOf(settingsRepository.readSmsCodeBlockedApps()) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
 
     DisposableEffect(Unit) {
@@ -491,6 +495,10 @@ fun AppScreen(
                                 smsCodeAutoFill = smsCodeAutoFill,
                                 smsCodeClipboard = smsCodeClipboard,
                                 smsCodeFillMode = smsCodeFillMode,
+                                smsCodeFillDelay = smsCodeFillDelay,
+                                smsCodeKeywords = smsCodeKeywords,
+                                smsCodePattern = smsCodePattern,
+                                smsCodeBlockedApps = smsCodeBlockedApps,
                                 onLogLevelChange = {
                                     logLevel = it
                                     settingsRepository.persistLogLevel(it)
@@ -555,6 +563,22 @@ fun AppScreen(
                                 onSmsCodeFillModeChange = {
                                     smsCodeFillMode = it
                                     settingsRepository.persistSmsCodeFillMode(it)
+                                },
+                                onSmsCodeFillDelayChange = {
+                                    smsCodeFillDelay = it
+                                    settingsRepository.persistSmsCodeFillDelay(it)
+                                },
+                                onSmsCodeKeywordsChange = {
+                                    smsCodeKeywords = it
+                                    settingsRepository.persistSmsCodeKeywords(it)
+                                },
+                                onSmsCodePatternChange = {
+                                    smsCodePattern = it
+                                    settingsRepository.persistSmsCodePattern(it)
+                                },
+                                onSmsCodeBlockedAppsChange = {
+                                    smsCodeBlockedApps = it
+                                    settingsRepository.persistSmsCodeBlockedApps(it)
                                 },
                                 onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
                                 onOpenDiagnostics = {

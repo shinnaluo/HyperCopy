@@ -475,13 +475,22 @@ public class HookEntry extends XposedModule {
                 public void onReceive(Context ctx, Intent intent) {
                     if (!Config.ACTION_INJECT_TEXT.equals(intent.getAction())) return;
                     final String text = intent.getStringExtra(Config.EXTRA_CLIP_TEXT);
+                    final int delay = intent.getIntExtra(Config.EXTRA_INJECT_DELAY, 0);
+                    final String blocked = intent.getStringExtra(Config.EXTRA_INJECT_BLOCKED);
                     // 注入用的是同步等待模式，会一直阻塞到事件真正投递完成。
                     // 这里是 system_server 的主线程，卡住就直接变成系统级 ANR，所以挪到后台线程去等。
                     final BroadcastReceiver.PendingResult pending = goAsync();
                     injectHandler().post(new Runnable() {
                         @Override
                         public void run() {
-                            boolean ok = injectText(text);
+                            boolean ok = false;
+                            try {
+                                // 延迟也睡在这条后台线程上，不占主线程
+                                if (delay > 0) Thread.sleep(Math.min(delay, 5000));
+                                ok = injectText(text, blocked);
+                            } catch (Throwable throwable) {
+                                logWarn("inject task failed", throwable);
+                            }
                             try {
                                 pending.setResultCode(ok ? Activity.RESULT_OK : Activity.RESULT_CANCELED);
                             } catch (Throwable ignored) {
@@ -509,10 +518,21 @@ public class HookEntry extends XposedModule {
      * 分格验证码框靠每次输入后的焦点跳转吃掉下一个字符，所以这条路对分格框反而更准。
      */
     private boolean injectText(String text) {
+        return injectText(text, null);
+    }
+
+    /**
+     * @param blockedPackages 逗号分隔的包名，前台命中就跳过——用户在这些应用里不想被自动填。
+     */
+    private boolean injectText(String text, String blockedPackages) {
         if (text == null || text.isEmpty()) return false;
         if (isSmsAppForeground()) {
             // 用户多半还停在短信界面看那条码，这时注入只会打进短信的搜索框
             logDebug("inject skipped: sms app is foreground");
+            return false;
+        }
+        if (isBlockedForeground(blockedPackages)) {
+            logDebug("inject skipped: app is in block list");
             return false;
         }
         try {
@@ -669,24 +689,42 @@ public class HookEntry extends XposedModule {
      * 查不到前台包名时按「不是短信应用」处理——宁可照常注入，也别把功能卡死。
      */
     private boolean isSmsAppForeground() {
+        String pkg = topPackageName();
+        if (pkg == null) return false;
+        return pkg.contains("sms") || pkg.contains("mms") || pkg.contains("messaging");
+    }
+
+    /** 前台是不是用户排除掉的那些应用（逗号分隔的包名）。 */
+    private boolean isBlockedForeground(String blockedPackages) {
+        if (blockedPackages == null || blockedPackages.isEmpty()) return false;
+        String pkg = topPackageName();
+        if (pkg == null) return false;
+        for (String blocked : blockedPackages.split(",")) {
+            String trimmed = blocked.trim();
+            if (!trimmed.isEmpty() && trimmed.equals(pkg)) return true;
+        }
+        return false;
+    }
+
+    /** 取前台包名，取不到返回 null（按「不拦」处理，别把功能卡死）。 */
+    private String topPackageName() {
         try {
             Class<?> taskManagerClass = Class.forName("android.app.ActivityTaskManager");
             Object service = taskManagerClass.getMethod("getService").invoke(null);
-            if (service == null) return false;
+            if (service == null) return null;
             Method getTasks = service.getClass().getMethod("getTasks", int.class);
             Object result = getTasks.invoke(service, 1);
-            if (!(result instanceof java.util.List)) return false;
+            if (!(result instanceof java.util.List)) return null;
             java.util.List<?> tasks = (java.util.List<?>) result;
-            if (tasks.isEmpty() || tasks.get(0) == null) return false;
+            if (tasks.isEmpty() || tasks.get(0) == null) return null;
             Object task = tasks.get(0);
             Object topActivity = task.getClass().getField("topActivity").get(task);
-            if (topActivity == null) return false;
+            if (topActivity == null) return null;
             Object packageName = topActivity.getClass().getField("packageName").get(topActivity);
-            if (packageName == null) return false;
-            String pkg = packageName.toString();
-            return pkg.contains("sms") || pkg.contains("mms") || pkg.contains("messaging");
+            if (packageName == null) return null;
+            return packageName.toString();
         } catch (Throwable ignored) {
-            return false;
+            return null;
         }
     }
 

@@ -29,6 +29,9 @@ object PrivilegedClipboard {
     /** system_server 要走一次广播调度 + 剪贴板服务，800ms 在低端机上偶尔不够。 */
     private const val TIMEOUT_MILLIS = 1_200L
 
+    /** 设置里最多给 5 秒延迟，再长不如让用户点通知上的「填入」。 */
+    private const val MAX_INJECT_DELAY_MILLIS = 5_000
+
     /** @return 是否真的写进剪贴板。App 那次写失败时由 system_server 补写。 */
     fun write(context: Context, text: String): Boolean {
         if (text.isEmpty()) return false
@@ -38,15 +41,28 @@ object PrivilegedClipboard {
 
     /**
      * @param mode [Config.SMS_CODE_FILL_PASTE] 一次性粘贴 / [Config.SMS_CODE_FILL_TYPE] 逐字键入
+     * @param delayMillis 注入前等多久，给刚打开、输入框还没出现的页面留时间。
+     * @param blockedApps 这些应用在前台时不注入，只保留复制。
      * @return 是否把按键注入请求交给了 system_server。实际能不能落进输入框要看当时焦点。
      */
     fun requestInject(
         context: Context,
         text: String,
         mode: String,
+        delayMillis: Int = 0,
+        blockedApps: Set<String> = emptySet(),
     ): Boolean {
         if (text.isEmpty()) return false
-        return sendOrdered(context, Config.ACTION_INJECT_TEXT, text, mode)
+        val wait = delayMillis.coerceIn(0, MAX_INJECT_DELAY_MILLIS)
+        return sendOrdered(
+            context,
+            Config.ACTION_INJECT_TEXT,
+            text,
+            mode,
+            delay = wait,
+            blocked = blockedApps.joinToString(","),
+            timeoutMillis = TIMEOUT_MILLIS + wait,
+        )
     }
 
     /** 让 system_server 读回来确认一次；内容对不上说明 App 那次没写进去，它才补写。 */
@@ -67,6 +83,9 @@ object PrivilegedClipboard {
         action: String,
         text: String,
         mode: String? = null,
+        delay: Int = 0,
+        blocked: String = "",
+        timeoutMillis: Long = TIMEOUT_MILLIS,
     ): Boolean {
         val latch = CountDownLatch(1)
         var accepted = false
@@ -83,6 +102,8 @@ object PrivilegedClipboard {
                     .setPackage("android")
                     .putExtra(Config.EXTRA_CLIP_TEXT, text)
                     .putExtra(Config.EXTRA_INJECT_MODE, mode)
+                    .putExtra(Config.EXTRA_INJECT_DELAY, delay)
+                    .putExtra(Config.EXTRA_INJECT_BLOCKED, blocked)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 null,
                 resultReceiver,
@@ -93,7 +114,7 @@ object PrivilegedClipboard {
             )
         }.onFailure { HyperLog.d(TAG, "send $action failed", it) }.isSuccess
         if (!sent) return false
-        val completed = latch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        val completed = latch.await(timeoutMillis, TimeUnit.MILLISECONDS)
         if (!completed) HyperLog.d(TAG, "$action timed out")
         return accepted
     }

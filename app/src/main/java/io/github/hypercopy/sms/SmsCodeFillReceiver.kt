@@ -26,7 +26,13 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                 // 粘贴模式靠剪贴板里那次 Ctrl+V，就算关掉了「写入剪贴板」也得先补进去
                 val needClipboard = writeClipboard || fillMode == Config.SMS_CODE_FILL_PASTE
                 if (needClipboard) PrivilegedClipboard.write(context, code)
-                val injected = PrivilegedClipboard.requestInject(context, code, fillMode)
+                val injected = PrivilegedClipboard.requestInject(
+                    context,
+                    code,
+                    fillMode,
+                    settings.readSmsCodeFillDelay(),
+                    settings.readSmsCodeBlockedApps(),
+                )
                 if (injected) SmsCodeNotifier.cancel(context)
             } finally {
                 pending.finish()
