@@ -51,6 +51,33 @@ object SmsCodeRecordStore {
         }
     }
 
+    /**
+     * 通知上的「填入」成功之后回写状态。
+     *
+     * 只改最近一条同码且还没标过的记录：自动填入失败时留的那条，用户后来点了按钮补填进去，
+     * 记录页不该还写着「已复制」。
+     */
+    fun markFilled(context: Context, code: String) {
+        synchronized(lock) {
+            val records = read(file(context))
+            val index = records.indexOfFirst { it.code == code && !it.filled }
+            if (index < 0) return
+            val updated = records.toMutableList()
+            updated[index] = records[index].copy(filled = true)
+            write(file(context), updated)
+        }
+    }
+
+    /** 单条删除，按时间戳定位（时间戳就是我们给记录用的 id）。 */
+    fun remove(context: Context, time: Long) {
+        synchronized(lock) {
+            val records = read(file(context))
+            val kept = records.filterNot { it.time == time }
+            if (kept.size == records.size) return
+            write(file(context), kept)
+        }
+    }
+
     private fun file(context: Context): File = File(context.filesDir, FILE_NAME)
 
     private fun read(target: File): List<SmsCodeRecord> {

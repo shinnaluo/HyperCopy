@@ -21,11 +21,16 @@ import io.github.hypercopy.R
 object SmsCodeNotifier {
     const val NOTIFICATION_ID = 1201
     private const val CHANNEL_ID = "hypercopy_sms_code"
-    private const val TIMEOUT_MILLIS = 5 * 60 * 1000L
     private const val TAG = "HyperCopy"
 
     /** @param company 短信签名（`【淘宝】` 里的「淘宝」），有就优先显示它，比 1069 开头的号码好认。 */
-    fun show(context: Context, code: String, sender: String, company: String = "") {
+    fun show(
+        context: Context,
+        code: String,
+        sender: String,
+        company: String = "",
+        notifyMinutes: Int = Config.DEFAULT_SMS_CODE_NOTIFY_MINUTES,
+    ) {
         ensureChannel(context)
         val source = company.ifBlank { sender }
         val text = if (source.isNotBlank()) {
@@ -49,7 +54,10 @@ object SmsCodeNotifier {
             .setContentText(text)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
-            .setTimeoutAfter(TIMEOUT_MILLIS)
+            // 0 表示一直留着，直到用户点掉或被下一条替换
+            .apply {
+                if (notifyMinutes > 0) setTimeoutAfter(notifyMinutes * 60_000L)
+            }
             // 没填进去才需要用户点一下，这时横幅和动作都有意义
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)

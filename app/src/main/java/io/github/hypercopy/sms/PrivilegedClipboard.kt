@@ -40,17 +40,17 @@ object PrivilegedClipboard {
     }
 
     /**
-     * @param mode [Config.SMS_CODE_FILL_PASTE] 一次性粘贴 / [Config.SMS_CODE_FILL_TYPE] 逐字键入
      * @param delayMillis 注入前等多久，给刚打开、输入框还没出现的页面留时间。
-     * @param blockedApps 这些应用在前台时不注入，只保留复制。
+     * @param blockedApps 这些应用在前台时不注入，只保留复制；手动触发时传空集合。
+     * @param manual 用户主动点了「填入」。true 时 hook 侧跳过短信前台与排除名单两道判断。
      * @return 是否把按键注入请求交给了 system_server。实际能不能落进输入框要看当时焦点。
      */
     fun requestInject(
         context: Context,
         text: String,
-        mode: String,
         delayMillis: Int = 0,
         blockedApps: Set<String> = emptySet(),
+        manual: Boolean = false,
     ): Boolean {
         if (text.isEmpty()) return false
         val wait = delayMillis.coerceIn(0, MAX_INJECT_DELAY_MILLIS)
@@ -58,11 +58,21 @@ object PrivilegedClipboard {
             context,
             Config.ACTION_INJECT_TEXT,
             text,
-            mode,
             delay = wait,
             blocked = blockedApps.joinToString(","),
+            manual = manual,
             timeoutMillis = TIMEOUT_MILLIS + wait,
         )
+    }
+
+    /**
+     * 用户在记录页点了一条验证码：只写本机剪贴板，当作普通复制。
+     *
+     * 不走 system_server——这是用户主动的一次复制，不需要「App 写不进去时补写」那套兜底。
+     */
+    fun copyLocally(context: Context, text: String) {
+        if (text.isEmpty()) return
+        writeLocally(context, text)
     }
 
     /** 让 system_server 读回来确认一次；内容对不上说明 App 那次没写进去，它才补写。 */
@@ -82,9 +92,9 @@ object PrivilegedClipboard {
         context: Context,
         action: String,
         text: String,
-        mode: String? = null,
         delay: Int = 0,
         blocked: String = "",
+        manual: Boolean = false,
         timeoutMillis: Long = TIMEOUT_MILLIS,
     ): Boolean {
         val latch = CountDownLatch(1)
@@ -101,9 +111,9 @@ object PrivilegedClipboard {
                     // receiver 注册在 system_server 的 Context 上，包名就是 android
                     .setPackage("android")
                     .putExtra(Config.EXTRA_CLIP_TEXT, text)
-                    .putExtra(Config.EXTRA_INJECT_MODE, mode)
                     .putExtra(Config.EXTRA_INJECT_DELAY, delay)
                     .putExtra(Config.EXTRA_INJECT_BLOCKED, blocked)
+                    .putExtra(Config.EXTRA_INJECT_MANUAL, manual)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 null,
                 resultReceiver,

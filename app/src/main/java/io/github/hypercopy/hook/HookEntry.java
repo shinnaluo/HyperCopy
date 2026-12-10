@@ -477,6 +477,7 @@ public class HookEntry extends XposedModule {
                     final String text = intent.getStringExtra(Config.EXTRA_CLIP_TEXT);
                     final int delay = intent.getIntExtra(Config.EXTRA_INJECT_DELAY, 0);
                     final String blocked = intent.getStringExtra(Config.EXTRA_INJECT_BLOCKED);
+                    final boolean manual = intent.getBooleanExtra(Config.EXTRA_INJECT_MANUAL, false);
                     // 注入用的是同步等待模式，会一直阻塞到事件真正投递完成。
                     // 这里是 system_server 的主线程，卡住就直接变成系统级 ANR，所以挪到后台线程去等。
                     final BroadcastReceiver.PendingResult pending = goAsync();
@@ -487,7 +488,7 @@ public class HookEntry extends XposedModule {
                             try {
                                 // 延迟也睡在这条后台线程上，不占主线程
                                 if (delay > 0) Thread.sleep(Math.min(delay, 5000));
-                                ok = injectText(text, blocked);
+                                ok = injectText(text, blocked, manual);
                             } catch (Throwable throwable) {
                                 logWarn("inject task failed", throwable);
                             }
@@ -518,20 +519,23 @@ public class HookEntry extends XposedModule {
      * 分格验证码框靠每次输入后的焦点跳转吃掉下一个字符，所以这条路对分格框反而更准。
      */
     private boolean injectText(String text) {
-        return injectText(text, null);
+        return injectText(text, null, false);
     }
 
     /**
      * @param blockedPackages 逗号分隔的包名，前台命中就跳过——用户在这些应用里不想被自动填。
+     * @param manual 用户主动点了通知上的「填入」。这时短信前台和排除名单都不该拦他：
+     *               前者只是「别把码打进短信搜索框」的自动策略，后者表达的也是「别自动填」，
+     *               都不适用于一次明确的点击。
      */
-    private boolean injectText(String text, String blockedPackages) {
+    private boolean injectText(String text, String blockedPackages, boolean manual) {
         if (text == null || text.isEmpty()) return false;
-        if (isSmsAppForeground()) {
+        if (!manual && isSmsAppForeground()) {
             // 用户多半还停在短信界面看那条码，这时注入只会打进短信的搜索框
             logDebug("inject skipped: sms app is foreground");
             return false;
         }
-        if (isBlockedForeground(blockedPackages)) {
+        if (!manual && isBlockedForeground(blockedPackages)) {
             logDebug("inject skipped: app is in block list");
             return false;
         }

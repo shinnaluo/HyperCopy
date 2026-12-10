@@ -95,7 +95,6 @@ object Config {
     const val KEY_SMS_CODE_ENABLED = "sms_code_enabled"
     const val KEY_SMS_CODE_AUTO_FILL = "sms_code_auto_fill"
     const val KEY_SMS_CODE_CLIPBOARD = "sms_code_clipboard"
-    const val KEY_SMS_CODE_FILL_MODE = "sms_code_fill_mode"
 
     /** 用户自己追加的关键词，逗号 / 换行分隔，和内置 41 个一起用。 */
     const val KEY_SMS_CODE_KEYWORDS = "sms_code_keywords"
@@ -109,6 +108,9 @@ object Config {
     /** 不自动填入的应用包名，逗号分隔——这些应用前台时只复制不键入。 */
     const val KEY_SMS_CODE_BLOCKED_APPS = "sms_code_blocked_apps"
 
+    /** 通知在通知栏留多少分钟；0 表示一直留着，直到点掉或被新的一条替换。 */
+    const val KEY_SMS_CODE_NOTIFY_MINUTES = "sms_code_notify_minutes"
+
     /** 默认关：装完不主动去碰短信，等用户自己打开。 */
     const val DEFAULT_SMS_CODE_ENABLED = false
 
@@ -118,17 +120,13 @@ object Config {
     /** 默认开：提取到就放进剪贴板，用户可以随手粘。 */
     const val DEFAULT_SMS_CODE_CLIPBOARD = true
 
-    /** 一次性粘贴：写剪贴板再发 Ctrl+V，整段文本一次落进输入框。 */
-    const val SMS_CODE_FILL_PASTE = "paste"
-
-    /** 逐字键入：一个字符一次按键，ShortX 用的就是这套。 */
-    const val SMS_CODE_FILL_TYPE = "type"
+    /** 默认 5 分钟，跟之前的固定值一致。 */
+    const val DEFAULT_SMS_CODE_NOTIFY_MINUTES = 5
 
     /**
-     * 默认键入：粘贴这条路上，目标应用要读剪贴板，HyperOS 会拉起剪贴板访问提示浮层
+     * 只键入、绝不粘贴：粘贴会让目标应用去读剪贴板，HyperOS 会拉起剪贴板访问提示浮层
      * 并给背景铺一层模糊，填入成功后整屏会糊掉一片。键入不碰剪贴板就没有这个问题。
      */
-    const val DEFAULT_SMS_CODE_FILL_MODE = SMS_CODE_FILL_TYPE
 
     /** system_server 侧收到短信后转发给 App 的自定义广播。 */
     const val ACTION_SMS_CODE_DETECTED = "io.github.hypercopy.action.SMS_CODE_DETECTED"
@@ -150,17 +148,17 @@ object Config {
     const val EXTRA_SMS_CODE = "io.github.hypercopy.extra.SMS_CODE"
     const val EXTRA_CLIP_TEXT = "io.github.hypercopy.extra.CLIP_TEXT"
 
-    /** 注入方式：`paste` 一次性粘贴 / `type` 逐字键入。 */
-    const val EXTRA_INJECT_MODE = "io.github.hypercopy.extra.INJECT_MODE"
-
     /** 注入前等多少毫秒，system_server 侧在注入线程上 sleep，不占主线程。 */
     const val EXTRA_INJECT_DELAY = "io.github.hypercopy.extra.INJECT_DELAY"
 
     /** 不自动填入的应用包名，逗号分隔；前台命中这些就跳过注入。 */
     const val EXTRA_INJECT_BLOCKED = "io.github.hypercopy.extra.INJECT_BLOCKED"
 
-    /** 粘贴后是否把验证码留在剪贴板；false 时用完恢复原内容。 */
-    const val EXTRA_KEEP_CLIPBOARD = "io.github.hypercopy.extra.KEEP_CLIPBOARD"
+    /**
+     * 手动触发（通知上的「填入」按钮）：跳过「停在短信应用」和「应用在排除名单」这两个
+     * 自动填入才该有的判断——用户已经主动点了，就不该再被自动策略拦住。
+     */
+    const val EXTRA_INJECT_MANUAL = "io.github.hypercopy.extra.INJECT_MANUAL"
 
     /** 写剪贴板时带的标签，hook 侧据此跳过「验证码回流进规则引擎」。 */
     const val CLIP_LABEL_SMS_CODE = "hypercopy:sms-code"

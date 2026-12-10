@@ -180,21 +180,6 @@ class SettingsRepository(private val context: Context) {
         preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_CLIPBOARD, value) }
     }
 
-    /**
-     * 填充方式：只剩 `type` 逐字键入。
-     *
-     * 一次性粘贴（发 Ctrl+V 让目标应用读剪贴板）会拉起 HyperOS 的剪贴板浮层，那层浮层在真机上
-     * 会把系统界面带崩，连带别的模块 hook 一起丢。这条路整个废掉，老偏好里存的 `paste`
-     * 也一律按键入处理，用户不用手动改。
-     */
-    fun readSmsCodeFillMode(): String {
-        return Config.SMS_CODE_FILL_TYPE
-    }
-
-    fun persistSmsCodeFillMode(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_SMS_CODE_FILL_MODE, value) }
-    }
-
     /** 用户追加的关键词原文（逗号 / 换行分隔）；拆词交给 `SmsCodeExtractor.parseKeywords`。 */
     fun readSmsCodeKeywords(): String {
         return preferences().getString(Config.KEY_SMS_CODE_KEYWORDS, "").orEmpty()
@@ -235,6 +220,19 @@ class SettingsRepository(private val context: Context) {
     fun persistSmsCodeBlockedApps(value: Set<String>) {
         preferences().edit(commit = true) {
             putString(Config.KEY_SMS_CODE_BLOCKED_APPS, value.joinToString(","))
+        }
+    }
+
+    /** 通知在通知栏留多少分钟，0 = 一直留着。 */
+    fun readSmsCodeNotifyMinutes(): Int {
+        return preferences()
+            .getInt(Config.KEY_SMS_CODE_NOTIFY_MINUTES, Config.DEFAULT_SMS_CODE_NOTIFY_MINUTES)
+            .coerceIn(0, 60)
+    }
+
+    fun persistSmsCodeNotifyMinutes(value: Int) {
+        preferences().edit(commit = true) {
+            putInt(Config.KEY_SMS_CODE_NOTIFY_MINUTES, value.coerceIn(0, 60))
         }
     }
 

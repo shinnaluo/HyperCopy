@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed 模块</string>
 
@@ -424,16 +424,10 @@
     <string name="settings_sms_code_summary">收到短信自动提取验证码并复制</string>
     <string name="settings_sms_code_clipboard">写入剪贴板</string>
     <string name="settings_sms_code_clipboard_summary">提取到验证码后直接复制，随时可粘</string>
-    <string name="settings_sms_code_fill_mode">填充方式</string>
-    <string name="settings_sms_code_fill_mode_summary">逐字键入不碰剪贴板，推荐；一次性粘贴会读剪贴板，可能弹出系统的剪贴板提示</string>
     <string name="sms_fill_mode_paste">一次性粘贴</string>
     <string name="sms_fill_mode_type">逐字键入</string>
     <string name="settings_sms_code_auto_fill">自动填入</string>
     <string name="settings_sms_code_auto_fill_summary">收到后直接键入当前输入框，停在短信界面时只复制</string>
-    <string name="settings_sms_code_permission">短信权限</string>
-    <string name="settings_sms_code_permission_summary">额外允许系统广播入口，仅作模块通道的兜底</string>
-    <string name="settings_sms_code_permission_granted">已允许</string>
-    <string name="settings_sms_code_permission_denied">去允许</string>
     <string name="settings_sms_code_guard">验证码安全保护</string>
     <string name="settings_sms_code_guard_summary">厂商拦截验证码短信时在此放行；本模块走系统广播，通常不受影响</string>
     <string name="settings_sms_code_guard_status">去设置</string>
@@ -441,14 +435,9 @@
 
     <string name="sms_code_channel_name">验证码提取</string>
     <string name="sms_code_channel_description">短信验证码自动复制与填入</string>
-    <string name="sms_code_channel_silent_name">验证码提取（已自动填入）</string>
-    <string name="sms_code_channel_silent_description">已经自动填好的验证码，只在通知栏留个记录，不弹横幅</string>
     <string name="sms_code_notification_title">验证码 %1$s</string>
-    <string name="sms_code_notification_title_filled">验证码 %1$s · 已填入</string>
     <string name="sms_code_notification_text">已复制，点「填入」直接写好</string>
     <string name="sms_code_notification_text_from">来自 %1$s · 已复制</string>
-    <string name="sms_code_notification_text_filled">已复制并填入当前输入框</string>
-    <string name="sms_code_notification_text_filled_from">来自 %1$s · 已填入</string>
     <string name="sms_code_action_fill">填入</string>
     <string name="action_save">保存</string>
     <string name="settings_sms_code_fill_delay">填入延迟</string>
@@ -484,4 +473,12 @@
     <string name="sms_code_records_clear">清空</string>
     <string name="sms_code_records_filled">已填入</string>
     <string name="sms_code_records_copied">已复制</string>
+    <string name="settings_sms_code_notify_minutes">通知保留</string>
+    <string name="settings_sms_code_notify_minutes_summary">没填进去时那条通知在通知栏留多久</string>
+    <string name="sms_notify_minutes_0">一直留着</string>
+    <string name="sms_notify_minutes_1">1 分钟</string>
+    <string name="sms_notify_minutes_5">5 分钟</string>
+    <string name="sms_notify_minutes_10">10 分钟</string>
+    <string name="sms_code_records_delete">删除</string>
+    <string name="sms_code_records_clear_confirm">再点一次清空</string>
 </resources>

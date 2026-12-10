@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,8 +41,12 @@ internal fun SmsCodeRecordsDialog(
     records: List<SmsCodeRecord>,
     onDismissRequest: () -> Unit,
     onCopy: (String) -> Unit,
+    onDelete: (Long) -> Unit,
     onClear: () -> Unit,
 ) {
+    // 清空不可逆：第一次点只换成确认文案，再点一次才真删
+    var confirmingClear by remember(show) { mutableStateOf(false) }
+
     WindowDialog(
         title = stringResource(R.string.sms_code_records_title),
         summary = if (records.isEmpty()) {
@@ -54,14 +61,25 @@ internal fun SmsCodeRecordsDialog(
             if (records.isNotEmpty()) {
                 LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp)) {
                     items(records) { record ->
-                        RecordRow(record = record, onCopy = onCopy)
+                        RecordRow(record = record, onCopy = onCopy, onDelete = onDelete)
                     }
                 }
             }
             Row(modifier = Modifier.fillMaxWidth()) {
                 TextButton(
-                    text = stringResource(R.string.sms_code_records_clear),
-                    onClick = onClear,
+                    text = if (confirmingClear) {
+                        stringResource(R.string.sms_code_records_clear_confirm)
+                    } else {
+                        stringResource(R.string.sms_code_records_clear)
+                    },
+                    onClick = {
+                        if (confirmingClear) {
+                            onClear()
+                            confirmingClear = false
+                        } else {
+                            confirmingClear = true
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(20.dp))
@@ -76,18 +94,24 @@ internal fun SmsCodeRecordsDialog(
 }
 
 @Composable
-private fun RecordRow(record: SmsCodeRecord, onCopy: (String) -> Unit) {
+private fun RecordRow(
+    record: SmsCodeRecord,
+    onCopy: (String) -> Unit,
+    onDelete: (Long) -> Unit,
+) {
     val time = remember(record.time) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(record.time))
     }
     val source = record.company.ifBlank { record.sender }.ifBlank { "SMS" }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCopy(record.code) },
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clickable { onCopy(record.code) },
+        ) {
             Text(
                 text = source,
                 style = MiuixTheme.textStyles.body2,
@@ -99,14 +123,22 @@ private fun RecordRow(record: SmsCodeRecord, onCopy: (String) -> Unit) {
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
-        Text(
-            text = if (record.filled) {
-                stringResource(R.string.sms_code_records_filled)
-            } else {
-                stringResource(R.string.sms_code_records_copied)
-            },
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = if (record.filled) {
+                    stringResource(R.string.sms_code_records_filled)
+                } else {
+                    stringResource(R.string.sms_code_records_copied)
+                },
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                text = stringResource(R.string.sms_code_records_delete),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.clickable { onDelete(record.time) },
+            )
+        }
     }
 }

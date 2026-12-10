@@ -68,14 +68,15 @@ fun SettingsPage(
     smsCodeEnabled: Boolean,
     smsCodeAutoFill: Boolean,
     smsCodeClipboard: Boolean,
-    smsCodeFillMode: String,
     smsCodeFillDelay: Int,
     smsCodeKeywords: String,
     smsCodePattern: String,
     smsCodeBlockedApps: Set<String>,
+    smsCodeNotifyMinutes: Int,
     smsCodeRecords: List<SmsCodeRecord>,
     onRefreshSmsCodeRecords: () -> Unit,
     onCopySmsCode: (String) -> Unit,
+    onDeleteSmsCodeRecord: (Long) -> Unit,
     onClearSmsCodeRecords: () -> Unit,
     onLogLevelChange: (Int) -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
@@ -90,11 +91,11 @@ fun SettingsPage(
     onSmsCodeEnabledChange: (Boolean) -> Unit,
     onSmsCodeAutoFillChange: (Boolean) -> Unit,
     onSmsCodeClipboardChange: (Boolean) -> Unit,
-    onSmsCodeFillModeChange: (String) -> Unit,
     onSmsCodeFillDelayChange: (Int) -> Unit,
     onSmsCodeKeywordsChange: (String) -> Unit,
     onSmsCodePatternChange: (String) -> Unit,
     onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,
+    onSmsCodeNotifyMinutesChange: (Int) -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenTheme: () -> Unit,
@@ -107,6 +108,7 @@ fun SettingsPage(
     val jumpNotificationModeOptions = jumpNotificationModeOptions()
     val clonedAppUserOptions = clonedAppUserOptions(clonedAppUsers)
     val fillDelayOptions = smsFillDelayOptions()
+    val notifyMinutesOptions = smsNotifyMinutesOptions()
     var showKeywordsDialog by remember { mutableStateOf(false) }
     var showPatternDialog by remember { mutableStateOf(false) }
     var showTestDialog by remember { mutableStateOf(false) }
@@ -310,6 +312,19 @@ fun SettingsPage(
                             showRecordsDialog = true
                         },
                     )
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.settings_sms_code_notify_minutes),
+                        summary = stringResource(R.string.settings_sms_code_notify_minutes_summary),
+                        items = notifyMinutesOptions.map { it.label },
+                        selectedIndex = notifyMinutesOptions
+                            .indexOfFirst { it.value == smsCodeNotifyMinutes }
+                            .coerceAtLeast(0),
+                        startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
+                        insideMargin = SettingsItemMargin,
+                        onSelectedIndexChange = {
+                            onSmsCodeNotifyMinutesChange(notifyMinutesOptions[it].value)
+                        },
+                    )
                 }
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Search,
@@ -358,6 +373,7 @@ fun SettingsPage(
         records = smsCodeRecords,
         onDismissRequest = { showRecordsDialog = false },
         onCopy = onCopySmsCode,
+        onDelete = onDeleteSmsCodeRecord,
         onClear = onClearSmsCodeRecords,
     )
     PackagePickerDialog(
@@ -386,12 +402,22 @@ private data class ClonedAppUserOption(val label: String, val userId: Int)
 
 private data class FillDelayOption(val label: String, val value: Int)
 
+private data class NotifyMinutesOption(val label: String, val value: Int)
+
 @Composable
 private fun smsFillDelayOptions() = listOf(
     FillDelayOption(stringResource(R.string.sms_fill_delay_immediate), 0),
     FillDelayOption(stringResource(R.string.sms_fill_delay_1), 500),
     FillDelayOption(stringResource(R.string.sms_fill_delay_2), 1000),
     FillDelayOption(stringResource(R.string.sms_fill_delay_3), 2000),
+)
+
+@Composable
+private fun smsNotifyMinutesOptions() = listOf(
+    NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_0), 0),
+    NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_1), 1),
+    NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_5), 5),
+    NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_10), 10),
 )
 
 @Composable

@@ -118,6 +118,22 @@ object SmsCodeExtractor {
     }
 
     /**
+     * 正文里有没有验证码关键词。
+     *
+     * 用来区分「不是验证码短信」和「是验证码短信但没认出码」——后者才值得记一笔，
+     * 也才说明规则或形态需要补。
+     */
+    fun hasKeyword(text: String, extraKeywords: List<String> = emptyList()): Boolean {
+        if (text.isBlank()) return false
+        val keywords = if (extraKeywords.isEmpty()) {
+            KEYWORDS
+        } else {
+            extraKeywords + KEYWORDS
+        }
+        return firstKeyword(text, keywords) != null
+    }
+
+    /**
      * 取正文里的公司签名：`【淘宝】`、`[Taobao]` 这类括号内的内容。
      *
      * 通知和记录页显示「淘宝」比显示 1069 开头的号码好认。
