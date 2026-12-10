@@ -574,7 +574,7 @@ fun SettingsPage(
                         icon = MiuixIcons.Refresh,
                         title = stringResource(R.string.settings_backup_import),
                         summary = stringResource(R.string.settings_backup_import_summary),
-                        onClick = { importLauncher.launch(arrayOf(SettingsBackup.MIME_TYPE)) },
+                        onClick = { importLauncher.launch(arrayOf(FullBackup.MIME_TYPE)) },
                     )
                 }
             }
