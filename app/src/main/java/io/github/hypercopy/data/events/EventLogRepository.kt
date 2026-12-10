@@ -29,7 +29,10 @@ enum class EventKind {
     MonitorStopped,
 
     /** 权限在运行中失效。 */
-    PermissionLost;
+    PermissionLost,
+
+    /** 从短信里提取到验证码，已复制 / 已提示。 */
+    SmsCode;
 
     companion object {
         fun fromName(name: String): EventKind = EventKind.entries.firstOrNull { it.name == name } ?: NoMatch

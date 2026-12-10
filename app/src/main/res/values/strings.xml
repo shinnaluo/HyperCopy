@@ -417,4 +417,26 @@
     <string name="event_detail_matched">%1$s → %2$s</string>
     <string name="event_detail_permission_lost">Shizuku 授权已失效</string>
     <string name="event_detail_monitor_restarted">第 %1$d 次重建成功</string>
-    <string name="event_detail_monitor_stopped">连续 %1$d 次重建失败，已停止监听</string></resources>
+    <string name="event_detail_monitor_stopped">连续 %1$d 次重建失败，已停止监听</string>
+    <string name="event_sms_code">已提验证码</string>
+
+    <string name="settings_sms_code">短信验证码</string>
+    <string name="settings_sms_code_summary">收到短信自动提取验证码并复制</string>
+    <string name="settings_sms_code_auto_fill">自动填入</string>
+    <string name="settings_sms_code_auto_fill_summary">收到后直接键入当前输入框，焦点不在验证码框时会打偏</string>
+    <string name="settings_sms_code_permission">短信权限</string>
+    <string name="settings_sms_code_permission_summary">额外允许系统广播入口，仅作模块通道的兜底</string>
+    <string name="settings_sms_code_permission_granted">已允许</string>
+    <string name="settings_sms_code_permission_denied">去允许</string>
+    <string name="settings_sms_code_guard">验证码安全保护</string>
+    <string name="settings_sms_code_guard_summary">厂商拦截验证码短信时在此放行；本模块走系统广播，通常不受影响</string>
+    <string name="settings_sms_code_guard_status">去设置</string>
+    <string name="sms_code_guard_hint">在本应用的短信权限里勾选「通知类短信」</string>
+
+    <string name="sms_code_channel_name">验证码提取</string>
+    <string name="sms_code_channel_description">短信验证码自动复制与填入</string>
+    <string name="sms_code_notification_title">验证码 %1$s</string>
+    <string name="sms_code_notification_text">已复制，点「填入」直接写好</string>
+    <string name="sms_code_notification_text_from">来自 %1$s · 已复制</string>
+    <string name="sms_code_action_fill">填入</string>
+</resources>

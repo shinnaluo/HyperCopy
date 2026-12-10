@@ -372,4 +372,26 @@
     <string name="event_detail_matched">%1$s → %2$s</string>
     <string name="event_detail_permission_lost">Shizuku grant is no longer valid</string>
     <string name="event_detail_monitor_restarted">Restart #%1$d succeeded</string>
-    <string name="event_detail_monitor_stopped">Gave up after %1$d failed restarts</string></resources>
+    <string name="event_detail_monitor_stopped">Gave up after %1$d failed restarts</string>
+    <string name="event_sms_code">Code captured</string>
+
+    <string name="settings_sms_code">SMS codes</string>
+    <string name="settings_sms_code_summary">Extract the code from a new SMS and copy it</string>
+    <string name="settings_sms_code_auto_fill">Auto type</string>
+    <string name="settings_sms_code_auto_fill_summary">Type the code right away; it goes wherever the cursor is</string>
+    <string name="settings_sms_code_permission">SMS permission</string>
+    <string name="settings_sms_code_permission_summary">Extra broadcast entry point, only a fallback for the module channel</string>
+    <string name="settings_sms_code_permission_granted">Granted</string>
+    <string name="settings_sms_code_permission_denied">Grant</string>
+    <string name="settings_sms_code_guard">Code protection</string>
+    <string name="settings_sms_code_guard_summary">Allow this app there if code SMS gets blocked; the module usually bypasses it</string>
+    <string name="settings_sms_code_guard_status">Open</string>
+    <string name="sms_code_guard_hint">Tick “notification SMS” under this app\'s SMS permissions</string>
+
+    <string name="sms_code_channel_name">Code capture</string>
+    <string name="sms_code_channel_description">Copy and fill SMS verification codes</string>
+    <string name="sms_code_notification_title">Code %1$s</string>
+    <string name="sms_code_notification_text">Copied, tap Fill to type it</string>
+    <string name="sms_code_notification_text_from">From %1$s · copied</string>
+    <string name="sms_code_action_fill">Fill</string>
+</resources>

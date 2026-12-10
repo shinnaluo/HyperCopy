@@ -7,6 +7,12 @@
     <permission
         android:name="io.github.hypercopy.permission.SYNC_TRIGGERS"
         android:protectionLevel="signature" />
+    <permission
+        android:name="io.github.hypercopy.permission.WRITE_CLIPBOARD"
+        android:protectionLevel="signature" />
+    <permission
+        android:name="io.github.hypercopy.permission.INJECT_TEXT"
+        android:protectionLevel="signature" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_LOGS" />
@@ -15,8 +21,11 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="io.github.hypercopy.permission.CLEAR_CLIPBOARD" />
     <uses-permission android:name="io.github.hypercopy.permission.SYNC_TRIGGERS" />
+    <uses-permission android:name="io.github.hypercopy.permission.WRITE_CLIPBOARD" />
+    <uses-permission android:name="io.github.hypercopy.permission.INJECT_TEXT" />
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -129,6 +138,24 @@
 
         <receiver
             android:name=".clipboard.jump.JumpConfirmReceiver"
+            android:exported="false" />
+
+        <!-- 系统广播入口：没有 RECEIVE_SMS 时收不到，作为 system_server 通道的兜底 -->
+        <receiver
+            android:name=".sms.SmsCodeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- system_server 转发入口，只有本应用能发 -->
+        <receiver
+            android:name=".sms.SmsCodeBridgeReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".sms.SmsCodeFillReceiver"
             android:exported="false" />
     </application>
 

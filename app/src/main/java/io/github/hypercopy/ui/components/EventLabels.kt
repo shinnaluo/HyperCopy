@@ -19,6 +19,7 @@ fun eventKindLabel(kind: EventKind): String = stringResource(
         EventKind.MonitorRestarted -> R.string.event_monitor_restarted
         EventKind.MonitorStopped -> R.string.event_monitor_stopped
         EventKind.PermissionLost -> R.string.event_permission_lost
+        EventKind.SmsCode -> R.string.event_sms_code
     },
 )
 
@@ -31,4 +32,5 @@ fun eventKindColor(kind: EventKind): Color = when (kind) {
     EventKind.MonitorRestarted -> StatusColors.Warning
     EventKind.MonitorStopped -> StatusColors.Danger
     EventKind.PermissionLost -> StatusColors.Danger
+    EventKind.SmsCode -> StatusColors.Success
 }

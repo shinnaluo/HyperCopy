@@ -5,7 +5,10 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -126,6 +129,10 @@ fun AppScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {}
+    // 短信权限只是兜底通道：不授予也能靠 system_server 那条路工作，所以回调里不做任何回滚
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {}
     val shizukuNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
@@ -153,6 +160,8 @@ fun AppScreen(
     }
     var stripTrackingParams by remember { mutableStateOf(settingsRepository.readStripTrackingParams()) }
     var usageOrdering by remember { mutableStateOf(settingsRepository.readUsageOrdering()) }
+    var smsCodeEnabled by remember { mutableStateOf(settingsRepository.readSmsCodeEnabled()) }
+    var smsCodeAutoFill by remember { mutableStateOf(settingsRepository.readSmsCodeAutoFill()) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
 
     DisposableEffect(Unit) {
@@ -477,6 +486,8 @@ fun AppScreen(
                                 jumpNotificationMode = jumpNotificationMode,
                                 stripTrackingParams = stripTrackingParams,
                                 usageOrdering = usageOrdering,
+                                smsCodeEnabled = smsCodeEnabled,
+                                smsCodeAutoFill = smsCodeAutoFill,
                                 onLogLevelChange = {
                                     logLevel = it
                                     settingsRepository.persistLogLevel(it)
@@ -522,6 +533,19 @@ fun AppScreen(
                                     usageOrdering = it
                                     settingsRepository.persistUsageOrdering(it)
                                 },
+                                onSmsCodeEnabledChange = { enabled ->
+                                    smsCodeEnabled = enabled
+                                    settingsRepository.persistSmsCodeEnabled(enabled)
+                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    if (enabled) smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+                                },
+                                onSmsCodeAutoFillChange = {
+                                    smsCodeAutoFill = it
+                                    settingsRepository.persistSmsCodeAutoFill(it)
+                                },
+                                onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
                                 onOpenDiagnostics = {
                                     context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
                                 },
@@ -657,6 +681,27 @@ private fun FloatingDock(
 
 /** 底栏浮在内容上方，页面底部要留出它的高度，最后一项才不会被挡住。 */
 private val DockBottomInset = 96.dp
+
+/**
+ * 跳到本应用在系统里的权限页。
+ *
+ * HyperOS 没有独立的「验证码安全保护」总开关，它藏在应用权限里的「通知类短信」，
+ * 所以优先走 MIUI 的应用权限编辑页（进去就能看到短信权限分组），不行再退回应用详情页。
+ */
+private fun openSmsCodeGuard(context: Context) {
+    val packageName = context.packageName
+    val miuiPermissionEditor = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+        putExtra("extra_pkgname", packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    Toast.makeText(context, R.string.sms_code_guard_hint, Toast.LENGTH_LONG).show()
+    if (runCatching { context.startActivity(miuiPermissionEditor) }.isSuccess) return
+    val details = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", packageName, null),
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(details) }
+}
 
 @Composable
 fun appBackground(colorMode: AppColorMode = AppColorMode.System): Color {

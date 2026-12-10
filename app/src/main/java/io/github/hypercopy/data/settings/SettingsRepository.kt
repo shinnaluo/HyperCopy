@@ -156,6 +156,22 @@ class SettingsRepository(private val context: Context) {
         preferences().edit(commit = true) { putBoolean(Config.KEY_USAGE_ORDERING, value) }
     }
 
+    fun readSmsCodeEnabled(): Boolean {
+        return preferences().getBoolean(Config.KEY_SMS_CODE_ENABLED, Config.DEFAULT_SMS_CODE_ENABLED)
+    }
+
+    fun persistSmsCodeEnabled(value: Boolean) {
+        preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_ENABLED, value) }
+    }
+
+    fun readSmsCodeAutoFill(): Boolean {
+        return preferences().getBoolean(Config.KEY_SMS_CODE_AUTO_FILL, Config.DEFAULT_SMS_CODE_AUTO_FILL)
+    }
+
+    fun persistSmsCodeAutoFill(value: Boolean) {
+        preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_AUTO_FILL, value) }
+    }
+
     fun readAppListWorkMode(): String {
         return preferences().getString(
             Config.KEY_APP_LIST_WORK_MODE,

@@ -13,6 +13,9 @@ import android.os.Binder;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.InputEvent;
+import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
 
 import androidx.annotation.NonNull;
 
@@ -28,6 +31,8 @@ public class HookEntry extends XposedModule {
     private static final String TAG = "HyperCopy";
     private static final String CLIPBOARD_SERVICE_CLASS = "com.android.server.clipboard.ClipboardService";
     private static final String RECEIVER_CLASS = "io.github.hypercopy.clipboard.handling.ClipboardTextReceiver";
+    private static final String SMS_BRIDGE_RECEIVER_CLASS = "io.github.hypercopy.sms.SmsCodeBridgeReceiver";
+    private static final String SMS_RECEIVED_ACTION = "android.provider.Telephony.SMS_RECEIVED";
     private static final long DUPLICATE_WINDOW_MILLIS = 1500L;
     private static final int INSTALL_RETRY_LIMIT = 20;
     private static final long INSTALL_RETRY_DELAY_MILLIS = 1000L;
@@ -38,6 +43,9 @@ public class HookEntry extends XposedModule {
     private static long lastSentAt = 0L;
     private boolean hooksInstalled = false;
     private boolean clearReceiverRegistered = false;
+    private boolean smsReceiverRegistered = false;
+    private boolean writeClipboardRegistered = false;
+    private boolean injectTextRegistered = false;
     /** 反射拿到的系统 Context 缓存下来，避免每次复制都遍历字段找 Context。 */
     private static volatile Context cachedContext;
     /** 触发索引：App 同步过来的启用规则触发正则，先在系统进程里粗筛。 */
@@ -150,6 +158,18 @@ public class HookEntry extends XposedModule {
         return null;
     }
 
+    /** 是不是本模块自己写进去的验证码（靠 ClipData 的 label 认）。 */
+    private static boolean isSmsCodeClip(ClipData clipData) {
+        try {
+            ClipDescription description = clipData.getDescription();
+            if (description == null) return false;
+            CharSequence label = description.getLabel();
+            return label != null && Config.CLIP_LABEL_SMS_CODE.contentEquals(label);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static Context findContext(Object service) {
         return findContext(service, new HashSet<>(), 0);
     }
@@ -241,6 +261,10 @@ public class HookEntry extends XposedModule {
             clearReceiverRegistered = true;
             logDebug("clipboard clear receiver registered");
             registerTriggerReceiver(context);
+            // 验证码链路：短信监听 + 写剪贴板 + 注入按键，都挂在系统进程里，不需要 App 侧额外权限
+            registerSmsReceiver(context);
+            registerWriteClipboardReceiver(context);
+            registerInjectTextReceiver(context);
             return true;
         } catch (Throwable throwable) {
             logWarn("register clipboard clear receiver failed, attempt=" + attempt, throwable);
@@ -312,6 +336,147 @@ public class HookEntry extends XposedModule {
         }
     }
 
+    /**
+     * 在 system_server 里直接收 SMS_RECEIVED。
+     *
+     * 这是受保护广播，普通应用只能靠 RECEIVE_SMS 权限接；系统进程注册在系统 Context 上，
+     * 既不用声明权限，也不受厂商「通知类短信」开关影响。收到后把正文转发给 App 去提取。
+     */
+    private void registerSmsReceiver(Context context) {
+        if (smsReceiverRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter(SMS_RECEIVED_ACTION);
+            filter.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY);
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (!SMS_RECEIVED_ACTION.equals(intent.getAction())) return;
+                    try {
+                        android.os.Bundle extras = intent.getExtras();
+                        Object[] pdus = extras == null ? null : (Object[]) extras.get("pdus");
+                        if (pdus == null || pdus.length == 0) return;
+                        String format = extras.getString("format");
+                        StringBuilder body = new StringBuilder();
+                        String sender = "";
+                        for (Object pdu : pdus) {
+                            if (!(pdu instanceof byte[])) continue;
+                            android.telephony.SmsMessage message =
+                                android.telephony.SmsMessage.createFromPdu((byte[]) pdu, format);
+                            if (message == null) continue;
+                            if (sender.isEmpty()) {
+                                String address = message.getDisplayOriginatingAddress();
+                                if (address != null) sender = address;
+                            }
+                            // 长短信被拆成多段，拼回去才是完整正文
+                            String part = message.getDisplayMessageBody();
+                            if (part != null) body.append(part);
+                        }
+                        if (body.length() == 0) return;
+                        Intent out = new Intent(Config.ACTION_SMS_CODE_DETECTED)
+                            .setComponent(new ComponentName(Config.APPLICATION_ID, SMS_BRIDGE_RECEIVER_CLASS))
+                            .putExtra(Config.EXTRA_SMS_BODY, body.toString())
+                            .putExtra(Config.EXTRA_SMS_SENDER, sender);
+                        ctx.sendBroadcastAsUser(out, android.os.Process.myUserHandle());
+                        logDebug("sms forwarded to app, length=" + body.length());
+                    } catch (Throwable throwable) {
+                        logWarn("forward sms failed", throwable);
+                    }
+                }
+            }, filter, null, null, Context.RECEIVER_EXPORTED);
+            smsReceiverRegistered = true;
+            logDebug("sms receiver registered in system_server");
+        } catch (Throwable throwable) {
+            logWarn("register sms receiver failed", throwable);
+        }
+    }
+
+    /** 让 system_server 代写剪贴板：后台写剪贴板在 Android 10+ 被系统拦，系统身份不受限。 */
+    private void registerWriteClipboardReceiver(Context context) {
+        if (writeClipboardRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter(Config.ACTION_WRITE_CLIPBOARD);
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (!Config.ACTION_WRITE_CLIPBOARD.equals(intent.getAction())) return;
+                    String text = intent.getStringExtra(Config.EXTRA_CLIP_TEXT);
+                    if (text == null || text.isEmpty()) {
+                        setResultCode(Activity.RESULT_CANCELED);
+                        return;
+                    }
+                    try {
+                        ClipboardManager clipboard =
+                            (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                        // 带上专用 label，hook 侧据此不再把验证码当成剪贴板内容转给规则引擎
+                        clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text));
+                        setResultCode(Activity.RESULT_OK);
+                        logDebug("clipboard written in system_server, length=" + text.length());
+                    } catch (Throwable throwable) {
+                        setResultCode(Activity.RESULT_CANCELED);
+                        logWarn("write clipboard in system_server failed", throwable);
+                    }
+                }
+            }, filter, Config.PERMISSION_WRITE_CLIPBOARD, null, Context.RECEIVER_EXPORTED);
+            writeClipboardRegistered = true;
+            logDebug("write clipboard receiver registered");
+        } catch (Throwable throwable) {
+            logWarn("register write clipboard receiver failed", throwable);
+        }
+    }
+
+    /** 让 system_server 代敲键盘：INJECT_EVENTS 只有系统身份持有。 */
+    private void registerInjectTextReceiver(Context context) {
+        if (injectTextRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter(Config.ACTION_INJECT_TEXT);
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (!Config.ACTION_INJECT_TEXT.equals(intent.getAction())) return;
+                    String text = intent.getStringExtra(Config.EXTRA_CLIP_TEXT);
+                    setResultCode(injectText(text) ? Activity.RESULT_OK : Activity.RESULT_CANCELED);
+                }
+            }, filter, Config.PERMISSION_INJECT_TEXT, null, Context.RECEIVER_EXPORTED);
+            injectTextRegistered = true;
+            logDebug("inject text receiver registered");
+        } catch (Throwable throwable) {
+            logWarn("register inject text receiver failed", throwable);
+        }
+    }
+
+    /**
+     * 把一段文字按成按键事件注入当前焦点。
+     *
+     * 等价于 shell 里的 `input text`，区别只是这里借的是 system_server 的身份。
+     * 用 KeyCharacterMap 生成事件而不是拼 unicode，纯数字验证码走这条最稳。
+     */
+    private boolean injectText(String text) {
+        if (text == null || text.isEmpty()) return false;
+        try {
+            KeyCharacterMap keyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
+            KeyEvent[] events = keyCharacterMap.getEvents(text.toCharArray());
+            if (events == null || events.length == 0) {
+                logDebug("inject text: no key events produced");
+                return false;
+            }
+            Class<?> inputManagerClass = Class.forName("android.hardware.input.InputManager");
+            Method getInstance = inputManagerClass.getDeclaredMethod("getInstance");
+            getInstance.setAccessible(true);
+            Object inputManager = getInstance.invoke(null);
+            if (inputManager == null) return false;
+            Method injectInputEvent =
+                inputManagerClass.getMethod("injectInputEvent", InputEvent.class, int.class);
+            for (KeyEvent event : events) {
+                // 0 == INJECT_INPUT_EVENT_MODE_ASYNC
+                injectInputEvent.invoke(inputManager, event, 0);
+            }
+            return true;
+        } catch (Throwable throwable) {
+            logWarn("inject text failed", throwable);
+            return false;
+        }
+    }
+
     /** 去掉等价的首尾 .*（find 本来就允许任意位置），减少系统进程里的回溯开销。 */
     private static String trimWildcards(String pattern) {
         if (pattern.isEmpty() || pattern.indexOf('^') >= 0 || pattern.indexOf('$') >= 0) return pattern;
@@ -351,6 +516,8 @@ public class HookEntry extends XposedModule {
 
     private void sendTextIfNeeded(Context context, ClipData clipData, Object[] args, int callingUid) {
         if (context == null || clipData == null || clipData.getItemCount() == 0) return;
+        // 我们自己写进去的验证码不回流：否则每提一个码就多一条「未命中规则」记录
+        if (isSmsCodeClip(clipData)) return;
         CharSequence text = extractPlainText(context, clipData);
         if (text == null) return;
 

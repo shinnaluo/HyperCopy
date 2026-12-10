@@ -89,4 +89,38 @@ object Config {
     const val DEFAULT_CLOUD_SOURCE = CLOUD_SOURCE_ACCELERATED
 
     const val CLIPBOARD_TEXT_MAX_LENGTH = 16_384
+
+    // ---- 短信验证码 ----
+
+    const val KEY_SMS_CODE_ENABLED = "sms_code_enabled"
+    const val KEY_SMS_CODE_AUTO_FILL = "sms_code_auto_fill"
+
+    /** 默认关：装完不主动去碰短信，等用户自己打开。 */
+    const val DEFAULT_SMS_CODE_ENABLED = false
+
+    /** 默认关：自动键入会直接往当前焦点打字，得由用户明确同意。 */
+    const val DEFAULT_SMS_CODE_AUTO_FILL = false
+
+    /** system_server 侧收到短信后转发给 App 的自定义广播。 */
+    const val ACTION_SMS_CODE_DETECTED = "io.github.hypercopy.action.SMS_CODE_DETECTED"
+
+    /** 让 system_server 写一次剪贴板。 */
+    const val ACTION_WRITE_CLIPBOARD = "io.github.hypercopy.action.WRITE_CLIPBOARD"
+
+    /** 让 system_server 往当前焦点注入一段按键。 */
+    const val ACTION_INJECT_TEXT = "io.github.hypercopy.action.INJECT_TEXT"
+
+    /** 通知上的「填入」按钮。 */
+    const val ACTION_SMS_CODE_FILL = "io.github.hypercopy.action.SMS_CODE_FILL"
+
+    const val PERMISSION_WRITE_CLIPBOARD = "io.github.hypercopy.permission.WRITE_CLIPBOARD"
+    const val PERMISSION_INJECT_TEXT = "io.github.hypercopy.permission.INJECT_TEXT"
+
+    const val EXTRA_SMS_BODY = "io.github.hypercopy.extra.SMS_BODY"
+    const val EXTRA_SMS_SENDER = "io.github.hypercopy.extra.SMS_SENDER"
+    const val EXTRA_SMS_CODE = "io.github.hypercopy.extra.SMS_CODE"
+    const val EXTRA_CLIP_TEXT = "io.github.hypercopy.extra.CLIP_TEXT"
+
+    /** 写剪贴板时带的标签，hook 侧据此跳过「验证码回流进规则引擎」。 */
+    const val CLIP_LABEL_SMS_CODE = "hypercopy:sms-code"
 }

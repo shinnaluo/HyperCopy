@@ -53,6 +53,8 @@ fun SettingsPage(
     jumpNotificationMode: JumpNotificationMode,
     stripTrackingParams: Boolean,
     usageOrdering: Boolean,
+    smsCodeEnabled: Boolean,
+    smsCodeAutoFill: Boolean,
     onLogLevelChange: (Int) -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onHideFromRecentsChange: (Boolean) -> Unit,
@@ -63,6 +65,9 @@ fun SettingsPage(
     onJumpNotificationModeChange: (JumpNotificationMode) -> Unit,
     onStripTrackingParamsChange: (Boolean) -> Unit,
     onUsageOrderingChange: (Boolean) -> Unit,
+    onSmsCodeEnabledChange: (Boolean) -> Unit,
+    onSmsCodeAutoFillChange: (Boolean) -> Unit,
+    onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenCloudRules: () -> Unit,
@@ -185,6 +190,32 @@ fun SettingsPage(
                     summary = stringResource(R.string.hide_desktop_icon_summary),
                     checked = desktopIconHidden,
                     onCheckedChange = { onDesktopIconHiddenChange(!desktopIconHidden) },
+                )
+            }
+        }
+        item {
+            Card {
+                SwitchAction(
+                    icon = MiuixIcons.Carrier,
+                    title = stringResource(R.string.settings_sms_code),
+                    summary = stringResource(R.string.settings_sms_code_summary),
+                    checked = smsCodeEnabled,
+                    onCheckedChange = { onSmsCodeEnabledChange(!smsCodeEnabled) },
+                )
+                if (smsCodeEnabled) {
+                    SwitchAction(
+                        icon = MiuixIcons.Copy,
+                        title = stringResource(R.string.settings_sms_code_auto_fill),
+                        summary = stringResource(R.string.settings_sms_code_auto_fill_summary),
+                        checked = smsCodeAutoFill,
+                        onCheckedChange = { onSmsCodeAutoFillChange(!smsCodeAutoFill) },
+                    )
+                }
+                SettingsActionWithArrow(
+                    icon = MiuixIcons.Search,
+                    title = stringResource(R.string.settings_sms_code_guard),
+                    summary = stringResource(R.string.settings_sms_code_guard_summary),
+                    onClick = onOpenSmsCodeGuard,
                 )
             }
         }
