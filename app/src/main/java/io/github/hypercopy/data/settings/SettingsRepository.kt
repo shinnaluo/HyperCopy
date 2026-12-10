@@ -180,6 +180,15 @@ class SettingsRepository(private val context: Context) {
         preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_CLIPBOARD, value) }
     }
 
+    /** 没开写剪贴板时，把验证码通知做成超级岛样式，右侧按钮直接复制。 */
+    fun readSmsCodeIsland(): Boolean {
+        return preferences().getBoolean(Config.KEY_SMS_CODE_ISLAND, Config.DEFAULT_SMS_CODE_ISLAND)
+    }
+
+    fun persistSmsCodeIsland(value: Boolean) {
+        preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_ISLAND, value) }
+    }
+
     /** 用户追加的关键词原文（逗号 / 换行分隔）；拆词交给 `SmsCodeExtractor.parseKeywords`。 */
     fun readSmsCodeKeywords(): String {
         return preferences().getString(Config.KEY_SMS_CODE_KEYWORDS, "").orEmpty()

@@ -10,6 +10,8 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
+import io.github.hypercopy.data.settings.SettingsRepository
 
 /**
  * 没填进去时弹一条通知：验证码放在标题里，动作是「填入」。
@@ -17,6 +19,9 @@ import io.github.hypercopy.R
  * 通知只是提示，不承担复制职责——复制在 [SmsCodeDispatcher] 里已经做完了。
  * 已经自动填进输入框的短信不弹这条：用户能直接在输入框里看到码，多一条横幅只会
  * 跟着短信应用那条一起把输入框挡住。
+ *
+ * 没开「写入剪贴板」时（[island]），这条通知会额外挂上小米超级岛的焦点通知参数：
+ * 岛展开就是验证码，右侧按钮负责复制——这就是不开剪贴板时的替代路径。
  */
 object SmsCodeNotifier {
     const val NOTIFICATION_ID = 1201
@@ -30,6 +35,7 @@ object SmsCodeNotifier {
         sender: String,
         company: String = "",
         notifyMinutes: Int = Config.DEFAULT_SMS_CODE_NOTIFY_MINUTES,
+        island: Boolean = false,
     ) {
         ensureChannel(context)
         val source = company.ifBlank { sender }
@@ -65,7 +71,6 @@ object SmsCodeNotifier {
             .setContentText(text)
             .setContentIntent(copyPendingIntent)
             .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
             // 0 表示一直留着，直到用户点掉或被下一条替换
             .apply {
                 if (notifyMinutes > 0) setTimeoutAfter(notifyMinutes * 60_000L)
@@ -79,7 +84,27 @@ object SmsCodeNotifier {
                 fillPendingIntent,
             )
         runCatching {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build())
+            val notification = builder.build()
+            if (island) {
+                SmsCodeIslandNotification.apply(
+                    context = context,
+                    notification = notification,
+                    code = code,
+                    source = source.ifBlank { context.getString(R.string.sms_code_island_source) },
+                    hint = context.getString(R.string.sms_code_island_hint),
+                    copyActionTitle = context.getString(R.string.sms_code_action_copy),
+                    copyPendingIntent = copyPendingIntent,
+                )
+            }
+            val manager = NotificationManagerCompat.from(context)
+            val post = { manager.notify(NOTIFICATION_ID, notification) }
+            // 小米会把第三方应用的焦点通知拦掉，开关打开时先临时断开 xmsf 网络；
+            // 没给 Shizuku 授权会自己退回直接发送，不会卡住。
+            if (island && SettingsRepository(context).readMiuiIslandBypassRestriction()) {
+                MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context, post)
+            } else {
+                post()
+            }
         }.onFailure { HyperLog.d(TAG, "post sms code notification failed", it) }
     }
 

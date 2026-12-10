@@ -96,6 +96,9 @@ object Config {
     const val KEY_SMS_CODE_AUTO_FILL = "sms_code_auto_fill"
     const val KEY_SMS_CODE_CLIPBOARD = "sms_code_clipboard"
 
+    /** 没开「写入剪贴板」时，用超级岛（焦点通知）提醒，右侧按钮直接复制。 */
+    const val KEY_SMS_CODE_ISLAND = "sms_code_island"
+
     /** 用户自己追加的关键词，逗号 / 换行分隔，和内置 41 个一起用。 */
     const val KEY_SMS_CODE_KEYWORDS = "sms_code_keywords"
 
@@ -119,6 +122,9 @@ object Config {
 
     /** 默认开：提取到就放进剪贴板，用户可以随手粘。 */
     const val DEFAULT_SMS_CODE_CLIPBOARD = true
+
+    /** 默认开：没写剪贴板的时候靠超级岛提醒，关掉就退回普通通知。 */
+    const val DEFAULT_SMS_CODE_ISLAND = true
 
     /** 默认 5 分钟，跟之前的固定值一致。 */
     const val DEFAULT_SMS_CODE_NOTIFY_MINUTES = 5

@@ -69,10 +69,29 @@ object PrivilegedClipboard {
      * 用户在记录页点了一条验证码：只写本机剪贴板，当作普通复制。
      *
      * 不走 system_server——这是用户主动的一次复制，不需要「App 写不进去时补写」那套兜底。
+     *
+     * @return 剪贴板里读回来确实是这段文字才算成功；后台写可能被系统静默丢掉，
+     * 不校验就会对着没写进去的结果弹「已复制」。
      */
-    fun copyLocally(context: Context, text: String) {
-        if (text.isEmpty()) return
+    fun copyLocally(context: Context, text: String): Boolean {
+        if (text.isEmpty()) return false
         writeLocally(context, text)
+        return readLocally(context) == text
+    }
+
+    /** 读回剪贴板当前文本，用来验证刚写进去的内容真的在。 */
+    private fun readLocally(context: Context): String? {
+        val text = runCatching {
+            val manager = context.applicationContext
+                .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = manager.primaryClip
+            if (clip == null || clip.itemCount == 0) {
+                null
+            } else {
+                clip.getItemAt(0).coerceToText(context.applicationContext)?.toString()
+            }
+        }.onFailure { HyperLog.d(TAG, "local clipboard read failed", it) }.getOrNull()
+        return text
     }
 
     /** 让 system_server 读回来确认一次；内容对不上说明 App 那次没写进去，它才补写。 */

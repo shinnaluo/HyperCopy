@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed module</string>
 
@@ -379,6 +379,8 @@
     <string name="settings_sms_code_summary">Extract the code from a new SMS and copy it</string>
     <string name="settings_sms_code_clipboard">Copy to clipboard</string>
     <string name="settings_sms_code_clipboard_summary">Put the extracted code on the clipboard right away</string>
+    <string name="settings_sms_code_island">Show codes on HyperIsland</string>
+    <string name="settings_sms_code_island_summary">When clipboard writing is off, show the code on a Xiaomi HyperIsland notification with a copy button on the right</string>
     <string name="sms_fill_mode_paste">Paste at once</string>
     <string name="sms_fill_mode_type">Type character by character</string>
     <string name="settings_sms_code_auto_fill">Auto type</string>
@@ -394,6 +396,12 @@
     <string name="sms_code_notification_text">Copied, tap Fill to type it</string>
     <string name="sms_code_notification_text_from">From %1$s · copied</string>
     <string name="sms_code_action_fill">Fill</string>
+    <string name="sms_code_action_copy">Copy</string>
+    <string name="sms_code_island_hint">Tap the button on the right to copy</string>
+    <string name="sms_code_island_source">SMS</string>
+    <string name="sms_code_fill_failed">No input box found, the code was not typed in</string>
+    <string name="sms_code_fill_failed_copied">No input box found, the code is copied</string>
+    <string name="sms_code_copy_failed">Copy failed, tap again</string>
     <string name="action_save">Save</string>
     <string name="settings_sms_code_fill_delay">Fill delay</string>
     <string name="settings_sms_code_fill_delay_summary">Wait a moment before typing when the field is not on screen yet</string>
@@ -428,6 +436,7 @@
     <string name="sms_code_records_clear">Clear</string>
     <string name="sms_code_records_filled">Filled</string>
     <string name="sms_code_records_copied">Copied</string>
+    <string name="sms_code_records_not_copied">Not copied</string>
     <string name="settings_sms_code_notify_minutes">Notification lifetime</string>
     <string name="settings_sms_code_notify_minutes_summary">How long the fill notification stays when nothing was filled</string>
     <string name="sms_notify_minutes_0">Keep</string>

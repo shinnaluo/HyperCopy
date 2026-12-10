@@ -168,6 +168,7 @@ fun AppScreen(
     var smsCodeEnabled by remember { mutableStateOf(settingsRepository.readSmsCodeEnabled()) }
     var smsCodeAutoFill by remember { mutableStateOf(settingsRepository.readSmsCodeAutoFill()) }
     var smsCodeClipboard by remember { mutableStateOf(settingsRepository.readSmsCodeClipboard()) }
+    var smsCodeIsland by remember { mutableStateOf(settingsRepository.readSmsCodeIsland()) }
     var smsCodeFillDelay by remember { mutableStateOf(settingsRepository.readSmsCodeFillDelay()) }
     var smsCodeKeywords by remember { mutableStateOf(settingsRepository.readSmsCodeKeywords()) }
     var smsCodePattern by remember { mutableStateOf(settingsRepository.readSmsCodePattern()) }
@@ -519,6 +520,7 @@ fun AppScreen(
                                 smsCodeEnabled = smsCodeEnabled,
                                 smsCodeAutoFill = smsCodeAutoFill,
                                 smsCodeClipboard = smsCodeClipboard,
+                                smsCodeIsland = smsCodeIsland,
                                 smsCodeFillDelay = smsCodeFillDelay,
                                 smsCodeKeywords = smsCodeKeywords,
                                 smsCodePattern = smsCodePattern,
@@ -530,11 +532,17 @@ fun AppScreen(
                                     smsCodeRecords = SmsCodeRecordStore.load(context)
                                 },
                                 onCopySmsCode = { code ->
-                                    PrivilegedClipboard.copyLocally(context, code)
-                                    // 复制过的记录要标上，不然列表里一直写着没复制过
-                                    SmsCodeRecordStore.markCopied(context, code)
+                                    // 只有真写进剪贴板才标「已复制」并提示成功，否则会骗人
+                                    val copied = PrivilegedClipboard.copyLocally(context, code)
+                                    if (copied) {
+                                        SmsCodeRecordStore.markCopied(context, code)
+                                    }
                                     smsCodeRecords = SmsCodeRecordStore.load(context)
-                                    Toast.makeText(context, R.string.sms_code_records_copied, Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        if (copied) R.string.sms_code_records_copied else R.string.sms_code_copy_failed,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                                 },
                                 onDeleteSmsCodeRecord = { time ->
                                     SmsCodeRecordStore.remove(context, time)
@@ -604,6 +612,10 @@ fun AppScreen(
                                 onSmsCodeClipboardChange = {
                                     smsCodeClipboard = it
                                     settingsRepository.persistSmsCodeClipboard(it)
+                                },
+                                onSmsCodeIslandChange = {
+                                    smsCodeIsland = it
+                                    settingsRepository.persistSmsCodeIsland(it)
                                 },
                                 onSmsCodeFillDelayChange = {
                                     smsCodeFillDelay = it

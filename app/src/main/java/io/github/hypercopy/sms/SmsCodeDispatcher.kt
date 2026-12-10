@@ -37,10 +37,12 @@ object SmsCodeDispatcher {
                 SmsCodeExtractor.hasKeyword(body, keywords) &&
                 SmsCodeDeduplicator.acceptMiss(sender, System.currentTimeMillis())
             ) {
+                // 记发送方尾号 + 命中的关键词：不然只知道"某个号码没认出"，无从下手扩规则
+                val keyword = SmsCodeExtractor.firstKeyword(body, keywords) ?: "-"
                 EventLogRepository.record(
                     context,
                     EventKind.SmsCode,
-                    "未识别 · 命中关键词 · ${body.length}字",
+                    "未识别 · ${senderTail(sender)} · 关键词:$keyword · ${body.length}字",
                 )
             }
             return
@@ -95,8 +97,17 @@ object SmsCodeDispatcher {
                 sender,
                 company,
                 settings.readSmsCodeNotifyMinutes(),
+                // 没开写剪贴板时才用超级岛：开了的话普通通知已经带「填入」，够了
+                island = !writeClipboard && settings.readSmsCodeIsland(),
             )
         }
+    }
+
+    /** 发送方尾号：号码留后四位，106 这类长号也够定位，同时不至于把整个号码写进记录。 */
+    private fun senderTail(sender: String): String {
+        val digits = sender.filter { it.isDigit() }
+        if (digits.isEmpty()) return "未知号码"
+        return "尾号" + digits.takeLast(4)
     }
 
     /** 活动记录里不写完整验证码，只留位数和末两位。 */

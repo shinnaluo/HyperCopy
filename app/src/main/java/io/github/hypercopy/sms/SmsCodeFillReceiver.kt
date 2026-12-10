@@ -3,7 +3,11 @@ package io.github.hypercopy.sms
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import io.github.hypercopy.Config
+import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.SettingsRepository
 
 /**
@@ -44,10 +48,28 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                 if (injected) {
                     SmsCodeNotifier.cancel(context)
                     SmsCodeRecordStore.markFilled(context, code)
+                } else {
+                    // 注入没交出去（当时没有可打的输入框 / system_server 没回话）：
+                    // 别静默，通知留着让用户重试，同时补一次剪贴板给个兜底
+                    val copied = PrivilegedClipboard.write(context, code)
+                    if (copied) SmsCodeRecordStore.markCopied(context, code)
+                    toast(
+                        context,
+                        context.getString(
+                            if (copied) R.string.sms_code_fill_failed_copied else R.string.sms_code_fill_failed,
+                        ),
+                    )
                 }
             } finally {
                 pending.finish()
             }
         }.start()
+    }
+
+    /** 广播回调在子线程，Toast 得回主线程弹。 */
+    private fun toast(context: Context, text: String) {
+        Handler(Looper.getMainLooper()).post {
+            runCatching { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+        }
     }
 }

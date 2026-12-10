@@ -68,6 +68,7 @@ fun SettingsPage(
     smsCodeEnabled: Boolean,
     smsCodeAutoFill: Boolean,
     smsCodeClipboard: Boolean,
+    smsCodeIsland: Boolean,
     smsCodeFillDelay: Int,
     smsCodeKeywords: String,
     smsCodePattern: String,
@@ -92,6 +93,7 @@ fun SettingsPage(
     onSmsCodeEnabledChange: (Boolean) -> Unit,
     onSmsCodeAutoFillChange: (Boolean) -> Unit,
     onSmsCodeClipboardChange: (Boolean) -> Unit,
+    onSmsCodeIslandChange: (Boolean) -> Unit,
     onSmsCodeFillDelayChange: (Int) -> Unit,
     onSmsCodeKeywordsChange: (String) -> Unit,
     onSmsCodePatternChange: (String) -> Unit,
@@ -256,6 +258,16 @@ fun SettingsPage(
                         checked = smsCodeClipboard,
                         onCheckedChange = { onSmsCodeClipboardChange(!smsCodeClipboard) },
                     )
+                    // 只在没开写剪贴板时才有意义：那时验证码全靠这条通知去复制
+                    if (!smsCodeClipboard) {
+                        SwitchAction(
+                            icon = MiuixIcons.Copy,
+                            title = stringResource(R.string.settings_sms_code_island),
+                            summary = stringResource(R.string.settings_sms_code_island_summary),
+                            checked = smsCodeIsland,
+                            onCheckedChange = { onSmsCodeIslandChange(!smsCodeIsland) },
+                        )
+                    }
                     SwitchAction(
                         icon = MiuixIcons.Edit,
                         title = stringResource(R.string.settings_sms_code_auto_fill),
@@ -385,6 +397,7 @@ fun SettingsPage(
         onCopy = onCopySmsCode,
         onDelete = onDeleteSmsCodeRecord,
         onClear = onClearSmsCodeRecords,
+        onRefresh = onRefreshSmsCodeRecords,
     )
     PackagePickerDialog(
         show = showBlockedPicker,

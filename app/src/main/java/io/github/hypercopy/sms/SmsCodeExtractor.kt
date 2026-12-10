@@ -93,7 +93,7 @@ object SmsCodeExtractor {
         } else {
             extraKeywords.sortedByDescending { it.length } + KEYWORDS
         }
-        val keyword = firstKeyword(text, keywords) ?: return null
+        val keyword = scanFirstKeyword(text, keywords) ?: return null
         if (customPattern != null) {
             // 自定义正则不区分中英文，原文本、去空白各试一次
             pick(text, keyword, customPattern)?.let { return it }
@@ -130,7 +130,7 @@ object SmsCodeExtractor {
         } else {
             extraKeywords + KEYWORDS
         }
-        return firstKeyword(text, keywords) != null
+        return scanFirstKeyword(text, keywords) != null
     }
 
     /**
@@ -156,7 +156,14 @@ object SmsCodeExtractor {
     }
 
     /** 第一个出现的关键词；都没有就返回 null。 */
-    private fun firstKeyword(text: String, keywords: List<String>): String? {
+    fun firstKeyword(text: String, extraKeywords: List<String> = emptyList()): String? {
+        if (text.isBlank()) return null
+        val keywords = if (extraKeywords.isEmpty()) KEYWORDS else extraKeywords + KEYWORDS
+        return scanFirstKeyword(text, keywords)
+    }
+
+    /** 关键词列表已经拼好，直接扫。 */
+    private fun scanFirstKeyword(text: String, keywords: List<String>): String? {
         var best: String? = null
         var bestIndex = Int.MAX_VALUE
         for (keyword in keywords) {

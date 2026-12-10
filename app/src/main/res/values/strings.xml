@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed 模块</string>
 
@@ -424,6 +424,8 @@
     <string name="settings_sms_code_summary">收到短信自动提取验证码并复制</string>
     <string name="settings_sms_code_clipboard">写入剪贴板</string>
     <string name="settings_sms_code_clipboard_summary">提取到验证码后直接复制，随时可粘</string>
+    <string name="settings_sms_code_island">验证码用超级岛提醒</string>
+    <string name="settings_sms_code_island_summary">没开写入剪贴板时，验证码以小米超级岛弹出，右侧按钮直接复制</string>
     <string name="sms_fill_mode_paste">一次性粘贴</string>
     <string name="sms_fill_mode_type">逐字键入</string>
     <string name="settings_sms_code_auto_fill">自动填入</string>
@@ -439,6 +441,12 @@
     <string name="sms_code_notification_text">已复制，点「填入」直接写好</string>
     <string name="sms_code_notification_text_from">来自 %1$s · 已复制</string>
     <string name="sms_code_action_fill">填入</string>
+    <string name="sms_code_action_copy">复制</string>
+    <string name="sms_code_island_hint">点右侧复制</string>
+    <string name="sms_code_island_source">短信</string>
+    <string name="sms_code_fill_failed">没找到输入框，验证码没填进去</string>
+    <string name="sms_code_fill_failed_copied">没找到输入框，验证码已复制</string>
+    <string name="sms_code_copy_failed">复制失败，再点一次试试</string>
     <string name="action_save">保存</string>
     <string name="settings_sms_code_fill_delay">填入延迟</string>
     <string name="settings_sms_code_fill_delay_summary">登录页刚打开、输入框还没出来时，等一会儿再填</string>
@@ -473,6 +481,7 @@
     <string name="sms_code_records_clear">清空</string>
     <string name="sms_code_records_filled">已填入</string>
     <string name="sms_code_records_copied">已复制</string>
+    <string name="sms_code_records_not_copied">未复制</string>
     <string name="settings_sms_code_notify_minutes">通知保留</string>
     <string name="settings_sms_code_notify_minutes_summary">没填进去时那条通知在通知栏留多久</string>
     <string name="sms_notify_minutes_0">一直留着</string>

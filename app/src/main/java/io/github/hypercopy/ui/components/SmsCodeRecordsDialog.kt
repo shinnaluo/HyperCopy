@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeRecord
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -43,9 +45,18 @@ internal fun SmsCodeRecordsDialog(
     onCopy: (String) -> Unit,
     onDelete: (Long) -> Unit,
     onClear: () -> Unit,
+    onRefresh: () -> Unit = {},
 ) {
     // 清空不可逆：第一次点只换成确认文案，再点一次才真删
     var confirmingClear by remember(show) { mutableStateOf(false) }
+
+    // 弹窗开着的时候来新短信就看不到，定期读一次，关掉页面就停
+    LaunchedEffect(show) {
+        while (show) {
+            delay(2_000)
+            onRefresh()
+        }
+    }
 
     WindowDialog(
         title = stringResource(R.string.sms_code_records_title),
@@ -125,10 +136,11 @@ private fun RecordRow(
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = if (record.filled) {
-                    stringResource(R.string.sms_code_records_filled)
-                } else {
-                    stringResource(R.string.sms_code_records_copied)
+                // 已填入 > 已复制 > 未复制：没开写剪贴板、也没点过的码要如实说没复制
+                text = when {
+                    record.filled -> stringResource(R.string.sms_code_records_filled)
+                    record.copied -> stringResource(R.string.sms_code_records_copied)
+                    else -> stringResource(R.string.sms_code_records_not_copied)
                 },
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
