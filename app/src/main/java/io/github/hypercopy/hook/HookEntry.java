@@ -409,8 +409,16 @@ public class HookEntry extends XposedModule {
                             (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
                         // 带上专用 label，hook 侧据此不再把验证码当成剪贴板内容转给规则引擎
                         clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text));
-                        setResultCode(Activity.RESULT_OK);
-                        logDebug("clipboard written in system_server, length=" + text.length());
+                        // appops 拦的时候不抛异常、只是没写进去，读回来确认过再回报成功
+                        ClipData written = clipboard.getPrimaryClip();
+                        boolean ok = written != null && written.getItemCount() > 0
+                            && text.contentEquals(String.valueOf(written.getItemAt(0).getText()));
+                        setResultCode(ok ? Activity.RESULT_OK : Activity.RESULT_CANCELED);
+                        if (ok) {
+                            logDebug("clipboard written in system_server, length=" + text.length());
+                        } else {
+                            logDebug("clipboard write in system_server not observable");
+                        }
                     } catch (Throwable throwable) {
                         setResultCode(Activity.RESULT_CANCELED);
                         logWarn("write clipboard in system_server failed", throwable);
@@ -452,6 +460,11 @@ public class HookEntry extends XposedModule {
      */
     private boolean injectText(String text) {
         if (text == null || text.isEmpty()) return false;
+        if (isSmsAppForeground()) {
+            // 用户多半还停在短信界面看那条码，这时注入只会打进短信的搜索框
+            logDebug("inject skipped: sms app is foreground");
+            return false;
+        }
         try {
             KeyCharacterMap keyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
             KeyEvent[] events = keyCharacterMap.getEvents(text.toCharArray());
@@ -473,6 +486,35 @@ public class HookEntry extends XposedModule {
             return true;
         } catch (Throwable throwable) {
             logWarn("inject text failed", throwable);
+            return false;
+        }
+    }
+
+    /**
+     * 当前前台是不是短信类应用。
+     *
+     * 收到验证码短信时用户往往正停在别的 App 的验证码输入框上，键盘焦点就在那儿，注入正好落进去。
+     * 但如果他正在短信界面里看那条短信，注入会把验证码打进短信的搜索框，所以这种情况跳过。
+     * 查不到前台包名时按「不是短信应用」处理——宁可照常注入，也别把功能卡死。
+     */
+    private boolean isSmsAppForeground() {
+        try {
+            Class<?> taskManagerClass = Class.forName("android.app.ActivityTaskManager");
+            Object service = taskManagerClass.getMethod("getService").invoke(null);
+            if (service == null) return false;
+            Method getTasks = service.getClass().getMethod("getTasks", int.class);
+            Object result = getTasks.invoke(service, 1);
+            if (!(result instanceof java.util.List)) return false;
+            java.util.List<?> tasks = (java.util.List<?>) result;
+            if (tasks.isEmpty() || tasks.get(0) == null) return false;
+            Object task = tasks.get(0);
+            Object topActivity = task.getClass().getField("topActivity").get(task);
+            if (topActivity == null) return false;
+            Object packageName = topActivity.getClass().getField("packageName").get(topActivity);
+            if (packageName == null) return false;
+            String pkg = packageName.toString();
+            return pkg.contains("sms") || pkg.contains("mms") || pkg.contains("messaging");
+        } catch (Throwable ignored) {
             return false;
         }
     }

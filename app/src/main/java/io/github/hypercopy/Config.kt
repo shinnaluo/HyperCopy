@@ -98,8 +98,8 @@ object Config {
     /** 默认关：装完不主动去碰短信，等用户自己打开。 */
     const val DEFAULT_SMS_CODE_ENABLED = false
 
-    /** 默认关：自动键入会直接往当前焦点打字，得由用户明确同意。 */
-    const val DEFAULT_SMS_CODE_AUTO_FILL = false
+    /** 默认开：收到验证码就复制并键入，短信应用在前台时只复制不键入。 */
+    const val DEFAULT_SMS_CODE_AUTO_FILL = true
 
     /** system_server 侧收到短信后转发给 App 的自定义广播。 */
     const val ACTION_SMS_CODE_DETECTED = "io.github.hypercopy.action.SMS_CODE_DETECTED"

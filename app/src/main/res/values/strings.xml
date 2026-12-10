@@ -423,7 +423,7 @@
     <string name="settings_sms_code">短信验证码</string>
     <string name="settings_sms_code_summary">收到短信自动提取验证码并复制</string>
     <string name="settings_sms_code_auto_fill">自动填入</string>
-    <string name="settings_sms_code_auto_fill_summary">收到后直接键入当前输入框，焦点不在验证码框时会打偏</string>
+    <string name="settings_sms_code_auto_fill_summary">收到后直接键入当前输入框，停在短信界面时只复制</string>
     <string name="settings_sms_code_permission">短信权限</string>
     <string name="settings_sms_code_permission_summary">额外允许系统广播入口，仅作模块通道的兜底</string>
     <string name="settings_sms_code_permission_granted">已允许</string>

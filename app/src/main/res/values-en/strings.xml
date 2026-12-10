@@ -378,7 +378,7 @@
     <string name="settings_sms_code">SMS codes</string>
     <string name="settings_sms_code_summary">Extract the code from a new SMS and copy it</string>
     <string name="settings_sms_code_auto_fill">Auto type</string>
-    <string name="settings_sms_code_auto_fill_summary">Type the code right away; it goes wherever the cursor is</string>
+    <string name="settings_sms_code_auto_fill_summary">Type the code into the focused field; only copy while the SMS app is open</string>
     <string name="settings_sms_code_permission">SMS permission</string>
     <string name="settings_sms_code_permission_summary">Extra broadcast entry point, only a fallback for the module channel</string>
     <string name="settings_sms_code_permission_granted">Granted</string>

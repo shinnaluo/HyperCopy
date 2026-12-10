@@ -15,14 +15,16 @@ import java.util.concurrent.TimeUnit
  * 把验证码塞进剪贴板，或者直接敲进当前输入框。
  *
  * 两条路都先走 system_server 里的 hook：
- * - 写剪贴板：App 在后台 setPrimaryClip 会被 Android 10+ 拦，系统进程不受这个限制；
+ * - 写剪贴板：App 在后台 setPrimaryClip 会被 Android 10+ 静默丢弃，系统进程不受这个限制；
  * - 注入按键：只有 system 身份调得动 InputManager.injectInputEvent，App 侧没有这个权限。
  *
  * 调用方必须在**后台线程**执行：这两条都是有序广播 + 等待结果，主线程上等会卡住广播回调。
  */
 object PrivilegedClipboard {
     private const val TAG = "HyperCopy"
-    private const val TIMEOUT_MILLIS = 800L
+
+    /** system_server 要走一次广播调度 + 剪贴板服务，800ms 在低端机上偶尔不够。 */
+    private const val TIMEOUT_MILLIS = 1_200L
 
     /** @return 是否真的写进剪贴板。system_server 通道失败时回退到 App 自己写（前台场景可用）。 */
     fun write(context: Context, text: String): Boolean {
@@ -34,14 +36,22 @@ object PrivilegedClipboard {
     /** @return 是否把按键注入请求交给了 system_server。实际能不能落进输入框要看当时焦点。 */
     fun requestInject(context: Context, text: String): Boolean {
         if (text.isEmpty()) return false
-        return sendOrdered(context, Config.ACTION_INJECT_TEXT, Config.PERMISSION_INJECT_TEXT, text)
+        return sendOrdered(context, Config.ACTION_INJECT_TEXT, text)
     }
 
     private fun writeBySystemServer(context: Context, text: String): Boolean {
-        return sendOrdered(context, Config.ACTION_WRITE_CLIPBOARD, Config.PERMISSION_WRITE_CLIPBOARD, text)
+        return sendOrdered(context, Config.ACTION_WRITE_CLIPBOARD, text)
     }
 
-    private fun sendOrdered(context: Context, action: String, permission: String, text: String): Boolean {
+    /**
+     * 发一条定向到 system_server 的有序广播，同步等它的结果。
+     *
+     * 这里**故意不传 receiverPermission**。那个参数要求「接收方」持有该权限，而 system_server
+     * 从来没有申请过本模块的签名权限，传了就投递不出去——表现就是广播静默超时、剪贴板始终为空。
+     * 防伪造交给接收端：hook 侧注册 receiver 时带了 broadcastPermission，只有持有签名权限的
+     * 发送方（也就是本应用）能把广播发进去，第三方应用发不进。
+     */
+    private fun sendOrdered(context: Context, action: String, text: String): Boolean {
         val latch = CountDownLatch(1)
         var accepted = false
         val resultReceiver = object : BroadcastReceiver() {
@@ -57,7 +67,7 @@ object PrivilegedClipboard {
                     .setPackage("android")
                     .putExtra(Config.EXTRA_CLIP_TEXT, text)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
-                permission,
+                null,
                 resultReceiver,
                 null,
                 Activity.RESULT_CANCELED,
@@ -71,10 +81,17 @@ object PrivilegedClipboard {
         return accepted
     }
 
+    /**
+     * App 自己写剪贴板。后台（没有前台 Activity）时 setPrimaryClip 不抛异常、直接丢弃，
+     * 所以写完必须读回来比对，否则会把失败报成成功。
+     */
     private fun writeLocally(context: Context, text: String): Boolean {
         return runCatching {
-            val manager = context.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val manager = context.applicationContext
+                .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             manager.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text))
-        }.onFailure { HyperLog.d(TAG, "local clipboard write failed", it) }.isSuccess
+            manager.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.text?.toString() == text
+        }.onFailure { HyperLog.d(TAG, "local clipboard write failed", it) }.getOrDefault(false)
     }
 }
