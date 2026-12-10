@@ -45,10 +45,14 @@ object SmsCodeDispatcher {
             EventKind.SmsCode,
             detail(sender, code, writeClipboard, copied, autoFill, fillMode),
         )
-        SmsCodeNotifier.show(context, code, sender)
-        if (autoFill) {
+        // 先注入再发通知：注入走一次有序广播，正常几十毫秒就回来了，
+        // 拿到结果才能决定通知要不要弹横幅、要不要留「填入」按钮。
+        val filled = if (autoFill) {
             PrivilegedClipboard.requestInject(context, code, fillMode, writeClipboard)
+        } else {
+            false
         }
+        SmsCodeNotifier.show(context, code, sender, filled)
     }
 
     /** 活动记录里不写完整验证码，只留位数和末两位。 */

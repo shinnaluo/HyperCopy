@@ -396,8 +396,13 @@
 
     <string name="sms_code_channel_name">Code capture</string>
     <string name="sms_code_channel_description">Copy and fill SMS verification codes</string>
+    <string name="sms_code_channel_silent_name">Code capture (auto-filled)</string>
+    <string name="sms_code_channel_silent_description">Codes already filled in; only a record in the shade, no banner</string>
     <string name="sms_code_notification_title">Code %1$s</string>
+    <string name="sms_code_notification_title_filled">Code %1$s · filled</string>
     <string name="sms_code_notification_text">Copied, tap Fill to type it</string>
     <string name="sms_code_notification_text_from">From %1$s · copied</string>
+    <string name="sms_code_notification_text_filled">Copied and filled into the focused field</string>
+    <string name="sms_code_notification_text_filled_from">From %1$s · filled</string>
     <string name="sms_code_action_fill">Fill</string>
 </resources>

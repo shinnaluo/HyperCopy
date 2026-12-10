@@ -441,8 +441,13 @@
 
     <string name="sms_code_channel_name">验证码提取</string>
     <string name="sms_code_channel_description">短信验证码自动复制与填入</string>
+    <string name="sms_code_channel_silent_name">验证码提取（已自动填入）</string>
+    <string name="sms_code_channel_silent_description">已经自动填好的验证码，只在通知栏留个记录，不弹横幅</string>
     <string name="sms_code_notification_title">验证码 %1$s</string>
+    <string name="sms_code_notification_title_filled">验证码 %1$s · 已填入</string>
     <string name="sms_code_notification_text">已复制，点「填入」直接写好</string>
     <string name="sms_code_notification_text_from">来自 %1$s · 已复制</string>
+    <string name="sms_code_notification_text_filled">已复制并填入当前输入框</string>
+    <string name="sms_code_notification_text_filled_from">来自 %1$s · 已填入</string>
     <string name="sms_code_action_fill">填入</string>
 </resources>
