@@ -38,21 +38,28 @@ object SmsCodeDispatcher {
         val autoFill = settings.readSmsCodeAutoFill()
         val fillMode = settings.readSmsCodeFillMode()
 
-        val copied = if (writeClipboard) PrivilegedClipboard.write(context, code) else false
+        // 粘贴模式靠剪贴板里那次 Ctrl+V，就算关掉了「写入剪贴板」也得先把码放进去
+        val needClipboard = writeClipboard || (autoFill && fillMode == Config.SMS_CODE_FILL_PASTE)
+        val copied = if (needClipboard) PrivilegedClipboard.write(context, code) else false
         HyperLog.d(TAG, "sms code extracted len=${code.length}, copied=$copied, mode=$fillMode")
         EventLogRepository.record(
             context,
             EventKind.SmsCode,
             detail(sender, code, writeClipboard, copied, autoFill, fillMode),
         )
-        // 先注入再发通知：注入走一次有序广播，正常几十毫秒就回来了，
-        // 拿到结果才能决定通知要不要弹横幅、要不要留「填入」按钮。
+        // 先注入：注入走一次有序广播，正常几十毫秒就回来了，拿到结果才知道该不该弹通知
         val filled = if (autoFill) {
-            PrivilegedClipboard.requestInject(context, code, fillMode, writeClipboard)
+            PrivilegedClipboard.requestInject(context, code, fillMode)
         } else {
             false
         }
-        SmsCodeNotifier.show(context, code, sender, filled)
+        // 填进去了就什么都不发。用户不用再被通知一次，多一条横幅只会跟着短信那条一起
+        // 挡住输入框；顺手把上一条没消的也撤掉。
+        if (filled) {
+            SmsCodeNotifier.cancel(context)
+        } else {
+            SmsCodeNotifier.show(context, code, sender)
+        }
     }
 
     /** 活动记录里不写完整验证码，只留位数和末两位。 */

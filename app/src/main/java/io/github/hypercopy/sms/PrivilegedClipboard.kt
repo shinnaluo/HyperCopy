@@ -14,11 +14,13 @@ import java.util.concurrent.TimeUnit
 /**
  * 把验证码塞进剪贴板，或者直接敲进当前输入框。
  *
- * 两条路都先走 system_server 里的 hook：
- * - 写剪贴板：App 在后台 setPrimaryClip 会被 Android 10+ 静默丢弃，系统进程不受这个限制；
- * - 注入按键：只有 system 身份调得动 InputManager.injectInputEvent，App 侧没有这个权限。
+ * 注入按键只有 system 身份调得动（INJECT_EVENTS），这条必须走 system_server。
+ * 写剪贴板则相反：**先让 App 自己写**。剪贴板的所有者身份决定系统弹不弹「已复制」预览浮层——
+ * App 身份不弹，system_server 身份会被当成「系统复制」而弹出来，HyperOS 还给那个浮层铺了
+ * 一层背景模糊，表现就是填入成功的同时整屏糊掉一片。所以只有在 App 那次确实没写进去时，
+ * 才让 system_server 补写（校验见 hook 侧 registerWriteClipboardReceiver）。
  *
- * 调用方必须在**后台线程**执行：这两条都是有序广播 + 等待结果，主线程上等会卡住广播回调。
+ * 调用方必须在**后台线程**执行：注入是异步广播 + 等待结果，主线程上等会卡住广播回调。
  */
 object PrivilegedClipboard {
     private const val TAG = "HyperCopy"
@@ -26,29 +28,28 @@ object PrivilegedClipboard {
     /** system_server 要走一次广播调度 + 剪贴板服务，800ms 在低端机上偶尔不够。 */
     private const val TIMEOUT_MILLIS = 1_200L
 
-    /** @return 是否真的写进剪贴板。system_server 通道失败时回退到 App 自己写（前台场景可用）。 */
+    /** @return 是否真的写进剪贴板。App 那次写失败时由 system_server 补写。 */
     fun write(context: Context, text: String): Boolean {
         if (text.isEmpty()) return false
-        if (writeBySystemServer(context, text)) return true
-        return writeLocally(context, text)
+        writeLocally(context, text)
+        return verifyBySystemServer(context, text)
     }
 
     /**
      * @param mode [Config.SMS_CODE_FILL_PASTE] 一次性粘贴 / [Config.SMS_CODE_FILL_TYPE] 逐字键入
-     * @param keepClipboard 粘贴后是否把验证码留在剪贴板；false 时 system_server 用完会把原内容放回去
      * @return 是否把按键注入请求交给了 system_server。实际能不能落进输入框要看当时焦点。
      */
     fun requestInject(
         context: Context,
         text: String,
         mode: String,
-        keepClipboard: Boolean,
     ): Boolean {
         if (text.isEmpty()) return false
-        return sendOrdered(context, Config.ACTION_INJECT_TEXT, text, mode, keepClipboard)
+        return sendOrdered(context, Config.ACTION_INJECT_TEXT, text, mode)
     }
 
-    private fun writeBySystemServer(context: Context, text: String): Boolean {
+    /** 让 system_server 读回来确认一次；内容对不上说明 App 那次没写进去，它才补写。 */
+    private fun verifyBySystemServer(context: Context, text: String): Boolean {
         return sendOrdered(context, Config.ACTION_WRITE_CLIPBOARD, text)
     }
 
@@ -65,7 +66,6 @@ object PrivilegedClipboard {
         action: String,
         text: String,
         mode: String? = null,
-        keepClipboard: Boolean = true,
     ): Boolean {
         val latch = CountDownLatch(1)
         var accepted = false
@@ -82,7 +82,6 @@ object PrivilegedClipboard {
                     .setPackage("android")
                     .putExtra(Config.EXTRA_CLIP_TEXT, text)
                     .putExtra(Config.EXTRA_INJECT_MODE, mode)
-                    .putExtra(Config.EXTRA_KEEP_CLIPBOARD, keepClipboard)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 null,
                 resultReceiver,
@@ -99,16 +98,16 @@ object PrivilegedClipboard {
     }
 
     /**
-     * App 自己写剪贴板。后台（没有前台 Activity）时 setPrimaryClip 不抛异常、直接丢弃，
-     * 所以写完必须读回来比对，否则会把失败报成成功。
+     * App 自己写剪贴板，所有权留在 App 这边，系统不会当成「系统复制」去弹预览浮层。
+     *
+     * 后台调用不会抛异常、也不保证真写进去，所以这里不读回校验——读回的确认交给
+     * system_server 那次 [verifyBySystemServer]，它读得到、内容不对才补写。
      */
-    private fun writeLocally(context: Context, text: String): Boolean {
-        return runCatching {
+    private fun writeLocally(context: Context, text: String) {
+        runCatching {
             val manager = context.applicationContext
                 .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             manager.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text))
-            manager.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.text?.toString() == text
-        }.onFailure { HyperLog.d(TAG, "local clipboard write failed", it) }.getOrDefault(false)
+        }.onFailure { HyperLog.d(TAG, "local clipboard write failed", it) }
     }
 }

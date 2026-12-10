@@ -41,9 +41,6 @@ public class HookEntry extends XposedModule {
     private static final int CLEAR_RECEIVER_RETRY_LIMIT = 30;
     private static final long CLEAR_RECEIVER_RETRY_DELAY_MILLIS = 1000L;
 
-    /** 粘贴后延迟恢复剪贴板：目标应用处理 Ctrl+V 时还要读剪贴板，恢复太早会粘出旧内容。 */
-    private static final long CLIPBOARD_RESTORE_DELAY_MILLIS = 600L;
-
     private static String lastText = "";
     private static long lastSentAt = 0L;
     private boolean hooksInstalled = false;
@@ -412,15 +409,25 @@ public class HookEntry extends XposedModule {
                     try {
                         ClipboardManager clipboard =
                             (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
-                        // 带上专用 label，hook 侧据此不再把验证码当成剪贴板内容转给规则引擎
-                        clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text));
+                        // 内容已经在里面就不重写。剪贴板的所有者身份决定系统会不会弹「已复制」
+                        // 预览浮层：App 自己写进去的保持 App 身份，被系统代写的会被当成「系统复制」
+                        // 而拉起预览，HyperOS 还给那个浮层配了背景模糊。
+                        ClipData current = clipboard.getPrimaryClip();
+                        boolean same = current != null && current.getItemCount() > 0
+                            && current.getItemAt(0) != null
+                            && text.contentEquals(String.valueOf(current.getItemAt(0).getText()));
+                        if (!same) {
+                            // 带上专用 label，hook 侧据此不再把验证码当成剪贴板内容转给规则引擎
+                            clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text));
+                        }
                         // appops 拦的时候不抛异常、只是没写进去，读回来确认过再回报成功
                         ClipData written = clipboard.getPrimaryClip();
                         boolean ok = written != null && written.getItemCount() > 0
                             && text.contentEquals(String.valueOf(written.getItemAt(0).getText()));
                         setResultCode(ok ? Activity.RESULT_OK : Activity.RESULT_CANCELED);
                         if (ok) {
-                            logDebug("clipboard written in system_server, length=" + text.length());
+                            logDebug("clipboard " + (same ? "verified" : "written in system_server")
+                                + ", length=" + text.length());
                         } else {
                             logDebug("clipboard write in system_server not observable");
                         }
@@ -448,9 +455,8 @@ public class HookEntry extends XposedModule {
                     if (!Config.ACTION_INJECT_TEXT.equals(intent.getAction())) return;
                     String text = intent.getStringExtra(Config.EXTRA_CLIP_TEXT);
                     String mode = intent.getStringExtra(Config.EXTRA_INJECT_MODE);
-                    boolean keepClipboard = intent.getBooleanExtra(Config.EXTRA_KEEP_CLIPBOARD, true);
                     boolean ok = Config.SMS_CODE_FILL_PASTE.equals(mode)
-                        ? injectPaste(ctx, text, keepClipboard)
+                        ? injectPaste(text)
                         : injectText(text);
                     setResultCode(ok ? Activity.RESULT_OK : Activity.RESULT_CANCELED);
                 }
@@ -498,68 +504,31 @@ public class HookEntry extends XposedModule {
     }
 
     /**
-     * 一次性粘贴：把验证码放进剪贴板，再发一个 Ctrl+V，整段文本以一次粘贴事件落到输入框里。
+     * 一次性粘贴：只发一个 Ctrl+V，验证码由调用方提前放进剪贴板。
+     *
+     * 这里**不碰剪贴板**。以前在这一步 setPrimaryClip 再按 Ctrl+V，等于系统身份复制了一次内容，
+     * Android 13 起会被当成「系统复制」拉起剪贴板预览浮层，HyperOS 还给那个浮层铺了背景模糊，
+     * 表现就是填入成功的同时整屏糊掉一片。剪贴板交给 App 自己写，所有权留在 App 这边，系统不弹。
      *
      * 分格框以外的输入框（搜索框、Compose 输入框、WebView）一次到位，不用一个个字符敲。
      * 代价是目标必须认 Ctrl+V 这组快捷键，不认的场合用户可以在设置里切回逐字键入。
-     *
-     * @param keepClipboard 验证码是否留在剪贴板；false 时粘贴完把原来的内容放回去
      */
-    private boolean injectPaste(Context context, String text, boolean keepClipboard) {
+    private boolean injectPaste(String text) {
         if (text == null || text.isEmpty()) return false;
         if (isSmsAppForeground()) {
             logDebug("inject skipped: sms app is foreground");
             return false;
         }
-        ClipboardManager clipboard = null;
-        ClipData backup = null;
-        boolean hadClipboard = false;
         try {
-            clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                backup = clipboard.getPrimaryClip();
-                hadClipboard = true;
-                clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text));
-            }
             long now = SystemClock.uptimeMillis();
             // 只给 META_CTRL_ON 不够，hasModifiers 还会比对左右 ctrl 位
             int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON;
             KeyEvent down = keyboardEvent(now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_V, meta);
             KeyEvent up = keyboardEvent(now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_V, meta);
-            boolean ok = injectEvents(new KeyEvent[] { down, up });
-            if (ok && !keepClipboard && hadClipboard) {
-                restoreClipboard(clipboard, backup);
-            }
-            return ok;
+            return injectEvents(new KeyEvent[] { down, up });
         } catch (Throwable throwable) {
             logWarn("inject paste failed", throwable);
             return false;
-        }
-    }
-
-    /**
-     * 用完把剪贴板恢复原样。
-     *
-     * 必须延后：按键是异步注入的，目标应用处理粘贴时要读剪贴板，抢在它前面恢复就粘出旧内容。
-     */
-    private void restoreClipboard(final ClipboardManager clipboard, final ClipData backup) {
-        try {
-            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        if (backup == null) {
-                            clipboard.clearPrimaryClip();
-                        } else {
-                            clipboard.setPrimaryClip(backup);
-                        }
-                    } catch (Throwable throwable) {
-                        logWarn("restore clipboard failed", throwable);
-                    }
-                }
-            }, CLIPBOARD_RESTORE_DELAY_MILLIS);
-        } catch (Throwable throwable) {
-            logWarn("schedule clipboard restore failed", throwable);
         }
     }
 
