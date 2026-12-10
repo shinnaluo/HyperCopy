@@ -223,6 +223,18 @@ fun SettingsPage(
                         checked = smsCodeAutoFill,
                         onCheckedChange = { onSmsCodeAutoFillChange(!smsCodeAutoFill) },
                     )
+                    if (smsCodeAutoFill) {
+                        val fillModes = smsFillModeOptions()
+                        OverlayDropdownPreference(
+                            title = stringResource(R.string.settings_sms_code_fill_mode),
+                            summary = stringResource(R.string.settings_sms_code_fill_mode_summary),
+                            items = fillModes.map { it.label },
+                            selectedIndex = fillModes.indexOfFirst { it.value == smsCodeFillMode }.coerceAtLeast(0),
+                            startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
+                            insideMargin = SettingsItemMargin,
+                            onSelectedIndexChange = { onSmsCodeFillModeChange(fillModes[it].value) },
+                        )
+                    }
                 }
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Search,

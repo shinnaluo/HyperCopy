@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.PersistableBundle
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import java.util.concurrent.CountDownLatch
@@ -107,7 +108,24 @@ object PrivilegedClipboard {
         runCatching {
             val manager = context.applicationContext
                 .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            manager.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text))
+            manager.setPrimaryClip(smsCodeClip(text))
         }.onFailure { HyperLog.d(TAG, "local clipboard write failed", it) }
     }
 }
+
+/**
+ * 构造验证码的 ClipData，顺带打上「敏感内容」标记。
+ *
+ * 系统剪贴板浮层遇到敏感内容就不再显示正文，少一道把内容摊在锁屏和横幅上的风险，
+ * 部分 HyperOS 版本也会因此不去拼那段预览。
+ */
+private fun smsCodeClip(text: String): ClipData {
+    val clip = ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text)
+    runCatching {
+        clip.description.extras = PersistableBundle().apply { putBoolean(KEY_IS_SENSITIVE, true) }
+    }
+    return clip
+}
+
+/** 与 ClipDescription.EXTRA_IS_SENSITIVE 取值一致。 */
+private const val KEY_IS_SENSITIVE = "android.extra.IS_SENSITIVE"

@@ -181,16 +181,14 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
-     * 填充方式固定逐字键入。
+     * 填充方式：`type` 逐字键入（默认）/ `paste` 一次性粘贴。
      *
-     * 一次性粘贴要让目标应用读剪贴板，HyperOS 会拉起剪贴板浮层，那个浮层在真机上会把
-     * 系统界面带崩（HyperCeiler 之类挂在 SystemUI 上的模块会跟着失效），所以停用；
-     * 老版本存下来的 "paste" 一并按逐字键入处理，用户不用手动改。
+     * 粘贴快，但目标应用读剪贴板时 HyperOS 会拉起剪贴板提示浮层，那个浮层在部分机器上会把
+     * 系统界面带崩。默认给键入，需要快的时候由用户自己切到粘贴。
      */
     fun readSmsCodeFillMode(): String {
-        val stored = preferences().getString(Config.KEY_SMS_CODE_FILL_MODE, null)
-        if (stored == Config.SMS_CODE_FILL_PASTE) return Config.SMS_CODE_FILL_TYPE
-        return stored ?: Config.DEFAULT_SMS_CODE_FILL_MODE
+        return preferences().getString(Config.KEY_SMS_CODE_FILL_MODE, null)
+            ?: Config.DEFAULT_SMS_CODE_FILL_MODE
     }
 
     fun persistSmsCodeFillMode(value: String) {

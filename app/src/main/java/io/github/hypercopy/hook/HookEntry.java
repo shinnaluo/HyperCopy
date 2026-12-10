@@ -13,6 +13,7 @@ import android.os.Binder;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.InputEvent;
@@ -417,8 +418,16 @@ public class HookEntry extends XposedModule {
                             && current.getItemAt(0) != null
                             && text.contentEquals(String.valueOf(current.getItemAt(0).getText()));
                         if (!same) {
-                            // 带上专用 label，hook 侧据此不再把验证码当成剪贴板内容转给规则引擎
-                            clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text));
+                            // 带上专用 label，hook 侧据此不再把验证码当成剪贴板内容转给规则引擎；
+                            // 再打一个「敏感内容」标记，系统的剪贴板预览就不摊开正文
+                            ClipData clip = ClipData.newPlainText(Config.CLIP_LABEL_SMS_CODE, text);
+                            try {
+                                PersistableBundle extras = new PersistableBundle();
+                                extras.putBoolean("android.extra.IS_SENSITIVE", true);
+                                clip.getDescription().setExtras(extras);
+                            } catch (Throwable ignored) {
+                            }
+                            clipboard.setPrimaryClip(clip);
                         }
                         // appops 拦的时候不抛异常、只是没写进去，读回来确认过再回报成功
                         ClipData written = clipboard.getPrimaryClip();
