@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * 全 App 统一的间距刻度。
@@ -12,6 +13,25 @@ import androidx.compose.ui.unit.dp
  * 这样所有页面（首页、规则、云规则、设置、诊断）的文字都落在同一条 26dp 竖线上。
  */
 val PagePadding = 12.dp
+
+/**
+ * 顶栏（含大标题）与页面第一行之间固定的呼吸间距。
+ *
+ * 四个主 Tab 和所有二级页都走这一个值：以前有的写 `+ 12.dp`、有的什么都不加，
+ * 同一套「从顶栏往下 12dp」在每个页面里各写一遍，改一次要翻四个文件。
+ */
+val PageTopInset = 12.dp
+
+/** 分类胶囊 / 小圆按钮的固定高度，宽度至少也是这个值，圆角取一半做成胶囊。 */
+val ChipHeight = 32.dp
+
+/** 规则列表里三档字号的唯一来源：组标题、规则名、胶囊文字。 */
+val RuleGroupTitleSize = 17.sp
+val RuleTitleSize = 15.sp
+val ChipLabelSize = 14.sp
+
+/** 规则行上下内边距：比设置行紧，一屏才放得下更多规则。 */
+val TocRowVerticalPadding = 5.dp
 
 /** 卡片内容区的左右内边距。 */
 val CardInnerPadding = 14.dp

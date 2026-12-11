@@ -18,6 +18,7 @@ import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.pages.applist.AppListPage
+import io.github.hypercopy.ui.framework.PageTopInset
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
@@ -102,7 +103,7 @@ class AppListActivity : ComponentActivity() {
                             appListPackages = updatedPackages
                             settingsRepository.persistAppListPackages(updatedPackages)
                         },
-                        topContentPadding = paddingValues.calculateTopPadding() + 12.dp,
+                        topContentPadding = paddingValues.calculateTopPadding() + PageTopInset,
                         bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
                     )
                 }

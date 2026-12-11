@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import io.github.hypercopy.Config
+import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.settings.SettingsRepository
@@ -36,7 +37,6 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                 if (copyOnly) {
                     PrivilegedClipboard.write(context, code)
                     SmsCodeNotifier.cancel(context)
-                    SmsCodeRecordStore.markCopied(context, code)
                     return@Thread
                 }
                 val settings = SettingsRepository(context)
@@ -48,12 +48,11 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                 )
                 if (injected) {
                     SmsCodeNotifier.cancel(context)
-                    SmsCodeRecordStore.markFilled(context, code)
                 } else {
                     // 注入没交出去（当时没有可打的输入框 / system_server 没回话）：
                     // 别静默，通知留着让用户重试，同时补一次剪贴板给个兜底
                     val copied = PrivilegedClipboard.write(context, code)
-                    if (copied) SmsCodeRecordStore.markCopied(context, code)
+                    if (!copied) HyperLog.d("HyperCopy", "fill fallback copy failed")
                     toast(
                         context,
                         context.getString(

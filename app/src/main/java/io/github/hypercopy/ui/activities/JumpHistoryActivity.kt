@@ -20,11 +20,11 @@ import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryRepository
-import io.github.hypercopy.sms.SmsCodeRecordStore
 import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.pages.history.JumpHistoryPage
+import io.github.hypercopy.ui.framework.PageTopInset
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -64,7 +64,7 @@ class JumpHistoryActivity : ComponentActivity() {
                         entries = entries,
                         events = events,
                         modifier = scrollModifier,
-                        topContentPadding = paddingValues.calculateTopPadding() + 12.dp,
+                        topContentPadding = paddingValues.calculateTopPadding() + PageTopInset,
                         bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
                         onEntryClick = { entry ->
                             if (entry.link.isNotBlank()) {
@@ -103,8 +103,6 @@ class JumpHistoryActivity : ComponentActivity() {
                             onClick = {
                                 historyRepository.clear()
                                 EventLogRepository.clear(applicationContext)
-                                // 首页「最近验证码」读的是这张小表，不清掉的话清空后还会挂在那儿
-                                SmsCodeRecordStore.clear(applicationContext)
                                 entries = emptyList()
                                 events = emptyList()
                                 showClearDialog = false

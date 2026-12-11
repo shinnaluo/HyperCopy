@@ -55,7 +55,7 @@ fun RuleBrowserPage(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(paddingValues).padding(PagePadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // 这一行是浏览器地址栏，不是标题栏，所以保留自绘；但返回键和别处一样用 IconButton，
                 // 之前是 42dp 的 Card，点击区和观感都和其它页的返回不一致
                 IconButton(onClick = onBack) {
@@ -149,13 +149,13 @@ private fun InterceptedJumpSheet(jump: InterceptedJump, onDismiss: () -> Unit, o
         Card(modifier = Modifier.fillMaxWidth().wrapContentHeight()) {
             Column(
                 modifier = Modifier.padding(PagePadding).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(text = stringResource(R.string.browser_dialog_jump_detected), style = MiuixTheme.textStyles.title3)
                 Text(text = stringResource(R.string.browser_dialog_jump_hint), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 DraftField(stringResource(R.string.browser_label_web_page), sourceUrl, onValueChange = { sourceUrl = it })
                 DraftField(stringResource(R.string.browser_label_jump), targetUrl, onValueChange = { targetUrl = it })
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     TextButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
                     TextButton(
                         text = stringResource(R.string.action_add_rule),

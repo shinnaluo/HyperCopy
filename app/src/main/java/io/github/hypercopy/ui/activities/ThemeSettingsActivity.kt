@@ -17,6 +17,7 @@ import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import io.github.hypercopy.ui.framework.appColorModeFromValue
 import io.github.hypercopy.ui.pages.themesettings.ThemeSettingsPage
+import io.github.hypercopy.ui.framework.PageTopInset
 import androidx.compose.foundation.layout.Box
 
 class ThemeSettingsActivity : ComponentActivity() {
@@ -39,7 +40,7 @@ class ThemeSettingsActivity : ComponentActivity() {
                                 colorMode = it
                                 settingsRepository.persistColorMode(it.value)
                             },
-                            topContentPadding = paddingValues.calculateTopPadding(),
+                            topContentPadding = paddingValues.calculateTopPadding() + PageTopInset,
                             bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
                         )
                     }

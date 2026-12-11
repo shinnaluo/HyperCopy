@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import top.yukonga.miuix.kmp.basic.Icon
@@ -74,14 +76,30 @@ fun SettingsRow(
     }
 }
 
-/** 卡片之间的分组标题；和卡片左边缘对齐 4dp，和卡片里文字左边缘对齐 18dp。 */
+/**
+ * 分组标题的唯一实现：卡片之间那一行小标题。
+ *
+ * 设置页、活动记录、规则列表以前各写一份，字号和上边距各不相同；现在样式从这里出，
+ * 需要更强调的页面（规则列表的组标题）自己传 [style] 和 [topPadding]，不再各写一个函数。
+ * 左边缘对齐卡片，和卡片里的文字左边缘差 4dp。
+ */
 @Composable
-fun SettingsSectionTitle(text: String, modifier: Modifier = Modifier) {
+fun GroupHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+    topPadding: Dp = 4.dp,
+    style: TextStyle = MiuixTheme.textStyles.title3,
+) {
     Text(
         text = text,
-        style = MiuixTheme.textStyles.title3,
-        modifier = modifier.padding(start = 4.dp, top = 4.dp),
+        style = style,
+        modifier = modifier.padding(start = 4.dp, top = topPadding),
     )
+}
+
+@Composable
+fun SettingsSectionTitle(text: String, modifier: Modifier = Modifier) {
+    GroupHeader(text = text, modifier = modifier)
 }
 
 /** 只是可点的一行，尾部什么都没有。 */

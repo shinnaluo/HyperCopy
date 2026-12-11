@@ -78,17 +78,8 @@ object SmsCodeDispatcher {
         } else {
             false
         }
-        SmsCodeRecordStore.append(
-            context,
-            SmsCodeRecord(
-                time = now,
-                sender = sender,
-                company = company,
-                code = code,
-                copied = copied,
-                filled = filled,
-            ),
-        )
+        // 活动记录就是验证码的唯一历史：来源和码都在那一条 EventEntry 里，
+        // 再单独存一张记录表等于把同一件事写两遍，清空时还得记得清第三处。
         // 填进去了就什么都不发。用户不用再被通知一次，多一条横幅只会跟着短信那条一起
         // 挡住输入框；顺手把上一条没消的也撤掉。
         if (filled) {

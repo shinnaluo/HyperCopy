@@ -127,7 +127,7 @@ fun RuleEditorPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Card {
-                Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.editor_label_name), singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (category == RuleCategory.Link) {
                         ActionModeSelector(selected = actionMode, onSelected = { actionMode = it })
@@ -357,7 +357,7 @@ private fun PlaceholderHelpCard() {
         PlaceholderHelp("${'$'}{code}", stringResource(R.string.editor_placeholder_help_code)),
     )
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text = stringResource(R.string.editor_placeholder_help_title), style = MiuixTheme.textStyles.headline1)
             Text(text = stringResource(R.string.editor_placeholder_help_copy_hint), style = MiuixTheme.textStyles.body2)
             placeholders.forEach { item ->

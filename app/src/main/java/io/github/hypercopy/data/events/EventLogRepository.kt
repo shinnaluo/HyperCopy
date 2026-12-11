@@ -55,7 +55,7 @@ data class EventEntry(
 /**
  * 活动记录：把「命中 / 未命中 / 跳过 / 超时 / 启动失败 / 监听重建」按时间倒序留在本地。
  *
- * 只在内核里留最近 [MAX_ENTRIES] 条，不上传；写入按 [FLUSH_INTERVAL_MILLIS] 合并，
+ * 只在内核里留最近 [MAX_ENTRIES] 条、且不超过 [KEEP_MILLIS]（3 天），不上传；写入按 [FLUSH_INTERVAL_MILLIS] 合并，
  * 复制很密集时不会每次都落盘。
  */
 object EventLogRepository {
@@ -63,6 +63,9 @@ object EventLogRepository {
     private const val FILE_NAME = "hypercopy_events.json"
     private const val MAX_ENTRIES = 100
     private const val MAX_SMS_CODES = 30
+
+    /** 记录只留 3 天：验证码几分钟就失效，跳转事件过了两天也没人再回头看。 */
+    private const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
     private const val FLUSH_INTERVAL_MILLIS = 1_000L
 
     private val lock = Any()
@@ -114,6 +117,8 @@ object EventLogRepository {
      * 所以验证码单独留 [MAX_SMS_CODES] 条保底，超出总量上限时才动它。
      */
     private fun trim(list: MutableList<EventEntry>) {
+        val cutoff = System.currentTimeMillis() - KEEP_MILLIS
+        list.removeAll { it.at < cutoff }
         var smsKept = list.count { it.kind == EventKind.SmsCode }
         var index = list.lastIndex
         while (index >= 0 && (list.size > MAX_ENTRIES || smsKept > MAX_SMS_CODES)) {
@@ -143,6 +148,8 @@ object EventLogRepository {
                 ),
             )
         }
+        val cutoff = System.currentTimeMillis() - KEEP_MILLIS
+        if (list.removeAll { it.at < cutoff }) write(context, list)
         cache = list
         return list
     }

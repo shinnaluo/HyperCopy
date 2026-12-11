@@ -1,5 +1,7 @@
 package io.github.hypercopy.ui.pages.home
 
+import io.github.hypercopy.ui.components.MonitorModeOption
+import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -51,12 +53,11 @@ import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.monitor.RootPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.data.events.EventEntry
+import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.PrivilegedClipboard
-import io.github.hypercopy.sms.SmsCodeRecord
-import io.github.hypercopy.sms.SmsCodeRecordStore
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.components.SettingsArrow
 import io.github.hypercopy.ui.components.SettingsRow
@@ -111,7 +112,7 @@ fun HomePage(
     var jumpNotificationMode by remember { mutableStateOf(settingsRepository.readJumpNotificationMode()) }
     var latestEvent by remember { mutableStateOf<EventEntry?>(null) }
     var eventCount by remember { mutableIntStateOf(0) }
-    var latestCode by remember { mutableStateOf<SmsCodeRecord?>(null) }
+    var latestCode by remember { mutableStateOf<EventEntry?>(null) }
 
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
         batteryUnrestricted = isBatteryUnrestricted(context)
@@ -120,11 +121,12 @@ fun HomePage(
         val events = EventLogRepository.read(context)
         latestEvent = events.firstOrNull()
         eventCount = events.size
+        // 「最近一条码」直接从活动记录里挑，不再另存一张表：两边各留一份，清空时要靠调用方
+        // 记得同时清两处，一旦漏掉就是「记录清空了、首页还挂着一条」
+        latestCode = events.firstOrNull { it.kind == EventKind.SmsCode && !it.code.isNullOrBlank() }
         coroutineScope.launch {
             val rules = withContext(Dispatchers.IO) { ruleRepository.readRules() }
-            val records = withContext(Dispatchers.IO) { SmsCodeRecordStore.load(context) }
             enabledRuleCount = rules.count { it.enabled }
-            latestCode = records.firstOrNull()
         }
         if (isShizukuMode) {
             ShizukuPermission.waitForAvailable { available ->
@@ -201,20 +203,20 @@ fun HomePage(
                     HomeLinkAction(
                         icon = MiuixIcons.Copy,
                         title = stringResource(R.string.home_latest_code),
-                        summary = if (record.company.isNotBlank()) {
+                        summary = if (record.detail.isNotBlank()) {
                             stringResource(
                                 R.string.home_latest_code_summary,
-                                record.company,
-                                record.code,
+                                record.detail,
+                                record.code.orEmpty(),
                             )
                         } else {
                             stringResource(
                                 R.string.home_latest_code_summary_time,
-                                AppTimeText.clock(record.time),
+                                AppTimeText.clock(record.at),
                             )
                         },
                         onClick = {
-                            val copied = PrivilegedClipboard.copyLocally(context, record.code)
+                            val copied = PrivilegedClipboard.copyLocally(context, record.code.orEmpty())
                             context.toast(if (copied) R.string.home_latest_code_copied else R.string.clipboard_copy_failed)
                         },
                     )
@@ -376,7 +378,7 @@ private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifi
 
 @Composable
 private fun MonitorModeCard(
-    options: List<ClipboardMonitorModeOption>,
+    options: List<MonitorModeOption>,
     selectedMode: ClipboardMonitorMode,
     permissionGranted: Boolean,
     batteryUnrestricted: Boolean,
@@ -687,13 +689,7 @@ private fun openBatterySettings(context: Context) {
     }
 }
 
-private data class ClipboardMonitorModeOption(val label: String, val value: ClipboardMonitorMode)
 
-@Composable
-private fun clipboardMonitorModeOptions() = listOf(
-    ClipboardMonitorModeOption(stringResource(R.string.clipboard_monitor_mode_lsposed), ClipboardMonitorMode.LSPosed),
-    ClipboardMonitorModeOption(stringResource(R.string.clipboard_monitor_mode_shizuku), ClipboardMonitorMode.Shizuku),
-)
 
 @Composable
 private fun workModeLabel(value: String): String = stringResource(

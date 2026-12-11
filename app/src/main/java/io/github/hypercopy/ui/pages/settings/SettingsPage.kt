@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.pages.settings
 
+import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -112,8 +113,7 @@ fun SettingsPage(
     onRequestMailCodeAccess: () -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenCloudRules: () -> Unit,
+    onOpenTheme: () -> Unit,
     onOpenAppList: () -> Unit,
     /** 导入备份后让上层把各开关的 remember 状态重新读一遍，不需要重建 Activity。 */
     onSettingsImported: () -> Unit = {},
@@ -233,8 +233,6 @@ fun SettingsPage(
         R.string.detect_cloned_app,
         R.string.cloned_app_user,
         R.string.app_list,
-        R.string.tab_cloud_rules,
-        R.string.settings_cloud_rules_summary,
     )
     val showAppearance = sectionVisible(
         R.string.settings_section_appearance,
@@ -485,12 +483,6 @@ fun SettingsPage(
                         summary = stringResource(R.string.app_list_summary),
                         onClick = onOpenAppList,
                     )
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.Carrier,
-                        title = stringResource(R.string.tab_cloud_rules),
-                        summary = stringResource(R.string.settings_cloud_rules_summary),
-                        onClick = onOpenCloudRules,
-                    )
                 }
             }
         }
@@ -639,13 +631,7 @@ private data class FillDelayOption(val label: String, val value: Int)
 
 private data class NotifyMinutesOption(val label: String, val value: Int)
 
-private data class MonitorModeOption(val label: String, val value: ClipboardMonitorMode)
 
-@Composable
-private fun clipboardMonitorModeOptions() = listOf(
-    MonitorModeOption(stringResource(R.string.clipboard_monitor_mode_lsposed), ClipboardMonitorMode.LSPosed),
-    MonitorModeOption(stringResource(R.string.clipboard_monitor_mode_shizuku), ClipboardMonitorMode.Shizuku),
-)
 
 @Composable
 private fun smsFillDelayOptions() = listOf(

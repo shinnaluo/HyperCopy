@@ -26,19 +26,29 @@ fun EmptyPage(title: String, summary: String = "", modifier: Modifier = Modifier
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        EmptyTextBlock(title = title, summary = summary, center = true)
+    }
+}
+
+/**
+ * 空态的两行文字：标题 + 一句说明。
+ *
+ * 页面级空态（居中撑满）和列表里的空卡片共用这一段排版，字号和说明色就不会两处不一样。
+ */
+@Composable
+fun EmptyTextBlock(title: String, summary: String, center: Boolean = false) {
+    Text(
+        text = title,
+        style = MiuixTheme.textStyles.title3,
+        textAlign = if (center) TextAlign.Center else TextAlign.Start,
+    )
+    if (summary.isNotBlank()) {
         Text(
-            text = title,
-            style = MiuixTheme.textStyles.title3,
-            textAlign = TextAlign.Center,
+            text = summary,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            textAlign = if (center) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier.padding(top = 4.dp),
         )
-        if (summary.isNotBlank()) {
-            Text(
-                text = summary,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
     }
 }

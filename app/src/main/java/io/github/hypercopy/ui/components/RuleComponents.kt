@@ -39,10 +39,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.systemlink.SystemLinkApp
+import io.github.hypercopy.ui.framework.ChipHeight
+import io.github.hypercopy.ui.framework.ChipLabelSize
+import io.github.hypercopy.ui.framework.RuleGroupTitleSize
+import io.github.hypercopy.ui.framework.RuleTitleSize
+import io.github.hypercopy.ui.framework.TocRowVerticalPadding
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -114,7 +118,7 @@ internal fun TestRuleCard(
                         end = CardInnerPadding,
                         bottom = CardInnerPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TextField(
                         value = value,
@@ -194,12 +198,10 @@ internal fun SystemLinkAppListCard(
 @Composable
 internal fun EmptyRulesCard(category: RulePageCategory) {
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = stringResource(R.string.rule_empty_title, stringResource(category.titleRes())), style = MiuixTheme.textStyles.title3)
-            Text(
-                text = stringResource(category.emptyDescriptionRes()),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding)) {
+            EmptyTextBlock(
+                title = stringResource(R.string.rule_empty_title, stringResource(category.titleRes())),
+                summary = stringResource(category.emptyDescriptionRes()),
             )
         }
     }
@@ -227,7 +229,7 @@ internal fun RuleSelectionBar(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -235,9 +237,9 @@ internal fun RuleSelectionBar(
             ) {
                 IconButton(
                     onClick = onCloseClick,
-                    minWidth = 32.dp,
-                    minHeight = 32.dp,
-                    cornerRadius = 16.dp,
+                    minWidth = ChipHeight,
+                    minHeight = ChipHeight,
+                    cornerRadius = ChipHeight / 2,
                 ) {
                     Icon(
                         imageVector = MiuixIcons.Close,
@@ -252,7 +254,7 @@ internal fun RuleSelectionBar(
                     } else {
                         stringResource(R.string.rule_selection_hint)
                     },
-                    fontSize = 15.sp,
+                    fontSize = RuleTitleSize,
                     fontWeight = FontWeight.SemiBold,
                     color = if (selectedCount > 0) {
                         MiuixTheme.colorScheme.onSurface
@@ -265,9 +267,9 @@ internal fun RuleSelectionBar(
                 )
                 IconButton(
                     onClick = onSelectAllClick,
-                    minWidth = 32.dp,
-                    minHeight = 32.dp,
-                    cornerRadius = 16.dp,
+                    minWidth = ChipHeight,
+                    minHeight = ChipHeight,
+                    cornerRadius = ChipHeight / 2,
                 ) {
                     Icon(
                         imageVector = MiuixIcons.SelectAll,
@@ -281,9 +283,9 @@ internal fun RuleSelectionBar(
                 if (selectedCount > 0) {
                     IconButton(
                         onClick = onDeleteClick,
-                        minWidth = 32.dp,
-                        minHeight = 32.dp,
-                        cornerRadius = 16.dp,
+                        minWidth = ChipHeight,
+                        minHeight = ChipHeight,
+                        cornerRadius = ChipHeight / 2,
                     ) {
                         Icon(
                             imageVector = MiuixIcons.Delete,
@@ -297,7 +299,7 @@ internal fun RuleSelectionBar(
             if (hasBulkActions) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (onSetEnabledClick != null) {
                         TextButton(
@@ -347,9 +349,9 @@ internal fun RuleEditBar(
         ) {
             IconButton(
                 onClick = onCloseClick,
-                minWidth = 32.dp,
-                minHeight = 32.dp,
-                cornerRadius = 16.dp,
+                minWidth = ChipHeight,
+                minHeight = ChipHeight,
+                cornerRadius = ChipHeight / 2,
             ) {
                 Icon(
                     imageVector = MiuixIcons.Close,
@@ -360,7 +362,7 @@ internal fun RuleEditBar(
             }
             Text(
                 text = stringResource(R.string.rule_sort_tip),
-                fontSize = 14.sp,
+                fontSize = ChipLabelSize,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 2,
                 modifier = Modifier.weight(1f),
@@ -417,7 +419,7 @@ internal fun RuleCard(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (!numberLabel.isNullOrBlank()) {
                         Text(
@@ -482,9 +484,9 @@ internal fun RuleCard(
                 Switch(checked = rule.enabled, onCheckedChange = { onEnabledChange(!rule.enabled) })
                 IconButton(
                     onClick = onEditClick,
-                    minWidth = 32.dp,
-                    minHeight = 32.dp,
-                    cornerRadius = 16.dp,
+                    minWidth = ChipHeight,
+                    minHeight = ChipHeight,
+                    cornerRadius = ChipHeight / 2,
                     backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
                     modifier = Modifier.padding(start = 10.dp),
                 ) {
@@ -614,7 +616,7 @@ internal fun RuleGroupHeader(
         }
         Column(modifier = Modifier.weight(1f)) {
             // 组标题要比规则行标题略大一号，否则两者同字号，页面看起来是一堆平铺的黑字
-            Text(text = name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = name, fontSize = RuleGroupTitleSize, fontWeight = FontWeight.SemiBold)
             Text(
                 text = if (effectivePackage.isBlank()) {
                     count.toString()
@@ -704,8 +706,8 @@ internal fun RuleTocRow(
             .padding(
                 start = (TocRowBaseIndent + tierIndent * TocRowIndentStep).dp,
                 end = 4.dp,
-                top = 5.dp,
-                bottom = 5.dp,
+                top = TocRowVerticalPadding,
+                bottom = TocRowVerticalPadding,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -720,7 +722,7 @@ internal fun RuleTocRow(
                 )
                 Text(
                     text = title,
-                    fontSize = 15.sp,
+                    fontSize = RuleTitleSize,
                     fontWeight = FontWeight.Medium,
                     color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,

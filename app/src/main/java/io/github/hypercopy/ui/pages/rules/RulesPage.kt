@@ -805,7 +805,7 @@ fun RulesPage(
                 show = showAddRuleDialog,
                 onDismissRequest = { showAddRuleDialog = false },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (selectedCategory == RulePageCategory.Detail || selectedCategory == RulePageCategory.Link) {
                         TextButton(
                             text = stringResource(R.string.rule_menu_browser),
@@ -914,7 +914,7 @@ fun RulesPage(
             show = showPriorityDialog,
             onDismissRequest = { showPriorityDialog = false },
         ) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(R.string.rule_priority_hint),
                     style = MiuixTheme.textStyles.body2,
@@ -1013,7 +1013,7 @@ fun RulesPage(
             show = showDeleteDialog,
             onDismissRequest = { showDeleteDialog = false },
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 TextButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = { showDeleteDialog = false },
@@ -1092,10 +1092,10 @@ fun RulesPage(
             val pickedGroups = groupConfig.groups
                 .filter { it.categoryId == pickedCategoryId }
                 .sortedBy { it.sort }
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     dialogCategories.forEach { category ->
                         val picked = category.id == pickedCategoryId
@@ -1251,7 +1251,7 @@ fun RulesPage(
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 TextButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = onDismissImportDialog,

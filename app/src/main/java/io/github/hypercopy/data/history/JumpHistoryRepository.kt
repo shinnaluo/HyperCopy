@@ -16,14 +16,15 @@ data class JumpHistoryEntry(
 )
 
 /**
- * 跳转历史：跳转真正发起或用户确认后追加一条，只在本地留最近 [MAX_ENTRIES] 条。
+ * 跳转历史：跳转真正发起或用户确认后追加一条，只在本地留最近 [MAX_ENTRIES] 条、且不超过 3 天。
  * 纯本地文件，不上传；只存规则名、包名和链接，不存剪贴板全文。
  */
 class JumpHistoryRepository(private val context: Context) {
 
     @Synchronized
-    fun read(): List<JumpHistoryEntry> =
-        JsonListStore.readItems(context, FILE_NAME, TAG).map { item ->
+    fun read(): List<JumpHistoryEntry> {
+        val cutoff = System.currentTimeMillis() - KEEP_MILLIS
+        return JsonListStore.readItems(context, FILE_NAME, TAG).map { item ->
             JumpHistoryEntry(
                 at = item.optLong("at", 0L),
                 ruleName = item.optString("ruleName"),
@@ -32,7 +33,8 @@ class JumpHistoryRepository(private val context: Context) {
                 link = item.optString("link"),
                 trigger = item.optString("trigger"),
             )
-        }
+        }.filter { it.at >= cutoff }
+    }
 
     @Synchronized
     fun record(
@@ -80,6 +82,7 @@ class JumpHistoryRepository(private val context: Context) {
         private const val TAG = "HyperCopy"
         const val FILE_NAME = "jump_history.json"
         const val MAX_ENTRIES = 100
+        private const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
         private const val MAX_TEXT_LENGTH = 64
         private const val MAX_LINK_LENGTH = 180
     }

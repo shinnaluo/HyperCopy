@@ -210,6 +210,7 @@ fun CloudRulesPage(
                 error != null && cloudRules.isEmpty() -> CloudRulesError(
                     message = error!!,
                     onRetry = { loadRules(selectedCategory) },
+                    topContentPadding = topContentPadding,
                     bottomContentPadding = bottomContentPadding,
                 )
 
@@ -221,7 +222,7 @@ fun CloudRulesPage(
                         end = PagePadding,
                         bottom = bottomContentPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
                         SmallTitle(
@@ -282,7 +283,7 @@ private fun CloudRulesHeader(
 @Composable
 private fun CloudRulesLoading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CircularProgressIndicator()
             Text(
                 text = stringResource(R.string.cloud_loading),
@@ -294,10 +295,20 @@ private fun CloudRulesLoading() {
 }
 
 @Composable
-private fun CloudRulesError(message: String, onRetry: () -> Unit, bottomContentPadding: Dp) {
+private fun CloudRulesError(
+    message: String,
+    onRetry: () -> Unit,
+    topContentPadding: Dp,
+    bottomContentPadding: Dp,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = PagePadding, top = 24.dp, end = PagePadding, bottom = bottomContentPadding),
+        contentPadding = PaddingValues(
+            start = PagePadding,
+            top = topContentPadding + 4.dp,
+            end = PagePadding,
+            bottom = bottomContentPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {

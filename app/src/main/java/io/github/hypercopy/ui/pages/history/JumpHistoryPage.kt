@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.history.JumpHistoryEntry
+import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.EmptyPage
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.eventKindColor
@@ -81,7 +82,7 @@ fun JumpHistoryPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (events.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.events_section_events)) }
+            item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_events)) }
             item {
                 Card {
                     val visible = if (eventsExpanded) events else events.take(COLLAPSED_COUNT)
@@ -101,7 +102,7 @@ fun JumpHistoryPage(
             }
         }
         if (entries.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.events_section_jumps)) }
+            item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_jumps)) }
             item {
                 Card {
                     val visible = if (entriesExpanded) entries else entries.take(COLLAPSED_COUNT)
@@ -131,14 +132,6 @@ fun JumpHistoryPage(
 /** 折叠时每段各铺这么多条；要往下翻的多半是刚发生的事，没必要一次铺满 100 条。 */
 private const val COLLAPSED_COUNT = 20
 
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MiuixTheme.textStyles.title3,
-        modifier = Modifier.padding(start = 4.dp),
-    )
-}
 
 /** 只在真的还有没显示的内容时才出现；展开后给一条「收起」，省得滑回顶部。 */
 @Composable

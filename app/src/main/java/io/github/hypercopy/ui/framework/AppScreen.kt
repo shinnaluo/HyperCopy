@@ -727,10 +727,6 @@ fun AppScreen(
                                 onOpenDiagnostics = {
                                     context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
                                 },
-                                onOpenCloudRules = {
-                                    selectedTab = Tab.CloudRules
-                                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.CloudRules)) }
-                                },
                                 onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
                                 onSettingsImported = { reloadSettings() },
                                 topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
@@ -863,8 +859,6 @@ private fun FloatingDock(
 /** 底栏浮在内容上方，页面底部要留出它的高度，最后一项才不会被挡住。 */
 private val DockBottomInset = 96.dp
 
-/** 顶栏（含大标题）与页面第一行之间固定的呼吸间距，四个 Tab 统一走这一个值。 */
-private val PageTopInset = 12.dp
 
 /**
  * 跳到本应用在系统里的权限页。

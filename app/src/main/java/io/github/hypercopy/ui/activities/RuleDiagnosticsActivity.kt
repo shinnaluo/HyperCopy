@@ -9,6 +9,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import io.github.hypercopy.ui.pages.diagnostics.DiagnosticsPage
+import io.github.hypercopy.ui.framework.PageTopInset
 
 class RuleDiagnosticsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,7 +22,7 @@ class RuleDiagnosticsActivity : ComponentActivity() {
                 ) { paddingValues, scrollModifier ->
                     DiagnosticsPage(
                         modifier = scrollModifier,
-                        topContentPadding = paddingValues.calculateTopPadding() + 12.dp,
+                        topContentPadding = paddingValues.calculateTopPadding() + PageTopInset,
                         bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
                     )
                 }
