@@ -28,6 +28,7 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.ui.activities.JumpChoiceActivity
 import io.github.hypercopy.ui.framework.toast
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicLong
@@ -40,6 +41,12 @@ object PendingJumpCoordinator {
     private const val MIUI_ISLAND_CHANNEL_ID = "hypercopy_jump_miui_island"
     private const val NOTIFICATION_ID = 2001
     private const val EXPIRE_MILLIS = 5_000L
+
+    /** 有候选可挑时窗口放宽到 20 秒：岛上是两个按钮，还要留出点开候选页的时间。 */
+    private const val CHOICE_EXPIRE_MILLIS = 20_000L
+
+    /** 候选页最多列这么多条，和规则侧 resolveRuleCandidates 的上限保持一致。 */
+    private const val MAX_CHOICES = 3
     private const val TRIGGER_AUTO = "auto"
     private const val TRIGGER_CONFIRMED = "confirm"
     private const val CLIPBOARD_CLEAR_TIMEOUT_MILLIS = 500L
@@ -55,7 +62,12 @@ object PendingJumpCoordinator {
     private val nextId = AtomicLong(1L)
     @Volatile
     private var pending: Entry? = null
-    fun submit(context: Context, jump: PendingJump, clearClipboardAfterJump: Boolean = false) {
+    fun submit(
+        context: Context,
+        jump: PendingJump,
+        clearClipboardAfterJump: Boolean = false,
+        alternatives: List<PendingJump> = emptyList(),
+    ) {
         val appContext = context.applicationContext
         val notificationMode = SettingsRepository(appContext).readJumpNotificationMode()
         if (notificationMode == Config.JUMP_NOTIFICATION_MODE_NONE) {
@@ -69,7 +81,7 @@ object PendingJumpCoordinator {
         }
 
         val id = nextId.getAndIncrement()
-        val entry = Entry(id, jump, clearClipboardAfterJump)
+        val entry = Entry(id, jump, clearClipboardAfterJump, alternatives = alternatives)
         entry.expireRunnable = Runnable { expire(appContext, id) }
         pending?.cancel(appContext)
         pending = entry
@@ -83,14 +95,17 @@ object PendingJumpCoordinator {
                 clearClipboardAfterJump,
             )
         }
-        handler.postDelayed(entry.expireRunnable, EXPIRE_MILLIS)
+        // 有候选时窗口拉长到 20 秒：两个按钮要看清、候选页也要来得及点开。
+        // 只有一个候选还是原来的 5 秒，不去打扰正常流程。
+        val window = if (alternatives.isEmpty()) EXPIRE_MILLIS else CHOICE_EXPIRE_MILLIS
+        handler.postDelayed(entry.expireRunnable, window)
     }
 
-    fun confirm(context: Context, id: Long, selectedUserId: Int? = null) {
+    fun confirm(context: Context, id: Long, selectedUserId: Int? = null, choice: Int = 0) {
         val appContext = context.applicationContext
         val entry = pending
         if (entry == null) {
-            // 通知/岛 5 秒后过期，过一会儿再点按钮以前是直接 return，看着就是「按钮没反应」
+            // 通知/岛过期后再点按钮以前是直接 return，看着就是「按钮没反应」
             HyperLog.d(TAG, "confirm ignored: jump already expired")
             handler.post { appContext.toast(R.string.toast_jump_expired) }
             return
@@ -99,7 +114,10 @@ object PendingJumpCoordinator {
         pending = null
         NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID)
         handler.removeCallbacks(entry.expireRunnable)
-        when (val jump = entry.jump) {
+        // 选了次级候选就用那条候选的落点，规则名、包名、结果记录都跟着它走
+        val jump = entry.jumpAt(choice)
+        HyperLog.d(TAG, "confirm choice=$choice target=${jump.packageName}")
+        when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(appContext, jump.intent)) {
                 var launched = false
                 launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
@@ -191,6 +209,9 @@ object PendingJumpCoordinator {
         val title = appLabel(context, entry.jump.packageName).ifBlank { context.getString(R.string.notification_jump_title) }
         val content = entry.jump.title.ifBlank { context.getString(R.string.notification_jump_text) }
         val appIcon = AppIconCache.loadNow(context, entry.jump.packageName)
+        // 通知自己的超时也要跟着窗口走：只放宽 handler 而不放宽 setTimeoutAfter，
+        // 5 秒后系统照样把通知撤掉，20 秒的候选页等于白等。
+        val window = if (entry.choices.size > 1) CHOICE_EXPIRE_MILLIS else EXPIRE_MILLIS
         val builder = NotificationCompat.Builder(context, channelId(notificationMode))
             .setSmallIcon(android.R.drawable.ic_menu_upload)
             .setContentTitle(title)
@@ -202,7 +223,7 @@ object PendingJumpCoordinator {
             .setAutoCancel(false)
             .setShowWhen(false)
             .setOnlyAlertOnce(true)
-            .setTimeoutAfter(EXPIRE_MILLIS)
+            .setTimeoutAfter(window)
         if (appIcon != null) builder.setLargeIcon(appIcon)
         // Live notification mode: request Android promoted ongoing behavior.
         if (notificationMode == Config.JUMP_NOTIFICATION_MODE_LIVE) {
@@ -210,6 +231,10 @@ object PendingJumpCoordinator {
         }
         actions.forEach { action ->
             builder.addAction(android.R.drawable.ic_menu_view, action.title, action.pendingIntent)
+        }
+        // 有候选时把正文点击接到候选页：以前岛体点了完全没反应，现在正好用来「换一个」
+        if (entry.choices.size > 1) {
+            builder.setContentIntent(choicePendingIntent(context, entry.id))
         }
         val notification = builder
             .build()
@@ -242,6 +267,13 @@ object PendingJumpCoordinator {
         }
     }
 
+    /**
+     * 岛/通知上的按钮。
+     *
+     * 分身为优先：主用户还是分身，这个选错了链接等于白跳，而且没有别的地方能改。
+     * 没有分身歧义时才轮到候选：两个按钮写目标 App 名（「云取」「115」），比一个
+     * 笼统的「跳转」加一个「其他」更省一次点击，也不会让人猜「其他」里有什么。
+     */
     private fun jumpActions(context: Context, entry: Entry): List<JumpAction> {
         val jump = entry.jump
         val settingsRepository = SettingsRepository(context)
@@ -260,16 +292,31 @@ object PendingJumpCoordinator {
             HyperLog.d(TAG, "cloned app check target=${jump.packageName} users=${availableUsers.joinToString { it.id.toString() }}")
             if (availableUsers.size > 1) {
                 return availableUsers.map { user ->
-                    JumpAction(userActionTitle(context, user.id, users), confirmPendingIntent(context, entry.id, user.id))
+                    JumpAction(userActionTitle(context, user.id, users), confirmPendingIntent(context, entry.id, user.id, 0))
                 }
             }
             val defaultUserId = (jump as? PendingJump.SystemLinkJump)?.userId ?: 0
             if (availableUsers.size == 1 && availableUsers.first().id != defaultUserId) {
-                return listOf(JumpAction(context.getString(R.string.action_jump), confirmPendingIntent(context, entry.id, availableUsers.first().id)))
+                return listOf(JumpAction(context.getString(R.string.action_jump), confirmPendingIntent(context, entry.id, availableUsers.first().id, 0)))
             }
         }
-        return listOf(JumpAction(context.getString(R.string.action_jump), confirmPendingIntent(context, entry.id, null)))
+        // 两个按钮的上限是小米岛的限制（textButton 只吃两项），候选也只取两条
+        val choices = entry.choices.take(2)
+        if (choices.size > 1) {
+            return choices.mapIndexed { index, choice ->
+                JumpAction(candidateLabel(context, choice, index), confirmPendingIntent(context, entry.id, null, index))
+            }
+        }
+        return listOf(JumpAction(context.getString(R.string.action_jump), confirmPendingIntent(context, entry.id, null, 0)))
     }
+
+        /** 候选按钮上的字：优先目标应用名，拿不到名字就退回规则名，再不行就「跳转」。 */
+    private fun candidateLabel(context: Context, jump: PendingJump, index: Int): String {
+            val app = appLabel(context, jump.packageName)
+        if (app.isNotBlank()) return app
+        if (jump.title.isNotBlank()) return jump.title
+        return if (index == 0) context.getString(R.string.action_jump) else context.getString(R.string.action_jump_other)
+        }
 
     private fun userActionTitle(context: Context, userId: Int, users: List<AndroidUser>): String {
         if (userId == 0) return context.getString(R.string.action_jump_main_user)
@@ -333,13 +380,14 @@ object PendingJumpCoordinator {
         }.onFailure { HyperLog.w(TAG, "record jump history failed: ${it.message}") }
     }
 
-    private fun confirmPendingIntent(context: Context, id: Long, userId: Int?): PendingIntent {
+    private fun confirmPendingIntent(context: Context, id: Long, userId: Int?, choice: Int = 0): PendingIntent {
         val actionIntent = Intent(context, JumpConfirmReceiver::class.java).apply {
             action = Config.ACTION_CONFIRM_JUMP
             putExtra(Config.EXTRA_PENDING_JUMP_ID, id)
             if (userId != null) putExtra(Config.EXTRA_PENDING_JUMP_USER_ID, userId)
+            if (choice != 0) putExtra(Config.EXTRA_PENDING_JUMP_CHOICE, choice)
         }
-        val requestCode = (id * 10 + (userId ?: 0)).toInt()
+        val requestCode = (id * 100 + (userId ?: 0) * 10 + choice).toInt()
         return PendingIntent.getBroadcast(
             context,
             requestCode,
@@ -347,6 +395,42 @@ object PendingJumpCoordinator {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    /** 候选页入口：点岛体/通知正文时打开，只有真有多条候选才挂上去。 */
+    private fun choicePendingIntent(context: Context, id: Long): PendingIntent {
+        val actionIntent = Intent(context, JumpChoiceActivity::class.java).apply {
+            putExtra(Config.EXTRA_PENDING_JUMP_ID, id)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        return PendingIntent.getActivity(
+            context,
+            (id * 100 + 99).toInt(),
+            actionIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** 候选页要展示的列表；过期或没有候选时返回空。 */
+    internal fun peekChoices(context: Context): List<JumpChoiceInfo> {
+        val entry = pending ?: return emptyList()
+        val appContext = context.applicationContext
+        return entry.choices.mapIndexed { index, jump ->
+            JumpChoiceInfo(
+                index = index,
+                title = jump.title,
+                appLabel = appLabel(appContext, jump.packageName),
+                packageName = jump.packageName,
+            )
+        }
+    }
+
+    /** 候选页里选了一条：按序号走同一条确认路径，剪贴板清理、结果记录都不另写一份。 */
+    internal fun choose(context: Context, id: Long, index: Int) {
+        confirm(context.applicationContext, id, null, index)
+    }
+
+    /** 上一次跳转的 id，候选页在内存里对不上时用它兜底。 */
+    internal fun peekPendingId(): Long = pending?.id ?: 0L
 
     internal fun clearClipboardIfNeeded(context: Context, clearClipboardAfterJump: Boolean) {
         if (!clearClipboardAfterJump) return
@@ -454,9 +538,18 @@ object PendingJumpCoordinator {
         val id: Long,
         val jump: PendingJump,
         val clearClipboardAfterJump: Boolean,
+        /** 同一条链接的退让候选，按规则顺序排列；空表示只有一条路。 */
+        val alternatives: List<PendingJump> = emptyList(),
         var preload: HeadlessWebViewResolver.Preload? = null,
         var expireRunnable: Runnable = Runnable {},
     ) {
+        /** 0 是命中的那条规则，1 起是候选；最多 MAX_CHOICES 条。 */
+        val choices: List<PendingJump>
+            get() = (listOf(jump) + alternatives).take(MAX_CHOICES)
+
+        /** 越界一律回到命中的那条：按钮序号和实际候选对不上时，别把用户扔到空处。 */
+        fun jumpAt(index: Int): PendingJump = choices.getOrElse(index) { jump }
+
         fun cancel(context: Context) {
             handler.removeCallbacks(expireRunnable)
             preload?.cancel()
@@ -467,5 +560,15 @@ object PendingJumpCoordinator {
     data class JumpAction(
         val title: String,
         val pendingIntent: PendingIntent,
+    )
+
+    /** 候选页展示用的一条；不直接暴露 PendingJump，省得 UI 层碰到 Intent。 */
+    data class JumpChoiceInfo(
+        val index: Int,
+        /** 命中的规则名，副标题用。 */
+        val title: String,
+        /** 目标应用名，主标题用。 */
+        val appLabel: String,
+        val packageName: String,
     )
 }

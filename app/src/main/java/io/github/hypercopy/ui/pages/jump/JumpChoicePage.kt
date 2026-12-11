@@ -1,0 +1,84 @@
+package io.github.hypercopy.ui.pages.jump
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.jump.PendingJumpCoordinator
+import io.github.hypercopy.ui.components.EmptyPage
+import io.github.hypercopy.ui.components.GroupHeader
+import io.github.hypercopy.ui.components.PackageIcon
+import io.github.hypercopy.ui.components.SettingsArrow
+import io.github.hypercopy.ui.components.SettingsRow
+import io.github.hypercopy.ui.framework.AppIconSize
+import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingMd
+import top.yukonga.miuix.kmp.basic.Card
+
+/**
+ * 换一个跳转目标。
+ *
+ * 岛上一共只有两个按钮的位置，第三条候选放不下；这个页面就是那些放不下的地方，
+ * 顺带让「这次想换个 App 打开」变成点一下的事，而不用先去改规则的优先级。
+ * 候选是这次复制那一刻算出来的快照，过期后页面会显示成空列表，不会再拿旧链接乱跳。
+ */
+@Composable
+fun JumpChoicePage(
+    choices: List<PendingJumpCoordinator.JumpChoiceInfo>,
+    onChoice: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    topContentPadding: Dp = PagePadding,
+    bottomContentPadding: Dp = 16.dp,
+) {
+    if (choices.isEmpty()) {
+        EmptyPage(
+            title = stringResource(R.string.jump_choice_empty),
+            summary = stringResource(R.string.jump_choice_empty_summary),
+            modifier = modifier.padding(top = topContentPadding, bottom = bottomContentPadding),
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = PagePadding,
+            top = topContentPadding,
+            end = PagePadding,
+            bottom = bottomContentPadding,
+        ),
+        verticalArrangement = Arrangement.spacedBy(SpacingMd),
+    ) {
+        item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.jump_choice_header)) }
+        item {
+            Card {
+                Column {
+                    choices.forEach { choice ->
+                        SettingsRow(
+                            title = choice.appLabel.ifBlank { choice.packageName },
+                            summary = choice.title,
+                            leading = {
+                                PackageIcon(
+                                    packageName = choice.packageName,
+                                    modifier = Modifier.padding(end = SpacingMd).size(AppIconSize),
+                                )
+                            },
+                            onClick = { onChoice(choice.index) },
+                            trailing = { SettingsArrow() },
+                        )
+                    }
+                }
+            }
+        }
+        item { GroupHeader(text = stringResource(R.string.jump_choice_hint)) }
+    }
+}

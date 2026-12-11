@@ -10,6 +10,7 @@ import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.ResolvedRule
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.rules.orderRulesByUsage
@@ -18,12 +19,15 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
-import io.github.hypercopy.data.rules.resolveRule
+import io.github.hypercopy.data.rules.resolveRuleCandidates
 import kotlin.concurrent.thread
 
 object ClipboardTextHandler {
     private const val TAG = "HyperCopy"
     private const val DUPLICATE_WINDOW_MILLIS = 1_500L
+
+    /** 候选上限：岛上最多两个按钮，候选页列出三条封顶，和规则侧保持一致。 */
+    private const val MAX_JUMP_CHOICES = 3
 
     /** 设置变化不频繁，但复制可能很密集；1 秒内的快照直接复用，省掉几次 prefs 读取。 */
     private const val SETTINGS_TTL_MILLIS = 1_000L
@@ -97,7 +101,8 @@ object ClipboardTextHandler {
         }
 
         val rules = rulesFor(appContext, settings)
-        val resolved = resolveRule(input, rules, appContext.packageManager)
+        val candidates = resolveRuleCandidates(input, rules, appContext.packageManager, MAX_JUMP_CHOICES)
+        val resolved = candidates.firstOrNull()
         if (resolved == null) {
             // 普通文字也算「未命中」会把记录刷满，只看像链接的输入
             if (looksLikeUrl(input)) {
@@ -126,6 +131,7 @@ object ClipboardTextHandler {
                         packageName = targetPackageName,
                     ),
                     rule.clearClipboardAfterJump,
+                    alternatives = buildAlternatives(appContext, input, candidates.drop(1), settings, source, targetPackageName),
                 )
             }
             RuleActionMode.DirectOpen -> {
@@ -146,6 +152,7 @@ object ClipboardTextHandler {
                         packageName = targetPackageName,
                     ),
                     rule.clearClipboardAfterJump,
+                    alternatives = buildAlternatives(appContext, input, candidates.drop(1), settings, source, targetPackageName),
                 )
             }
             RuleActionMode.WebViewResolveAndOpen -> {
@@ -200,9 +207,52 @@ object ClipboardTextHandler {
         )
     }
 
-    private fun submitJump(context: Context, jump: PendingJump, clearClipboardAfterJump: Boolean) {
-        HyperLog.d(TAG, "submit jump notification: target=${jump.packageName}")
-        PendingJumpCoordinator.submit(context, jump, clearClipboardAfterJump)
+    private fun submitJump(
+        context: Context,
+        jump: PendingJump,
+        clearClipboardAfterJump: Boolean,
+        alternatives: List<PendingJump> = emptyList(),
+    ) {
+        HyperLog.d(TAG, "submit jump notification: target=${jump.packageName} alternatives=${alternatives.size}")
+        PendingJumpCoordinator.submit(context, jump, clearClipboardAfterJump, alternatives)
+    }
+
+    /**
+     * 把候选链里剩下的规则也解析成落点，供岛上第二个按钮和候选页使用。
+     *
+     * 和主候选走完全一样的三步：剥追踪参数、确定目标包、拦「就在目标应用里复制」；
+     * 目标包和主候选重复的丢掉，一个 App 只留一个按钮。
+     * WebView 类候选要在后台解析网页跳转，点一下再等几秒才能跳，体验反而更差，这里直接跳过。
+     */
+    private fun buildAlternatives(
+        context: Context,
+        input: String,
+        candidates: List<ResolvedRule>,
+        settings: SettingsRepository.ClipboardSettings,
+        source: String,
+        primaryPackage: String,
+    ): List<PendingJump> {
+        if (candidates.isEmpty()) return emptyList()
+        val result = mutableListOf<PendingJump>()
+        for (candidate in candidates) {
+            val rule = candidate.rule
+            val rawIntent = when (rule.actionMode) {
+                RuleActionMode.ParseAndOpen -> candidate.match?.intent
+                RuleActionMode.DirectOpen -> rule.directIntent(input, context.packageManager)
+                else -> null
+            } ?: continue
+            val intent = if (settings.stripTrackingParams) rawIntent.stripTrackingParamsOrSelf() else rawIntent
+            val targetPackageName = jumpPackageName(context, rule.target.packageName, intent)
+            if (targetPackageName.isBlank()) continue
+            if (targetPackageName == primaryPackage) continue
+            if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) continue
+            result += PendingJump.IntentJump(
+                title = rule.name,
+                intent = intent,
+                packageName = targetPackageName,
+            )
+        }
+        return result
     }
 
     private fun shouldIgnoreJump(source: String, targetPackageName: String, ignoreJumpApp: Boolean): Boolean {

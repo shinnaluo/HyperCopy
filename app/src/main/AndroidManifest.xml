@@ -120,6 +120,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.activities.JumpChoiceActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <activity
             android:name=".clipboard.handling.ClipboardFloatingActivity"
             android:excludeFromRecents="true"
             android:exported="true"

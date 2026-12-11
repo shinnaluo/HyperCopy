@@ -58,20 +58,46 @@ internal fun compileRules(rules: List<RuleConfig>): List<CompiledRule> {
  * 触发正则和提取正则都取自 compileRules()，规则没变就不会重新编译。
  */
 fun resolveRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): ResolvedRule? {
+    return resolveRuleCandidates(text, rules, packageManager, limit = 1).firstOrNull()
+}
+
+/**
+ * 同一条链接的候选链：从命中规则往下继续试，凑出「还能跳去哪儿」。
+ *
+ * 运行时只要一条，[resolveRule] 命中就停；但用户常常知道「这次不想去云取，想去官方 App」，
+ * 而退让链只会在前一条不可用时自动往下走。这里把链摊开，交给岛上的两个按钮和候选页去选。
+ *
+ * 顺序、过滤条件与 [resolveRule] 完全一致（启用、触发命中、目标已安装、提取到参数），
+ * 只是不再提前返回；按目标包去重，一个 App 只出现一次，[limit] 限制条数避免白跑正则。
+ */
+fun resolveRuleCandidates(
+    text: String,
+    rules: List<RuleConfig>,
+    packageManager: PackageManager? = null,
+    limit: Int = 3,
+): List<ResolvedRule> {
+    if (limit <= 0) return emptyList()
+    val resolved = mutableListOf<ResolvedRule>()
+    val seenTargets = HashSet<String>()
     for (compiled in compileRules(rules)) {
         val rule = compiled.rule
         if (!rule.enabled) continue
         if (!compiled.matches(text)) continue
         if (!rule.target.isInstalled(packageManager)) continue
-        if (rule.actionMode == RuleActionMode.ParseAndOpen) {
+        val candidate = if (rule.actionMode == RuleActionMode.ParseAndOpen) {
             val parameters = compiled.extract(text)
             // 提取不到捕获组就当没命中，继续往下找，保持原有退让行为
             if (compiled.extractions.isNotEmpty() && parameters.none { it.key.startsWith("r") }) continue
-            return ResolvedRule(rule, RuleMatch(rule, parameters, rule.target.toIntent(parameters + ("input" to text))))
+            ResolvedRule(rule, RuleMatch(rule, parameters, rule.target.toIntent(parameters + ("input" to text))))
+        } else {
+            ResolvedRule(rule, null)
         }
-        return ResolvedRule(rule, null)
+        // 同一个 App 只留第一条：同包里换页面属于规则内部的事，不该再占一个候选位
+        if (!seenTargets.add(rule.target.packageName.ifBlank { rule.id })) continue
+        resolved += candidate
+        if (resolved.size >= limit) break
     }
-    return null
+    return resolved
 }
 
 /**

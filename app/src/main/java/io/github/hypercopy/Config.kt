@@ -41,6 +41,9 @@ object Config {
     const val EXTRA_CLIPBOARD_SOURCE = "io.github.hypercopy.extra.CLIPBOARD_SOURCE"
     const val EXTRA_PENDING_JUMP_ID = "io.github.hypercopy.extra.PENDING_JUMP_ID"
     const val EXTRA_PENDING_JUMP_USER_ID = "io.github.hypercopy.extra.PENDING_JUMP_USER_ID"
+
+    /** 候选序号：0 是命中的那条规则，1 起是同链的退让候选。 */
+    const val EXTRA_PENDING_JUMP_CHOICE = "io.github.hypercopy.extra.PENDING_JUMP_CHOICE"
     const val EXTRA_TRIGGER_PATTERNS = "io.github.hypercopy.extra.TRIGGER_PATTERNS"
     const val EXTRA_TRIGGER_MATCH_ALL = "io.github.hypercopy.extra.TRIGGER_MATCH_ALL"
 

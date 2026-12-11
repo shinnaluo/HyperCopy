@@ -11,6 +11,7 @@ class JumpConfirmReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(Config.EXTRA_PENDING_JUMP_ID, 0L)
         if (id == 0L) return
         val userId = intent.getIntExtra(Config.EXTRA_PENDING_JUMP_USER_ID, -1)
-        PendingJumpCoordinator.confirm(context.applicationContext, id, userId.takeIf { it >= 0 })
+        val choice = intent.getIntExtra(Config.EXTRA_PENDING_JUMP_CHOICE, 0)
+        PendingJumpCoordinator.confirm(context.applicationContext, id, userId.takeIf { it >= 0 }, choice)
     }
 }
