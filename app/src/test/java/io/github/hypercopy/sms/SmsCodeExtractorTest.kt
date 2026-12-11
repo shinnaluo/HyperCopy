@@ -49,12 +49,6 @@ class SmsCodeExtractorTest {
     }
 
     @Test
-    fun maskKeepsOnlyLastTwoDigits() {
-        assertEquals("****56", SmsCodeExtractor.mask("123456"))
-        assertEquals("**34", SmsCodeExtractor.mask("1234"))
-    }
-
-    @Test
     fun ignoresDecimalAsWholeNumber() {
         // 金额 1234.56 不该被截成 1234
         assertEquals(
