@@ -16,7 +16,6 @@
     <string name="status_battery_abnormal">省电设置异常</string>
 
     <!-- 首页信息 -->
-    <string name="info_app_version">应用版本</string>
     <string name="home_work_mode">工作模式</string>
     <string name="home_rule_count">规则</string>
     <string name="home_enabled_rule_count">已启用 %1$d 条</string>
@@ -83,6 +82,7 @@
     <string name="requirement_module">模块连接</string>
     <string name="requirement_disconnected">未连接</string>
     <string name="requirement_notification">通知权限</string>
+    <string name="requirement_overlay">悬浮窗</string>
     <string name="requirement_jump_notification">跳转确认</string>
     <string name="battery_state_ok">不受限制</string>
     <string name="battery_state_limited">受限制</string>
@@ -125,6 +125,7 @@
     <string name="category_text">文本</string>
     <string name="category_address">地址</string>
     <string name="category_express">快递</string>
+    <string name="category_sms">短信</string>
 
     <!-- 规则页 -->
     <string name="rule_test_link_hint">输入复制后的 URL 或文本</string>
@@ -274,6 +275,15 @@
     <string name="cloud_toast_already_present">本地已有相同规则：%1$s</string>
     <string name="cloud_toast_batch_added">已添加 %1$d 条规则</string>
     <string name="cloud_toast_download_failed">下载失败：%1$s</string>
+    <string name="cloud_sms_pack_summary">验证码关键词包</string>
+    <string name="cloud_sms_add">加入关键词</string>
+    <string name="cloud_sms_added">已加入</string>
+    <string name="cloud_sms_search_hint">搜索关键词包名称</string>
+    <string name="cloud_sms_empty">云端暂无短信规则</string>
+    <string name="cloud_sms_empty_description">仓库的 sms 目录还没有关键词包。放进一个 JSON（{"keywords":["验证码","动态码"]}）即可在这里出现。</string>
+    <string name="cloud_toast_sms_added">已加入 %1$s，新增 %2$d 个关键词</string>
+    <string name="cloud_toast_sms_already_present">%1$s 的关键词都已在本地</string>
+    <string name="cloud_toast_sms_batch_added">已加入 %1$d 个包，新增 %2$d 个关键词</string>
     <string name="cloud_toast_no_installed_rules_to_download">没有可下载的已安装应用规则</string>
     <string name="cloud_toast_refresh_success">刷新成功</string>
 
@@ -517,11 +527,6 @@
     <string name="cloud_download_all">下载全部 %1$d 条</string>
     <string name="diagnostics_section_diagnose">诊断</string>
     <string name="diagnostics_section_test">测试</string>
-<string name="diagnostics_permissions">权限自检</string>
-<string name="diagnostics_permission_notifications">通知权限</string>
-<string name="diagnostics_permission_battery">后台不受限</string>
-<string name="diagnostics_permission_overlay">悬浮窗</string>
-<string name="diagnostics_permission_mode">剪贴板监听</string>
     <string name="diagnostics_rules_probe">规则库</string>
     <string name="diagnostics_rules_ok">%1$d 条规则，没有重复</string>
     <string name="diagnostics_rules_duplicated">%1$d 条规则，其中 %2$d 条重复</string>

@@ -187,6 +187,8 @@ fun RulesPage(
                     .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Text.value),
             )
             RulePageCategory.Link, RulePageCategory.Detail -> showAddRuleDialog = true
+            // 短信只是云端关键词包，本地没有新建入口
+            RulePageCategory.Sms -> Unit
         }
     }
 

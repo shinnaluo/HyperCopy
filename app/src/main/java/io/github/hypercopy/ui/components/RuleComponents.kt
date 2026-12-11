@@ -514,9 +514,10 @@ internal fun CategoryChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .height(ChipHeight)
             .clip(RoundedCornerShape(ChipCornerRadius))
             .background(
@@ -529,6 +530,7 @@ internal fun CategoryChip(
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         Text(
             text = text,

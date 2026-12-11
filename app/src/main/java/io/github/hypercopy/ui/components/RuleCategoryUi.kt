@@ -9,13 +9,15 @@ import io.github.hypercopy.data.rules.RuleCategory
  * 规则页一级分类。
  * - System：系统链接接管
  * - Detail：「详情」—— 链接、文本、地址、快递四类规则合并展示，内部再按平台大类分组
- * - Link / Text：仅云端规则页使用，本地页不再单独成 Tab
+ * - Link / Text / Sms：仅云端规则页使用，本地页不再单独成 Tab
+ *   Sms 是短信验证码的关键词包，不是 RuleConfig，只走云端下发
  */
 internal enum class RulePageCategory {
     System,
     Detail,
     Link,
     Text,
+    Sms,
 }
 
 
@@ -24,6 +26,7 @@ internal fun RulePageCategory.ruleCategories(): Set<RuleCategory> = when (this) 
     RulePageCategory.Detail -> setOf(RuleCategory.Link, RuleCategory.Text, RuleCategory.Address, RuleCategory.Express)
     RulePageCategory.Link -> setOf(RuleCategory.Link)
     RulePageCategory.Text -> setOf(RuleCategory.Text, RuleCategory.Address, RuleCategory.Express)
+    RulePageCategory.Sms -> emptySet()
 }
 
 @StringRes
@@ -32,6 +35,7 @@ internal fun RulePageCategory.titleRes(): Int = when (this) {
     RulePageCategory.Detail -> R.string.category_detail
     RulePageCategory.Link -> R.string.category_link
     RulePageCategory.Text -> R.string.category_text
+    RulePageCategory.Sms -> R.string.category_sms
 }
 
 internal fun RulePageCategory.folderName(): String = when (this) {
@@ -39,6 +43,7 @@ internal fun RulePageCategory.folderName(): String = when (this) {
     RulePageCategory.Detail -> "detail"
     RulePageCategory.Link -> "link"
     RulePageCategory.Text -> "text"
+    RulePageCategory.Sms -> "sms"
 }
 
 @StringRes
@@ -47,6 +52,7 @@ internal fun RulePageCategory.testHintRes(): Int = when (this) {
     RulePageCategory.Detail -> R.string.rule_test_link_hint
     RulePageCategory.Link -> R.string.rule_test_link_hint
     RulePageCategory.Text -> R.string.rule_test_text_hint
+    RulePageCategory.Sms -> R.string.rule_test_text_hint
 }
 
 @StringRes
@@ -55,6 +61,7 @@ internal fun RulePageCategory.emptyDescriptionRes(): Int = when (this) {
     RulePageCategory.Detail -> R.string.rule_empty_link_description
     RulePageCategory.Link -> R.string.rule_empty_link_description
     RulePageCategory.Text -> R.string.rule_empty_text_description
+    RulePageCategory.Sms -> R.string.cloud_sms_empty_description
 }
 
 @StringRes

@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,62 +56,72 @@ internal fun GroupManageDialog(
         show = show,
         onDismissRequest = onDismiss,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            groups.forEachIndexed { index, group ->
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    Text(text = group.name, style = MiuixTheme.textStyles.body1)
-                    if (editingId == group.id) {
-                        TextField(
-                            value = editingName,
-                            onValueChange = { editingName = it },
-                            label = stringResource(R.string.rule_group_manage_rename_hint),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        )
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            TextButton(
-                                text = stringResource(R.string.action_cancel),
-                                onClick = { editingId = null },
-                                modifier = Modifier.weight(1f),
+        // 分组一多（截图里 9 个）对话框会顶到底部，「关闭」被裁掉半截。
+        // 列表单独装进一个有上限的滚动区，关闭按钮永远留在下面。
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                groups.forEachIndexed { index, group ->
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text(text = group.name, style = MiuixTheme.textStyles.body1)
+                        if (editingId == group.id) {
+                            TextField(
+                                value = editingName,
+                                onValueChange = { editingName = it },
+                                label = stringResource(R.string.rule_group_manage_rename_hint),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                             )
-                            TextButton(
-                                text = stringResource(R.string.rule_group_manage_rename_action),
-                                onClick = {
-                                    onRename(group.id, editingName)
-                                    editingId = null
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
-                            )
-                        }
-                    } else {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                text = stringResource(R.string.rule_group_manage_rename),
-                                onClick = {
-                                    editingId = group.id
-                                    editingName = group.name
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(
-                                text = stringResource(R.string.rule_group_manage_up),
-                                onClick = { onMove(group.id, -1) },
-                                enabled = index > 0,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(
-                                text = stringResource(R.string.rule_group_manage_down),
-                                onClick = { onMove(group.id, 1) },
-                                enabled = index < groups.lastIndex,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(
-                                text = stringResource(R.string.action_delete),
-                                onClick = { onDelete(group.id) },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
-                            )
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                TextButton(
+                                    text = stringResource(R.string.action_cancel),
+                                    onClick = { editingId = null },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    text = stringResource(R.string.rule_group_manage_rename_action),
+                                    onClick = {
+                                        onRename(group.id, editingName)
+                                        editingId = null
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                )
+                            }
+                        } else {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    text = stringResource(R.string.rule_group_manage_rename),
+                                    onClick = {
+                                        editingId = group.id
+                                        editingName = group.name
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    text = stringResource(R.string.rule_group_manage_up),
+                                    onClick = { onMove(group.id, -1) },
+                                    enabled = index > 0,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    text = stringResource(R.string.rule_group_manage_down),
+                                    onClick = { onMove(group.id, 1) },
+                                    enabled = index < groups.lastIndex,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    text = stringResource(R.string.action_delete),
+                                    onClick = { onDelete(group.id) },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
+                                )
+                            }
                         }
                     }
                 }

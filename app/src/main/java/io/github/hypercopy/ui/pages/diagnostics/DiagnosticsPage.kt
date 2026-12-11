@@ -159,8 +159,7 @@ fun DiagnosticsPage(
             contentPadding = PaddingValues(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { DiagnosticsPermissionCard() }
-
+            // 权限统一放首页那张卡上（含跳转授权），这里只管诊断本身，不再重复一份状态
             item {
                 GroupHeader(
                     topPadding = 0.dp,
@@ -175,6 +174,18 @@ fun DiagnosticsPage(
                     label = stringResource(R.string.diagnostics_input_hint),
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            // 提示挂在输入框下面：写在最底部既看不到，又是个比卡片窄一截的胶囊，很难看
+            if (report == null) {
+                item {
+                    Text(
+                        text = stringResource(R.string.diagnostics_idle),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(start = 2.dp, end = 2.dp),
+                    )
+                }
             }
     
             // 超级岛到底有没有被系统剥掉，以前只写日志；这里直接给结论，省得用户猜
@@ -298,19 +309,8 @@ fun DiagnosticsPage(
             }
 
             val current = report
-            if (current == null) {
-                item {
-                    Card {
-                        Text(
-                            text = stringResource(R.string.diagnostics_idle),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(DiagnosticsMargin),
-                        )
-                    }
-                }
-                return@LazyColumn
-            }
+            // 空态提示已经在输入框下面了，这里只负责不再往下画结果卡
+            if (current == null) return@LazyColumn
     
             if (current.empty) {
                 item {

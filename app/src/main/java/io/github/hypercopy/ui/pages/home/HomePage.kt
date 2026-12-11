@@ -70,6 +70,7 @@ import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.isBatteryUnrestricted
 import io.github.hypercopy.ui.framework.areNotificationsEnabled
+import io.github.hypercopy.ui.framework.overlayGranted
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import io.github.libxposed.service.XposedService
@@ -111,6 +112,7 @@ fun HomePage(
     var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
     var batteryUnrestricted by remember { mutableStateOf(isBatteryUnrestricted(context)) }
     var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
+    var overlayAllowed by remember { mutableStateOf(overlayGranted(context)) }
     var jumpNotificationMode by remember { mutableStateOf(settingsRepository.readJumpNotificationMode()) }
     var latestEvent by remember { mutableStateOf<EventEntry?>(null) }
     var eventCount by remember { mutableIntStateOf(0) }
@@ -119,6 +121,7 @@ fun HomePage(
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
         batteryUnrestricted = isBatteryUnrestricted(context)
         notificationsEnabled = areNotificationsEnabled(context)
+        overlayAllowed = overlayGranted(context)
         jumpNotificationMode = settingsRepository.readJumpNotificationMode()
         val events = EventLogRepository.read(context)
         latestEvent = events.firstOrNull()
@@ -194,6 +197,7 @@ fun HomePage(
                 permissionGranted = permissionGranted,
                 batteryUnrestricted = batteryUnrestricted,
                 notificationsEnabled = notificationsEnabled,
+                overlayAllowed = overlayAllowed,
                 xposedService = xposedService,
                 jumpNotificationMode = jumpNotificationMode,
             )
@@ -483,6 +487,7 @@ private fun RequirementCard(
     permissionGranted: Boolean,
     batteryUnrestricted: Boolean,
     notificationsEnabled: Boolean,
+    overlayAllowed: Boolean,
     xposedService: XposedService?,
     jumpNotificationMode: String,
 ) {
@@ -522,6 +527,13 @@ private fun RequirementCard(
                 content = stringResource(if (notificationsEnabled) R.string.permission_granted else R.string.permission_missing),
                 ready = notificationsEnabled,
                 onClick = { openNotificationSettings(context) },
+            )
+            // 悬浮窗只影响提示悬浮层，没有它也能用，所以放在通知下面、点一下直达授权页
+            RequirementRow(
+                title = stringResource(R.string.requirement_overlay),
+                content = stringResource(if (overlayAllowed) R.string.permission_granted else R.string.permission_missing),
+                ready = overlayAllowed,
+                onClick = { openOverlaySettings(context) },
             )
             RequirementRow(
                 title = stringResource(R.string.battery_status),
@@ -631,6 +643,23 @@ private fun openNotificationSettings(context: Context) {
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+    }
+}
+
+/** 悬浮窗授权页没有统一入口，部分 ROM 不认 ACTION_MANAGE_OVERLAY_PERMISSION，退回应用详情。 */
+private fun openOverlaySettings(context: Context) {
+    val packageUri = Uri.parse("package:${context.packageName}")
+    val intents = listOf(
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri),
+    )
+    for (intent in intents) {
+        runCatching {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }.onFailure { throwable ->
+            if (throwable !is ActivityNotFoundException) return@onFailure
+        }
     }
 }
 

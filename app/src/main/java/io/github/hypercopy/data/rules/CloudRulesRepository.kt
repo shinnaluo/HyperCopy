@@ -2,6 +2,7 @@ package io.github.hypercopy.data.rules
 
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.sms.SmsCodeExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -20,6 +21,29 @@ class CloudRulesRepository(private val source: String = Config.CLOUD_SOURCE_GITH
             Config.CLOUD_SOURCE_ACCELERATED -> listRulesFromAccelerated(folder)
             else -> listRulesFromGithub(folder)
         }
+    }
+
+    /**
+     * 短信分类下的条目不是 RuleConfig，而是验证码关键词包：
+     * `{"name":"验证码通用","keywords":["验证码","动态码"]}`，也接受 `"a,b,c"` 的逗号串。
+     */
+    suspend fun downloadSmsKeywords(cloudRule: CloudRule): List<String> = withContext(Dispatchers.IO) {
+        HyperLog.d(TAG, "downloadSmsKeywords: url=${cloudRule.downloadUrl}")
+        if (cloudRule.downloadUrl.isBlank()) throw CloudRuleException(CloudRuleError.MissingDownloadUrl)
+        val raw = readText(cloudRule.downloadUrl)
+        val json = runCatching { JSONObject(raw) }.getOrElse { throw CloudRuleException(CloudRuleError.ParseFailed, it) }
+        val keywords = mutableListOf<String>()
+        when (val node = json.opt("keywords")) {
+            is JSONArray -> for (i in 0 until node.length()) {
+                node.optString(i).trim().takeIf { it.isNotEmpty() }?.let(keywords::add)
+            }
+
+            is String -> keywords += SmsCodeExtractor.parseKeywords(node)
+            else -> Unit
+        }
+        // 单条没写 keywords 时，退化成「文件名即关键词」，至少不会静默什么也不加
+        if (keywords.isEmpty()) keywords += cloudRule.name
+        keywords.distinct()
     }
 
     suspend fun downloadRule(cloudRule: CloudRule): RuleConfig = withContext(Dispatchers.IO) {
@@ -227,6 +251,7 @@ enum class CloudRuleError {
     LoadFailed,
     DownloadFailed,
     NetworkError,
+    ParseFailed,
 }
 
 class CloudRuleException(val error: CloudRuleError, cause: Throwable? = null) : Exception(error.name, cause)

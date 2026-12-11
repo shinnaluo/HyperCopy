@@ -12,7 +12,6 @@
     <string name="status_module_connected">Module service connected</string>
     <string name="status_module_disconnected">Module service disconnected</string>
     <string name="status_battery_abnormal">Battery settings abnormal</string>
-    <string name="info_app_version">App version</string>
     <string name="home_work_mode">Work mode</string>
     <string name="home_rule_count">Rules</string>
     <string name="home_enabled_rule_count">%1$d enabled</string>
@@ -73,6 +72,7 @@
     <string name="requirement_module">Module</string>
     <string name="requirement_disconnected">Not connected</string>
     <string name="requirement_notification">Notifications</string>
+    <string name="requirement_overlay">Overlay</string>
     <string name="requirement_jump_notification">Jump prompt</string>
     <string name="battery_state_ok">Unrestricted</string>
     <string name="battery_state_limited">Restricted</string>
@@ -113,6 +113,7 @@
     <string name="category_text">Text</string>
     <string name="category_address">Address</string>
     <string name="category_express">Express</string>
+    <string name="category_sms">SMS</string>
 
     <string name="rule_test_link_hint">Enter a copied URL or text</string>
     <string name="rule_test_text_hint">Enter a copied code or text</string>
@@ -256,6 +257,15 @@
     <string name="cloud_toast_already_present">Already present locally: %1$s</string>
     <string name="cloud_toast_batch_added">Added %1$d rules</string>
     <string name="cloud_toast_download_failed">Download failed: %1$s</string>
+    <string name="cloud_sms_pack_summary">Verification keyword pack</string>
+    <string name="cloud_sms_add">Add keywords</string>
+    <string name="cloud_sms_added">Added</string>
+    <string name="cloud_sms_search_hint">Search keyword packs</string>
+    <string name="cloud_sms_empty">No cloud SMS rules yet</string>
+    <string name="cloud_sms_empty_description">The repo\'s sms folder has no keyword packs yet. Drop in a JSON ({"keywords":["code","OTP"]}) and it shows up here.</string>
+    <string name="cloud_toast_sms_added">Added %1$s, %2$d new keywords</string>
+    <string name="cloud_toast_sms_already_present">%1$s keywords are all local already</string>
+    <string name="cloud_toast_sms_batch_added">Added %1$d packs, %2$d new keywords</string>
     <string name="cloud_toast_no_installed_rules_to_download">No installed app rules available to download</string>
     <string name="cloud_toast_refresh_success">Refresh successful</string>
 
@@ -499,11 +509,6 @@
     <string name="cloud_download_all">Download all %1$d</string>
     <string name="diagnostics_section_diagnose">Diagnose</string>
     <string name="diagnostics_section_test">Test</string>
-<string name="diagnostics_permissions">Permissions</string>
-<string name="diagnostics_permission_notifications">Notifications</string>
-<string name="diagnostics_permission_battery">Battery unrestricted</string>
-<string name="diagnostics_permission_overlay">Overlays</string>
-<string name="diagnostics_permission_mode">Clipboard monitor</string>
     <string name="diagnostics_rules_probe">Rule library</string>
     <string name="diagnostics_rules_ok">%1$d rules, no duplicates</string>
     <string name="diagnostics_rules_duplicated">%1$d rules, %2$d duplicated</string>

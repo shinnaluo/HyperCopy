@@ -9,6 +9,7 @@ import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
+import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.libxposed.service.XposedService
 import org.json.JSONArray
 import org.json.JSONObject
@@ -204,6 +205,28 @@ class SettingsRepository(private val context: Context) {
 
     fun persistSmsCodeKeywords(value: String) {
         preferences().edit(commit = true) { putString(Config.KEY_SMS_CODE_KEYWORDS, value) }
+    }
+
+    /**
+     * 云端「短信」关键词包合并：只追加本地还没有的词，返回实际新增条数。
+     * 用户自己删掉的词下次再下同一个包会回来，但不会重复堆积。
+     */
+    fun mergeSmsKeywords(extra: List<String>): Int {
+        val existing = SmsCodeExtractor.parseKeywords(readSmsCodeKeywords())
+        val merged = mergeKeywords(existing, extra)
+        val added = merged.size - existing.size
+        if (added > 0) persistSmsCodeKeywords(merged.joinToString(","))
+        return added
+    }
+
+    private fun mergeKeywords(existing: List<String>, extra: List<String>): List<String> {
+        val seen = existing.toMutableSet()
+        val result = existing.toMutableList()
+        extra.forEach { keyword ->
+            val trimmed = keyword.trim()
+            if (trimmed.isNotEmpty() && seen.add(trimmed)) result += trimmed
+        }
+        return result
     }
 
     /** 用户自定义的验证码正则原文，空串表示用内置。 */

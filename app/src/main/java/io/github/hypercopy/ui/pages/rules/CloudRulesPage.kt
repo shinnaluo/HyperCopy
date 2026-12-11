@@ -1,6 +1,7 @@
 ﻿package io.github.hypercopy.ui.pages.rules
 
 import android.content.pm.PackageManager
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -45,6 +47,7 @@ import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.components.titleRes
 import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.CapsuleShape
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.StatusColors
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +86,8 @@ fun CloudRulesPage(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var downloadedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 短信关键词包是并进设置的，没有「已安装规则 id」可对，这里单独记一次本次会话加过的
+    var smsAddedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var installedPackageNames by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rulesCache = remember { mutableStateMapOf<RulePageCategory, List<CloudRule>>() }
     val downloadingIds = remember { mutableStateMapOf<String, Boolean>() }
@@ -120,24 +125,47 @@ fun CloudRulesPage(
 
     /** 一次点全都要下载的入口：已安装的全下，或者当前筛出来的这一屏全下。 */
     fun downloadBatch(candidates: List<CloudRule>) {
-        val rules = candidates.filter { it.stableId() !in downloadedIds && downloadingIds[it.fileName] != true }
+        val rules = candidates.filter { rule ->
+            val installed = if (rule.folder == RulePageCategory.Sms.folderName()) {
+                rule.stableId() in smsAddedIds
+            } else {
+                rule.stableId() in downloadedIds
+            }
+            !installed && downloadingIds[rule.fileName] != true
+        }
         if (rules.isEmpty()) {
             context.toast(R.string.cloud_toast_no_installed_rules_to_download)
             return
         }
         scope.launch {
             var successCount = 0
+            var keywordCount = 0
             rules.forEach { rule ->
                 downloadingIds[rule.fileName] = true
-                runCatching { cloudRepository.downloadRule(rule) }
-                    .onSuccess { config ->
-                        // 和规则包导入共用一套判定：同一条规则换个来源下载不会再变成两份
-                        if (localRepository.mergeRule(config)) successCount++
-                    }
+                if (rule.folder == RulePageCategory.Sms.folderName()) {
+                    runCatching { cloudRepository.downloadSmsKeywords(rule) }
+                        .onSuccess { keywords ->
+                            keywordCount += settingsRepository.mergeSmsKeywords(keywords)
+                            successCount++
+                            smsAddedIds = smsAddedIds + rule.stableId()
+                        }
+                } else {
+                    runCatching { cloudRepository.downloadRule(rule) }
+                        .onSuccess { config ->
+                            // 和规则包导入共用一套判定：同一条规则换个来源下载不会再变成两份
+                            if (localRepository.mergeRule(config)) successCount++
+                        }
+                }
                 downloadingIds[rule.fileName] = false
             }
             refreshDownloadedIds()
-            context.toast(context.getString(R.string.cloud_toast_batch_added, successCount))
+            context.toast(
+                if (selectedCategory == RulePageCategory.Sms) {
+                    context.getString(R.string.cloud_toast_sms_batch_added, successCount, keywordCount)
+                } else {
+                    context.getString(R.string.cloud_toast_batch_added, successCount)
+                },
+            )
         }
     }
 
@@ -173,7 +201,9 @@ fun CloudRulesPage(
         derivedStateOf {
             val query = searchQuery.trim()
             cloudRules.filter { rule ->
-                val matchesInstalled = !showInstalledOnly || rule.packageName in installedPackageNames
+                val matchesInstalled = !showInstalledOnly ||
+                    rule.packageName.isBlank() ||
+                    rule.packageName in installedPackageNames
                 val matchesQuery = query.isEmpty() ||
                     rule.name.contains(query, ignoreCase = true) ||
                     rule.packageName.contains(query, ignoreCase = true)
@@ -186,6 +216,25 @@ fun CloudRulesPage(
         if (downloadingIds[rule.fileName] == true) return
         downloadingIds[rule.fileName] = true
         scope.launch {
+            if (rule.folder == RulePageCategory.Sms.folderName()) {
+                runCatching { cloudRepository.downloadSmsKeywords(rule) }
+                    .onSuccess { keywords ->
+                        val added = settingsRepository.mergeSmsKeywords(keywords)
+                        smsAddedIds = smsAddedIds + rule.stableId()
+                        context.toast(
+                            if (added > 0) {
+                                context.getString(R.string.cloud_toast_sms_added, rule.name, added)
+                            } else {
+                                context.getString(R.string.cloud_toast_sms_already_present, rule.name)
+                            },
+                        )
+                    }
+                    .onFailure {
+                        context.toast(context.getString(R.string.cloud_toast_download_failed, (it as? CloudRuleException)?.message ?: it.message))
+                    }
+                downloadingIds[rule.fileName] = false
+                return@launch
+            }
             runCatching { cloudRepository.downloadRule(rule) }
                 .onSuccess { config ->
                     val written = localRepository.mergeRule(config)
@@ -251,7 +300,14 @@ fun CloudRulesPage(
                                 modifier = Modifier.weight(1f),
                             )
                             // 只能一条条点的时候，换机或初次导入要重复几百次
-                            val pending = filteredRules.count { it.stableId() !in downloadedIds }
+                            val pending = filteredRules.count { rule ->
+                                val installed = if (rule.folder == RulePageCategory.Sms.folderName()) {
+                                    rule.stableId() in smsAddedIds
+                                } else {
+                                    rule.stableId() in downloadedIds
+                                }
+                                !installed
+                            }
                             if (pending > 0) {
                                 TextButton(
                                     text = stringResource(R.string.cloud_download_all, pending),
@@ -265,20 +321,40 @@ fun CloudRulesPage(
                         HyperSearchBar(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
-                            label = stringResource(R.string.app_list_search_hint),
+                            label = stringResource(
+                                if (selectedCategory == RulePageCategory.Sms) {
+                                    R.string.cloud_sms_search_hint
+                                } else {
+                                    R.string.app_list_search_hint
+                                },
+                            ),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     if (filteredRules.isEmpty()) {
-                        item { CloudRulesEmptyCard(isSearching = searchQuery.isNotBlank()) }
+                        item {
+                            CloudRulesEmptyCard(
+                                isSearching = searchQuery.isNotBlank(),
+                                isSms = selectedCategory == RulePageCategory.Sms,
+                            )
+                        }
                     } else {
                         items(filteredRules, key = { it.fileName }) { rule ->
-                            CloudRuleCard(
-                                rule = rule,
-                                downloaded = rule.stableId() in downloadedIds,
-                                downloading = downloadingIds[rule.fileName] == true,
-                                onDownload = { handleDownload(rule) },
-                            )
+                            if (rule.folder == RulePageCategory.Sms.folderName()) {
+                                CloudSmsPackCard(
+                                    rule = rule,
+                                    added = rule.stableId() in smsAddedIds,
+                                    downloading = downloadingIds[rule.fileName] == true,
+                                    onDownload = { handleDownload(rule) },
+                                )
+                            } else {
+                                CloudRuleCard(
+                                    rule = rule,
+                                    downloaded = rule.stableId() in downloadedIds,
+                                    downloading = downloadingIds[rule.fileName] == true,
+                                    onDownload = { handleDownload(rule) },
+                                )
+                            }
                         }
                     }
                 }
@@ -297,17 +373,19 @@ private fun CloudRulesHeader(
 ) {
     // 云规则是规则页的一个分区，分类切换必须和上一层的胶囊行同一种写法。
     // 以前这里用 TabRow，进云规则后同一页上下两套导航语言。
+    // 只有三个分类时按内容宽度排会留下一条空白，这里改成等分铺满。
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        listOf(RulePageCategory.Link, RulePageCategory.Text).forEach { category ->
+        listOf(RulePageCategory.Link, RulePageCategory.Text, RulePageCategory.Sms).forEach { category ->
             CategoryChip(
                 text = stringResource(category.titleRes()),
                 selected = selectedCategory == category,
                 onClick = { onSelected(category) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -369,21 +447,80 @@ private fun CloudRulesError(
 }
 
 @Composable
-private fun CloudRulesEmptyCard(isSearching: Boolean) {
+private fun CloudRulesEmptyCard(isSearching: Boolean, isSms: Boolean) {
     Card {
         Column(
             modifier = Modifier.fillMaxWidth().padding(CardInnerPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             EmptyTextBlock(
-                title = stringResource(if (isSearching) R.string.cloud_no_match else R.string.cloud_empty),
-                summary = if (isSearching) {
-                    stringResource(R.string.cloud_no_match_hint)
-                } else {
-                    stringResource(R.string.cloud_empty_hint)
-                },
+                title = stringResource(
+                    when {
+                        isSearching -> R.string.cloud_no_match
+                        isSms -> R.string.cloud_sms_empty
+                        else -> R.string.cloud_empty
+                    },
+                ),
+                summary = stringResource(
+                    when {
+                        isSearching -> R.string.cloud_no_match_hint
+                        isSms -> R.string.cloud_sms_empty_description
+                        else -> R.string.cloud_empty_hint
+                    },
+                ),
             )
         }
+    }
+}
+
+/** 短信分类的条目是关键词包，副标题说的是「会往设置里加什么」，不是包名。 */
+@Composable
+private fun CloudSmsPackCard(
+    rule: CloudRule,
+    added: Boolean,
+    downloading: Boolean,
+    onDownload: () -> Unit,
+) {
+    Card {
+        SettingsRow(
+            title = rule.name,
+            summary = stringResource(R.string.cloud_sms_pack_summary),
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .size(40.dp)
+                        .clip(CapsuleShape)
+                        .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Basic.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            },
+            onClick = if (downloading) null else onDownload,
+            trailing = {
+                if (downloading) {
+                    CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
+                } else {
+                    SmallIconButton(
+                        icon = if (added) MiuixIcons.Basic.Check else MiuixIcons.Download,
+                        contentDescription = stringResource(if (added) R.string.cloud_sms_added else R.string.cloud_sms_add),
+                        onClick = onDownload,
+                        tint = if (added) StatusColors.Success else MiuixTheme.colorScheme.onSurface,
+                        backgroundColor = if (added) {
+                            StatusColors.Success.copy(alpha = 0.12f)
+                        } else {
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                        },
+                    )
+                }
+            },
+        )
     }
 }
 
