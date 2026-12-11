@@ -136,6 +136,7 @@
     <string name="rule_test_no_rules">这一类还没有规则</string>
     <string name="rule_test_no_hit">没有命中</string>
     <string name="rule_test_hit">命中：%1$s</string>
+    <string name="rule_test_target_reject">%1$s（目标应用不接这类链接，跳转会改为打开应用）</string>
     <string name="rule_test_input_required">先贴一段内容</string>
     <string name="rule_test_system_ready">可以交给 user %1$d 打开</string>
     <string name="rule_test_system_action">交给系统</string>
@@ -295,6 +296,8 @@
 
     <!-- Toast -->
     <string name="toast_open_target_failed">打开目标应用失败</string>
+    <string name="toast_jump_open_app_only">目标应用不接这类链接，已打开应用，链接仍在剪贴板</string>
+    <string name="toast_jump_expired">跳转提示已过期，请重新复制链接</string>
     <string name="toast_shizuku_unavailable">Shizuku 不可用，请先启动 Shizuku</string>
     <string name="toast_shizuku_permission_denied">Shizuku 授权被拒绝</string>
     <string name="update_new_version">发现新版本</string>

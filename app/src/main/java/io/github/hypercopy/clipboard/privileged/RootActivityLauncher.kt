@@ -22,7 +22,11 @@ object RootActivityLauncher {
                 return false
             }
             val output = process.inputStream.bufferedReader().use { it.readText() }
-            val success = process.exitValue() == 0 || output.indicatesActivityStarted()
+            // am start 解析不出目标时照样退出 0，只能在输出里看错误；以前把
+            // 「Error: Activity not started, unable to resolve Intent」当成已启动，
+            // 于是跳转失败被静默吞掉，用户只看到「点了没反应」。
+            val success = !output.indicatesActivityFailed() &&
+                (process.exitValue() == 0 || output.indicatesActivityStarted())
             if (!success) HyperLog.d(TAG, "root start activity failed: ${output.take(300)}")
             success
         }.getOrElse { throwable ->
@@ -48,4 +52,14 @@ fun String.toViewIntent(packageName: String = ""): Intent {
 
 internal fun String.indicatesActivityStarted(): Boolean {
     return contains("Starting:", ignoreCase = true) || contains("Warning: Activity not started", ignoreCase = true)
+}
+
+/** am 的失败输出：解析不出 Activity、权限拒绝、组件不存在。 */
+internal fun String.indicatesActivityFailed(): Boolean {
+    if (contains("unable to resolve", ignoreCase = true)) return true
+    if (contains("Permission Denial", ignoreCase = true)) return true
+    if (contains("does not exist", ignoreCase = true)) return true
+    if (contains("Error:", ignoreCase = true)) return true
+    if (contains("Error type", ignoreCase = true)) return true
+    return false
 }

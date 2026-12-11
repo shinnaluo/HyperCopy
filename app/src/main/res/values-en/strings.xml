@@ -123,6 +123,7 @@
     <string name="rule_test_no_rules">No rules in this group yet</string>
     <string name="rule_test_no_hit">No match</string>
     <string name="rule_test_hit">Matched: %1$s</string>
+    <string name="rule_test_target_reject">%1$s (target app does not accept such links; jump will open the app instead)</string>
     <string name="rule_test_input_required">Paste something first</string>
     <string name="rule_test_system_ready">Ready to hand to user %1$d</string>
     <string name="rule_test_system_action">Hand off</string>
@@ -276,6 +277,8 @@
     <string name="cloud_toast_refresh_success">Refresh successful</string>
 
     <string name="toast_open_target_failed">Failed to open target app</string>
+    <string name="toast_jump_open_app_only">Target app does not accept such links; app opened, link kept in clipboard</string>
+    <string name="toast_jump_expired">Jump prompt expired, copy the link again</string>
     <string name="toast_shizuku_unavailable">Shizuku unavailable. Start Shizuku first.</string>
     <string name="toast_shizuku_permission_denied">Shizuku permission denied</string>
     <string name="update_new_version">New version found</string>

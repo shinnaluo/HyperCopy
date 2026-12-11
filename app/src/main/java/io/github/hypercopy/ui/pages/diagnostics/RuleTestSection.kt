@@ -16,14 +16,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
+import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.findRule
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.CardInnerPadding
-import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.toast
 import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -60,7 +62,13 @@ internal fun RuleTestSection(
         if (rules.isEmpty()) return context.getString(R.string.rule_test_no_rules)
         val rule = findRule(value, rules, context.packageManager)
             ?: return context.getString(R.string.rule_test_no_hit)
-        return context.getString(R.string.rule_test_hit, rule.name)
+        val hit = context.getString(R.string.rule_test_hit, rule.name)
+        // 命中不等于跳得动：目标 App 可能只认剪贴板、不注册这类链接的入口。
+        // 这里顺手把「受理不受理」一起判出来，用户不用去看日志就知道卡在哪一环。
+        if (rule.actionMode != RuleActionMode.DirectOpen) return hit
+        val intent = rule.directIntent(value, context.packageManager)
+        if (ActivityLaunchStrategy.canHandle(context, intent)) return hit
+        return context.getString(R.string.rule_test_target_reject, hit)
     }
 
     fun runTest() {

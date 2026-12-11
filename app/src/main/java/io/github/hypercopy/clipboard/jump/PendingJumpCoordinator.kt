@@ -27,6 +27,7 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.ui.framework.toast
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.TimeUnit
@@ -86,21 +87,43 @@ object PendingJumpCoordinator {
 
     fun confirm(context: Context, id: Long, selectedUserId: Int? = null) {
         val appContext = context.applicationContext
-        val entry = pending ?: return
+        val entry = pending
+        if (entry == null) {
+            // 通知/岛 5 秒后过期，过一会儿再点按钮以前是直接 return，看着就是「按钮没反应」
+            HyperLog.d(TAG, "confirm ignored: jump already expired")
+            handler.post { appContext.toast(R.string.toast_jump_expired) }
+            return
+        }
         if (entry.id != id) return
         pending = null
         NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID)
         handler.removeCallbacks(entry.expireRunnable)
         recordJump(appContext, entry.jump, TRIGGER_CONFIRMED)
         when (val jump = entry.jump) {
-            is PendingJump.IntentJump -> launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
-                ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId)
+            is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(appContext, jump.intent)) {
+                launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
+                    ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId)
+                }
+            } else {
+                openTargetAppOnly(appContext, jump, selectedUserId)
             }
             is PendingJump.WebViewJump -> entry.preload?.continueLaunch(appContext, selectedUserId)
                 ?: HeadlessWebViewResolver.resolveAndLaunch(appContext, jump.url, jump.packageName, entry.clearClipboardAfterJump, selectedUserId)
             is PendingJump.SystemLinkJump -> launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
                 SystemLinkRepository(appContext).openLink(selectedUserId ?: jump.userId, jump.url)
             }
+        }
+    }
+
+    /**
+     * 目标应用没有注册这类链接的入口（云取只认剪贴板、不认 https）时：
+     * 把 App 拉起来，剪贴板保持原样，让用户在 App 里直接点解析。
+     */
+    private fun openTargetAppOnly(context: Context, jump: PendingJump.IntentJump, userId: Int?) {
+        HyperLog.d(TAG, "target cannot handle link intent, open app only: target=${jump.packageName}")
+        val opened = ActivityLaunchStrategy.openApp(context, jump.packageName, userId)
+        handler.post {
+            context.toast(if (opened) R.string.toast_jump_open_app_only else R.string.toast_open_target_failed)
         }
     }
 
@@ -116,8 +139,12 @@ object PendingJumpCoordinator {
         val configuredUserId = selectedClonedAppUserId(context)
         recordJump(context, jump, TRIGGER_AUTO)
         when (jump) {
-            is PendingJump.IntentJump -> launchAfterClipboardClear(context, clearClipboardAfterJump) {
-                ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId)
+            is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(context, jump.intent)) {
+                launchAfterClipboardClear(context, clearClipboardAfterJump) {
+                    ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId)
+                }
+            } else {
+                openTargetAppOnly(context, jump, configuredUserId)
             }
             is PendingJump.WebViewJump -> HeadlessWebViewResolver.resolveAndLaunch(
                 context,

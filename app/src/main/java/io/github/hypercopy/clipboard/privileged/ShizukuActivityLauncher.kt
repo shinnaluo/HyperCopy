@@ -24,7 +24,9 @@ object ShizukuActivityLauncher {
                 return false
             }
             val output = process.inputStream.bufferedReader().use { it.readText() }
-            val success = process.exitValue() == 0 || output.indicatesActivityStarted()
+            // 同 RootActivityLauncher：am 解析失败也退出 0，必须看输出里的 Error 才算失败
+            val success = !output.indicatesActivityFailed() &&
+                (process.exitValue() == 0 || output.indicatesActivityStarted())
             if (!success) HyperLog.d(TAG, "Shizuku start activity failed: ${output.take(300)}")
             success
         }.getOrElse { throwable ->
