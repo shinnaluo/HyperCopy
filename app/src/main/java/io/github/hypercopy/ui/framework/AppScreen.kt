@@ -79,6 +79,7 @@ import io.github.hypercopy.sms.SmsCodeRecordStore
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
+import io.github.hypercopy.ui.components.SmsCodeRecordsDialog
 import io.github.hypercopy.ui.pages.cloudrules.CloudRulesPage
 import io.github.hypercopy.ui.pages.home.HomePage
 import io.github.hypercopy.ui.pages.rules.RulesPage
@@ -187,8 +188,8 @@ fun AppScreen(
     var mailCodeGranted by remember { mutableStateOf(MailCodeAccess.isGranted(context)) }
     /** 库被整包导入改过之后加一，规则页据此重读；不需要重建 Activity。 */
     var dataVersion by remember { mutableIntStateOf(0) }
-    /** 首页点「查看全部验证码」时加一，设置页据此自己把记录弹窗打开。 */
-    var openRecordsRequest by remember { mutableIntStateOf(0) }
+    // 记录弹窗挂在这一层：首页「查看全部」直接原地弹出来，不用先把用户甩到设置页
+    var showCodeRecordsDialog by remember { mutableStateOf(false) }
 
     /**
      * 把这一屏的开关状态按磁盘上的值整体重读一遍。
@@ -221,6 +222,45 @@ fun AppScreen(
         smsCodeRecords = SmsCodeRecordStore.load(context)
         settingsRepository.applyDerivedSettings()
         dataVersion++
+    }
+
+    // 记录弹窗在首页和设置页都能拉起，读写逻辑只留这一份
+    fun refreshSmsCodeRecords() {
+        // 弹窗开着时 2 秒刷一次，读文件走 IO 线程，别挂在主线程上
+        coroutineScope.launch {
+            smsCodeRecords = withContext(Dispatchers.IO) { SmsCodeRecordStore.load(context) }
+        }
+    }
+
+    fun copySmsCode(code: String) {
+        // 只有真写进剪贴板才标「已复制」并提示成功，否则会骗人
+        val copied = PrivilegedClipboard.copyLocally(context, code)
+        context.toast(if (copied) R.string.sms_code_records_copied else R.string.clipboard_copy_failed)
+        coroutineScope.launch {
+            val records = withContext(Dispatchers.IO) {
+                if (copied) SmsCodeRecordStore.markCopied(context, code)
+                SmsCodeRecordStore.load(context)
+            }
+            smsCodeRecords = records
+        }
+    }
+
+    fun deleteSmsCodeRecord(time: Long) {
+        coroutineScope.launch {
+            val records = withContext(Dispatchers.IO) {
+                SmsCodeRecordStore.remove(context, time)
+                SmsCodeRecordStore.load(context)
+            }
+            smsCodeRecords = records
+        }
+    }
+
+    fun clearSmsCodeRecords() {
+        // 删文件不能挂在主线程上，和上面几条保持同一套写法
+        smsCodeRecords = emptyList()
+        coroutineScope.launch {
+            withContext(Dispatchers.IO) { SmsCodeRecordStore.clear(context) }
+        }
     }
 
     DisposableEffect(Unit) {
@@ -326,12 +366,8 @@ fun AppScreen(
                                 xposedService = xposedService,
                                 clipboardMonitorMode = clipboardMonitorMode,
                                 onClipboardMonitorModeChange = applyClipboardMonitorMode,
-                                // 首页只放最近一条码，想看历史得去设置里的记录，这里给一条明确出口
-                                onOpenCodeRecords = {
-                                    openRecordsRequest++
-                                    selectedTab = Tab.Settings
-                                    coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Settings)) }
-                                },
+                                // 首页只放最近一条码；「查看全部」在原地弹记录，不切页
+                                onOpenCodeRecords = { showCodeRecordsDialog = true },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )
@@ -584,43 +620,11 @@ fun AppScreen(
                                 smsCodeNotifyMinutes = smsCodeNotifyMinutes,
                                 smsCodeNotifyGranted = smsCodeNotifyGranted,
                                 mailCodeGranted = mailCodeGranted,
-                                openRecordsRequest = openRecordsRequest,
                                 smsCodeRecords = smsCodeRecords,
-                                onRefreshSmsCodeRecords = {
-                                    // 记录页开着时 2 秒刷一次，读文件走 IO 线程，别挂在主线程上
-                                    coroutineScope.launch {
-                                        val records = withContext(Dispatchers.IO) { SmsCodeRecordStore.load(context) }
-                                        smsCodeRecords = records
-                                    }
-                                },
-                                onCopySmsCode = { code ->
-                                    // 只有真写进剪贴板才标「已复制」并提示成功，否则会骗人
-                                    val copied = PrivilegedClipboard.copyLocally(context, code)
-                                    context.toast(if (copied) R.string.sms_code_records_copied else R.string.clipboard_copy_failed)
-                                    coroutineScope.launch {
-                                        val records = withContext(Dispatchers.IO) {
-                                            if (copied) SmsCodeRecordStore.markCopied(context, code)
-                                            SmsCodeRecordStore.load(context)
-                                        }
-                                        smsCodeRecords = records
-                                    }
-                                },
-                                onDeleteSmsCodeRecord = { time ->
-                                    coroutineScope.launch {
-                                        val records = withContext(Dispatchers.IO) {
-                                            SmsCodeRecordStore.remove(context, time)
-                                            SmsCodeRecordStore.load(context)
-                                        }
-                                        smsCodeRecords = records
-                                    }
-                                },
-                                onClearSmsCodeRecords = {
-                                    // 删文件不能挂在主线程上，和上面几条保持同一套写法
-                                    smsCodeRecords = emptyList()
-                                    coroutineScope.launch {
-                                        withContext(Dispatchers.IO) { SmsCodeRecordStore.clear(context) }
-                                    }
-                                },
+                                onRefreshSmsCodeRecords = { refreshSmsCodeRecords() },
+                                onCopySmsCode = { code -> copySmsCode(code) },
+                                onDeleteSmsCodeRecord = { time -> deleteSmsCodeRecord(time) },
+                                onClearSmsCodeRecords = { clearSmsCodeRecords() },
                                 onLogLevelChange = {
                                     logLevel = it
                                     settingsRepository.persistLogLevel(it)
@@ -752,6 +756,16 @@ fun AppScreen(
                     coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(tab)) }
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+
+            SmsCodeRecordsDialog(
+                show = showCodeRecordsDialog,
+                records = smsCodeRecords,
+                onDismissRequest = { showCodeRecordsDialog = false },
+                onCopy = { code -> copySmsCode(code) },
+                onDelete = { time -> deleteSmsCodeRecord(time) },
+                onClear = { clearSmsCodeRecords() },
+                onRefresh = { refreshSmsCodeRecords() },
             )
 
             updateDialog?.let { dialog ->

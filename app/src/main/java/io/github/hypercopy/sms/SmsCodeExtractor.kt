@@ -11,7 +11,7 @@ package io.github.hypercopy.sms
  * 3. 去空白重试——`7 9 4 7 0 6` 被空格拆开的短信，先去掉所有空白再匹配一遍；
  * 4. 30 字符邻近窗口——离关键词太远的候选先排除，一个都没有时才退回全部候选，而不是直接判失败；
  * 5. 匹配度分级——6 位纯数字最高，4 位纯数字次之，其他纯数字、字母数字混合、纯字母依次降低，
- *    同级再比距离，距离相同取关键词**后面**那个。
+ *    同级再比距离，距离相同取关键词**后面**那个；日期形状（4 位年份、8 位日期）直接排除。
  *
  * 用户可以在设置里追加关键词、换掉验证码正则——内置表再全也总有漏的公司写法。
  *
@@ -200,6 +200,9 @@ object SmsCodeExtractor {
         var bestAfter = false
         for ((code, index) in pool) {
             val level = matchLevel(code)
+            // 日期形状只用来排除，不参与兜底：以前整条短信只有日期时
+            // （「验证码将在 20241210 前有效」），会把日期原样当验证码返回
+            if (level < LEVEL_LETTERS) continue
             val dist = minDistance(index)
             val after = isAfter(index)
             val better = level > bestLevel ||

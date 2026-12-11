@@ -66,6 +66,7 @@ import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
+import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
@@ -585,7 +586,7 @@ private fun RequirementRow(
     title: String,
     content: String,
     ready: Boolean,
-    bottomPadding: Dp = 20.dp,
+    bottomPadding: Dp = ListRowVerticalPadding,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -594,12 +595,12 @@ private fun RequirementRow(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.weight(1f)) {
+        // 这里以前是 Box：两行文字会叠在同一个左上角，标题和状态糊成一团
+        Column(modifier = Modifier.weight(1f)) {
             InfoText(
                 title = title,
                 content = content,
-                contentColor = if (ready) StatusColors.Success else StatusColors.Warning,
-                bottomPadding = 0.dp,
+                contentColor = if (ready) StatusColors.SuccessText else StatusColors.WarningText,
             )
         }
         if (onClick != null) {
@@ -618,7 +619,7 @@ private fun RequirementRow(
 private fun InfoText(
     title: String,
     content: String,
-    bottomPadding: Dp = 24.dp,
+    bottomPadding: Dp = 0.dp,
     contentColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
 ) {
     // 走 textStyles 而不是手写 fontSize + Medium：设置页的标题是 headline1 的常规字重，

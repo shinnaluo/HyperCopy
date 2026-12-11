@@ -40,6 +40,21 @@ object StatusColors {
     private val WarningDark = Color(0xFFFFB340)
     private val DangerDark = Color(0xFFFF6B63)
 
+    /**
+     * 小号文字专用的深一档取值。
+     *
+     * 浅色下 `#36D167` 当 12sp 正文压在白卡上只有 1.9:1，首页那几行状态字基本看不清；
+     * 当图标/底色没问题，当正文就得换这组。
+     */
+    private val SuccessTextLight = Color(0xFF12813F)
+    private val WarningTextLight = Color(0xFFB45600)
+
+    val SuccessText: Color
+        @Composable get() = if (isSystemInDarkTheme()) SuccessDark else SuccessTextLight
+
+    val WarningText: Color
+        @Composable get() = if (isSystemInDarkTheme()) WarningDark else WarningTextLight
+
     val Success: Color
         @Composable get() = if (isSystemInDarkTheme()) SuccessDark else SuccessLight
 

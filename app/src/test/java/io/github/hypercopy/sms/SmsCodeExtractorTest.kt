@@ -86,6 +86,12 @@ class SmsCodeExtractorTest {
     }
 
     @Test
+    fun refusesDateOnlyCandidate() {
+        // 整条只有日期型候选时宁可返回 null，也不能把 20241210 当验证码交给用户
+        assertNull(SmsCodeExtractor.extract("您的验证码将在 20241210 前有效"))
+    }
+
+    @Test
     fun parsesCompanySignature() {
         assertEquals("淘宝", SmsCodeExtractor.parseCompany("【淘宝】验证码 123456"))
         assertEquals("Taobao Taobao", SmsCodeExtractor.parseCompany("[Taobao] code 8888 [Taobao]"))
