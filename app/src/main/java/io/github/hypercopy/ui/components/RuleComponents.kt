@@ -1,6 +1,5 @@
 package io.github.hypercopy.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -98,28 +99,53 @@ internal fun TestRuleCard(
     onValueChange: (String) -> Unit,
     onExecute: () -> Unit,
 ) {
+    // 默认收起成一行：这只是偶尔用的工具，常驻展开会把整张规则列表挤到第二屏
+    var expanded by remember { mutableStateOf(false) }
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(text = stringResource(R.string.rule_test_title, stringResource(category.titleRes())), style = MiuixTheme.textStyles.title3)
-            TextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = stringResource(category.testHintRes()),
-                singleLine = false,
-                maxLines = 3,
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SettingsRow(
+                title = stringResource(R.string.rule_test_title, stringResource(category.titleRes())),
+                summary = stringResource(R.string.rule_test_collapsed_summary),
+                onClick = { expanded = !expanded },
+                trailing = {
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.rotate(if (expanded) 90f else 0f).size(16.dp),
+                    )
+                },
             )
-            Text(
-                text = resultText,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            TextButton(
-                text = stringResource(R.string.action_run_test),
-                onClick = onExecute,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
+            if (expanded) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(
+                        start = CardInnerPadding,
+                        end = CardInnerPadding,
+                        bottom = CardInnerPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = stringResource(category.testHintRes()),
+                        singleLine = false,
+                        maxLines = 3,
+                    )
+                    Text(
+                        text = resultText,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    TextButton(
+                        text = stringResource(R.string.action_run_test),
+                        onClick = onExecute,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
         }
     }
 }
@@ -563,7 +589,8 @@ internal fun AddRuleMenu(
         }
         OverlayListPopup(
             show = showPopup && (isDetail || category == RulePageCategory.Link),
-            alignment = PopupPositionProvider.Align.End,
+            // 按钮在左下角，菜单跟着左边界对齐才不会被屏幕边缘裁掉
+            alignment = PopupPositionProvider.Align.Start,
             onDismissRequest = { showPopup = false },
         ) {
             ListPopupColumn {
@@ -772,24 +799,8 @@ internal fun RuleGroupHeader(
     }
 }
 
-/** 目录页的引导点线：名称和右侧标注之间那一串点。 */
-@Composable
-private fun DottedLeader(modifier: Modifier = Modifier) {
-    val dotColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.45f)
-    Canvas(modifier = modifier.height(8.dp)) {
-        val radius = 1.1.dp.toPx()
-        val gap = 5.dp.toPx()
-        var x = gap / 2f
-        val y = size.height / 2f
-        while (x < size.width) {
-            drawCircle(color = dotColor, radius = radius, center = Offset(x, y))
-            x += gap
-        }
-    }
-}
-
 /**
- * 书籍目录页式的一条：编号 + 名称 + 引导点线 + 右侧标注。
+ * 书籍目录页式的一条：编号 + 名称 + 右侧标注。
  * 组内优先级的层级靠左侧缩进和「第 N 优先级」小标题区分，同层多条 = 同层候选 App。
  */
 /** 目录行左缩进：基准 + 每级步进。层级越深越靠右，但幅度控制在看得清又不至于和右侧断开。 */
@@ -872,7 +883,8 @@ internal fun RuleTocRow(
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
-                DottedLeader(modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+                // 原来是目录页那种点线，列表一长满屏都是小圆点；直接把剩余宽度留成空白更干净
+                Spacer(modifier = Modifier.weight(1f))
                 if (trailingLabel.isNotBlank()) {
                     Text(
                         text = trailingLabel,

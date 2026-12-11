@@ -26,7 +26,6 @@ import io.github.hypercopy.data.settings.FullBackup
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.sms.SmsCodeExtractor
-import io.github.hypercopy.sms.SmsCodeRecord
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
@@ -34,7 +33,6 @@ import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.components.SettingsSectionTitle
 import io.github.hypercopy.ui.components.SettingsStatus
-import io.github.hypercopy.ui.components.SmsCodeRecordsDialog
 import io.github.hypercopy.ui.components.SmsCodeTestDialog
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchAction
@@ -91,11 +89,6 @@ fun SettingsPage(
     smsCodeNotifyMinutes: Int,
     smsCodeNotifyGranted: Boolean,
     mailCodeGranted: Boolean,
-    smsCodeRecords: List<SmsCodeRecord>,
-    onRefreshSmsCodeRecords: () -> Unit,
-    onCopySmsCode: (String) -> Unit,
-    onDeleteSmsCodeRecord: (Long) -> Unit,
-    onClearSmsCodeRecords: () -> Unit,
     onLogLevelChange: (Int) -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onHideFromRecentsChange: (Boolean) -> Unit,
@@ -148,7 +141,6 @@ fun SettingsPage(
     var showPatternDialog by remember { mutableStateOf(false) }
     var showTestDialog by remember { mutableStateOf(false) }
     var showBlockedPicker by remember { mutableStateOf(false) }
-    var showRecordsDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),
@@ -230,8 +222,6 @@ fun SettingsPage(
         R.string.settings_sms_code_keywords,
         R.string.settings_sms_code_pattern,
         R.string.settings_sms_code_test,
-        R.string.settings_sms_code_records,
-        R.string.sms_code_records_title,
         R.string.settings_sms_code_notify_minutes,
         R.string.settings_sms_code_guard,
     )
@@ -419,19 +409,6 @@ fun SettingsPage(
                             title = stringResource(R.string.settings_sms_code_test),
                             summary = stringResource(R.string.settings_sms_code_test_summary),
                             onClick = { showTestDialog = true },
-                        )
-                        SettingsActionWithArrow(
-                            icon = MiuixIcons.ListView,
-                            title = stringResource(R.string.settings_sms_code_records),
-                            summary = if (smsCodeRecords.isEmpty()) {
-                                stringResource(R.string.settings_sms_code_records_summary)
-                            } else {
-                                stringResource(R.string.sms_code_records_summary, smsCodeRecords.size)
-                            },
-                            onClick = {
-                                onRefreshSmsCodeRecords()
-                                showRecordsDialog = true
-                            },
                         )
                         OverlayDropdownPreference(
                             title = stringResource(R.string.settings_sms_code_notify_minutes),
@@ -633,15 +610,6 @@ fun SettingsPage(
         keywords = smsCodeKeywords,
         pattern = smsCodePattern,
         onDismissRequest = { showTestDialog = false },
-    )
-    SmsCodeRecordsDialog(
-        show = showRecordsDialog,
-        records = smsCodeRecords,
-        onDismissRequest = { showRecordsDialog = false },
-        onCopy = onCopySmsCode,
-        onDelete = onDeleteSmsCodeRecord,
-        onClear = onClearSmsCodeRecords,
-        onRefresh = onRefreshSmsCodeRecords,
     )
     PackagePickerDialog(
         show = showBlockedPicker,

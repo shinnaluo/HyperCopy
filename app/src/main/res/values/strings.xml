@@ -109,6 +109,7 @@
     <string name="action_select_none">全不选</string>
     <string name="action_cancel_selection">取消选择</string>
     <string name="action_edit_rules">编辑规则</string>
+    <string name="action_more">更多</string>
     <string name="action_sort_rule">排序规则</string>
     <string name="action_run_test">执行测试</string>
     <string name="action_save_rule">保存规则</string>
@@ -134,6 +135,7 @@
     <string name="rule_empty_link_description">点击右下角 + 打开内置浏览器，或手动添加链接规则。</string>
     <string name="rule_empty_text_description">口令和文本规则支持直接打开 App 或打开 URL。默认规则可点进编辑修改。</string>
     <string name="rule_test_title">测试%1$s复制内容</string>
+    <string name="rule_test_collapsed_summary">粘贴一条复制内容，看看命中哪条规则</string>
     <string name="rule_empty_title">还没有%1$s规则</string>
     <string name="rule_selected_count">已选择 %1$d 项</string>
     <string name="rule_action_enable">启用</string>
@@ -315,7 +317,9 @@
     <string name="rule_priority_current">首选</string>
     <string name="rule_app_rules_count">%1$s · %2$d 条规则</string>
     <string name="jump_history_clear">清空</string>
+    <string name="jump_history_clear_confirm">最近的事件和跳转记录都会被删除，且无法恢复。</string>
     <string name="jump_history_copied">已复制链接</string>
+    <string name="jump_history_code_copied">已复制验证码</string>
     <string name="rule_priority_set_first">设为第一</string>
     <string name="rule_priority_add_variant">添加候选应用</string>
     <string name="rule_priority_replace_all">整组换成同一个 App</string>
@@ -437,23 +441,12 @@
     <string name="sms_code_test_run">测试</string>
     <string name="sms_code_test_hit">识别到：%1$s</string>
     <string name="sms_code_test_miss">没有识别到验证码</string>
-    <string name="settings_sms_code_records">验证码记录</string>
-    <string name="settings_sms_code_records_summary">最近提取的验证码都留一份，点一条重新复制</string>
-    <string name="sms_code_records_title">验证码记录</string>
-    <string name="sms_code_records_summary">最近 %1$d 条，点一条即可复制</string>
-    <string name="sms_code_records_empty">还没有提取记录</string>
-    <string name="sms_code_records_clear">清空</string>
-    <string name="sms_code_records_filled">已填入</string>
-    <string name="sms_code_records_copied">已复制</string>
-    <string name="sms_code_records_not_copied">未复制</string>
     <string name="settings_sms_code_notify_minutes">通知保留</string>
     <string name="settings_sms_code_notify_minutes_summary">没填进去时那条通知在通知栏留多久</string>
     <string name="sms_notify_minutes_0">一直留着</string>
     <string name="sms_notify_minutes_1">1 分钟</string>
     <string name="sms_notify_minutes_5">5 分钟</string>
     <string name="sms_notify_minutes_10">10 分钟</string>
-    <string name="sms_code_records_delete">删除</string>
-    <string name="sms_code_records_clear_confirm">再点一次清空</string>
     <string name="settings_sms_code_notify_permission">通知权限没开</string>
     <string name="settings_sms_code_notify_permission_summary">没开通知就看不到验证码通知和「填入」按钮，点这里去打开</string>
     <string name="settings_mail_code">邮箱验证码</string>
@@ -485,8 +478,6 @@
     <string name="home_latest_code_summary">%1$s · %2$s · 点一下复制</string>
     <string name="home_latest_code_summary_time">%1$s · 点一下复制</string>
     <string name="home_latest_code_copied">验证码已复制</string>
-    <string name="home_latest_code_all">查看全部验证码</string>
-    <string name="home_latest_code_all_summary">最近 50 条，逐条复制或删除</string>
 
     <!-- 超级岛探测状态 -->
     <string name="diagnostics_island_probe">超级岛探测</string>

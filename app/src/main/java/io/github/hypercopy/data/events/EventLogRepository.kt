@@ -43,6 +43,13 @@ data class EventEntry(
     val at: Long,
     val kind: EventKind,
     val detail: String,
+    /**
+     * 验证码事件的明文码，点一下就能复制。
+     *
+     * 验证码只在这里留一份历史：活动记录已经按时间倒序排好，
+     * 再单独维护一张记录表就得把同一件事记两遍。
+     */
+    val code: String? = null,
 )
 
 /**
@@ -55,6 +62,7 @@ object EventLogRepository {
     private const val TAG = "HyperCopy"
     private const val FILE_NAME = "hypercopy_events.json"
     private const val MAX_ENTRIES = 100
+    private const val MAX_SMS_CODES = 30
     private const val FLUSH_INTERVAL_MILLIS = 1_000L
 
     private val lock = Any()
@@ -62,12 +70,12 @@ object EventLogRepository {
     private var lastFlushAt = 0L
     private var dirty = false
 
-    fun record(context: Context, kind: EventKind, detail: String) {
+    fun record(context: Context, kind: EventKind, detail: String, code: String? = null) {
         val appContext = context.applicationContext
         synchronized(lock) {
             val list = load(appContext)
-            list.add(0, EventEntry(System.currentTimeMillis(), kind, detail))
-            while (list.size > MAX_ENTRIES) list.removeAt(list.lastIndex)
+            list.add(0, EventEntry(System.currentTimeMillis(), kind, detail, code))
+            trim(list)
             val now = System.currentTimeMillis()
             if (now - lastFlushAt >= FLUSH_INTERVAL_MILLIS) {
                 if (write(appContext, list)) {
@@ -99,6 +107,29 @@ object EventLogRepository {
         }
     }
 
+    /**
+     * 裁剪历史：先删最旧的非验证码事件。
+     *
+     * 一次复制就可能刷出「命中 + 启动」好几条跳转记录，纯按时间裁剪会把刚收到的验证码挤掉，
+     * 所以验证码单独留 [MAX_SMS_CODES] 条保底，超出总量上限时才动它。
+     */
+    private fun trim(list: MutableList<EventEntry>) {
+        var smsKept = list.count { it.kind == EventKind.SmsCode }
+        var index = list.lastIndex
+        while (index >= 0 && (list.size > MAX_ENTRIES || smsKept > MAX_SMS_CODES)) {
+            val entry = list[index]
+            if (entry.kind == EventKind.SmsCode) {
+                if (smsKept <= MAX_SMS_CODES) {
+                    index--
+                    continue
+                }
+                smsKept--
+            }
+            list.removeAt(index)
+            index--
+        }
+    }
+
     private fun load(context: Context): MutableList<EventEntry> {
         cache?.let { return it }
         val list = mutableListOf<EventEntry>()
@@ -108,6 +139,7 @@ object EventLogRepository {
                     at = item.optLong("at", 0L),
                     kind = EventKind.fromName(item.optString("kind")),
                     detail = item.optString("detail"),
+                    code = item.optString("code").takeIf { it.isNotEmpty() },
                 ),
             )
         }
@@ -123,6 +155,7 @@ object EventLogRepository {
                     put("at", entry.at)
                     put("kind", entry.kind.name)
                     put("detail", entry.detail)
+                    entry.code?.let { put("code", it) }
                 },
             )
         }

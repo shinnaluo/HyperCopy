@@ -84,7 +84,6 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Link
-import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -94,7 +93,6 @@ fun HomePage(
     xposedService: XposedService?,
     clipboardMonitorMode: ClipboardMonitorMode,
     onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
-    onOpenCodeRecords: () -> Unit = {},
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
 ) {
@@ -200,10 +198,10 @@ fun HomePage(
                 appVersion = systemInfo.appVersion,
             )
         }
-        // 最近一条验证码：不用再钻进设置→记录去找，点一下就复制
-        latestCode?.let { record ->
-            item {
-                Card {
+        // 最近一条码和活动记录指向同一份历史，合成一张卡：上面点一下复制，下面进列表
+        item {
+            Card {
+                latestCode?.let { record ->
                     HomeLinkAction(
                         icon = MiuixIcons.Copy,
                         title = stringResource(R.string.home_latest_code),
@@ -224,17 +222,7 @@ fun HomePage(
                             context.toast(if (copied) R.string.home_latest_code_copied else R.string.clipboard_copy_failed)
                         },
                     )
-                    HomeLinkAction(
-                        icon = MiuixIcons.ListView,
-                        title = stringResource(R.string.home_latest_code_all),
-                        summary = stringResource(R.string.home_latest_code_all_summary),
-                        onClick = onOpenCodeRecords,
-                    )
                 }
-            }
-        }
-        item {
-            Card {
                 HomeLinkAction(
                     icon = MiuixIcons.Link,
                     title = stringResource(R.string.home_events),
@@ -522,62 +510,67 @@ private fun RequirementCard(
     appVersion: String,
 ) {
     val context = LocalContext.current
-    Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding)) {
-            if (isShizukuMode) {
+    // 版本号不是权限，从清单里挪出来做成卡下小字，清单只剩下真正需要处理的状态
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Card {
+            Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding)) {
+                if (isShizukuMode) {
+                    RequirementRow(
+                        title = stringResource(R.string.permission_shizuku_status),
+                        content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
+                        ready = permissionGranted,
+                        onClick = { openAppDetails(context) },
+                    )
+                } else {
+                    val moduleDetail = lsposedVersion(xposedService)
+                    RequirementRow(
+                        title = stringResource(R.string.requirement_module),
+                        content = if (xposedService == null) {
+                            stringResource(R.string.requirement_disconnected)
+                        } else if (moduleDetail.isBlank()) {
+                            stringResource(R.string.permission_granted)
+                        } else {
+                            moduleDetail
+                        },
+                        ready = xposedService != null,
+                        onClick = { openLsposedManager(context) },
+                    )
+                    RequirementRow(
+                        title = stringResource(R.string.permission_root_status),
+                        content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
+                        ready = permissionGranted,
+                        onClick = { openAppDetails(context) },
+                    )
+                }
                 RequirementRow(
-                    title = stringResource(R.string.permission_shizuku_status),
-                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
-                    ready = permissionGranted,
-                    onClick = { openAppDetails(context) },
+                    title = stringResource(R.string.requirement_notification),
+                    content = stringResource(if (notificationsEnabled) R.string.permission_granted else R.string.permission_missing),
+                    ready = notificationsEnabled,
+                    onClick = { openNotificationSettings(context) },
                 )
-            } else {
-                val moduleDetail = lsposedVersion(xposedService)
                 RequirementRow(
-                    title = stringResource(R.string.requirement_module),
-                    content = if (xposedService == null) {
-                        stringResource(R.string.requirement_disconnected)
-                    } else if (moduleDetail.isBlank()) {
-                        stringResource(R.string.permission_granted)
-                    } else {
-                        moduleDetail
-                    },
-                    ready = xposedService != null,
-                    onClick = { openLsposedManager(context) },
+                    title = stringResource(R.string.battery_status),
+                    content = stringResource(
+                        if (batteryUnrestricted) R.string.battery_state_ok else R.string.battery_state_limited,
+                    ),
+                    ready = batteryUnrestricted,
+                    onClick = { openBatterySettings(context) },
                 )
                 RequirementRow(
-                    title = stringResource(R.string.permission_root_status),
-                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
-                    ready = permissionGranted,
-                    onClick = { openAppDetails(context) },
+                    title = stringResource(R.string.requirement_jump_notification),
+                    content = jumpNotificationModeLabel(jumpNotificationMode),
+                    ready = true,
+                    bottomPadding = 0.dp,
                 )
             }
-            RequirementRow(
-                title = stringResource(R.string.requirement_notification),
-                content = stringResource(if (notificationsEnabled) R.string.permission_granted else R.string.permission_missing),
-                ready = notificationsEnabled,
-                onClick = { openNotificationSettings(context) },
-            )
-            RequirementRow(
-                title = stringResource(R.string.battery_status),
-                content = stringResource(
-                    if (batteryUnrestricted) R.string.battery_state_ok else R.string.battery_state_limited,
-                ),
-                ready = batteryUnrestricted,
-                onClick = { openBatterySettings(context) },
-            )
-            RequirementRow(
-                title = stringResource(R.string.requirement_jump_notification),
-                content = jumpNotificationModeLabel(jumpNotificationMode),
-                ready = true,
-            )
-            RequirementRow(
-                title = stringResource(R.string.info_app_version),
-                content = appVersion,
-                ready = true,
-                bottomPadding = 0.dp,
-            )
         }
+        Text(
+            text = stringResource(R.string.info_app_version) + " " + appVersion,
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
     }
 }
 

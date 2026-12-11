@@ -38,12 +38,11 @@ object SmsCodeDispatcher {
                 SmsCodeExtractor.hasKeyword(body, keywords) &&
                 SmsCodeDeduplicator.acceptMiss(sender, System.currentTimeMillis())
             ) {
-                // 记发送方尾号 + 命中的关键词：不然只知道"某个号码没认出"，无从下手扩规则
-                val keyword = SmsCodeExtractor.firstKeyword(body, keywords) ?: "-"
+                // 只留发送方尾号：关键词和正文字数属于排查细节，日志里有，不该塞进用户看的历史
                 EventLogRepository.record(
                     context,
                     EventKind.SmsCode,
-                    "未识别 · ${senderTail(sender)} · 关键词:$keyword · ${body.length}字",
+                    "未识别 · ${senderTail(sender)}",
                 )
             }
             return
@@ -60,10 +59,13 @@ object SmsCodeDispatcher {
 
         val copied = if (writeClipboard) PrivilegedClipboard.write(context, code) else false
         HyperLog.d(TAG, "sms code extracted len=${code.length}, copied=$copied")
+        // 活动记录就是验证码的唯一历史：只留「来源」和码本身，时间由事件带着；
+        // 复制/填入的过程细节没必要写给用户看
         EventLogRepository.record(
             context,
             EventKind.SmsCode,
-            detail(sender, code, writeClipboard, copied, autoFill),
+            codeSource(company, sender),
+            code,
         )
         // 先注入：注入走一次有序广播，正常几十毫秒就回来了，拿到结果才知道该不该弹通知
         val filled = if (autoFill) {
@@ -113,21 +115,7 @@ object SmsCodeDispatcher {
         return "尾号" + digits.takeLast(4)
     }
 
-    /** 活动记录里不写完整验证码，只留位数和末两位。 */
-    private fun detail(
-        sender: String,
-        code: String,
-        writeClipboard: Boolean,
-        copied: Boolean,
-        autoFill: Boolean,
-    ): String {
-        val source = if (sender.isBlank()) "SMS" else sender
-        val copyState = when {
-            !writeClipboard -> "off"
-            copied -> "ok"
-            else -> "fail"
-        }
-        val fillState = if (autoFill) "type" else "none"
-        return "$source · ${code.length}位 · ${SmsCodeExtractor.mask(code)} · copy:$copyState · fill:$fillState"
-    }
+    /** 活动记录里的来源：优先用短信签名解析出的公司，没有就退到发送方尾号。 */
+    private fun codeSource(company: String, sender: String): String =
+        company.ifBlank { senderTail(sender) }
 }

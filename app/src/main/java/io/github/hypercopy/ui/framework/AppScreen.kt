@@ -73,13 +73,10 @@ import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.update.UpdateCheckResult
 import io.github.hypercopy.data.update.UpdateRepository
-import io.github.hypercopy.sms.PrivilegedClipboard
 import io.github.hypercopy.mail.MailCodeAccess
-import io.github.hypercopy.sms.SmsCodeRecordStore
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
-import io.github.hypercopy.ui.components.SmsCodeRecordsDialog
 import io.github.hypercopy.ui.pages.cloudrules.CloudRulesPage
 import io.github.hypercopy.ui.pages.home.HomePage
 import io.github.hypercopy.ui.pages.rules.RulesPage
@@ -178,9 +175,6 @@ fun AppScreen(
     var smsCodePattern by remember { mutableStateOf(settingsRepository.readSmsCodePattern()) }
     var smsCodeBlockedApps by remember { mutableStateOf(settingsRepository.readSmsCodeBlockedApps()) }
     var smsCodeNotifyMinutes by remember { mutableStateOf(settingsRepository.readSmsCodeNotifyMinutes()) }
-    // 记录由 system_server 那边的提取链路写文件，这里每次打开设置页前重新读一次，
-    // 不在 App 里缓存成长期状态，免得和真实文件对不上
-    var smsCodeRecords by remember { mutableStateOf(SmsCodeRecordStore.load(context)) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
     // 通知被关掉时，验证码通知（连同「填入」按钮）根本不会出现，得在设置页里显式提示
     var smsCodeNotifyGranted by remember { mutableStateOf(smsCodeNotifyAllowed(context)) }
@@ -188,8 +182,6 @@ fun AppScreen(
     var mailCodeGranted by remember { mutableStateOf(MailCodeAccess.isGranted(context)) }
     /** 库被整包导入改过之后加一，规则页据此重读；不需要重建 Activity。 */
     var dataVersion by remember { mutableIntStateOf(0) }
-    // 记录弹窗挂在这一层：首页「查看全部」直接原地弹出来，不用先把用户甩到设置页
-    var showCodeRecordsDialog by remember { mutableStateOf(false) }
 
     /**
      * 把这一屏的开关状态按磁盘上的值整体重读一遍。
@@ -219,48 +211,8 @@ fun AppScreen(
         smsCodePattern = settingsRepository.readSmsCodePattern()
         smsCodeBlockedApps = settingsRepository.readSmsCodeBlockedApps()
         smsCodeNotifyMinutes = settingsRepository.readSmsCodeNotifyMinutes()
-        smsCodeRecords = SmsCodeRecordStore.load(context)
         settingsRepository.applyDerivedSettings()
         dataVersion++
-    }
-
-    // 记录弹窗在首页和设置页都能拉起，读写逻辑只留这一份
-    fun refreshSmsCodeRecords() {
-        // 弹窗开着时 2 秒刷一次，读文件走 IO 线程，别挂在主线程上
-        coroutineScope.launch {
-            smsCodeRecords = withContext(Dispatchers.IO) { SmsCodeRecordStore.load(context) }
-        }
-    }
-
-    fun copySmsCode(code: String) {
-        // 只有真写进剪贴板才标「已复制」并提示成功，否则会骗人
-        val copied = PrivilegedClipboard.copyLocally(context, code)
-        context.toast(if (copied) R.string.sms_code_records_copied else R.string.clipboard_copy_failed)
-        coroutineScope.launch {
-            val records = withContext(Dispatchers.IO) {
-                if (copied) SmsCodeRecordStore.markCopied(context, code)
-                SmsCodeRecordStore.load(context)
-            }
-            smsCodeRecords = records
-        }
-    }
-
-    fun deleteSmsCodeRecord(time: Long) {
-        coroutineScope.launch {
-            val records = withContext(Dispatchers.IO) {
-                SmsCodeRecordStore.remove(context, time)
-                SmsCodeRecordStore.load(context)
-            }
-            smsCodeRecords = records
-        }
-    }
-
-    fun clearSmsCodeRecords() {
-        // 删文件不能挂在主线程上，和上面几条保持同一套写法
-        smsCodeRecords = emptyList()
-        coroutineScope.launch {
-            withContext(Dispatchers.IO) { SmsCodeRecordStore.clear(context) }
-        }
     }
 
     DisposableEffect(Unit) {
@@ -366,8 +318,6 @@ fun AppScreen(
                                 xposedService = xposedService,
                                 clipboardMonitorMode = clipboardMonitorMode,
                                 onClipboardMonitorModeChange = applyClipboardMonitorMode,
-                                // 首页只放最近一条码；「查看全部」在原地弹记录，不切页
-                                onOpenCodeRecords = { showCodeRecordsDialog = true },
                                 topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )
@@ -498,15 +448,8 @@ fun AppScreen(
                                     scrollBehavior = scrollBehavior,
                                     actions = {
                                         if (ruleActionsAvailable) {
-                                            IconButton(onClick = {
-                                                ruleEditMode = false
-                                                ruleSortMode = true
-                                            }) {
-                                                Icon(
-                                                    imageVector = MiuixIcons.Filter,
-                                                    contentDescription = stringResource(R.string.action_sort_rule),
-                                                )
-                                            }
+                                            // 顶栏只留「编辑」和一个「更多」：排序/分享/导入都是低频动作，
+                                            // 四个图标并排会把「规则」大标题挤成配角
                                             IconButton(onClick = {
                                                 ruleSortMode = false
                                                 ruleEditMode = true
@@ -514,6 +457,49 @@ fun AppScreen(
                                                 Icon(
                                                     imageVector = MiuixIcons.Edit,
                                                     contentDescription = stringResource(R.string.action_edit_rules),
+                                                )
+                                            }
+                                            Box {
+                                                IconButton(onClick = { showRulesMenu = true }) {
+                                                    Icon(
+                                                        imageVector = MiuixIcons.Tune,
+                                                        contentDescription = stringResource(R.string.action_more),
+                                                    )
+                                                }
+                                                OverlayCascadingListPopup(
+                                                    show = showRulesMenu,
+                                                    entries = listOf(
+                                                        DropdownEntry(
+                                                            items = listOf(
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.action_sort_rule),
+                                                                    selected = ruleSortMode,
+                                                                    onClick = {
+                                                                        showRulesMenu = false
+                                                                        ruleEditMode = false
+                                                                        ruleSortMode = true
+                                                                    },
+                                                                ),
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.action_export_rules),
+                                                                    selected = false,
+                                                                    onClick = {
+                                                                        showRulesMenu = false
+                                                                        showExportDialog = true
+                                                                    },
+                                                                ),
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.action_import_rule),
+                                                                    selected = false,
+                                                                    onClick = {
+                                                                        showRulesMenu = false
+                                                                        showImportDialog = true
+                                                                    },
+                                                                ),
+                                                            ),
+                                                        ),
+                                                    ),
+                                                    onDismissRequest = { showRulesMenu = false },
                                                 )
                                             }
                                         }
@@ -546,17 +532,20 @@ fun AppScreen(
                                                 )
                                             }
                                         }
-                                        IconButton(onClick = { showExportDialog = true }) {
-                                            Icon(
-                                                imageVector = MiuixIcons.Forward,
-                                                contentDescription = stringResource(R.string.action_export_rules),
-                                            )
-                                        }
-                                        IconButton(onClick = { showImportDialog = true }) {
-                                            Icon(
-                                                imageVector = MiuixIcons.Import,
-                                                contentDescription = stringResource(R.string.action_import_rule),
-                                            )
+                                        // 系统页要靠导入建规则，这两枚只留在这里：规则页已经收进「更多」
+                                        if (!ruleActionsAvailable) {
+                                            IconButton(onClick = { showExportDialog = true }) {
+                                                Icon(
+                                                    imageVector = MiuixIcons.Forward,
+                                                    contentDescription = stringResource(R.string.action_export_rules),
+                                                )
+                                            }
+                                            IconButton(onClick = { showImportDialog = true }) {
+                                                Icon(
+                                                    imageVector = MiuixIcons.Import,
+                                                    contentDescription = stringResource(R.string.action_import_rule),
+                                                )
+                                            }
                                         }
                                     },
                                 )
@@ -620,11 +609,6 @@ fun AppScreen(
                                 smsCodeNotifyMinutes = smsCodeNotifyMinutes,
                                 smsCodeNotifyGranted = smsCodeNotifyGranted,
                                 mailCodeGranted = mailCodeGranted,
-                                smsCodeRecords = smsCodeRecords,
-                                onRefreshSmsCodeRecords = { refreshSmsCodeRecords() },
-                                onCopySmsCode = { code -> copySmsCode(code) },
-                                onDeleteSmsCodeRecord = { time -> deleteSmsCodeRecord(time) },
-                                onClearSmsCodeRecords = { clearSmsCodeRecords() },
                                 onLogLevelChange = {
                                     logLevel = it
                                     settingsRepository.persistLogLevel(it)
@@ -756,16 +740,6 @@ fun AppScreen(
                     coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(tab)) }
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),
-            )
-
-            SmsCodeRecordsDialog(
-                show = showCodeRecordsDialog,
-                records = smsCodeRecords,
-                onDismissRequest = { showCodeRecordsDialog = false },
-                onCopy = { code -> copySmsCode(code) },
-                onDelete = { time -> deleteSmsCodeRecord(time) },
-                onClear = { clearSmsCodeRecords() },
-                onRefresh = { refreshSmsCodeRecords() },
             )
 
             updateDialog?.let { dialog ->

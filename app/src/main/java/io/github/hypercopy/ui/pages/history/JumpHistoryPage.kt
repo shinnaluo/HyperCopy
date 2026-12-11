@@ -56,6 +56,7 @@ fun JumpHistoryPage(
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
     onEntryClick: (JumpHistoryEntry) -> Unit = {},
+    onEventClick: (EventEntry) -> Unit = {},
 ) {
     if (entries.isEmpty() && events.isEmpty()) {
         EmptyPage(
@@ -85,7 +86,11 @@ fun JumpHistoryPage(
                 Card {
                     val visible = if (eventsExpanded) events else events.take(COLLAPSED_COUNT)
                     visible.forEach { event ->
-                        EventRow(event = event, timeText = AppTimeText.stamp(event.at))
+                        EventRow(
+                            event = event,
+                            timeText = AppTimeText.stamp(event.at),
+                            onClick = { onEventClick(event) },
+                        )
                     }
                     ExpandToggle(
                         total = events.size,
@@ -152,20 +157,34 @@ private fun ExpandToggle(total: Int, expanded: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun EventRow(event: EventEntry, timeText: String) {
-    HistoryRow(
-        leading = {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(eventKindColor(event.kind)),
-            )
-        },
-        title = eventKindLabel(event.kind),
-        timeText = timeText,
-        lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
-    )
+private fun EventRow(event: EventEntry, timeText: String, onClick: () -> Unit) {
+    val dot = @Composable {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(eventKindColor(event.kind)),
+        )
+    }
+    // 验证码行把码本身放到标题位：翻历史时一眼就能看到六位数字，来源和时间各归各位
+    val code = event.code
+    if (code != null) {
+        HistoryRow(
+            leading = dot,
+            title = code,
+            timeText = timeText,
+            lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
+            onClick = onClick,
+        )
+    } else {
+        HistoryRow(
+            leading = dot,
+            title = eventKindLabel(event.kind),
+            timeText = timeText,
+            lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
+            onClick = null,
+        )
+    }
 }
 
 /**

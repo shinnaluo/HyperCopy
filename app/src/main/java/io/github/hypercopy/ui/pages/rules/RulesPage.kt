@@ -703,7 +703,6 @@ fun RulesPage(
                                                     batchMode = batchMode,
                                                     selectedIds = selectedRuleIds,
                                                     expanded = expandedCellKey == groupCellKey(group.id, cell),
-                                                    showPreferred = !singleApp,
                                                     onToggleSelection = { ids -> selectedRuleIds = toggleSelection(selectedRuleIds, ids) },
                                                     onToggleExpand = {
                                                         val cellKey = groupCellKey(group.id, cell)
@@ -789,8 +788,9 @@ fun RulesPage(
             AddRuleMenu(
                 category = selectedCategory,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 24.dp, bottom = bottomContentPadding + 24.dp),
+                    // 放左下角：右上区域是每行的开关，按钮压在那儿会挡住最后一条
+                    .align(Alignment.BottomStart)
+                    .padding(start = 24.dp, bottom = bottomContentPadding + 24.dp),
                 onBrowserClick = { context.startActivity(Intent(context, RuleBrowserActivity::class.java)) },
                 onLinkRuleClick = {
                     context.startActivity(
@@ -1311,7 +1311,6 @@ private fun GroupCellRow(
     batchMode: Boolean,
     selectedIds: Set<String>,
     expanded: Boolean,
-    showPreferred: Boolean = true,
     onToggleSelection: (Set<String>) -> Unit,
     onToggleExpand: () -> Unit,
     onOpenRule: (RuleConfig) -> Unit,
@@ -1327,8 +1326,9 @@ private fun GroupCellRow(
             } else {
                 cell.packageName
             },
-            trailingLabel = if (showPreferred && tier == 1) stringResource(R.string.rule_priority_current) else "",
-            trailingHighlight = showPreferred && tier == 1,
+            // 组标题已经写了「首选 云取」，这一行不再重复标一遍：编号 1 就是它的顺序
+            trailingLabel = "",
+            trailingHighlight = false,
             enabled = cell.rules.any { it.enabled },
             tierIndent = (tier - 1).coerceIn(0, 3),
             selected = cell.rules.any { it.id in selectedIds },
