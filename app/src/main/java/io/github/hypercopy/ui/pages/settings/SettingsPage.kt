@@ -28,6 +28,10 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.FileStamp
+import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.FullBackup
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
@@ -162,6 +166,45 @@ fun SettingsPage(
             context.toast(if (ok) R.string.settings_backup_export_done else R.string.settings_backup_failed)
         }
     }
+    // 导出以前散在三个页面：设置里的整机备份、规则页的「导出规则」、诊断页的「导出日志」。
+    // 现在统一从这个弹窗走，三处入口收成一处。
+    var showExportCenter by remember { mutableStateOf(false) }
+    val ruleExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val rules = RuleRepository(context).readRules()
+                    val text = RuleTransfer.exportBundle(rules)
+                    val ok = context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
+                    if (ok) rules.size else -1
+                }.getOrDefault(-1)
+            }
+            context.toast(
+                if (result >= 0) {
+                    context.getString(R.string.rule_toast_exported_count, result)
+                } else {
+                    context.getString(R.string.settings_backup_failed)
+                },
+            )
+        }
+    }
+    val logExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = HyperLog.dump()
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
+                }.getOrDefault(false)
+            }
+            context.toast(if (ok) R.string.diagnostics_log_exported else R.string.settings_backup_failed)
+        }
+    }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -285,8 +328,8 @@ fun SettingsPage(
     )
     // 备份以前挂在「维护」的开关上，搜「导入」命不中；现在它自己一份关键词
     val showBackup = sectionVisible(
-        R.string.settings_backup_export,
-        R.string.settings_backup_export_summary,
+        R.string.settings_export_center,
+        R.string.settings_export_center_summary,
         R.string.settings_backup_import,
         R.string.settings_backup_import_summary,
     )
@@ -584,11 +627,12 @@ fun SettingsPage(
             // ---- 备份 ----
             item {
                 Card {
+                    // 三个页面各自一个导出按钮太散，这里合成一个入口
                     SettingsActionWithArrow(
                         icon = MiuixIcons.File,
-                        title = stringResource(R.string.settings_backup_export),
-                        summary = stringResource(R.string.settings_backup_export_summary),
-                        onClick = { exportLauncher.launch(FullBackup.defaultFileName()) },
+                        title = stringResource(R.string.settings_export_center),
+                        summary = stringResource(R.string.settings_export_center_summary),
+                        onClick = { showExportCenter = true },
                     )
                     SettingsActionWithArrow(
                         icon = MiuixIcons.Refresh,
@@ -686,6 +730,47 @@ fun SettingsPage(
                 },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
+    }
+
+    // 一个入口三份产物：整机备份、只含规则规则包、当天日志
+    WindowDialog(
+        title = stringResource(R.string.settings_export_center),
+        summary = stringResource(R.string.export_center_summary),
+        show = showExportCenter,
+        onDismissRequest = { showExportCenter = false },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(
+                text = stringResource(R.string.export_center_backup),
+                onClick = {
+                    showExportCenter = false
+                    exportLauncher.launch(FullBackup.defaultFileName())
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+            TextButton(
+                text = stringResource(R.string.export_center_rules),
+                onClick = {
+                    showExportCenter = false
+                    ruleExportLauncher.launch(RuleTransfer.defaultFileName())
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextButton(
+                text = stringResource(R.string.export_center_logs),
+                onClick = {
+                    showExportCenter = false
+                    logExportLauncher.launch(FileStamp.fileName("hypercopy-log", "txt"))
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = { showExportCenter = false },
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

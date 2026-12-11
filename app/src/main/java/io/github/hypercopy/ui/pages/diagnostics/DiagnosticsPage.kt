@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.HyperLog
-import io.github.hypercopy.data.FileStamp
 import io.github.hypercopy.data.rules.DiagnosticsReport
 import io.github.hypercopy.data.rules.RuleDuplicates
 import io.github.hypercopy.data.rules.RuleDiagnosis
@@ -105,21 +104,6 @@ fun DiagnosticsPage(
     LaunchedEffect(Unit) { refreshRuleStats() }
 
     val coroutineScope = rememberCoroutineScope()
-    // 报「没跳转」的时候 logcat 早滚没了，抓 logcat 又得连电脑，所以直接导出内存里的缓冲
-    val exportLogLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/plain"),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val text = HyperLog.dump()
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
-                }.getOrDefault(false)
-            }
-            context.toast(if (ok) R.string.diagnostics_log_exported else R.string.settings_backup_failed)
-        }
-    }
 
     LaunchedEffect(query) {
         val input = query.trim()
@@ -210,17 +194,7 @@ fun DiagnosticsPage(
                 }
             }
     
-            item {
-                Card {
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.File,
-                        title = stringResource(R.string.diagnostics_log_export),
-                        summary = stringResource(R.string.diagnostics_log_export_summary),
-                        onClick = { exportLogLauncher.launch(logFileName()) },
-                    )
-                }
-            }
-    
+
             // 规则库体检：重复项以前只能在规则页筛出来再点清理，这里直接给结论和出口
             item {
                 Card {
@@ -580,6 +554,4 @@ private fun HintLine(text: String) {
 }
 
 /** 日志文件名带上时间，连着导两次不会互相覆盖。 */
-private fun logFileName(): String = FileStamp.fileName("hypercopy-log", "txt")
-
 private val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = CardInnerPadding)

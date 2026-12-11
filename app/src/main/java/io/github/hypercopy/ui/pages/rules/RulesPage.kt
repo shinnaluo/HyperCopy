@@ -48,7 +48,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
-import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
@@ -117,8 +116,6 @@ fun RulesPage(
     onDismissImportDialog: () -> Unit = {},
     /** 外部（分享 / 打开文件）送进来的规则文本，进页面时填到导入框里。 */
     initialImportText: String = "",
-    showExportDialog: Boolean = false,
-    onDismissExportDialog: () -> Unit = {},
     sortMode: Boolean = false,
     onSortModeChange: (Boolean) -> Unit = {},
     editMode: Boolean = false,
@@ -226,23 +223,6 @@ fun RulesPage(
     // 分享/打开文件进来的内容只负责填框，是否导入仍然由用户自己点
     LaunchedEffect(initialImportText) {
         if (initialImportText.isNotBlank()) importText = initialImportText
-    }
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(RuleTransfer.MIME_TYPE),
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                val content = RuleTransfer.exportBundle(repository.readRules())
-                val stream = context.contentResolver.openOutputStream(uri)
-                    ?: throw IllegalStateException(context.getString(R.string.rule_transfer_stream_failed))
-                stream.use { it.write(content.toByteArray()) }
-                repository.readRules().size
-            }.onSuccess { count ->
-                context.toast(context.getString(R.string.rule_toast_exported_count, count))
-            }.onFailure {
-                context.toast(context.getString(R.string.rule_toast_export_failed, it.message.orEmpty()))
-            }
-        }
     }
     val importFileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -1410,43 +1390,6 @@ fun RulesPage(
         }
     }
 
-    WindowDialog(
-        title = stringResource(R.string.rule_dialog_export_title),
-        summary = stringResource(R.string.rule_dialog_export_summary, rules.size),
-        show = showExportDialog,
-        onDismissRequest = onDismissExportDialog,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(
-                text = stringResource(R.string.rule_dialog_export_save),
-                onClick = {
-                    onDismissExportDialog()
-                    exportLauncher.launch(RuleTransfer.defaultFileName())
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-            TextButton(
-                text = stringResource(R.string.rule_dialog_export_copy),
-                onClick = {
-                    val content = RuleTransfer.exportBundle(repository.readRules())
-                    val copied = AppClipboard.copyVerified(
-                        context = context,
-                        text = content,
-                        label = context.getString(R.string.action_export_rules),
-                    )
-                    onDismissExportDialog()
-                    context.toast(if (copied) R.string.rule_toast_exported else R.string.clipboard_copy_failed)
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextButton(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismissExportDialog,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
 }
 
 /** 合并行（同一 App 的多条规则）在展开状态里用的唯一键。 */

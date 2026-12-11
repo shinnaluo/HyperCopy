@@ -184,11 +184,6 @@
     <string name="rule_dialog_import_summary">只加规则，不动设置和分组；可粘贴单条规则、规则数组，或含 rules 字段的文件内容。</string>
     <string name="rule_dialog_import_hint">规则 JSON</string>
     <string name="rule_dialog_import_pick_file">从文件选择</string>
-    <string name="action_export_rules">导出全部规则</string>
-    <string name="rule_dialog_export_title">分享规则文件</string>
-    <string name="rule_dialog_export_summary">当前共 %1$d 条规则，只含规则、不含设置。给他人修改后再导回来，同 id 会覆盖；备份整机请用设置的「导出备份」。</string>
-    <string name="rule_dialog_export_save">保存为文件</string>
-    <string name="rule_dialog_export_copy">复制到剪贴板</string>
     <string name="rule_toast_exported_count">已导出 %1$d 条规则</string>
     <string name="rule_toast_export_failed">导出失败：%1$s</string>
     <string name="rule_toast_import_summary">导入完成：新增 %1$d 条，覆盖 %2$d 条，%3$d 条未变</string>
@@ -387,8 +382,6 @@
     <string name="diagnostics_params">提取参数：%1$s</string>
     <string name="diagnostics_shadowed">前面已有规则命中，这条只是同层备选</string>
     <string name="diagnostics_show_key">只看关键几条</string>
-    <string name="diagnostics_log_export">导出运行日志</string>
-    <string name="diagnostics_log_export_summary">保留最近 500 行，排查看不到的现象时用</string>
     <string name="diagnostics_log_exported">日志已导出</string>
     <string name="requirement_tap_to_grant">点按重新申请</string>
     <string name="home_events_empty">暂无记录</string>
@@ -491,10 +484,14 @@
     <string name="settings_section_maintenance">维护与诊断</string>
 
     <!-- 设置备份 -->
-    <string name="settings_backup_export">导出备份</string>
-    <string name="settings_backup_export_summary">设置、规则和分组一起存进一个 JSON 文件，换机只带一个</string>
     <string name="settings_backup_import">导入备份</string>
     <string name="settings_backup_import_summary">从 JSON 文件恢复；规则以备份为准，备份之后新建的会被清理</string>
+    <string name="settings_export_center">导出</string>
+    <string name="settings_export_center_summary">整机备份、规则包、诊断日志都在这里</string>
+    <string name="export_center_summary">选一样存成文件：整机备份含设置、规则和分组；规则包只含规则和分组；日志是最近的运行记录</string>
+    <string name="export_center_backup">整机备份</string>
+    <string name="export_center_rules">规则包</string>
+    <string name="export_center_logs">诊断日志</string>
     <string name="settings_backup_export_done">设置已导出</string>
     <string name="settings_backup_import_legacy">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；这份备份不含分组，规则已按现有分组重新归类</string>
     <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条</string>

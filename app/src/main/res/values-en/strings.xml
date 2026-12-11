@@ -171,11 +171,6 @@
     <string name="rule_dialog_import_summary">Adds rules only; settings and groups stay untouched. Paste a single rule, a rule array, or a file containing a rules field.</string>
     <string name="rule_dialog_import_hint">Rule JSON</string>
     <string name="rule_dialog_import_pick_file">Pick a file</string>
-    <string name="action_export_rules">Export all rules</string>
-    <string name="rule_dialog_export_title">Share rule file</string>
-    <string name="rule_dialog_export_summary">%1$d rules, rules only and no settings. Hand the JSON off for refinement, then import it back; same ids are overwritten. Use Export backup for a full device backup.</string>
-    <string name="rule_dialog_export_save">Save to file</string>
-    <string name="rule_dialog_export_copy">Copy to clipboard</string>
     <string name="rule_toast_exported_count">Exported %1$d rules</string>
     <string name="rule_toast_export_failed">Export failed: %1$s</string>
     <string name="rule_toast_import_summary">Import done: %1$d added, %2$d overwritten, %3$d unchanged</string>
@@ -462,8 +457,6 @@
     <string name="diagnostics_params">Extracted parameters: %1$s</string>
     <string name="diagnostics_shadowed">A rule already matched above; this one is only a same-tier alternative</string>
     <string name="diagnostics_show_key">Show key entries only</string>
-    <string name="diagnostics_log_export">Export runtime log</string>
-    <string name="diagnostics_log_export_summary">Keeps the last 500 lines for troubleshooting</string>
     <string name="diagnostics_log_exported">Log exported</string>
 
     <!-- Settings sections -->
@@ -473,10 +466,14 @@
     <string name="settings_section_maintenance">Maintenance</string>
 
     <!-- Settings backup -->
-    <string name="settings_backup_export">Export backup</string>
-    <string name="settings_backup_export_summary">Settings, rules and groups in one JSON file for the next phone</string>
     <string name="settings_backup_import">Import backup</string>
     <string name="settings_backup_import_summary">Restore from a JSON file; rules follow the backup, newer local ones are removed</string>
+    <string name="settings_export_center">Export</string>
+    <string name="settings_export_center_summary">Full backup, rule pack and logs in one place</string>
+    <string name="export_center_summary">Pick one to save: full backup covers settings, rules and groups; rule pack has rules and groups only; the log is the recent runtime trace</string>
+    <string name="export_center_backup">Full backup</string>
+    <string name="export_center_rules">Rule pack</string>
+    <string name="export_center_logs">Runtime log</string>
     <string name="settings_backup_export_done">Settings exported</string>
     <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have; this backup has no groups, so rules were re-grouped by name</string>
     <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have</string>

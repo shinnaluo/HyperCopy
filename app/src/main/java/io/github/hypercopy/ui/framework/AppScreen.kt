@@ -328,8 +328,7 @@ fun AppScreen(
                     Tab.Rules -> {
                         val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
                         var showImportDialog by remember { mutableStateOf(false) }
-                        var showExportDialog by remember { mutableStateOf(false) }
-                        // 外部送进来的规则文本：弹出导入框，内容直接进输入框，用户只要点导入
+                                            // 外部送进来的规则文本：弹出导入框，内容直接进输入框，用户只要点导入
                         LaunchedEffect(sharedImportText) {
                             if (sharedImportText.isNotBlank()) showImportDialog = true
                         }
@@ -472,14 +471,7 @@ fun AppScreen(
                                                                         ruleSortMode = true
                                                                     },
                                                                 ),
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.action_export_rules),
-                                                                    selected = false,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        showExportDialog = true
-                                                                    },
-                                                                ),
+
                                                                 DropdownItem(
                                                                     text = stringResource(R.string.action_import_rule),
                                                                     selected = false,
@@ -536,14 +528,8 @@ fun AppScreen(
                                                 )
                                             }
                                         }
-                                        // 系统页要靠导入建规则，这两枚只留在这里：规则页已经收进「更多」
+                                        // 导出统一收到设置页的「导出」里，这里只留导入：系统页要靠导入建规则
                                         if (!ruleActionsAvailable && !cloudActive) {
-                                            IconButton(onClick = { showExportDialog = true }) {
-                                                Icon(
-                                                    imageVector = MiuixIcons.Forward,
-                                                    contentDescription = stringResource(R.string.action_export_rules),
-                                                )
-                                            }
                                             IconButton(onClick = { showImportDialog = true }) {
                                                 Icon(
                                                     imageVector = MiuixIcons.Import,
@@ -564,8 +550,7 @@ fun AppScreen(
                                     onSharedImportConsumed()
                                 },
                                 initialImportText = sharedImportText,
-                                showExportDialog = showExportDialog,
-                                onDismissExportDialog = { showExportDialog = false },
+
                                 sortMode = ruleSortMode,
                                 onSortModeChange = { ruleSortMode = it },
                                 editMode = ruleEditMode,
