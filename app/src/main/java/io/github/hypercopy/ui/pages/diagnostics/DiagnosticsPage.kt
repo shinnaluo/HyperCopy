@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.FileStamp
@@ -50,6 +49,7 @@ import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SmsCodeTestDialog
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -278,7 +278,7 @@ fun DiagnosticsPage(
                                     },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.textButtonColors(
-                                        color = MiuixTheme.colorScheme.danger,
+                                        color = StatusColors.Danger,
                                     ),
                                 )
                             }
@@ -379,181 +379,6 @@ fun DiagnosticsPage(
                 }
             }
         }
-    }
-    
-    @Composable
-    private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
-        val context = LocalContext.current
-        val chosen = report.chosen
-        Card {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (chosen == null) {
-                    Text(
-                        text = stringResource(R.string.diagnostics_hit_none),
-                        style = MiuixTheme.textStyles.headline1,
-                    )
-                    val triggerMiss = report.items.count { it.verdict == RuleVerdict.TriggerMiss }
-                    val targetMissing = report.items.count { it.verdict == RuleVerdict.TargetMissing }
-                    val disabled = report.items.count { it.verdict == RuleVerdict.Disabled }
-                    Text(
-                        text = stringResource(R.string.diagnostics_hit_none_summary, triggerMiss, targetMissing, disabled),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.diagnostics_hit, chosen.rule.name),
-                        style = MiuixTheme.textStyles.headline1,
-                        color = MiuixTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.diagnostics_hit_target,
-                            chosen.rule.target.packageName.ifBlank { "—" },
-                            chosen.tier,
-                        ),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    chosen.resolvedUrl?.let { url ->
-                        Text(
-                            text = stringResource(R.string.diagnostics_final_url, url),
-                            style = MiuixTheme.textStyles.body2,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                    if (stripTracking) {
-                        val cleaned = chosen.resolvedUrl?.let { stripTrackingParams(it) }
-                        if (cleaned != null && cleaned != chosen.resolvedUrl) {
-                            Text(
-                                text = stringResource(R.string.diagnostics_cleaned_url, cleaned),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
-                    if (chosen.hits > 0) {
-                        Text(
-                            text = stringResource(R.string.diagnostics_hits, chosen.hits),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-                // 排查问题要贴给别人看，逐条截图太费劲
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(
-                        text = stringResource(R.string.diagnostics_copy_report),
-                        onClick = {
-                            val copied = AppClipboard.copyVerified(context, buildReportText(context, report))
-                            context.toast(
-                                context.getString(
-                                    if (copied) R.string.diagnostics_copied else R.string.clipboard_copy_failed,
-                                ),
-                            )
-                        },
-                    )
-                }
-            }
-        }
-    }
-    
-    private fun buildReportText(context: Context, report: DiagnosticsReport): String {
-        val sb = StringBuilder()
-        val chosen = report.chosen
-        if (chosen == null) {
-            sb.appendLine(context.getString(R.string.diagnostics_hit_none))
-        } else {
-            sb.appendLine(context.getString(R.string.diagnostics_hit, chosen.rule.name))
-            sb.appendLine(
-                context.getString(
-                    R.string.diagnostics_hit_target,
-                    chosen.rule.target.packageName.ifBlank { "—" },
-                    chosen.tier,
-                ),
-            )
-            chosen.resolvedUrl?.let { sb.appendLine(context.getString(R.string.diagnostics_final_url, it)) }
-        }
-        report.items.forEach { item ->
-            sb.append("- ").append(item.rule.name).append(": ")
-                .append(context.getString(verdictRes(item.verdict))).appendLine()
-        }
-        return sb.toString().trim()
-    }
-    
-    @Composable
-    private fun DiagnosisItemCard(item: RuleDiagnosis) {
-        val matched = item.verdict == RuleVerdict.Matched
-        Card {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = item.rule.name,
-                        style = MiuixTheme.textStyles.body1,
-                        color = if (matched) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = verdictLabel(item),
-                        style = MiuixTheme.textStyles.body2,
-                        color = if (matched) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    item.hitPattern?.let { pattern ->
-                        Text(
-                            text = stringResource(R.string.diagnostics_pattern, pattern),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (item.parameters.isNotEmpty()) {
-                        val readable = item.parameters
-                            .filterKeys { it.startsWith("r") || it == "code" }
-                            .entries
-                            .joinToString(" ") { "${it.key}=${it.value}" }
-                        if (readable.isNotBlank()) {
-                            Text(
-                                text = stringResource(R.string.diagnostics_params, readable),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    item.resolvedUrl?.let { url ->
-                        Text(
-                            text = url,
-                            style = MiuixTheme.textStyles.body2,
-                            color = if (matched) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (item.shadowed) {
-                        Text(
-                            text = stringResource(R.string.diagnostics_shadowed),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-                Text(
-                    text = "#${item.tier}",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
         // 验证码测试放在测试分区里，弹窗本身必须留在 LazyColumn 之外：
         // 列表项滚出屏幕会被回收，挂在项里的 Dialog 会跟着一起消失
         SmsCodeTestDialog(
@@ -562,6 +387,181 @@ fun DiagnosticsPage(
             pattern = smsPattern,
             onDismissRequest = { showSmsTest = false },
         )
+    }
+}
+    
+@Composable
+private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
+    val context = LocalContext.current
+    val chosen = report.chosen
+    Card {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (chosen == null) {
+                Text(
+                    text = stringResource(R.string.diagnostics_hit_none),
+                    style = MiuixTheme.textStyles.headline1,
+                )
+                val triggerMiss = report.items.count { it.verdict == RuleVerdict.TriggerMiss }
+                val targetMissing = report.items.count { it.verdict == RuleVerdict.TargetMissing }
+                val disabled = report.items.count { it.verdict == RuleVerdict.Disabled }
+                Text(
+                    text = stringResource(R.string.diagnostics_hit_none_summary, triggerMiss, targetMissing, disabled),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.diagnostics_hit, chosen.rule.name),
+                    style = MiuixTheme.textStyles.headline1,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.diagnostics_hit_target,
+                        chosen.rule.target.packageName.ifBlank { "—" },
+                        chosen.tier,
+                    ),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                chosen.resolvedUrl?.let { url ->
+                    Text(
+                        text = stringResource(R.string.diagnostics_final_url, url),
+                        style = MiuixTheme.textStyles.body2,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                if (stripTracking) {
+                    val cleaned = chosen.resolvedUrl?.let { stripTrackingParams(it) }
+                    if (cleaned != null && cleaned != chosen.resolvedUrl) {
+                        Text(
+                            text = stringResource(R.string.diagnostics_cleaned_url, cleaned),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+                if (chosen.hits > 0) {
+                    Text(
+                        text = stringResource(R.string.diagnostics_hits, chosen.hits),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+            // 排查问题要贴给别人看，逐条截图太费劲
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    text = stringResource(R.string.diagnostics_copy_report),
+                    onClick = {
+                        val copied = AppClipboard.copyVerified(context, buildReportText(context, report))
+                        context.toast(
+                            context.getString(
+                                if (copied) R.string.diagnostics_copied else R.string.clipboard_copy_failed,
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+    
+private fun buildReportText(context: Context, report: DiagnosticsReport): String {
+    val sb = StringBuilder()
+    val chosen = report.chosen
+    if (chosen == null) {
+        sb.appendLine(context.getString(R.string.diagnostics_hit_none))
+    } else {
+        sb.appendLine(context.getString(R.string.diagnostics_hit, chosen.rule.name))
+        sb.appendLine(
+            context.getString(
+                R.string.diagnostics_hit_target,
+                chosen.rule.target.packageName.ifBlank { "—" },
+                chosen.tier,
+            ),
+        )
+        chosen.resolvedUrl?.let { sb.appendLine(context.getString(R.string.diagnostics_final_url, it)) }
+    }
+    report.items.forEach { item ->
+        sb.append("- ").append(item.rule.name).append(": ")
+            .append(context.getString(verdictRes(item.verdict))).appendLine()
+    }
+    return sb.toString().trim()
+}
+    
+@Composable
+private fun DiagnosisItemCard(item: RuleDiagnosis) {
+    val matched = item.verdict == RuleVerdict.Matched
+    Card {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = item.rule.name,
+                    style = MiuixTheme.textStyles.body1,
+                    color = if (matched) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = verdictLabel(item),
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (matched) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                item.hitPattern?.let { pattern ->
+                    Text(
+                        text = stringResource(R.string.diagnostics_pattern, pattern),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (item.parameters.isNotEmpty()) {
+                    val readable = item.parameters
+                        .filterKeys { it.startsWith("r") || it == "code" }
+                        .entries
+                        .joinToString(" ") { "${it.key}=${it.value}" }
+                    if (readable.isNotBlank()) {
+                        Text(
+                            text = stringResource(R.string.diagnostics_params, readable),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                item.resolvedUrl?.let { url ->
+                    Text(
+                        text = url,
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (matched) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (item.shadowed) {
+                    Text(
+                        text = stringResource(R.string.diagnostics_shadowed),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+            Text(
+                text = "#${item.tier}",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
     }
 }
 

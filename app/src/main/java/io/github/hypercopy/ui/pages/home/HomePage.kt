@@ -225,13 +225,13 @@ fun HomePage(
                     icon = MiuixIcons.Link,
                     title = stringResource(R.string.events_title),
                     summary = when {
-                        eventCount <= 0 -> stringResource(R.string.events_title_empty)
+                        eventCount <= 0 -> stringResource(R.string.home_events_empty)
                         latestEvent != null -> stringResource(
-                            R.string.events_title_summary,
+                            R.string.home_events_summary,
                             AppTimeText.clock(latestEvent!!.at),
                             eventKindLabel(latestEvent!!.kind),
                         )
-                        else -> stringResource(R.string.events_title_summary_count, eventCount)
+                        else -> stringResource(R.string.home_events_summary_count, eventCount)
                     },
                     onClick = { context.startActivity(Intent(context, JumpHistoryActivity::class.java)) },
                 )

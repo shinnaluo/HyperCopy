@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.pages.rules
+﻿package io.github.hypercopy.ui.pages.rules
 
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
@@ -118,11 +118,6 @@ fun CloudRulesPage(
         }
     }
 
-    fun downloadInstalledRules() {
-        val installedRules = cloudRules.filter { it.packageName in installedPackageNames }
-        downloadBatch(installedRules)
-    }
-
     /** 一次点全都要下载的入口：已安装的全下，或者当前筛出来的这一屏全下。 */
     fun downloadBatch(candidates: List<CloudRule>) {
         val rules = candidates.filter { it.stableId() !in downloadedIds && downloadingIds[it.fileName] != true }
@@ -144,6 +139,11 @@ fun CloudRulesPage(
             refreshDownloadedIds()
             context.toast(context.getString(R.string.cloud_toast_batch_added, successCount))
         }
+    }
+
+    fun downloadInstalledRules() {
+        val installedRules = cloudRules.filter { it.packageName in installedPackageNames }
+        downloadBatch(installedRules)
     }
 
     LaunchedEffect(selectedCategory) { loadRules(selectedCategory) }
