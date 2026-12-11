@@ -173,7 +173,6 @@
     <string name="rule_system_app_link_allowed_summary">控制该应用是否允许接管受支持链接</string>
     <string name="rule_system_user_menu">系统链接用户</string>
     <string name="rule_sort_tip">规则从上往下顺序命中</string>
-    <string name="rule_result_waiting">等待测试</string>
     <string name="rule_result_input_required">请输入要测试的%1$s内容</string>
     <string name="rule_result_no_match">未命中%1$s规则</string>
     <string name="rule_result_match_no_param">命中 %1$s，但参数正则没有提取到内容</string>
@@ -181,12 +180,7 @@
     <string name="rule_result_match_direct_open">命中 %1$s，直接打开：%2$s</string>
     <string name="rule_result_match_webview">命中 %1$s，正在用 WebView 模拟打开。页面加载后会通用点击一次，2 秒无跳转则直接打开目标 App。</string>
     <string name="rule_result_match_redirect_parse">命中 %1$s，正在解析一次重定向。</string>
-    <string name="rule_result_redirect_parse_no_param">重定向后未提取到参数：%1$s</string>
-    <string name="rule_result_webview_resolved">WebView 解析成功：%1$s</string>
-    <string name="rule_result_webview_no_jump">WebView 未解析到跳转</string>
-    <string name="rule_result_webview_fallback">WebView 未解析到跳转，改为直接打开：%1$s</string>
     <string name="rule_result_launch_failed">启动失败：%1$s</string>
-    <string name="rule_toast_page_loaded">页面已加载，如无跳转可改用直接打开模式</string>
     <string name="rule_toast_import_failed">导入失败：%1$s</string>
     <string name="rule_toast_exported">规则 JSON 已复制到剪贴板</string>
     <string name="rule_import_empty">没有可导入的规则</string>
@@ -195,7 +189,6 @@
     <string name="rule_dialog_import_hint">规则 JSON</string>
     <string name="rule_dialog_import_pick_file">从文件选择</string>
     <string name="rule_toast_exported_count">已导出 %1$d 条规则</string>
-    <string name="rule_toast_export_failed">导出失败：%1$s</string>
     <string name="rule_toast_import_summary">导入完成：新增 %1$d 条，覆盖 %2$d 条，%3$d 条未变</string>
     <string name="rule_toast_import_summary_skipped">导入完成：新增 %1$d 条，覆盖 %2$d 条，%3$d 条未变，跳过 %4$d 条</string>
     <string name="rule_import_confirm_title">确认导入规则</string>

@@ -10,6 +10,7 @@ import android.webkit.WebViewClient
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.toViewIntent
+import io.github.hypercopy.isWebUrl
 import java.util.concurrent.atomic.AtomicBoolean
 
 object HeadlessWebViewResolver {
@@ -181,7 +182,7 @@ object HeadlessWebViewResolver {
     }
 }
 
-private fun isWebUrl(url: String): Boolean = url.startsWith("http://", true) || url.startsWith("https://", true)
+
 
 private const val AUTO_CLICK_ONCE_JS = """
 (function() {

@@ -5,9 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -55,7 +53,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -851,24 +848,16 @@ private val DockBottomInset = 96.dp
  * 所以优先走 MIUI 的应用权限编辑页（进去就能看到短信权限分组），不行再退回应用详情页。
  */
 private fun openSmsCodeGuard(context: Context) {
-    val packageName = context.packageName
-    val miuiPermissionEditor = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
-        putExtra("extra_pkgname", packageName)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
     context.toastLong(R.string.sms_code_guard_hint)
-    if (runCatching { context.startActivity(miuiPermissionEditor) }.isSuccess) return
-    val details = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.fromParts("package", packageName, null),
-    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(details) }
+    if (openMiuiPermissionEditor(context)) return
+    openAppDetails(context)
 }
 
 /**
  * 验证码通知到底能不能弹出来：运行时权限和应用级通知开关都得开着。
  *
  * 只看权限不够——权限给了但用户在系统设置里把本应用的通知关掉，照样什么都看不到。
+ * 应用级开关统一问 [areNotificationsEnabled]，省得这里再算一遍算岔。
  */
 private fun smsCodeNotifyAllowed(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -879,7 +868,7 @@ private fun smsCodeNotifyAllowed(context: Context): Boolean {
     ) {
         return false
     }
-    return NotificationManagerCompat.from(context.applicationContext).areNotificationsEnabled()
+    return areNotificationsEnabled(context)
 }
 
 @Composable

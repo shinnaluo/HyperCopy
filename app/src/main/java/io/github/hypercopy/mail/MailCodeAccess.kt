@@ -2,8 +2,8 @@ package io.github.hypercopy.mail
 
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.provider.Settings
+import io.github.hypercopy.ui.framework.openNotificationListenerSettings
 
 /**
  * 邮箱验证码通道的授权入口。
@@ -28,10 +28,6 @@ object MailCodeAccess {
         }
     }
 
-    /** 跳到系统的「通知使用权」列表页，这一页没有可以直接定位到本应用的深链。 */
-    fun openSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
-    }
+    /** 跳到系统的「通知使用权」列表页；Intent 统一在 SystemIntents 里，这里只做转发。 */
+    fun openSettings(context: Context) = openNotificationListenerSettings(context)
 }

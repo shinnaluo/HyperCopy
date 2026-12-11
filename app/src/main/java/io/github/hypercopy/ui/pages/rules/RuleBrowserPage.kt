@@ -32,7 +32,7 @@ import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.ui.activities.RuleEditorActivity
-import io.github.hypercopy.ui.components.isWebUrl
+import io.github.hypercopy.isWebUrl
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon

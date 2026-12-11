@@ -31,6 +31,30 @@ fun openNotificationSettings(context: Context) {
     }
 }
 
+/** 系统的「通知使用权」列表页，这一页没有能直接定位到本应用的深链。 */
+fun openNotificationListenerSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+/**
+ * MIUI/HyperOS 的应用权限编辑页。
+ *
+ * 「验证码安全保护」没有独立总开关，藏在应用权限的「通知类短信」分组里，
+ * 所以优先试这个私有 action；没有这个页面的机型返回 false，交给调用方兜底。
+ */
+fun openMiuiPermissionEditor(context: Context): Boolean = runCatching {
+    context.startActivity(
+        Intent("miui.intent.action.APP_PERM_EDITOR")
+            .putExtra("extra_pkgname", context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}.isSuccess
+
 
 fun openBatterySettings(context: Context) {
     val packageUri = Uri.parse("package:${context.packageName}")
