@@ -42,10 +42,15 @@ import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.eventKindColor
 import io.github.hypercopy.ui.components.eventKindLabel
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.AppTimeText
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text

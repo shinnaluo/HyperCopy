@@ -12,7 +12,9 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.components.SettingsIcon
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.AppColorMode
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons

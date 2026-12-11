@@ -206,7 +206,7 @@ internal fun GroupCellRow(
 }
 
 /** 规则快筛的四档：默认全看，另外三档分别是停用、启用、重复。 */
-private enum class RuleQuickFilter(val labelRes: Int) {
+internal enum class RuleQuickFilter(val labelRes: Int) {
     All(R.string.rule_filter_all),
     Enabled(R.string.rule_filter_enabled),
     Disabled(R.string.rule_filter_disabled),
