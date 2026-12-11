@@ -1,28 +1,33 @@
-﻿package io.github.hypercopy.ui.components
+package io.github.hypercopy.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.IconSizeLg
+import io.github.hypercopy.ui.framework.IconSizeSm
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXxs
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -59,7 +64,7 @@ fun SettingsRow(
             modifier = if (trailing == null) {
                 Modifier.padding(start = if (hasLeading) SettingsTextStartPadding else 0.dp)
             } else {
-                Modifier.padding(start = if (hasLeading) SettingsTextStartPadding else 0.dp, end = 12.dp).weight(1f)
+                Modifier.padding(start = if (hasLeading) SettingsTextStartPadding else 0.dp, end = SpacingMd).weight(1f)
             },
         ) {
             Text(text = title, style = MiuixTheme.textStyles.headline1)
@@ -68,7 +73,7 @@ fun SettingsRow(
                     text = summary,
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = SpacingXxs),
                 )
             }
         }
@@ -95,7 +100,7 @@ fun GroupHeader(
         text = text,
         style = style,
         color = color,
-        modifier = modifier.padding(start = 4.dp, top = topPadding),
+        modifier = modifier.padding(start = SpacingXs, top = topPadding),
     )
 }
 
@@ -137,7 +142,7 @@ fun SettingsArrow() {
         imageVector = MiuixIcons.Basic.ArrowRight,
         contentDescription = null,
         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        modifier = Modifier.size(18.dp),
+        modifier = Modifier.size(IconSizeSm),
     )
 }
 
@@ -155,7 +160,7 @@ fun SettingsIcon(imageVector: ImageVector) {
             imageVector = imageVector,
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(IconSizeLg),
         )
     }
 }

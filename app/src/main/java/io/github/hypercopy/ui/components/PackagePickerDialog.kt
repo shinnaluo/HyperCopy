@@ -8,17 +8,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,9 +29,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.AppIconSizeSmall
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.DialogListMaxHeight
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
@@ -117,18 +119,18 @@ internal fun PackagePickerDialog(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = DialogListMaxHeight),
                     verticalArrangement = Arrangement.spacedBy(SpacingSm),
                 ) {
                     if (keyword.isNotEmpty()) {
                         item(key = "__manual__") {
                             Card(modifier = Modifier.fillMaxWidth().clickable { onPick(keyword) }) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = SpacingMd),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    PackageIcon(packageName = keyword, modifier = Modifier.size(32.dp))
-                                    Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                                    PackageIcon(packageName = keyword, modifier = Modifier.size(AppIconSizeSmall))
+                                    Column(modifier = Modifier.padding(start = SpacingMd).weight(1f)) {
                                         Text(
                                             text = stringResource(R.string.rule_package_picker_use_manual, keyword),
                                             style = MiuixTheme.textStyles.headline1,
@@ -148,11 +150,11 @@ internal fun PackagePickerDialog(
                     items(filtered, key = { it.packageName }) { app ->
                         Card(modifier = Modifier.fillMaxWidth().clickable { onPick(app.packageName) }) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = SpacingMd),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                PackageIcon(packageName = app.packageName, modifier = Modifier.size(32.dp))
-                                Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                                PackageIcon(packageName = app.packageName, modifier = Modifier.size(AppIconSizeSmall))
+                                Column(modifier = Modifier.padding(start = SpacingMd).weight(1f)) {
                                     Text(
                                         text = app.label,
                                         style = MiuixTheme.textStyles.headline1,

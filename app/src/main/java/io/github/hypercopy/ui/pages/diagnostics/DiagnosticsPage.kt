@@ -7,16 +7,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,43 +26,45 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy.R
-import io.github.hypercopy.HyperLog
+import androidx.compose.ui.unit.Dp
+import io.github.hypercopy.clipboard.AppClipboard
+import io.github.hypercopy.data.rules.diagnoseRules
 import io.github.hypercopy.data.rules.DiagnosticsReport
-import io.github.hypercopy.data.rules.RuleDuplicates
 import io.github.hypercopy.data.rules.RuleDiagnosis
+import io.github.hypercopy.data.rules.RuleDuplicates
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.rules.RuleVerdict
-import io.github.hypercopy.data.rules.diagnoseRules
 import io.github.hypercopy.data.rules.stripTrackingParams
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeNotifier
-import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SmsCodeTestDialog
 import io.github.hypercopy.ui.framework.CardInnerPadding
-import io.github.hypercopy.ui.framework.SpacingMd
-import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -169,7 +171,7 @@ fun DiagnosticsPage(
                         text = stringResource(R.string.diagnostics_idle),
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(start = 2.dp, end = 2.dp),
+                        modifier = Modifier.padding(start = SpacingXxs, end = SpacingXxs),
                     )
                 }
             }
@@ -190,7 +192,7 @@ fun DiagnosticsPage(
                             },
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(top = 2.dp),
+                            modifier = Modifier.padding(top = SpacingXxs),
                         )
                     }
                 }
@@ -401,7 +403,7 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
                     Text(
                         text = stringResource(R.string.diagnostics_final_url, url),
                         style = MiuixTheme.textStyles.body2,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = SpacingXxs),
                     )
                 }
                 if (stripTracking) {
@@ -471,7 +473,7 @@ private fun DiagnosisItemCard(item: RuleDiagnosis) {
             modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
             verticalAlignment = Alignment.Top,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXxs)) {
                 Text(
                     text = item.rule.name,
                     style = MiuixTheme.textStyles.body1,
@@ -529,7 +531,7 @@ private fun DiagnosisItemCard(item: RuleDiagnosis) {
                 text = "#${item.tier}",
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = SpacingSm),
             )
         }
     }

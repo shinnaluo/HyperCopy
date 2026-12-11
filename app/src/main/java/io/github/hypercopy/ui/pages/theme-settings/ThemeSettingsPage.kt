@@ -1,24 +1,24 @@
 package io.github.hypercopy.ui.pages.themesettings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.R
-import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.components.SettingsIcon
-import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.framework.AppColorMode
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingMd
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 
 /** 主题设置：标题交给 TopAppBar，页面本身只有一张卡，和设置页保持同一套分组语法。 */

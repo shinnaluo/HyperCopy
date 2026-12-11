@@ -3,22 +3,23 @@ package io.github.hypercopy.ui.pages.rules
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleCategory
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleTierHeader
 import io.github.hypercopy.ui.components.RuleTocRow
+import io.github.hypercopy.ui.framework.DialogListMaxHeight
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.StatusColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -129,7 +130,7 @@ internal fun PriorityDialog(
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
-            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = DialogListMaxHeight)) {
                 var lastTier = -1
                 cells.forEachIndexed { index, cell ->
                     val tier = cell.tier

@@ -4,50 +4,49 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.Config
-import io.github.hypercopy.HyperLog
-import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.DefaultRuleGroups
+import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleDuplicates
@@ -58,10 +57,11 @@ import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.rules.RuleUsageStore
-import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.activities.SystemLinkAppDetailActivity
 import io.github.hypercopy.ui.components.EmptyRulesCard
@@ -70,6 +70,7 @@ import io.github.hypercopy.ui.components.GroupCategoryMenuBar
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.RuleCard
+import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.RuleCategoryHeader
 import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.ui.components.RuleGroupHeader
@@ -78,13 +79,14 @@ import io.github.hypercopy.ui.components.RuleSelectionBar
 import io.github.hypercopy.ui.components.RuleTierHeader
 import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.SystemLinkHandlingCard
-import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ChipCornerRadius
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.RowHighlightRadius
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import kotlin.concurrent.thread
@@ -459,14 +461,14 @@ fun RulesPage(
         Column(modifier = Modifier.fillMaxSize()) {
             when {
                 sortMode && selectedCategory != RulePageCategory.System -> RuleEditBar(
-                    modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
+                    modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = SpacingXs),
                     onCloseClick = { onSortModeChange(false) },
                 )
 
                 batchMode && selectedCategory != RulePageCategory.System -> RuleSelectionBar(
                     selectedCount = selectedRuleIds.size,
                     allSelected = visibleRuleIds.isNotEmpty() && selectedRuleIds.containsAll(visibleRuleIds),
-                    modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
+                    modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = SpacingXs),
                     onCloseClick = {
                         selectedRuleIds = emptySet()
                         if (editMode) onEditModeChange(false)
@@ -546,7 +548,7 @@ fun RulesPage(
                             start = PagePadding,
                             top = if (sortMode || batchMode) 8.dp else topContentPadding,
                             end = PagePadding,
-                            bottom = 2.dp,
+                            bottom = SpacingXxs,
                         ),
                 )
             }
@@ -567,7 +569,7 @@ fun RulesPage(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
                     start = PagePadding,
-                    top = 4.dp,
+                    top = SpacingXs,
                     end = PagePadding,
                     bottom = bottomContentPadding + 12.dp,
                 ),
@@ -707,7 +709,7 @@ fun RulesPage(
                                         .padding(top = if (groupIndex > 0) 10.dp else 0.dp),
                                 ) {
                                     Card {
-                                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 8.dp)) {
+                                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = SpacingSm)) {
                                             if (!singleApp) {
                                                 RuleGroupHeader(
                                                     number = null,
@@ -1001,7 +1003,7 @@ fun RulesPage(
                                     pickedCategoryId = category.id
                                     pickedGroupId = null
                                 }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .padding(horizontal = SpacingMd, vertical = 6.dp),
                         ) {
                             Text(
                                 text = category.name,
@@ -1019,7 +1021,7 @@ fun RulesPage(
                                 text = stringResource(R.string.rule_dialog_move_group_empty),
                                 style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+                                modifier = Modifier.padding(start = SpacingXs, top = SpacingMd),
                             )
                         }
                     }
@@ -1037,7 +1039,7 @@ fun RulesPage(
                                     },
                                 )
                                 .clickable { pickedGroupId = if (picked) null else group.id }
-                                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                .padding(start = SpacingSm, end = SpacingXs, top = SpacingXs, bottom = SpacingXs),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(

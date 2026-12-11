@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingXs
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -48,7 +49,7 @@ fun EmptyTextBlock(title: String, summary: String, center: Boolean = false) {
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             textAlign = if (center) TextAlign.Center else TextAlign.Start,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = SpacingXs),
         )
     }
 }

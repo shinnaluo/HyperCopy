@@ -13,19 +13,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
+import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.HyperCopyTheme
-import io.github.hypercopy.ui.framework.SecondaryPageScaffold
-import io.github.hypercopy.data.settings.SettingsRepository
-import io.github.hypercopy.ui.pages.applist.AppListPage
 import io.github.hypercopy.ui.framework.PageTopInset
+import io.github.hypercopy.ui.framework.SecondaryPageScaffold
+import io.github.hypercopy.ui.pages.applist.AppListPage
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ListView
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
+import io.github.hypercopy.ui.framework.IconSizeSm
 
 class AppListActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,7 +81,7 @@ class AppListActivity : ComponentActivity() {
                                 Icon(
                                     imageVector = MiuixIcons.ListView,
                                     contentDescription = stringResource(R.string.app_list_menu_options),
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(IconSizeSm),
                                 )
                             }
                             OverlayCascadingListPopup(

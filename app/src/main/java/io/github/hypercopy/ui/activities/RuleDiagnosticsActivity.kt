@@ -7,9 +7,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.HyperCopyTheme
+import io.github.hypercopy.ui.framework.PageTopInset
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import io.github.hypercopy.ui.pages.diagnostics.DiagnosticsPage
-import io.github.hypercopy.ui.framework.PageTopInset
 
 class RuleDiagnosticsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

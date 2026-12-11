@@ -173,7 +173,7 @@ private fun InterceptedJumpSheet(jump: InterceptedJump, onDismiss: () -> Unit, o
 
 @Composable
 private fun DraftField(title: String, content: String, onValueChange: (String) -> Unit, singleLine: Boolean = false) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpacingXxs)) {
         Text(text = title, style = MiuixTheme.textStyles.headline1)
         TextField(
             value = content,
@@ -194,3 +194,5 @@ private fun normalizeUrl(text: String): String {
 
 private const val DEFAULT_URL = "https://www.bing.com"
 private const val DESKTOP_USER_AGENT = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36"
+
+import io.github.hypercopy.ui.framework.SpacingXxs

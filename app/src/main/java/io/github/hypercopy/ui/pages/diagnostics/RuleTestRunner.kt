@@ -2,13 +2,13 @@ package io.github.hypercopy.ui.pages.diagnostics
 
 import android.content.Context
 import android.content.Intent
-import io.github.hypercopy.R
-import io.github.hypercopy.data.rules.RuleActionMode
-import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.findRule
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
+import io.github.hypercopy.data.rules.RuleActionMode
+import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.titleRes
 

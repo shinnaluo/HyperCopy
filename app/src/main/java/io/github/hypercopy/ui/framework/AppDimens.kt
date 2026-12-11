@@ -33,6 +33,17 @@ val SpacingSm = 8.dp
 val SpacingMd = 12.dp
 val SpacingLg = 16.dp
 
+/**
+ * 比 [SpacingXs] 再紧一档的间隙。
+ *
+ * 胶囊内图标与文字、徽标与标题之间到处是裸 `2.dp`，同一个「贴身间隙」在十几个文件里
+ * 各写一遍，改起来只能全局替换。这里给它一个名字。
+ */
+val SpacingXxs = 2.dp
+
+/** 1dp 的描边与分隔线：以前裸 `1.dp` 散落在卡片边、输入框下划线里。 */
+val HairlineWidth = 1.dp
+
 /** 分类胶囊 / 小圆按钮的固定高度，宽度至少也是这个值，圆角取一半做成胶囊。 */
 val ChipHeight = 32.dp
 
@@ -64,6 +75,35 @@ val RowHighlightRadius = 12.dp
 /** 底部浮动 Dock 的圆角；内层标签取同样的半径减掉 Dock 自身内边距，内外才是同心圆。 */
 val DockCornerRadius = 26.dp
 val DockTabCornerRadius = DockCornerRadius - 7.dp
+
+/** 底栏浮在内容上方，页面内容底部要留出它的高度，最后一项才不会被挡住。 */
+val DockInset = 96.dp
+
+/** 首页大状态卡的固定行高：宽屏三卡并排、窄屏右侧两张各占一半，都按这个高度排。 */
+val StatCardHeight = 112.dp
+
+/**
+ * 首页改用宽屏布局的宽度断点。
+ *
+ * 以前是 HomePage 里一个裸 `600.dp`，别处想跟着变（平板、分屏）只能再猜一次。
+ */
+val WideLayoutBreakpoint = 600.dp
+
+/**
+ * 列表型弹窗（可滚动的选择列表）的最大高度。
+ *
+ * 四个弹窗以前各写 260 / 320 / 360 / 420，同一类弹窗在四处的观感完全不同。
+ */
+val DialogListMaxHeight = 320.dp
+
+/** 应用图标方块的边长：列表用 [AppIconSize]，选择器与紧凑行用 [AppIconSizeSmall]。 */
+val AppIconSize = 40.dp
+val AppIconSizeSmall = 32.dp
+
+/** 行内小图标的三个档位：尾部箭头 18、状态图标 20、卡片内图标 24。 */
+val IconSizeSm = 18.dp
+val IconSizeMd = 20.dp
+val IconSizeLg = 24.dp
 
 /** Dock 标签文字：底栏是唯一允许用 10sp 的地方，单独列出来免得再出现裸字号。 */
 val TabLabelSize = 10.sp

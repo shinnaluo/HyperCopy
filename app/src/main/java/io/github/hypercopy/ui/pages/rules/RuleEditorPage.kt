@@ -1,23 +1,23 @@
 package io.github.hypercopy.ui.pages.rules
 
 import android.content.ComponentName
-import android.content.Intent
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,28 +25,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
-import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTarget
 import io.github.hypercopy.data.rules.RuleTargetType
-import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.toJson
 import io.github.hypercopy.data.rules.triggerPatterns
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.ActivityPickerDialog
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.CardInnerPadding
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingMd
-import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.toast
+import java.util.UUID
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -56,12 +57,11 @@ import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.UploadCloud
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.util.UUID
 
 @Composable
 fun RuleEditorPage(
@@ -142,10 +142,10 @@ fun RuleEditorPage(
                     if (category == RuleCategory.Link) {
                         ActionModeSelector(selected = actionMode, onSelected = { actionMode = it })
                         if (actionMode == RuleActionMode.WebViewResolveAndOpen) {
-                            ParseAfterRedirectSwitch(checked = parseAfterRedirect, onCheckedChange = { parseAfterRedirect = it })
+                            EditorSwitchRow(titleRes = R.string.editor_parse_after_redirect, summaryRes = R.string.editor_parse_after_redirect_summary, checked = parseAfterRedirect, onCheckedChange = { parseAfterRedirect = it })
                         }
                     }
-                    ClearClipboardAfterJumpSwitch(checked = clearClipboardAfterJump, onCheckedChange = { clearClipboardAfterJump = it })
+                    EditorSwitchRow(titleRes = R.string.rule_system_clear_clipboard_title, summaryRes = R.string.editor_clear_clipboard_after_jump_summary, checked = clearClipboardAfterJump, onCheckedChange = { clearClipboardAfterJump = it })
                     RegexListEditor(
                         title = stringResource(R.string.editor_label_trigger_regexes),
                         values = triggerRegexes,
@@ -362,31 +362,30 @@ private fun githubRuleSubmissionUri(rule: RuleConfig): Uri {
 
 private fun String.toRuleFileNamePart(): String = trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
 
+/**
+ * 编辑卡片里的开关行。
+ *
+ * 以前「清空剪贴板」「跟随跳转解析」各写了一份一模一样的 `Row + Column + Switch`，
+ * 字号、间隙、开关位置全靠两份手工复制保持一致。这里只留一份，让调用方传文案。
+ *
+ * 不直接用设置页的 `SwitchRow`：那个自带 `SettingsItemMargin`（上下左右各 14dp），
+ * 塞进编辑卡片会比其他输入框多缩进一截。
+ */
 @Composable
-private fun ClearClipboardAfterJumpSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun EditorSwitchRow(
+    titleRes: Int,
+    summaryRes: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
-            Text(text = stringResource(R.string.rule_system_clear_clipboard_title), style = MiuixTheme.textStyles.headline1)
-            Text(text = stringResource(R.string.editor_clear_clipboard_after_jump_summary), style = MiuixTheme.textStyles.body2)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-private fun ParseAfterRedirectSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SpacingMd),
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
-            Text(text = stringResource(R.string.editor_parse_after_redirect), style = MiuixTheme.textStyles.headline1)
-            Text(text = stringResource(R.string.editor_parse_after_redirect_summary), style = MiuixTheme.textStyles.body2)
+            Text(text = stringResource(titleRes), style = MiuixTheme.textStyles.headline1)
+            Text(text = stringResource(summaryRes), style = MiuixTheme.textStyles.body2)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
@@ -445,7 +444,7 @@ private fun PlaceholderHelpCard() {
                             AppClipboard.copyVerified(context, item.placeholder, item.placeholder)
                             context.toast(context.getString(R.string.editor_placeholder_copied, item.placeholder))
                         }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = SpacingXs),
                 )
             }
         }

@@ -1,19 +1,19 @@
 package io.github.hypercopy.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,8 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -33,42 +31,46 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.systemlink.SystemLinkApp
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.CardInnerPadding
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.CapsuleShape
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ChipCornerRadius
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.ChipHeight
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.ChipLabelSize
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.RowHighlightRadius
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.RuleGroupTitleSize
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.RuleTitleSize
-import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.TocRowVerticalPadding
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -80,7 +82,6 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
@@ -88,7 +89,9 @@ import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.hypercopy.ui.framework.IconSizeLg
 
 
 
@@ -100,7 +103,7 @@ internal fun SystemLinkHandlingCard(
     onClearClipboardAfterJumpChange: (Boolean) -> Unit,
 ) {
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = SpacingXs)) {
             SwitchRow(
                 title = stringResource(R.string.rule_system_link_title),
                 summary = stringResource(R.string.rule_system_link_summary),
@@ -127,7 +130,7 @@ internal fun SystemLinkAppListCard(
         SettingsRow(
             title = app.label,
             summary = app.packageName,
-            leading = { PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp)) },
+            leading = { PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = SpacingMd)) },
             onClick = onClick,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +179,7 @@ internal fun RuleSelectionBar(
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SpacingMd, vertical = SpacingSm),
             verticalArrangement = Arrangement.spacedBy(SpacingSm),
         ) {
             Row(
@@ -203,7 +206,7 @@ internal fun RuleSelectionBar(
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    modifier = Modifier.weight(1f).padding(start = SpacingSm),
                 )
                 SmallIconButton(
                     icon = MiuixIcons.SelectAll,
@@ -275,7 +278,7 @@ internal fun RuleEditBar(
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SpacingMd, vertical = SpacingSm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpacingSm),
         ) {
@@ -340,7 +343,7 @@ internal fun RuleCard(
         ) {
             PackageIcon(
                 packageName = rule.target.packageName,
-                modifier = Modifier.padding(end = 12.dp),
+                modifier = Modifier.padding(end = SpacingMd),
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
                 Row(
@@ -369,7 +372,7 @@ internal fun RuleCard(
                             modifier = Modifier
                                 .clip(CapsuleShape)
                                 .background(MiuixTheme.colorScheme.primary)
-                                .padding(horizontal = 8.dp, vertical = 1.dp),
+                                .padding(horizontal = SpacingSm, vertical = 1.dp),
                         )
                     }
                 }
@@ -393,8 +396,8 @@ internal fun RuleCard(
                     contentDescription = stringResource(R.string.action_sort_rule),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier
-                        .padding(start = 12.dp)
-                        .size(24.dp)
+                        .padding(start = SpacingMd)
+                        .size(IconSizeLg)
                         .pointerInput(rule.id) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { onDragStart() },
@@ -411,7 +414,7 @@ internal fun RuleCard(
                 Checkbox(
                     state = if (selected) ToggleableState.On else ToggleableState.Off,
                     onClick = onSelectionToggle,
-                    modifier = Modifier.padding(start = 12.dp),
+                    modifier = Modifier.padding(start = SpacingMd),
                 )
             }
             if (!selectionMode && !sortMode) {
@@ -420,7 +423,7 @@ internal fun RuleCard(
                     icon = MiuixIcons.ChevronForward,
                     contentDescription = stringResource(R.string.action_edit),
                     onClick = onEditClick,
-                    modifier = Modifier.padding(start = 12.dp),
+                    modifier = Modifier.padding(start = SpacingMd),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
                 )
@@ -546,7 +549,7 @@ internal fun CategoryChip(
                 },
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = SpacingMd),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -570,7 +573,7 @@ internal fun RuleCategoryHeader(name: String, modifier: Modifier = Modifier) {
     GroupHeader(
         text = name,
         modifier = modifier,
-        topPadding = 8.dp,
+        topPadding = SpacingSm,
         style = MiuixTheme.textStyles.body2,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
@@ -591,7 +594,7 @@ internal fun RuleGroupHeader(
     onChangeAppClick: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
+        modifier = modifier.fillMaxWidth().padding(start = SpacingXs, top = SpacingSm, bottom = SpacingXxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!number.isNullOrBlank()) {
@@ -599,7 +602,7 @@ internal fun RuleGroupHeader(
                 text = number,
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(end = 8.dp),
+                modifier = Modifier.padding(end = SpacingSm),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -628,7 +631,7 @@ internal fun RuleGroupHeader(
                     // 中性胶囊：这一行已经有一个标题和一串包名，再放一块蓝底按钮会抢走全部注意力
                     .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     .clickable(onClick = onChangeAppClick)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = SpacingMd, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -695,7 +698,7 @@ internal fun RuleTocRow(
             )
             .padding(
                 start = (TocRowBaseIndent + tierIndent * TocRowIndentStep).dp,
-                end = 4.dp,
+                end = SpacingXs,
                 top = TocRowVerticalPadding,
                 bottom = TocRowVerticalPadding,
             ),
@@ -708,7 +711,7 @@ internal fun RuleTocRow(
                     text = numberLabel,
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(end = 8.dp),
+                    modifier = Modifier.padding(end = SpacingSm),
                 )
                 Text(
                     text = title,
@@ -725,7 +728,7 @@ internal fun RuleTocRow(
                         text = if (expanded) "▾" else "▸",
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(start = 4.dp),
+                        modifier = Modifier.padding(start = SpacingXs),
                     )
                 }
                 // 原来是目录页那种点线，列表一长满屏都是小圆点；直接把剩余宽度留成空白更干净
@@ -736,7 +739,7 @@ internal fun RuleTocRow(
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
                         maxLines = 1,
-                        modifier = Modifier.padding(end = 12.dp),
+                        modifier = Modifier.padding(end = SpacingMd),
                     )
                 }
                 if (trailingLabel.isNotBlank()) {
@@ -745,7 +748,7 @@ internal fun RuleTocRow(
                         style = MiuixTheme.textStyles.body2,
                         color = if (trailingHighlight) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
-                        modifier = Modifier.padding(end = 12.dp),
+                        modifier = Modifier.padding(end = SpacingMd),
                     )
                 }
             }
@@ -763,7 +766,7 @@ internal fun RuleTocRow(
             Checkbox(
                 state = if (selected) ToggleableState.On else ToggleableState.Off,
                 onClick = onSelectionToggle,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = SpacingSm),
             )
         } else {
             Switch(checked = enabled, onCheckedChange = { onEnabledChange(!enabled) })
@@ -779,7 +782,7 @@ internal fun RuleTierHeader(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 2.dp),
+        modifier = modifier.fillMaxWidth().padding(start = SpacingXs, top = SpacingMd, bottom = SpacingXxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

@@ -5,69 +5,72 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy.R
-import io.github.hypercopy.ui.framework.toast
+import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.CloudRuleException
 import io.github.hypercopy.data.rules.CloudRulesRepository
 import io.github.hypercopy.data.rules.CloudVersionStore
+import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.SmsPack
 import io.github.hypercopy.data.rules.SmsPackStore
-import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.EmptyTextBlock
+import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
-import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.SettingsRow
-import io.github.hypercopy.ui.components.folderName
-import io.github.hypercopy.ui.components.titleRes
 import io.github.hypercopy.ui.components.SmallIconButton
-import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.components.titleRes
 import io.github.hypercopy.ui.framework.CapsuleShape
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.StatusColors
+import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.icon.extended.Download
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.hypercopy.ui.framework.AppIconSize
+import io.github.hypercopy.ui.framework.IconSizeSm
 
 @Composable
 fun CloudRulesPage(
@@ -309,7 +312,7 @@ fun CloudRulesPage(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = PagePadding,
-                        top = 4.dp,
+                        top = SpacingXs,
                         end = PagePadding,
                         bottom = bottomContentPadding,
                     ),
@@ -412,7 +415,7 @@ private fun CloudRulesHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
+            .padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = SpacingXs),
         horizontalArrangement = Arrangement.spacedBy(SpacingSm),
     ) {
         listOf(RulePageCategory.Link, RulePageCategory.Text, RulePageCategory.Sms).forEach { category ->
@@ -531,8 +534,8 @@ private fun CloudSmsPackCard(
             leading = {
                 Box(
                     modifier = Modifier
-                        .padding(end = 12.dp)
-                        .size(40.dp)
+                        .padding(end = SpacingMd)
+                        .size(AppIconSize)
                         .clip(CapsuleShape)
                         .background(MiuixTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
@@ -540,7 +543,7 @@ private fun CloudSmsPackCard(
                     Icon(
                         imageVector = MiuixIcons.Basic.Check,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(IconSizeSm),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
@@ -586,7 +589,7 @@ private fun CloudRuleCard(
             } else {
                 summaryText
             },
-            leading = { PackageIcon(packageName = rule.packageName, modifier = Modifier.padding(end = 12.dp)) },
+            leading = { PackageIcon(packageName = rule.packageName, modifier = Modifier.padding(end = SpacingMd)) },
             onClick = if (downloading) null else onDownload,
             trailing = {
                 if (downloading) {

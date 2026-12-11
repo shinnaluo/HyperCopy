@@ -1,10 +1,10 @@
 package io.github.hypercopy.ui.framework
 
-import android.Manifest
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,37 +15,37 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -54,19 +54,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.hypercopy.App
-import io.github.hypercopy.Config
-import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
+import io.github.hypercopy.Config
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.update.UpdateCheckResult
 import io.github.hypercopy.data.update.UpdateRepository
 import io.github.hypercopy.mail.MailCodeAccess
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
@@ -84,12 +84,11 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.Edit
@@ -99,6 +98,7 @@ import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -317,7 +317,7 @@ fun AppScreen(
                                 clipboardMonitorMode = clipboardMonitorMode,
                                 onClipboardMonitorModeChange = applyClipboardMonitorMode,
                                 topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
-                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
+                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
                             )
                         }
                     }
@@ -555,7 +555,7 @@ fun AppScreen(
                                 onRuleActionsAvailableChange = { ruleActionsAvailable = it },
                                 addRuleRequest = addRuleRequest,
                                 topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
-                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
+                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
                                 systemLinkUserId = systemLinkUserId,
                                 refreshKey = dataVersion,
                                 cloudSource = cloudSource,
@@ -711,7 +711,7 @@ fun AppScreen(
                                 onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
                                 onSettingsImported = { reloadSettings() },
                                 topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
-                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
+                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
                             )
                         }
                     }
@@ -792,7 +792,7 @@ private fun FloatingDock(
 
     Row(
         modifier = modifier
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
+            .padding(start = SpacingLg, end = SpacingLg, top = SpacingSm, bottom = SpacingMd)
             .fillMaxWidth()
             .height(62.dp)
             .shadow(
@@ -803,8 +803,8 @@ private fun FloatingDock(
             )
             .clip(shape)
             .background(Brush.verticalGradient(listOf(glassTop, glassBottom)))
-            .border(1.dp, Brush.verticalGradient(listOf(borderTop, borderBottom)), shape)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
+            .border(HairlineWidth, Brush.verticalGradient(listOf(borderTop, borderBottom)), shape)
+            .padding(horizontal = SpacingSm, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.forEach { tab ->
@@ -823,23 +823,19 @@ private fun FloatingDock(
                     imageVector = tab.icon,
                     contentDescription = null,
                     tint = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(IconSizeMd),
                 )
                 Text(
                     text = stringResource(tab.labelRes),
                     fontSize = TabLabelSize,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     color = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = SpacingXxs),
                 )
             }
         }
     }
 }
-
-/** 底栏浮在内容上方，页面底部要留出它的高度，最后一项才不会被挡住。 */
-private val DockBottomInset = 96.dp
-
 
 /**
  * 跳到本应用在系统里的权限页。

@@ -6,18 +6,18 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,15 +26,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingXxs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
@@ -42,6 +43,7 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.hypercopy.ui.framework.AppIconSize
 
 @Composable
 fun AppListPage(
@@ -113,8 +115,8 @@ private fun AppListItem(app: InstalledApp, checked: Boolean, onCheckedChange: (B
             modifier = Modifier.fillMaxWidth().padding(AppListItemMargin),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PackageIcon(packageName = app.packageName, modifier = Modifier.size(40.dp))
-            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+            PackageIcon(packageName = app.packageName, modifier = Modifier.size(AppIconSize))
+            Column(modifier = Modifier.padding(start = SpacingMd).weight(1f)) {
                 Text(text = app.label, style = MiuixTheme.textStyles.headline1)
                 Text(
                     text = app.packageName,
@@ -122,7 +124,7 @@ private fun AppListItem(app: InstalledApp, checked: Boolean, onCheckedChange: (B
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = SpacingXxs),
                 )
             }
             Switch(checked = checked, onCheckedChange = onCheckedChange)

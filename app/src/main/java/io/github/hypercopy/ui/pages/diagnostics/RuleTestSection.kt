@@ -2,9 +2,9 @@ package io.github.hypercopy.ui.pages.diagnostics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,17 +15,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
-import io.github.hypercopy.data.rules.RuleActionMode
-import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.findRule
+import io.github.hypercopy.data.rules.RuleActionMode
+import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
-import io.github.hypercopy.ui.components.RulePageCategory
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.ruleCategories
-import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.toast
 import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -154,7 +154,7 @@ private fun ResultLine(
             text = value.ifBlank { "—" },
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
+            modifier = Modifier.weight(1f).padding(start = SpacingSm),
         )
         action?.invoke()
     }

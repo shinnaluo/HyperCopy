@@ -6,33 +6,33 @@ import android.os.PowerManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -40,40 +40,45 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import io.github.hypercopy.Config
-import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.monitor.RootPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
+import io.github.hypercopy.Config
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.R
 import io.github.hypercopy.sms.PrivilegedClipboard
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
+import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
+import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.MonitorModeOption
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
-import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
-import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.SmallIconButton
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.AppTimeText
+import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
-import io.github.hypercopy.ui.framework.ListRowVerticalPadding
-import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.isBatteryUnrestricted
-import io.github.hypercopy.ui.framework.areNotificationsEnabled
+import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.openAppDetails
 import io.github.hypercopy.ui.framework.openBatterySettings
 import io.github.hypercopy.ui.framework.openLsposedManager
 import io.github.hypercopy.ui.framework.openNotificationSettings
+import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.SpacingXxs
+import io.github.hypercopy.ui.framework.StatCardHeight
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.WideLayoutBreakpoint
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,11 +87,11 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -263,7 +268,7 @@ fun HomePage(
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = SpacingXxs, bottom = SpacingXs),
             )
         }
     }
@@ -272,7 +277,7 @@ fun HomePage(
 @Composable
 private fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode: String, enabledRuleCount: Int) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        if (maxWidth >= 600.dp) {
+        if (maxWidth >= WideLayoutBreakpoint) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SpacingMd),
@@ -281,17 +286,17 @@ private fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode: 
                 MainStatusCard(
                     active = active,
                     batteryUnrestricted = batteryUnrestricted,
-                    modifier = Modifier.weight(1f).height(112.dp),
+                    modifier = Modifier.weight(1f).height(StatCardHeight),
                 )
                 StatCard(
                     title = stringResource(R.string.home_work_mode),
                     content = workModeLabel(workMode),
-                    modifier = Modifier.weight(1f).height(112.dp),
+                    modifier = Modifier.weight(1f).height(StatCardHeight),
                 )
                 StatCard(
                     title = stringResource(R.string.home_rule_count),
                     content = stringResource(R.string.home_enabled_rule_count, enabledRuleCount),
-                    modifier = Modifier.weight(1f).height(112.dp),
+                    modifier = Modifier.weight(1f).height(StatCardHeight),
                 )
             }
         } else {
@@ -373,7 +378,7 @@ private fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifi
                     ),
                     style = MiuixTheme.textStyles.body2,
                     color = subtitleColor,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = SpacingXxs),
                 )
             }
         }
@@ -448,7 +453,7 @@ private fun StatusActionRow(
                     icon = MiuixIcons.ChevronForward,
                     contentDescription = actionContentDescription,
                     onClick = onActionClick,
-                    modifier = Modifier.padding(start = 12.dp),
+                    modifier = Modifier.padding(start = SpacingMd),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
                 )
@@ -473,7 +478,7 @@ private fun StatCard(title: String, content: String, modifier: Modifier = Modifi
                 text = content,
                 style = MiuixTheme.textStyles.headline1,
                 color = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = SpacingXs),
             )
         }
     }
@@ -568,7 +573,7 @@ private fun RequirementRow(
         }
         if (onClick != null) {
             Icon(
-                modifier = Modifier.padding(start = 8.dp).size(16.dp),
+                modifier = Modifier.padding(start = SpacingSm).size(16.dp),
                 imageVector = MiuixIcons.ChevronForward,
                 contentDescription = stringResource(R.string.requirement_tap_to_grant),
                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -596,7 +601,7 @@ private fun InfoText(
         text = content,
         style = MiuixTheme.textStyles.body2,
         color = contentColor,
-        modifier = Modifier.padding(top = 2.dp, bottom = bottomPadding),
+        modifier = Modifier.padding(top = SpacingXxs, bottom = bottomPadding),
     )
 }
 

@@ -1,9 +1,9 @@
 package io.github.hypercopy.ui.components
 
 import androidx.annotation.StringRes
-import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
+import io.github.hypercopy.R
 
 /**
  * 规则页一级分类。

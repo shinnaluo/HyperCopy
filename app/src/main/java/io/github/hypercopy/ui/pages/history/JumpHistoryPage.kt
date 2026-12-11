@@ -168,7 +168,7 @@ fun JumpHistoryPage(
                 text = stringResource(R.string.events_retention_hint),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = SpacingSm, bottom = SpacingSm),
             )
         }
     }
@@ -257,7 +257,7 @@ private fun HistoryRow(
     }
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
         leading()
-        Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+        Column(modifier = Modifier.padding(start = SpacingMd).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
@@ -270,7 +270,7 @@ private fun HistoryRow(
                     text = timeText,
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 8.dp),
+                    modifier = Modifier.padding(start = SpacingSm),
                 )
             }
             lines.take(2).forEachIndexed { index, line ->
@@ -286,3 +286,4 @@ private fun HistoryRow(
         }
     }
 }
+import io.github.hypercopy.ui.framework.SpacingSm

@@ -2,12 +2,12 @@ package io.github.hypercopy.ui.pages.rules
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import io.github.hypercopy.HyperLog
-import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.R
 import java.util.Locale
 import kotlin.concurrent.thread
 

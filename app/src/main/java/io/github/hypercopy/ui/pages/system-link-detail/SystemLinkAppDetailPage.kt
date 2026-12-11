@@ -1,13 +1,15 @@
 package io.github.hypercopy.ui.pages.systemlinkdetail
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -15,34 +17,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import android.os.Handler
-import android.os.Looper
-import io.github.hypercopy.HyperLog
-import io.github.hypercopy.R
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkDomain
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.PackageIcon
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.CardInnerPadding
+import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.concurrent.thread
 
 @Composable
 fun SystemLinkAppDetailPage(
@@ -131,7 +131,7 @@ fun SystemLinkAppDetailPage(
                                         .fillMaxSize()
                                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                                         .padding(paddingValues),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(SpacingMd),
                                     verticalArrangement = Arrangement.spacedBy(SpacingMd),
                                 ) {
                                     item {
@@ -155,7 +155,7 @@ fun SystemLinkAppDetailPage(
                                                 text = stringResource(R.string.rule_system_app_link_allowed_summary),
                                                 style = MiuixTheme.textStyles.body2,
                                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                modifier = Modifier.padding(start = 4.dp),
+                                                modifier = Modifier.padding(start = SpacingXs),
                                             )
                                         }
                                         items(app.domains, key = { it.host }) { domain ->
@@ -186,7 +186,7 @@ private fun AppInfoCard(app: SystemLinkApp) {
                 .padding(CardInnerPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp))
+            PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = SpacingMd))
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(SpacingXs),
