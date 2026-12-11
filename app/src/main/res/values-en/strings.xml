@@ -218,6 +218,15 @@
     <string name="editor_parse_after_redirect_summary">Follow only one HTTP redirect without loading the web page, then extract parameters from the expanded URL and jump</string>
     <string name="editor_clear_clipboard_after_jump_summary">Automatically clear the current clipboard after confirming a jump to avoid being asked to jump again in the target app</string>
     <string name="editor_action_add_regex">Add regex</string>
+    <string name="editor_label_target_component">Target screen</string>
+    <string name="editor_target_component_default">Default entry</string>
+    <string name="editor_action_pick_component">Pick screen</string>
+    <string name="editor_action_test_jump">Test this screen</string>
+    <string name="activity_picker_title">Pick target screen</string>
+    <string name="activity_picker_search_hint">Search screen name or class</string>
+    <string name="activity_picker_launcher_badge">Entry</string>
+    <string name="activity_picker_default_option">Default entry (home)</string>
+    <string name="activity_picker_empty">This app exports no launchable screens; only its home screen can be opened</string>
     <string name="editor_placeholder_help_title">Placeholder help</string>
     <string name="editor_placeholder_help_copy_hint">Tap a description to copy the placeholder.</string>
     <string name="editor_placeholder_help_input"><![CDATA[${input}: Full copied content.]]></string>

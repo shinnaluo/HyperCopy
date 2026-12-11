@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.pages.rules
 
+import android.content.ComponentName
 import android.content.Intent
 import android.content.Context
 import android.net.Uri
@@ -26,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.AppClipboard
+import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
@@ -36,6 +38,7 @@ import io.github.hypercopy.data.rules.RuleTargetType
 import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.toJson
 import io.github.hypercopy.data.rules.triggerPatterns
+import io.github.hypercopy.ui.components.ActivityPickerDialog
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -85,6 +88,9 @@ fun RuleEditorPage(
     var parseAfterRedirect by remember { mutableStateOf(editingRule?.parseAfterRedirect ?: false) }
     var clearClipboardAfterJump by remember { mutableStateOf(editingRule?.clearClipboardAfterJump ?: false) }
     var showPackagePicker by remember { mutableStateOf(false) }
+    var showActivityPicker by remember { mutableStateOf(false) }
+    // 只存类名，落库时再和当前包名拼成 pkg/cls，换包名不会留下旧包的组件
+    var componentClass by remember { mutableStateOf(editingRule?.target?.component?.substringAfterLast('/').orEmpty()) }
     val isLinkDirectOpen = category == RuleCategory.Link && actionMode == RuleActionMode.DirectOpen
     val isCategoryDirectAppOpen = category != RuleCategory.Link && openMode == CategoryOpenMode.DirectApp
     val isCategoryUrlOpen = category != RuleCategory.Link && openMode == CategoryOpenMode.Url
@@ -190,6 +196,13 @@ fun RuleEditorPage(
                             )
                         }
                     }
+                    if (packageName.isNotBlank()) {
+                        TargetComponentRow(
+                            className = componentClass,
+                            onPick = { showActivityPicker = true },
+                            onClear = { componentClass = "" },
+                        )
+                    }
                     TextButton(
                         text = stringResource(R.string.action_save_rule),
                         onClick = {
@@ -201,6 +214,7 @@ fun RuleEditorPage(
                                 context.toast(R.string.rule_toast_package_required)
                                 return@TextButton
                             }
+                            val savedPackage = if (category == RuleCategory.Link || isCategoryUrlOpen || isCategoryDirectAppOpen) packageName else ""
                             val rule = RuleConfig(
                                 id = editingRule?.id ?: ruleId.ifBlank { UUID.randomUUID().toString() },
                                 name = name.ifBlank { context.getString(R.string.rule_unnamed) },
@@ -215,7 +229,8 @@ fun RuleEditorPage(
                                 target = RuleTarget(
                                     type = if (targetTemplate.startsWith("intent://", true)) RuleTargetType.Intent else RuleTargetType.Url,
                                     template = if (usesTemplate) targetTemplate else "",
-                                    packageName = if (category == RuleCategory.Link || isCategoryUrlOpen || isCategoryDirectAppOpen) packageName else "",
+                                    packageName = savedPackage,
+                                    component = if (componentClass.isNotBlank() && savedPackage.isNotBlank()) "$savedPackage/$componentClass" else "",
                                 ),
                                 // 保留原有分组，避免编辑一次就被重新推断到别的组
                                 groupKey = editingRule?.groupKey,
@@ -227,6 +242,24 @@ fun RuleEditorPage(
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
+                    if (packageName.isNotBlank()) {
+                        TextButton(
+                            text = stringResource(R.string.editor_action_test_jump),
+                            onClick = {
+                                val probe = if (componentClass.isNotBlank()) {
+                                    Intent(Intent.ACTION_MAIN).setComponent(ComponentName(packageName, componentClass))
+                                } else {
+                                    context.packageManager.getLaunchIntentForPackage(packageName)
+                                }
+                                if (probe == null) {
+                                    context.toast(R.string.toast_open_target_failed)
+                                    return@TextButton
+                                }
+                                ActivityLaunchStrategy.launch(context, probe.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             PlaceholderHelpCard()
@@ -238,8 +271,20 @@ fun RuleEditorPage(
         title = stringResource(R.string.rule_package_picker_title),
         onDismissRequest = { showPackagePicker = false },
         onPick = { pickedPackage ->
+            if (pickedPackage != packageName) componentClass = ""
             packageName = pickedPackage
             showPackagePicker = false
+        },
+    )
+
+    ActivityPickerDialog(
+        show = showActivityPicker,
+        packageName = packageName,
+        selectedClassName = componentClass,
+        onDismissRequest = { showActivityPicker = false },
+        onPick = { pickedClass ->
+            componentClass = pickedClass
+            showActivityPicker = false
         },
     )
 }
@@ -264,6 +309,35 @@ private fun PackageNameField(
             contentDescription = stringResource(R.string.rule_action_change_package),
             onClick = onPickClick,
         )
+    }
+}
+
+@Composable
+private fun TargetComponentRow(
+    className: String,
+    onPick: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SpacingSm)) {
+        Column(
+            modifier = Modifier.weight(1f).clickable(onClick = onPick),
+            verticalArrangement = Arrangement.spacedBy(SpacingXs),
+        ) {
+            Text(text = stringResource(R.string.editor_label_target_component), style = MiuixTheme.textStyles.headline1)
+            Text(
+                text = if (className.isBlank()) {
+                    stringResource(R.string.editor_target_component_default)
+                } else {
+                    className
+                },
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        if (className.isNotBlank()) {
+            TextButton(text = stringResource(R.string.action_delete), onClick = onClear)
+        }
+        TextButton(text = stringResource(R.string.editor_action_pick_component), onClick = onPick)
     }
 }
 

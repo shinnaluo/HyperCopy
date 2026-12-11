@@ -232,6 +232,15 @@
     <string name="editor_parse_after_redirect_summary">只跟随一次 HTTP 重定向，不加载网页，再用展开后的 URL 提取参数并跳转</string>
     <string name="editor_clear_clipboard_after_jump_summary">确认跳转后自动清空当前剪贴板，避免进入目标软件后再次询问跳转</string>
     <string name="editor_action_add_regex">添加正则</string>
+    <string name="editor_label_target_component">目标界面</string>
+    <string name="editor_target_component_default">应用默认入口</string>
+    <string name="editor_action_pick_component">选择界面</string>
+    <string name="editor_action_test_jump">试跳这个界面</string>
+    <string name="activity_picker_title">选择直达界面</string>
+    <string name="activity_picker_search_hint">搜索界面名称或类名</string>
+    <string name="activity_picker_launcher_badge">入口</string>
+    <string name="activity_picker_default_option">应用默认入口（首页）</string>
+    <string name="activity_picker_empty">这个应用没有导出可直达的界面，只能打开首页</string>
     <string name="editor_placeholder_help_title">占位符说明</string>
     <string name="editor_placeholder_help_copy_hint">点一下说明可复制对应占位符。</string>
     <string name="editor_placeholder_help_input"><![CDATA[${input}：完整复制内容。]]></string>

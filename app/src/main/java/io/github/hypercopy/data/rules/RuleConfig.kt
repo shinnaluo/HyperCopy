@@ -48,6 +48,13 @@ data class RuleTarget(
     val template: String,
     val packageName: String = "",
     val action: String = Intent.ACTION_VIEW,
+    /**
+     * 直达界面：`包名/类名`（ComponentName.flattenToString 的形态）。
+     *
+     * 只写包名时，跳转由目标 App 自己决定落在哪个页面；写上组件就能钉到某个页面，
+     * 例如 115 的云下载页。老规则包没有这个字段，读出来是空串，行为不变。
+     */
+    val component: String = "",
 )
 
 enum class RuleTargetType(val value: String) {
@@ -82,6 +89,7 @@ fun RuleTarget.toJson(): JSONObject = JSONObject()
     .put("template", template)
     .put("packageName", packageName)
     .put("action", action)
+    .also { json -> if (component.isNotBlank()) json.put("component", component) }
 
 fun ruleConfigFromJson(json: JSONObject): RuleConfig = RuleConfig(
     id = json.optString("id", UUID.randomUUID().toString()),
@@ -135,6 +143,7 @@ fun ruleTargetFromJson(json: JSONObject): RuleTarget {
         template = json.optString("template"),
         packageName = json.optString("packageName"),
         action = json.optString("action", Intent.ACTION_VIEW),
+        component = json.optString("component"),
     )
 }
 

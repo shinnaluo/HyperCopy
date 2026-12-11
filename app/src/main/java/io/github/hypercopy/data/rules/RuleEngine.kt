@@ -1,5 +1,6 @@
 package io.github.hypercopy.data.rules
 
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -105,6 +106,10 @@ fun findRule(text: String, rules: List<RuleConfig>, packageManager: PackageManag
 }
 
 fun RuleConfig.directIntent(text: String, packageManager: PackageManager? = null): Intent {
+    // 指定了界面：直达那一页，不再让系统按链接去猜落点
+    if (actionMode == RuleActionMode.DirectOpen && target.component.isNotBlank() && target.template.isBlank()) {
+        return target.toIntent(emptyMap())
+    }
     if (actionMode == RuleActionMode.DirectOpen && target.template.isBlank() && target.packageName.isNotBlank()) {
         return (packageManager?.getLaunchIntentForPackage(target.packageName) ?: Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
@@ -194,12 +199,21 @@ fun RuleConfig.extractionPatterns(): List<String> = extractionRegexes.ifEmpty { 
 
 fun RuleTarget.toIntent(parameters: Map<String, String>): Intent {
     val resolved = resolveTemplate(parameters)
-    return when (type) {
-        RuleTargetType.Intent -> runCatching { Intent.parseUri(resolved, Intent.URI_INTENT_SCHEME) }
+    val explicit = ComponentName.unflattenFromString(component)?.takeIf { component.isNotBlank() }
+    val intent = when {
+        // 指定了界面又没模板：直接拉起那个页面，不带 data（带了反而会被当成链接处理）
+        explicit != null && resolved.isBlank() -> Intent(action)
+        type == RuleTargetType.Intent -> runCatching { Intent.parseUri(resolved, Intent.URI_INTENT_SCHEME) }
             .getOrElse { Intent(action, Uri.parse(resolved)) }
-        RuleTargetType.Url -> Intent(action, Uri.parse(resolved))
-    }.apply {
-        if (packageName.isNotBlank()) setPackage(packageName)
+        else -> Intent(action, Uri.parse(resolved))
+    }
+    return intent.apply {
+        if (explicit != null) {
+            // 组件已经指明了落点，再 setPackage 会和组件打架
+            component = explicit
+        } else if (packageName.isNotBlank()) {
+            setPackage(packageName)
+        }
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
