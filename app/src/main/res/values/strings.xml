@@ -130,6 +130,16 @@
     <!-- 规则页 -->
     <string name="rule_test_link_hint">输入复制后的 URL 或文本</string>
     <string name="rule_test_text_hint">输入复制后的口令或文本</string>
+    <string name="rule_test_hint">粘贴一段内容，三档一起判</string>
+    <string name="rule_test_group_link">链接规则</string>
+    <string name="rule_test_group_text">文本规则</string>
+    <string name="rule_test_group_system">系统链接</string>
+    <string name="rule_test_no_rules">这一类还没有规则</string>
+    <string name="rule_test_no_hit">没有命中</string>
+    <string name="rule_test_hit">命中：%1$s</string>
+    <string name="rule_test_input_required">先贴一段内容</string>
+    <string name="rule_test_system_ready">可以交给 user %1$d 打开</string>
+    <string name="rule_test_system_action">交给系统</string>
     <string name="rule_empty_link_description">点右上角「更多 → 新建规则」可打开内置浏览器，或手动添加链接规则。</string>
     <string name="rule_empty_text_description">口令和文本规则支持直接打开 App 或打开 URL。默认规则可点进编辑修改。</string>
     <string name="rule_empty_title">还没有%1$s规则</string>

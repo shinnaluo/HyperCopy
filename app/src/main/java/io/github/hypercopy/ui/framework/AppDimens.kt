@@ -22,6 +22,16 @@ val PagePadding = 12.dp
  * 同一套「从顶栏往下 12dp」在每个页面里各写一遍，改一次要翻四个文件。
  */
 val PageTopInset = 12.dp
+/**
+ * 通用间距刻度。
+ *
+ * `Arrangement.spacedBy(8.dp)` 这种写法以前在五个页面里各写了一遍，同一个「一行间隙」
+ * 在规则页是 8、云规则页是 6、诊断页是 12。这里定四档，横竖都用它。
+ */
+val SpacingXs = 4.dp
+val SpacingSm = 8.dp
+val SpacingMd = 12.dp
+val SpacingLg = 16.dp
 
 /** 分类胶囊 / 小圆按钮的固定高度，宽度至少也是这个值，圆角取一半做成胶囊。 */
 val ChipHeight = 32.dp

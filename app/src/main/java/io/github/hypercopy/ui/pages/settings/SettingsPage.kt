@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.pages.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -47,6 +48,8 @@ import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.JumpNotificationMode
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.Dispatchers
@@ -343,7 +346,7 @@ fun SettingsPage(
             end = PagePadding,
             bottom = bottomContentPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         item {
             HyperSearchBar(
@@ -709,7 +712,7 @@ fun SettingsPage(
         },
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(SpacingSm),
             modifier = Modifier.fillMaxWidth(),
         ) {
             TextButton(
@@ -741,7 +744,7 @@ fun SettingsPage(
         show = showExportCenter,
         onDismissRequest = { showExportCenter = false },
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
             TextButton(
                 text = stringResource(R.string.export_center_backup),
                 onClick = {

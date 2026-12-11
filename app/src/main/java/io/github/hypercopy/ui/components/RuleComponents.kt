@@ -159,7 +159,7 @@ internal fun RuleSelectionBar(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(SpacingSm),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -213,7 +213,7 @@ internal fun RuleSelectionBar(
             if (hasBulkActions) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(SpacingSm),
                 ) {
                     if (onSetEnabledClick != null) {
                         TextButton(
@@ -259,7 +259,7 @@ internal fun RuleEditBar(
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(SpacingSm),
         ) {
             SmallIconButton(
                 icon = MiuixIcons.Close,
@@ -324,10 +324,10 @@ internal fun RuleCard(
                 packageName = rule.target.packageName,
                 modifier = Modifier.padding(end = 12.dp),
             )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(SpacingSm),
                 ) {
                     if (!numberLabel.isNullOrBlank()) {
                         Text(
@@ -428,7 +428,7 @@ internal fun GroupCategoryMenuBar(
 ) {
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(SpacingSm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 「系统」原本独占一整行 TabRow，和下面的分类胶囊是同一层的导航，重复了一层。

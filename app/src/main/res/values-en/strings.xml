@@ -117,6 +117,16 @@
 
     <string name="rule_test_link_hint">Enter a copied URL or text</string>
     <string name="rule_test_text_hint">Enter a copied code or text</string>
+    <string name="rule_test_hint">Paste something to judge all three</string>
+    <string name="rule_test_group_link">Link rules</string>
+    <string name="rule_test_group_text">Text rules</string>
+    <string name="rule_test_group_system">System link</string>
+    <string name="rule_test_no_rules">No rules in this group yet</string>
+    <string name="rule_test_no_hit">No match</string>
+    <string name="rule_test_hit">Matched: %1$s</string>
+    <string name="rule_test_input_required">Paste something first</string>
+    <string name="rule_test_system_ready">Ready to hand to user %1$d</string>
+    <string name="rule_test_system_action">Hand off</string>
     <string name="rule_empty_link_description">Use More → New rule in the top bar to open the built-in browser, or add a link rule manually.</string>
     <string name="rule_empty_text_description">Code and text rules can open an app or URL directly. Default rules can be edited.</string>
     <string name="rule_empty_title">No %1$s rules yet</string>

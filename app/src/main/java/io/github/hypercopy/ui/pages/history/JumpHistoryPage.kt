@@ -106,7 +106,7 @@ fun JumpHistoryPage(
             end = PagePadding,
             bottom = bottomContentPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         if (events.isNotEmpty()) {
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_events)) }

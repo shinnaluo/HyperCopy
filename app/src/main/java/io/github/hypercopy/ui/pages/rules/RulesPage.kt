@@ -88,6 +88,8 @@ import io.github.hypercopy.ui.components.SystemLinkHandlingCard
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ChipCornerRadius
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.RowHighlightRadius
 import io.github.hypercopy.ui.framework.StatusColors
@@ -578,7 +580,7 @@ fun RulesPage(
                     end = PagePadding,
                     bottom = bottomContentPadding + 12.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(SpacingMd),
             ) {
             if (selectedCategory == RulePageCategory.System) {
                 item {
@@ -851,7 +853,7 @@ fun RulesPage(
                 show = showAddRuleDialog,
                 onDismissRequest = { showAddRuleDialog = false },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
                     if (selectedCategory == RulePageCategory.Detail || selectedCategory == RulePageCategory.Link) {
                         TextButton(
                             text = stringResource(R.string.rule_menu_browser),
@@ -917,7 +919,7 @@ fun RulesPage(
             show = showPriorityDialog,
             onDismissRequest = { showPriorityDialog = false },
         ) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
                 Text(
                     text = stringResource(R.string.rule_priority_hint),
                     style = MiuixTheme.textStyles.body2,
@@ -1043,7 +1045,7 @@ fun RulesPage(
             show = showDeleteDialog,
             onDismissRequest = { showDeleteDialog = false },
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
                 TextButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = { showDeleteDialog = false },
@@ -1122,10 +1124,10 @@ fun RulesPage(
             val pickedGroups = groupConfig.groups
                 .filter { it.categoryId == pickedCategoryId }
                 .sortedBy { it.sort }
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(SpacingSm),
                 ) {
                     dialogCategories.forEach { category ->
                         val picked = category.id == pickedCategoryId
@@ -1264,7 +1266,7 @@ fun RulesPage(
         show = showImportDialog,
         onDismissRequest = onDismissImportDialog,
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
             TextField(
                 value = importText,
                 onValueChange = { importText = it },
@@ -1281,7 +1283,7 @@ fun RulesPage(
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
                 TextButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = onDismissImportDialog,
@@ -1332,13 +1334,13 @@ fun RulesPage(
                 pendingImportCounts = null
             },
         ) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
                 Text(
                     text = stringResource(R.string.rule_import_confirm_note),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
                     TextButton(
                         text = stringResource(R.string.action_cancel),
                         onClick = {
@@ -1390,144 +1392,4 @@ fun RulesPage(
         }
     }
 
-}
-
-/** 合并行（同一 App 的多条规则）在展开状态里用的唯一键。 */
-private fun groupCellKey(groupId: String, cell: RuleAppCell): String =
-    "$groupId|${cell.packageName}|${cell.tier}"
-
-/** 合并行要么整条选中、要么整条取消，避免出现没法表达的半选状态。 */
-private fun toggleSelection(selected: Set<String>, ids: Set<String>): Set<String> =
-    if (ids.all { it in selected }) selected - ids else selected + ids
-
-private fun openRuleEditor(context: Context, rule: RuleConfig) {
-    context.startActivity(
-        Intent(context, RuleEditorActivity::class.java)
-            .putExtra(RuleEditorActivity.EXTRA_RULE_ID, rule.id)
-            .putExtra(RuleEditorActivity.EXTRA_CATEGORY, rule.category.value),
-    )
-}
-
-/**
- * 分组视图里的一行（可能代表同一 App 的多条规则）。
- *
- * 优先级链和「单 App 分组」卡片共用这一个实现，两种容器的行长得完全一样，
- * 缩进、点线、展开子行的行为不会因为换了容器而漂移。
- */
-@Composable
-private fun GroupCellRow(
-    ordinal: Int,
-    cell: RuleAppCell,
-    tier: Int,
-    hitCountOf: (RuleConfig) -> Int,
-    conflictLabel: String,
-    batchMode: Boolean,
-    selectedIds: Set<String>,
-    expanded: Boolean,
-    onToggleSelection: (Set<String>) -> Unit,
-    onToggleExpand: () -> Unit,
-    onOpenRule: (RuleConfig) -> Unit,
-    onEnabledRulesChange: (List<RuleConfig>, Boolean) -> Unit,
-) {
-    val cellIds = cell.rules.map { it.id }.toSet()
-    Column(modifier = Modifier.fillMaxWidth()) {
-        RuleTocRow(
-            numberLabel = ordinal.toString(),
-            title = cell.label,
-            supporting = if (cell.rules.size > 1) {
-                stringResource(R.string.rule_app_rules_count, cell.packageName, cell.rules.size)
-            } else {
-                cell.packageName
-            },
-            // 组标题已经写了「首选 云取」，这一行不再重复标一遍：编号 1 就是它的顺序
-            trailingLabel = conflictLabel,
-            trailingHighlight = false,
-            enabled = cell.rules.any { it.enabled },
-            hitCount = cell.rules.sumOf(hitCountOf),
-            // 不再按层级缩进：包名本来就长，右移 26dp 只会让它更早被截断，顺序交给编号
-            tierIndent = 0,
-            selected = cell.rules.any { it.id in selectedIds },
-            selectionMode = batchMode,
-            expandable = cell.rules.size > 1,
-            expanded = expanded,
-            onClick = {
-                // 合并行先展开看全部规则，展开后再点才进编辑
-                if (cell.rules.size > 1) onToggleExpand() else onOpenRule(cell.rules.first())
-            },
-            onLongClick = { onToggleSelection(cellIds) },
-            onSelectionToggle = { onToggleSelection(cellIds) },
-            onEnabledChange = { enabled -> onEnabledRulesChange(cell.rules, enabled) },
-        )
-        if (expanded) {
-            cell.rules.forEachIndexed { index, child ->
-                RuleTocRow(
-                    numberLabel = "$ordinal.${index + 1}",
-                    title = child.name,
-                    // 同一 App 的多条规则靠触发正则区分，折成一行显示最容易认
-                    supporting = child.triggerPatterns().firstOrNull().orEmpty(),
-                    trailingLabel = "",
-                    trailingHighlight = false,
-                    enabled = child.enabled,
-                    hitCount = hitCountOf(child),
-                    tierIndent = 0,
-                    selected = child.id in selectedIds,
-                    selectionMode = batchMode,
-                    onClick = { onOpenRule(child) },
-                    onLongClick = { onToggleSelection(setOf(child.id)) },
-                    onSelectionToggle = { onToggleSelection(setOf(child.id)) },
-                    onEnabledChange = { enabled -> onEnabledRulesChange(listOf(child), enabled) },
-                )
-            }
-        }
-    }
-}
-
-/** 规则快筛的四档：默认全看，另外三档分别是停用、启用、重复。 */
-private enum class RuleQuickFilter(val labelRes: Int) {
-    All(R.string.rule_filter_all),
-    Enabled(R.string.rule_filter_enabled),
-    Disabled(R.string.rule_filter_disabled),
-    Duplicated(R.string.rule_conflict_badge),
-}
-
-/**
- * 搜索框下面那排快筛胶囊。
- *
- * 直接复用 [CategoryChip]：这里以前另写了一套「主色底 + 百分比圆角」的胶囊，
- * 和正上方的分组胶囊一对比，高度差 2dp、配色也是两套语言。
- */
-@Composable
-private fun QuickFilterRow(selected: RuleQuickFilter, onSelect: (RuleQuickFilter) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        RuleQuickFilter.entries.forEach { filter ->
-            CategoryChip(
-                text = stringResource(filter.labelRes),
-                selected = filter == selected,
-                onClick = { onSelect(filter) },
-            )
-        }
-    }
-}
-/**
- * 规则是否命中搜索词。
- *
- * 只比名称和包名太窄：用户想找「bilibili://」这种链接格式、想按「网盘」整组找，
- * 或者只记得目标动作，都得能搜出来。
- */
-private fun RuleConfig.matchesQuery(query: String, groupName: String?): Boolean {
-    val q = query.trim()
-    if (q.isEmpty()) return true
-    fun String?.hit() = this?.contains(q, ignoreCase = true) ?: false
-    return name.hit() ||
-        target.packageName.hit() ||
-        target.template.hit() ||
-        target.action.hit() ||
-        matchRegex.hit() ||
-        parameterRegex.hit() ||
-        groupName.hit() ||
-        triggerRegexes.any { it.contains(q, ignoreCase = true) } ||
-        extractionRegexes.any { it.contains(q, ignoreCase = true) }
 }

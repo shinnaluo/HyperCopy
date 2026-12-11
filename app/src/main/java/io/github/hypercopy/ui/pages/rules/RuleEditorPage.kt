@@ -1,4 +1,4 @@
-﻿package io.github.hypercopy.ui.pages.rules
+package io.github.hypercopy.ui.pages.rules
 
 import android.content.Intent
 import android.content.Context
@@ -39,6 +39,9 @@ import io.github.hypercopy.data.rules.triggerPatterns
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -125,10 +128,10 @@ fun RuleEditorPage(
     ) { paddingValues, _ ->
         Column(
             modifier = Modifier.fillMaxSize().padding(paddingValues).padding(PagePadding).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(SpacingMd),
         ) {
             Card {
-                Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
                     TextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.editor_label_name), singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (category == RuleCategory.Link) {
                         ActionModeSelector(selected = actionMode, onSelected = { actionMode = it })
@@ -248,7 +251,7 @@ private fun PackageNameField(
     labelRes: Int,
     onPickClick: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SpacingSm)) {
         TextField(
             value = value,
             onValueChange = onValueChange,
@@ -290,9 +293,9 @@ private fun ClearClipboardAfterJumpSwitch(checked: Boolean, onCheckedChange: (Bo
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
             Text(text = stringResource(R.string.rule_system_clear_clipboard_title), style = MiuixTheme.textStyles.headline1)
             Text(text = stringResource(R.string.editor_clear_clipboard_after_jump_summary), style = MiuixTheme.textStyles.body2)
         }
@@ -305,9 +308,9 @@ private fun ParseAfterRedirectSwitch(checked: Boolean, onCheckedChange: (Boolean
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
             Text(text = stringResource(R.string.editor_parse_after_redirect), style = MiuixTheme.textStyles.headline1)
             Text(text = stringResource(R.string.editor_parse_after_redirect_summary), style = MiuixTheme.textStyles.body2)
         }
@@ -323,10 +326,10 @@ private fun RegexListEditor(
     onAdd: () -> Unit,
     onRemove: (Int) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
         Text(text = title, style = MiuixTheme.textStyles.headline1)
         values.forEachIndexed { index, value ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), verticalAlignment = Alignment.CenterVertically) {
                 TextField(
                     value = value,
                     onValueChange = { onChange(index, it) },
@@ -355,7 +358,7 @@ private fun PlaceholderHelpCard() {
         PlaceholderHelp("${'$'}{code}", stringResource(R.string.editor_placeholder_help_code)),
     )
     Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
             Text(text = stringResource(R.string.editor_placeholder_help_title), style = MiuixTheme.textStyles.headline1)
             Text(text = stringResource(R.string.editor_placeholder_help_copy_hint), style = MiuixTheme.textStyles.body2)
             placeholders.forEach { item ->
@@ -460,7 +463,7 @@ private fun RuleCategory.labelRes(): Int = when (this) {
 
 @Composable
 private fun ActionModeSelector(selected: RuleActionMode, onSelected: (RuleActionMode) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
         Text(text = stringResource(R.string.editor_action_mode), style = MiuixTheme.textStyles.headline1)
         TabRowWithContour(
             tabs = linkActionTabs(),
@@ -473,7 +476,7 @@ private fun ActionModeSelector(selected: RuleActionMode, onSelected: (RuleAction
 
 @Composable
 private fun CategoryOpenModeSelector(selected: CategoryOpenMode, onSelected: (CategoryOpenMode) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
         Text(text = stringResource(R.string.editor_open_mode), style = MiuixTheme.textStyles.headline1)
         TabRowWithContour(
             tabs = categoryOpenModeTabs(),

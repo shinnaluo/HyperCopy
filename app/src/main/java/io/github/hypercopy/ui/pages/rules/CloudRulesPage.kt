@@ -51,6 +51,8 @@ import io.github.hypercopy.ui.components.titleRes
 import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.CapsuleShape
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.StatusColors
 import kotlinx.coroutines.Dispatchers
@@ -311,7 +313,7 @@ fun CloudRulesPage(
                         end = PagePadding,
                         bottom = bottomContentPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(SpacingSm),
                 ) {
                     item {
                         Row(
@@ -411,7 +413,7 @@ private fun CloudRulesHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(SpacingSm),
     ) {
         listOf(RulePageCategory.Link, RulePageCategory.Text, RulePageCategory.Sms).forEach { category ->
             CategoryChip(
@@ -427,7 +429,7 @@ private fun CloudRulesHeader(
 @Composable
 private fun CloudRulesLoading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
             CircularProgressIndicator()
             Text(
                 text = stringResource(R.string.cloud_loading),
@@ -453,14 +455,14 @@ private fun CloudRulesError(
             end = PagePadding,
             bottom = bottomContentPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         item {
             Card {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(CardInnerPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(SpacingMd),
                 ) {
                     Text(text = stringResource(R.string.cloud_load_failed), style = MiuixTheme.textStyles.title3)
                     Text(
@@ -484,7 +486,7 @@ private fun CloudRulesEmptyCard(isSearching: Boolean, isSms: Boolean) {
     Card {
         Column(
             modifier = Modifier.fillMaxWidth().padding(CardInnerPadding),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(SpacingSm),
         ) {
             EmptyTextBlock(
                 title = stringResource(

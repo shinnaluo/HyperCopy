@@ -19,7 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleGroupDef
+import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.StatusColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -64,7 +66,7 @@ internal fun GroupManageDialog(
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(SpacingXs),
             ) {
                 groups.forEachIndexed { index, group ->
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {

@@ -172,7 +172,7 @@ fun HomePage(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = bottomContentPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         item {
             StatusCard(
@@ -279,7 +279,7 @@ private fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode: 
         if (maxWidth >= 600.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(SpacingMd),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MainStatusCard(
@@ -301,7 +301,7 @@ private fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode: 
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(SpacingMd),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MainStatusCard(
@@ -311,7 +311,7 @@ private fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode: 
                 )
                 Column(
                     modifier = Modifier.weight(1f).aspectRatio(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(SpacingMd),
                 ) {
                     StatCard(
                         title = stringResource(R.string.home_work_mode),

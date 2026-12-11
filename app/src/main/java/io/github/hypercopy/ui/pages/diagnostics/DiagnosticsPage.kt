@@ -46,6 +46,8 @@ import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SmsCodeTestDialog
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
@@ -141,7 +143,7 @@ fun DiagnosticsPage(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = bottomContentPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(SpacingMd),
         ) {
             // 权限统一放首页那张卡上（含跳转授权），这里只管诊断本身，不再重复一份状态
             item {
@@ -200,7 +202,7 @@ fun DiagnosticsPage(
                 Card {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(SpacingXs),
                     ) {
                         Text(
                             text = stringResource(R.string.diagnostics_rules_probe),
@@ -307,7 +309,7 @@ fun DiagnosticsPage(
                     Card {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(SpacingXs),
                         ) {
                             if (systemLinkHandling) {
                                 HintLine(text = stringResource(R.string.diagnostics_system_link))
@@ -365,7 +367,7 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
     Card {
         Column(
             modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(SpacingXs),
         ) {
             if (chosen == null) {
                 Text(

@@ -27,6 +27,8 @@ import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkDomain
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.ui.components.PackageIcon
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -130,7 +132,7 @@ fun SystemLinkAppDetailPage(
                                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                                         .padding(paddingValues),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(SpacingMd),
                                 ) {
                                     item {
                                         AppInfoCard(app = app)
@@ -187,7 +189,7 @@ private fun AppInfoCard(app: SystemLinkApp) {
             PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp))
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(SpacingXs),
             ) {
                 Text(text = app.label, style = MiuixTheme.textStyles.headline1)
                 Text(
@@ -213,7 +215,7 @@ private fun AppLinkAllowedCard(
                 .padding(CardInnerPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
                 Text(text = stringResource(R.string.rule_system_app_link_allowed), style = MiuixTheme.textStyles.headline1)
                 Text(
                     text = stringResource(R.string.rule_system_app_link_allowed_summary),
@@ -242,7 +244,7 @@ private fun DomainCard(
                 .padding(CardInnerPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
                 Text(text = domain.host, style = MiuixTheme.textStyles.headline1)
                 Text(
                     text = domain.state,

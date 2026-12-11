@@ -47,7 +47,7 @@ internal fun SmsCodeTextDialog(
         show = show,
         onDismissRequest = onDismissRequest,
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
             TextField(
                 value = value,
                 onValueChange = { value = it },
@@ -94,7 +94,7 @@ internal fun SmsCodeTestDialog(
         show = show,
         onDismissRequest = onDismissRequest,
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
             TextField(
                 value = body,
                 onValueChange = {

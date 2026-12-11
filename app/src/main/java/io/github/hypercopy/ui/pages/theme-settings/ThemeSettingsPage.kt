@@ -37,7 +37,7 @@ fun ThemeSettingsPage(
             end = PagePadding,
             bottom = bottomContentPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         item {
             Card {
