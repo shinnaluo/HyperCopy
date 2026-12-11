@@ -60,6 +60,7 @@ import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.SmallIconButton
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
