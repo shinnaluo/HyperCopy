@@ -153,8 +153,9 @@ object EventLogRepository {
         }
         val kept = retainWithinWindow(list, System.currentTimeMillis())
         if (kept.size != list.size) write(context, kept)
-        cache = kept.toMutableList()
-        return cache
+        val result = kept.toMutableList()
+        cache = result
+        return result
     }
 
     private fun write(context: Context, list: List<EventEntry>): Boolean {
