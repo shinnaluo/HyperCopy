@@ -175,11 +175,11 @@ fun SettingsPage(
                         ?.bufferedReader()
                         ?.use { it.readText() }
                         .orEmpty()
-                    text to FullBackup.preview(context, text)
+                    val preview = FullBackup.preview(context, text)
+                    if (preview == null) null else text to preview
                 }.getOrNull()
             }
-            val preview = loaded?.second
-            if (loaded == null || preview == null) {
+            if (loaded == null) {
                 context.toast(R.string.settings_backup_failed)
             } else {
                 pendingImport = loaded
