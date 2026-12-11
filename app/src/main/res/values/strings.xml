@@ -185,8 +185,15 @@
     <string name="rule_dialog_export_copy">复制到剪贴板</string>
     <string name="rule_toast_exported_count">已导出 %1$d 条规则</string>
     <string name="rule_toast_export_failed">导出失败：%1$s</string>
-    <string name="rule_toast_import_summary">导入完成：新增 %1$d 条，更新 %2$d 条</string>
-    <string name="rule_toast_import_summary_skipped">导入完成：新增 %1$d 条，更新 %2$d 条，跳过 %3$d 条</string>
+    <string name="rule_toast_import_summary">导入完成：新增 %1$d 条，覆盖 %2$d 条，%3$d 条未变</string>
+    <string name="rule_toast_import_summary_skipped">导入完成：新增 %1$d 条，覆盖 %2$d 条，%3$d 条未变，跳过 %4$d 条</string>
+    <string name="rule_import_confirm_title">确认导入规则</string>
+    <string name="rule_import_confirm_summary">覆盖 %1$d 条，新增 %2$d 条，%3$d 条保持不变。</string>
+    <string name="rule_import_confirm_note">导入是增量合并：只更新文件里有变化的规则，本地其它规则不会被动到，也不会删除任何规则。</string>
+    <string name="rule_import_confirm_action">确认导入</string>
+    <string name="rule_import_all_same">这 %1$d 条规则都已存在且没有变化，无需导入</string>
+    <string name="rule_hit_count">命中 %1$d 次</string>
+    <string name="rule_conflict_badge">重复</string>
     <string name="rule_transfer_stream_failed">无法访问所选文件</string>
     <string name="rule_dialog_delete_title">删除规则</string>
     <string name="rule_dialog_delete_summary">确定删除已选择的 %1$d 项规则？</string>
@@ -373,6 +380,8 @@
     <string name="events_show_less">收起</string>
     <string name="events_section_events">最近事件</string>
     <string name="events_section_jumps">成功跳转</string>
+    <string name="events_search_hint">搜索来源、链接或验证码</string>
+    <string name="events_search_empty">没有匹配的记录</string>
     <string name="event_matched">已跳转</string>
     <string name="event_no_match">未命中规则</string>
     <string name="event_skipped">已跳过</string>

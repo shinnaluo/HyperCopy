@@ -124,6 +124,9 @@ private val DockTabs = listOf(Tab.Home, Tab.Rules, Tab.Settings)
 fun AppScreen(
     colorMode: AppColorMode = AppColorMode.System,
     onColorModeChange: (AppColorMode) -> Unit = {},
+    /** 外部（分享 / 打开 json 文件）送进来的规则文本；消费后由 onSharedImportConsumed 清空。 */
+    sharedImportText: String = "",
+    onSharedImportConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -180,6 +183,16 @@ fun AppScreen(
     var mailCodeGranted by remember { mutableStateOf(MailCodeAccess.isGranted(context)) }
     /** 库被整包导入改过之后加一，规则页据此重读；不需要重建 Activity。 */
     var dataVersion by remember { mutableIntStateOf(0) }
+
+    // 从分享面板或文件管理器把 json 送进来时，直接落到规则页，别让用户自己找入口
+    LaunchedEffect(sharedImportText) {
+        if (sharedImportText.isBlank()) return@LaunchedEffect
+        val rulesIndex = tabs.indexOf(Tab.Rules)
+        if (rulesIndex >= 0 && pagerState.currentPage != rulesIndex) {
+            pagerState.animateScrollToPage(rulesIndex)
+        }
+        selectedTab = Tab.Rules
+    }
 
     /**
      * 把这一屏的开关状态按磁盘上的值整体重读一遍。
@@ -433,6 +446,10 @@ fun AppScreen(
                         val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
                         var showImportDialog by remember { mutableStateOf(false) }
                         var showExportDialog by remember { mutableStateOf(false) }
+                        // 外部送进来的规则文本：弹出导入框，内容直接进输入框，用户只要点导入
+                        LaunchedEffect(sharedImportText) {
+                            if (sharedImportText.isNotBlank()) showImportDialog = true
+                        }
                         var showRulesMenu by remember { mutableStateOf(false) }
                         var ruleSortMode by remember { mutableStateOf(false) }
                         var ruleEditMode by remember { mutableStateOf(false) }
@@ -563,7 +580,11 @@ fun AppScreen(
                             RulesPage(
                                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                                 showImportDialog = showImportDialog,
-                                onDismissImportDialog = { showImportDialog = false },
+                                onDismissImportDialog = {
+                                    showImportDialog = false
+                                    onSharedImportConsumed()
+                                },
+                                initialImportText = sharedImportText,
                                 showExportDialog = showExportDialog,
                                 onDismissExportDialog = { showExportDialog = false },
                                 sortMode = ruleSortMode,

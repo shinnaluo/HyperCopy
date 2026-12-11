@@ -105,42 +105,36 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
-     * 批量导入：同 id 覆盖，其余追加。返回新增与更新的条数。
-     *
-     * 云端规则页下载的规则 id 是 `cloud_link_文件名`，导入包里是规则原始 id，
-     * 同一条规则用两条路径下载会变成两份。所以除了按 id，还要按
-     * 「名称 + 目标包名 + 匹配正则」再判一次重复，命中就覆盖那条旧的。
+     * 批量导入：增量合并。同一条规则（同 id，或「名称 + 目标包名 + 匹配正则」）有变化就覆盖，
+     * 本地已有且完全一样的原样留着（计入 unchanged），其余追加。本地其它规则一律不动，也不删。
      */
     fun importRules(imported: List<RuleConfig>): RuleImportResult {
         if (imported.isEmpty()) return RuleImportResult(added = 0, updated = 0)
         val merged = readRules().toMutableList()
         var added = 0
         var updated = 0
+        var unchanged = 0
         for (rule in imported) {
-            val index = merged.indexOfFirst { it.id == rule.id }
-                .takeIf { it >= 0 }
-                ?: merged.indexOfFirst {
-                    it.name == rule.name &&
-                        it.target.packageName == rule.target.packageName &&
-                        it.matchRegex == rule.matchRegex
+            val index = RuleTransfer.indexOfSameRule(merged, rule)
+            when {
+                index < 0 -> {
+                    merged.add(rule)
+                    added++
                 }
-            val clash = index >= 0
-            if (clash) {
-                if (merged[index] == rule) {
-                    continue
+                merged[index] == rule -> unchanged++
+                else -> {
+                    merged[index] = rule
+                    updated++
                 }
-                merged[index] = rule
-                updated++
-            } else {
-                merged.add(rule)
-                added++
             }
         }
-        if (added == 0 && updated == 0) return RuleImportResult(added = 0, updated = 0)
+        if (added == 0 && updated == 0) {
+            return RuleImportResult(added = 0, updated = 0, unchanged = unchanged)
+        }
         persistRules(merged)
         // 云端规则包里没有分组信息，导入后按名称/包名补一轮
         autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
-        return RuleImportResult(added = added, updated = updated)
+        return RuleImportResult(added = added, updated = updated, unchanged = unchanged)
     }
 
     /**

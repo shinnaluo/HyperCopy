@@ -383,6 +383,8 @@ internal fun RuleCard(
     modifier: Modifier = Modifier,
     numberLabel: String? = null,
     badgeText: String? = null,
+    /** 累计命中次数，0 不显示。 */
+    hitCount: Int = 0,
     onEnabledChange: (Boolean) -> Unit,
     onEditClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -452,6 +454,14 @@ internal fun RuleCard(
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.primary,
                 )
+                // 命中次数只在这条规则真的用过之后才出现：一直没生效的规则不该被一条「0 次」占位
+                if (hitCount > 0) {
+                    Text(
+                        text = stringResource(R.string.rule_hit_count, hitCount),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
             }
             if (sortMode) {
                 Icon(
@@ -676,6 +686,8 @@ internal fun RuleTocRow(
     selectionMode: Boolean = false,
     expandable: Boolean = false,
     expanded: Boolean = false,
+    /** 这条规则累计命中次数；0 表示还没命中过，干脆不显示，免得每行都挂个「0 次」。 */
+    hitCount: Int = 0,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onSelectionToggle: () -> Unit = {},
@@ -740,6 +752,15 @@ internal fun RuleTocRow(
                 }
                 // 原来是目录页那种点线，列表一长满屏都是小圆点；直接把剩余宽度留成空白更干净
                 Spacer(modifier = Modifier.weight(1f))
+                if (hitCount > 0) {
+                    Text(
+                        text = stringResource(R.string.rule_hit_count, hitCount),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        modifier = Modifier.padding(end = 10.dp),
+                    )
+                }
                 if (trailingLabel.isNotBlank()) {
                     Text(
                         text = trailingLabel,

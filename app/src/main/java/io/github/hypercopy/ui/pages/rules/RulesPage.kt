@@ -57,8 +57,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.clipboard.handling.OneRedirectResolver
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.RuleImportPlan
+import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
+import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -111,6 +114,8 @@ fun RulesPage(
     modifier: Modifier = Modifier,
     showImportDialog: Boolean = false,
     onDismissImportDialog: () -> Unit = {},
+    /** 外部（分享 / 打开文件）送进来的规则文本，进页面时填到导入框里。 */
+    initialImportText: String = "",
     showExportDialog: Boolean = false,
     onDismissExportDialog: () -> Unit = {},
     sortMode: Boolean = false,
@@ -133,6 +138,8 @@ fun RulesPage(
     val settingsRepository = remember { SettingsRepository(context.applicationContext) }
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
     var rules by remember { mutableStateOf(repository.readRules()) }
+    // 命中次数只是展示用，读的是内存里的计数表，进页面取一次、回到前台再取一次就够
+    var usageCounts by remember { mutableStateOf(RuleUsageStore.counts(context.applicationContext)) }
     var systemLinkHandling by remember { mutableStateOf(settingsRepository.readSystemLinkHandling()) }
     var systemLinkClearClipboardAfterJump by remember { mutableStateOf(settingsRepository.readSystemLinkClearClipboardAfterJump()) }
     var selectedCategory by remember { mutableStateOf(RulePageCategory.Detail) }
@@ -203,6 +210,14 @@ fun RulesPage(
         }
     }
     var importText by remember { mutableStateOf("") }
+    // 导入分两步：先解析算账（覆盖几条 / 新增几条 / 几条不动），用户点头后才真正写盘
+    var pendingImportPlan by remember { mutableStateOf<RuleImportPlan?>(null) }
+    var pendingImportCounts by remember { mutableStateOf<RuleImportResult?>(null) }
+
+    // 分享/打开文件进来的内容只负责填框，是否导入仍然由用户自己点
+    LaunchedEffect(initialImportText) {
+        if (initialImportText.isNotBlank()) importText = initialImportText
+    }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(RuleTransfer.MIME_TYPE),
     ) { uri ->
@@ -243,7 +258,10 @@ fun RulesPage(
 
     DisposableEffect(lifecycleOwner, repository) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) rules = repository.readRules()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                rules = repository.readRules()
+                usageCounts = RuleUsageStore.counts(context.applicationContext)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -281,6 +299,17 @@ fun RulesPage(
         }
     }
     val categoryRuleIds = remember(categoryRules) { categoryRules.map { it.id }.toSet() }
+    // 冲突提示：id 重复，或「名称 + 目标包名 + 匹配正则」完全一样的两条，运行时只会有一条真正生效，
+    // 与其让用户自己翻半天，不如在行上标一个「重复」
+    val conflictRuleIds = remember(rules) {
+        val sameId = rules.groupBy { it.id }.filterValues { it.size > 1 }.keys
+        val sameBody = rules
+            .groupBy { "${it.name}\u0000${it.target.packageName}\u0000${it.matchRegex}" }
+            .values
+            .filter { it.size > 1 }
+            .flatMap { group -> group.map { it.id } }
+        sameId.toSet() + sameBody
+    }
     // 「全选」只作用于当前看得见的规则，搜索结果之外的不会被暗中选择
     val visibleRuleIds = remember(filteredCategoryRules) { filteredCategoryRules.map { it.id }.toSet() }
 
@@ -713,6 +742,12 @@ fun RulesPage(
                                                     ordinal = ordinalStart + index,
                                                     cell = cell,
                                                     tier = tier,
+                                                    hitCountOf = { target -> usageCounts[target.id] ?: 0 },
+                                                    conflictLabel = if (cell.rules.any { it.id in conflictRuleIds }) {
+                                                        stringResource(R.string.rule_conflict_badge)
+                                                    } else {
+                                                        ""
+                                                    },
                                                     batchMode = batchMode,
                                                     selectedIds = selectedRuleIds,
                                                     expanded = expandedCellKey == groupCellKey(group.id, cell),
@@ -742,6 +777,8 @@ fun RulesPage(
                         selected = rule.id in selectedRuleIds,
                         selectionMode = batchMode,
                         sortMode = sortMode,
+                        hitCount = usageCounts[rule.id] ?: 0,
+                        badgeText = if (rule.id in conflictRuleIds) stringResource(R.string.rule_conflict_badge) else null,
                         dragging = draggingRuleId == rule.id,
                         dragOffsetY = if (draggingRuleId == rule.id) {
                             dragTotalOffsetY - dragMovedSteps * (ruleItemStepPx.takeIf { it > 0f } ?: fallbackRuleItemStepPx)
@@ -1263,21 +1300,16 @@ fun RulesPage(
                         runCatching {
                             val plan = RuleTransfer.planImport(importText)
                             if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
-                            val result = repository.importRules(plan.rules)
-                            rules = repository.readRules()
-                            importText = ""
-                            onDismissImportDialog()
-                            val message = if (plan.skipped.isEmpty()) {
-                                context.getString(R.string.rule_toast_import_summary, result.added, result.updated)
-                            } else {
-                                context.getString(
-                                    R.string.rule_toast_import_summary_skipped,
-                                    result.added,
-                                    result.updated,
-                                    plan.skipped.size,
-                                )
+                            val counts = RuleTransfer.countImport(plan, repository.readRules())
+                            // 一条都不需要改的时候不用再弹一次确认，直接用一句提示收尾
+                            if (counts.added == 0 && counts.updated == 0) {
+                                context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
+                                return@runCatching
                             }
-                            context.toastLong(message)
+                            pendingImportPlan = plan
+                            pendingImportCounts = counts
+                            // 输入框里的内容留着：确认框点了取消，重新打开导入还能接着用
+                            onDismissImportDialog()
                         }.onFailure {
                             context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
                         }
@@ -1285,6 +1317,82 @@ fun RulesPage(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
+            }
+        }
+    }
+
+    // 增量导入的确认框：把「覆盖 / 新增 / 不动」三个数字先摆出来，再让用户决定
+    val importPlan = pendingImportPlan
+    val importCounts = pendingImportCounts
+    if (importPlan != null && importCounts != null) {
+        WindowDialog(
+            title = stringResource(R.string.rule_import_confirm_title),
+            summary = stringResource(
+                R.string.rule_import_confirm_summary,
+                importCounts.updated,
+                importCounts.added,
+                importCounts.unchanged,
+            ),
+            show = true,
+            onDismissRequest = {
+                pendingImportPlan = null
+                pendingImportCounts = null
+            },
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.rule_import_confirm_note),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = {
+                            pendingImportPlan = null
+                            pendingImportCounts = null
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = stringResource(R.string.rule_import_confirm_action),
+                        onClick = {
+                            runCatching { repository.importRules(importPlan.rules) }
+                                .onSuccess { result ->
+                                    rules = repository.readRules()
+                                    importText = ""
+                                    pendingImportPlan = null
+                                    pendingImportCounts = null
+                                    val message = if (importPlan.skipped.isEmpty()) {
+                                        context.getString(
+                                            R.string.rule_toast_import_summary,
+                                            result.added,
+                                            result.updated,
+                                            result.unchanged,
+                                        )
+                                    } else {
+                                        context.getString(
+                                            R.string.rule_toast_import_summary_skipped,
+                                            result.added,
+                                            result.updated,
+                                            result.unchanged,
+                                            importPlan.skipped.size,
+                                        )
+                                    }
+                                    context.toastLong(message)
+                                }
+                                .onFailure {
+                                    pendingImportPlan = null
+                                    pendingImportCounts = null
+                                    context.toast(
+                                        context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()),
+                                    )
+                                }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
             }
         }
     }
@@ -1355,6 +1463,8 @@ private fun GroupCellRow(
     ordinal: Int,
     cell: RuleAppCell,
     tier: Int,
+    hitCountOf: (RuleConfig) -> Int,
+    conflictLabel: String,
     batchMode: Boolean,
     selectedIds: Set<String>,
     expanded: Boolean,
@@ -1374,9 +1484,10 @@ private fun GroupCellRow(
                 cell.packageName
             },
             // 组标题已经写了「首选 云取」，这一行不再重复标一遍：编号 1 就是它的顺序
-            trailingLabel = "",
+            trailingLabel = conflictLabel,
             trailingHighlight = false,
             enabled = cell.rules.any { it.enabled },
+            hitCount = cell.rules.sumOf(hitCountOf),
             // 不再按层级缩进：包名本来就长，右移 26dp 只会让它更早被截断，顺序交给编号
             tierIndent = 0,
             selected = cell.rules.any { it.id in selectedIds },
@@ -1401,6 +1512,7 @@ private fun GroupCellRow(
                     trailingLabel = "",
                     trailingHighlight = false,
                     enabled = child.enabled,
+                    hitCount = hitCountOf(child),
                     tierIndent = 0,
                     selected = child.id in selectedIds,
                     selectionMode = batchMode,

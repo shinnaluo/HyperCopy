@@ -9,10 +9,15 @@ data class RuleImportPlan(
     val skipped: List<String>,
 )
 
-/** 导入结果，用于给用户一个明确反馈。 */
+/**
+ * 导入结果，用于给用户一个明确反馈。
+ *
+ * [unchanged] 是「文件里有、本地也一模一样」的条数：导入是增量合并，这些条目既不会被覆盖也不会被删掉。
+ */
 data class RuleImportResult(
     val added: Int,
     val updated: Int,
+    val unchanged: Int = 0,
 )
 
 /**
@@ -58,6 +63,50 @@ object RuleTransfer {
             accepted.add(rule)
         }
         return RuleImportPlan(accepted, skipped)
+    }
+
+    /**
+     * 导入前先算一遍：这批规则里有多少会新增、多少会覆盖本地旧条目、多少本地已经有且完全一样。
+     *
+     * 判定顺序和 [RuleRepository.importRules] 完全一致（同 id 优先，其次「名称 + 目标包名 + 匹配正则」），
+     * 所以确认框里给出的数字就是点下去之后真实发生的结果。
+     */
+    fun countImport(plan: RuleImportPlan, existing: List<RuleConfig>): RuleImportResult {
+        val pool = existing.toMutableList()
+        var added = 0
+        var updated = 0
+        var unchanged = 0
+        for (rule in plan.rules) {
+            val index = indexOfSameRule(pool, rule)
+            when {
+                index < 0 -> {
+                    pool.add(rule)
+                    added++
+                }
+                pool[index] == rule -> unchanged++
+                else -> {
+                    pool[index] = rule
+                    updated++
+                }
+            }
+        }
+        return RuleImportResult(added = added, updated = updated, unchanged = unchanged)
+    }
+
+    /**
+     * 同一条规则的两条判定路径：先比 id，再比「名称 + 目标包名 + 匹配正则」。
+     *
+     * 云端规则页下载的规则 id 是 `cloud_link_文件名`，导入包里是规则原始 id，
+     * 同一条规则走两条路径会变成两份，所以 id 对不上时还要按内容再认一次。
+     */
+    internal fun indexOfSameRule(existing: List<RuleConfig>, rule: RuleConfig): Int {
+        val byId = existing.indexOfFirst { it.id == rule.id }
+        if (byId >= 0) return byId
+        return existing.indexOfFirst {
+            it.name == rule.name &&
+                it.target.packageName == rule.target.packageName &&
+                it.matchRegex == rule.matchRegex
+        }
     }
 
     private fun invalidReason(rule: RuleConfig): String? {

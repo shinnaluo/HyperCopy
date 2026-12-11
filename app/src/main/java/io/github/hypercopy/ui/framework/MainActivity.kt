@@ -1,8 +1,10 @@
 package io.github.hypercopy.ui.framework
 
 import android.app.ActivityManager
+import android.net.Uri
 import android.os.Bundle
 import android.content.ContextWrapper
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
@@ -22,12 +24,17 @@ import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.github.hypercopy.data.settings.SettingsRepository
 import java.util.Locale
+import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 class MainActivity : ComponentActivity() {
+    /** 分享 / 打开文件送进来的规则文本。放在 Activity 上，onNewIntent 才能续到同一份状态。 */
+    private val sharedImportText = mutableStateOf("")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        receiveSharedRules(intent)
         setContent {
             val settingsRepository = remember { SettingsRepository(applicationContext) }
             var colorMode by remember { mutableStateOf(appColorModeFromValue(settingsRepository.readColorMode())) }
@@ -71,6 +78,8 @@ class MainActivity : ComponentActivity() {
                     AppScreen(
                         colorMode = colorMode,
                         onColorModeChange = { colorMode = it },
+                        sharedImportText = sharedImportText.value,
+                        onSharedImportConsumed = { sharedImportText.value = "" },
                     )
                 }
             }
@@ -80,6 +89,39 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         updateRecentsVisibility(SettingsRepository(applicationContext).readHideFromRecents())
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // singleTask 之下再分享一次不会重建 Activity，得手动把新内容接过来
+        setIntent(intent)
+        receiveSharedRules(intent)
+    }
+
+    /**
+     * 分享文本（ACTION_SEND）或直接打开 json 文件（ACTION_VIEW）都收在这里。
+     *
+     * 文件要读流，放到后台线程做：规则包不大，但读主线程上的 content:// 一样会被系统判成卡顿。
+     */
+    private fun receiveSharedRules(intent: Intent?) {
+        if (intent == null) return
+        val direct = if (intent.action == Intent.ACTION_SEND) {
+            intent.getStringExtra(Intent.EXTRA_TEXT)
+        } else {
+            null
+        }
+        if (!direct.isNullOrBlank()) {
+            sharedImportText.value = direct
+            return
+        }
+        val uri: Uri? = intent.data ?: intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        if (uri == null) return
+        thread {
+            val text = runCatching {
+                contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (!text.isNullOrBlank()) sharedImportText.value = text
+        }
     }
 
     fun updateRecentsVisibility(hideFromRecents: Boolean) {

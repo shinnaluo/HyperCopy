@@ -30,6 +30,7 @@ import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.history.JumpHistoryEntry
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.EmptyPage
+import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.eventKindColor
 import io.github.hypercopy.ui.components.eventKindLabel
@@ -70,6 +71,31 @@ fun JumpHistoryPage(
 
     var eventsExpanded by remember { mutableStateOf(false) }
     var entriesExpanded by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+
+    // 搜索只在这一页里过滤，不改动仓库里的记录：找不到就把「没有匹配」摆出来，别让用户以为记录被清空了
+    val filteredEvents = remember(events, query) {
+        if (query.isBlank()) {
+            events
+        } else {
+            events.filter { event ->
+                event.detail.contains(query, ignoreCase = true) ||
+                    event.code?.contains(query, ignoreCase = true) == true
+            }
+        }
+    }
+    val filteredEntries = remember(entries, query) {
+        if (query.isBlank()) {
+            entries
+        } else {
+            entries.filter { entry ->
+                entry.appLabel.contains(query, ignoreCase = true) ||
+                    entry.packageName.contains(query, ignoreCase = true) ||
+                    entry.ruleName.contains(query, ignoreCase = true) ||
+                    entry.link.contains(query, ignoreCase = true)
+            }
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -81,11 +107,28 @@ fun JumpHistoryPage(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (events.isNotEmpty()) {
+        item(key = "history_search") {
+            HyperSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                label = stringResource(R.string.events_search_hint),
+            )
+        }
+        if (filteredEvents.isEmpty() && filteredEntries.isEmpty()) {
+            item(key = "history_no_match") {
+                Text(
+                    text = stringResource(R.string.events_search_empty),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                )
+            }
+        }
+        if (filteredEvents.isNotEmpty()) {
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_events)) }
             item {
                 Card {
-                    val visible = if (eventsExpanded) events else events.take(COLLAPSED_COUNT)
+                    val visible = if (eventsExpanded) filteredEvents else filteredEvents.take(COLLAPSED_COUNT)
                     visible.forEach { event ->
                         EventRow(
                             event = event,
@@ -94,7 +137,7 @@ fun JumpHistoryPage(
                         )
                     }
                     ExpandToggle(
-                        total = events.size,
+                        total = filteredEvents.size,
                         expanded = eventsExpanded,
                         onToggle = { eventsExpanded = !eventsExpanded },
                     )
@@ -105,7 +148,7 @@ fun JumpHistoryPage(
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_jumps)) }
             item {
                 Card {
-                    val visible = if (entriesExpanded) entries else entries.take(COLLAPSED_COUNT)
+                    val visible = if (entriesExpanded) filteredEntries else filteredEntries.take(COLLAPSED_COUNT)
                     visible.forEach { entry ->
                         HistoryRow(
                             leading = { PackageIcon(packageName = entry.packageName) },
@@ -119,7 +162,7 @@ fun JumpHistoryPage(
                         )
                     }
                     ExpandToggle(
-                        total = entries.size,
+                        total = filteredEntries.size,
                         expanded = entriesExpanded,
                         onToggle = { entriesExpanded = !entriesExpanded },
                     )
