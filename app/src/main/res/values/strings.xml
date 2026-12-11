@@ -82,7 +82,6 @@
     <string name="requirement_module">模块连接</string>
     <string name="requirement_disconnected">未连接</string>
     <string name="requirement_notification">通知权限</string>
-    <string name="requirement_overlay">悬浮窗</string>
     <string name="requirement_jump_notification">跳转确认</string>
     <string name="battery_state_ok">不受限制</string>
     <string name="battery_state_limited">受限制</string>

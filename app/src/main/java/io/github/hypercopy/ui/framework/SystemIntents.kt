@@ -31,22 +31,6 @@ fun openNotificationSettings(context: Context) {
     }
 }
 
-/** 悬浮窗授权页没有统一入口，部分 ROM 不认 ACTION_MANAGE_OVERLAY_PERMISSION，退回应用详情。 */
-fun openOverlaySettings(context: Context) {
-    val packageUri = Uri.parse("package:${context.packageName}")
-    val intents = listOf(
-        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri),
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri),
-    )
-    for (intent in intents) {
-        runCatching {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        }.onFailure { throwable ->
-            if (throwable !is ActivityNotFoundException) return@onFailure
-        }
-    }
-}
 
 fun openBatterySettings(context: Context) {
     val packageUri = Uri.parse("package:${context.packageName}")

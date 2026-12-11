@@ -1,6 +1,5 @@
 package io.github.hypercopy.ui.pages.rules
 
-import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,19 +59,14 @@ import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.rules.effectivePriorities
-import io.github.hypercopy.data.rules.parseIntent
-import io.github.hypercopy.data.rules.toIntent
-import io.github.hypercopy.data.rules.triggerPatterns
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
-import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.activities.SystemLinkAppDetailActivity
 import io.github.hypercopy.ui.components.EmptyRulesCard
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.GroupCategoryMenuBar
-import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.RuleCard
@@ -82,7 +76,6 @@ import io.github.hypercopy.ui.components.RuleGroupHeader
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleSelectionBar
 import io.github.hypercopy.ui.components.RuleTierHeader
-import io.github.hypercopy.ui.components.RuleTocRow
 import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.SystemLinkHandlingCard
 import io.github.hypercopy.ui.components.ruleCategories
@@ -92,7 +85,6 @@ import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.RowHighlightRadius
-import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import kotlin.concurrent.thread
@@ -106,7 +98,6 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -845,172 +836,51 @@ fun RulesPage(
             }
         }
 
-        if (showAddRuleDialog) {
-            // 原来是一枚悬浮 +，不管放哪个角都会盖住列表里的开关；改成弹窗后列表整列可点
-            OverlayDialog(
-                title = stringResource(R.string.action_add_rule),
-                summary = stringResource(R.string.rule_add_dialog_summary),
-                show = showAddRuleDialog,
-                onDismissRequest = { showAddRuleDialog = false },
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
-                    if (selectedCategory == RulePageCategory.Detail || selectedCategory == RulePageCategory.Link) {
-                        TextButton(
-                            text = stringResource(R.string.rule_menu_browser),
-                            onClick = {
-                                showAddRuleDialog = false
-                                context.startActivity(Intent(context, RuleBrowserActivity::class.java))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TextButton(
-                            text = stringResource(R.string.rule_menu_new_link),
-                            onClick = {
-                                showAddRuleDialog = false
-                                context.startActivity(
-                                    Intent(context, RuleEditorActivity::class.java)
-                                        .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Link.value),
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (selectedCategory == RulePageCategory.Detail) {
-                        TextButton(
-                            text = stringResource(R.string.rule_menu_new_text),
-                            onClick = {
-                                showAddRuleDialog = false
-                                context.startActivity(
-                                    Intent(context, RuleEditorActivity::class.java)
-                                        .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Text.value),
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TextButton(
-                            text = stringResource(R.string.rule_menu_new_express),
-                            onClick = {
-                                showAddRuleDialog = false
-                                context.startActivity(
-                                    Intent(context, RuleEditorActivity::class.java)
-                                        .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Express.value),
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    TextButton(
-                        text = stringResource(R.string.action_cancel),
-                        onClick = { showAddRuleDialog = false },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
+        AddRuleDialog(
+            show = showAddRuleDialog,
+            category = selectedCategory,
+            onDismiss = { showAddRuleDialog = false },
+        )
 
         // 首选应用 / 优先级目录：同一优先级可以放多个 App（含同一个 App 的多条正则），点一下就能提到第一优先级
         val priorityGroup = priorityGroupId?.let { id -> groupConfig.groups.firstOrNull { it.id == id } }
         val priorityRules = priorityGroupId?.let { id -> rules.filter { it.groupKey == id } }.orEmpty()
         val priorityTiers = priorityRules.effectivePriorities()
         val priorityCells = buildAppCells(priorityRules, priorityTiers) { rule -> appLabel(context, rule) }
-        WindowDialog(
-            title = stringResource(R.string.rule_priority_title),
-            summary = priorityGroup?.let { stringResource(R.string.rule_priority_summary, it.name) }.orEmpty(),
+        PriorityDialog(
             show = showPriorityDialog,
-            onDismissRequest = { showPriorityDialog = false },
-        ) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
-                Text(
-                    text = stringResource(R.string.rule_priority_hint),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-                    var lastTier = -1
-                    priorityCells.forEachIndexed { index, cell ->
-                        val tier = cell.tier
-                        if (tier != lastTier) {
-                            lastTier = tier
-                            val sameTierCount = priorityCells.count { it.tier == tier }
-                            item(key = "pri_tier_$tier") {
-                                RuleTierHeader(
-                                    label = priorityTierLabel(tier),
-                                    detail = if (sameTierCount > 1) {
-                                        stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
-                                    } else {
-                                        ""
-                                    },
-                                )
-                            }
-                        }
-                        item(key = "pri_row_${cell.rules.first().id}") {
-                            RuleTocRow(
-                                numberLabel = (index + 1).toString(),
-                                title = cell.label,
-                                supporting = if (cell.rules.size > 1) {
-                                    stringResource(
-                                        R.string.rule_app_rules_count,
-                                        cell.packageName,
-                                        cell.rules.size,
-                                    )
-                                } else {
-                                    cell.packageName
-                                },
-                                trailingLabel = if (tier == 1) {
-                                    stringResource(R.string.rule_priority_current)
-                                } else {
-                                    stringResource(R.string.rule_priority_set_first)
-                                },
-                                trailingHighlight = tier == 1,
-                                enabled = cell.rules.any { it.enabled },
-                                tierIndent = (tier - 1).coerceIn(0, 3),
-                                onClick = {
-                                    val groupId = priorityGroupId
-                                    if (groupId != null) {
-                                        val changed = repository.setAppFirstPriority(groupId, cell.packageName)
-                                        rules = repository.readRules()
-                                        context.toast(context.getString(
-                                                if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
-                                                cell.label,
-                                            ))
-                                    }
-                                },
-                                onLongClick = {},
-                                onEnabledChange = { checked ->
-                                    cell.rules.forEach { repository.setRuleEnabled(it.id, checked) }
-                                    rules = repository.readRules()
-                                },
-                            )
-                        }
-                    }
+            groupName = priorityGroup?.name.orEmpty(),
+            cells = priorityCells,
+            onDismiss = { showPriorityDialog = false },
+            onPickCell = { cell ->
+                val groupId = priorityGroupId
+                if (groupId != null) {
+                    val changed = repository.setAppFirstPriority(groupId, cell.packageName)
+                    rules = repository.readRules()
+                    context.toast(
+                        context.getString(
+                            if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
+                            cell.label,
+                        ),
+                    )
                 }
-                TextButton(
-                    text = stringResource(R.string.rule_priority_add_variant),
-                    onClick = {
-                        addingVariantForGroupId = priorityGroupId
-                        showPriorityDialog = false
-                        showPackagePicker = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-                TextButton(
-                    text = stringResource(R.string.rule_priority_replace_all),
-                    onClick = {
-                        addingVariantForGroupId = null
-                        pickingGroupId = priorityGroupId
-                        showPriorityDialog = false
-                        showPackagePicker = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { showPriorityDialog = false },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
+            },
+            onToggleCell = { cell, checked ->
+                cell.rules.forEach { repository.setRuleEnabled(it.id, checked) }
+                rules = repository.readRules()
+            },
+            onAddVariant = {
+                addingVariantForGroupId = priorityGroupId
+                showPriorityDialog = false
+                showPackagePicker = true
+            },
+            onReplaceAll = {
+                addingVariantForGroupId = null
+                pickingGroupId = priorityGroupId
+                showPriorityDialog = false
+                showPackagePicker = true
+            },
+        )
 
         // 重复规则的处理只留诊断页一处出口：这里既弹窗又给按钮，和「规则库体检」重复，
         // 两边的停用/删除逻辑还得各维护一套。规则页只负责筛出来看。
@@ -1039,31 +909,17 @@ fun RulesPage(
             },
         )
 
-        WindowDialog(
-            title = stringResource(R.string.rule_dialog_delete_title),
-            summary = stringResource(R.string.rule_dialog_delete_summary, selectedRuleIds.size),
+        DeleteRulesDialog(
             show = showDeleteDialog,
-            onDismissRequest = { showDeleteDialog = false },
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
-                TextButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { showDeleteDialog = false },
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(R.string.action_confirm),
-                    onClick = {
-                        repository.deleteRules(selectedRuleIds)
-                        selectedRuleIds = emptySet()
-                        rules = repository.readRules()
-                        showDeleteDialog = false
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
-                )
-            }
-        }
+            count = selectedRuleIds.size,
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                repository.deleteRules(selectedRuleIds)
+                selectedRuleIds = emptySet()
+                rules = repository.readRules()
+                showDeleteDialog = false
+            },
+        )
 
         PackagePickerDialog(
             show = showPackagePicker,
