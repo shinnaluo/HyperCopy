@@ -808,8 +808,10 @@ private fun FloatingDock(
 ) {
     val dark = isSystemInDarkTheme()
     val scheme = MiuixTheme.colorScheme
-    val glassTop = if (dark) Color(0xFF303033).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.72f)
-    val glassBottom = if (dark) Color(0xFF161618).copy(alpha = 0.88f) else Color(0xFFF4F4F8).copy(alpha = 0.88f)
+    // 玻璃层太透，滚动时列表文字会与 Tab 标签叠印，观感很脏。
+    // 保留一点渐变质感，但把不透明度拉到接近实底。
+    val glassTop = if (dark) Color(0xFF303033).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f)
+    val glassBottom = if (dark) Color(0xFF161618).copy(alpha = 0.98f) else Color(0xFFF4F4F8).copy(alpha = 0.99f)
     val borderTop = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.80f)
     val borderBottom = if (dark) Color.White.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.22f)
     val shape = RoundedCornerShape(26.dp)

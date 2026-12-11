@@ -306,6 +306,10 @@ fun RulesPage(
     // 多选态保留当前分区，只叠加勾选框，避免一勾选就整页跳回平铺布局
     val groupMenuMode = selectedCategory == RulePageCategory.Detail &&
         !sortMode && searchText.isBlank()
+    // 分类胶囊行（含「系统」首项）：系统页也要显示，否则切进去就切不回来。
+    // 分组被删空时同样保留，靠这一行才能从系统页退回详情页
+    val categoryMenuMode = !sortMode &&
+        (sortedGroupCategories.isNotEmpty() || selectedCategory == RulePageCategory.System)
     val activeGroupCategory = sortedGroupCategories.firstOrNull { it.id == selectedGroupCategoryId }
         ?: sortedGroupCategories.firstOrNull { category ->
             groupConfig.groups.any { it.categoryId == category.id && groupBuckets[it.id]?.isNotEmpty() == true }
@@ -473,37 +477,31 @@ fun RulesPage(
                     },
                 )
 
-                else -> RuleCategoryTabs(
-                    selectedCategory = selectedCategory,
-                    includeSystem = true,
-                    onSelected = {
-                        selectedCategory = it
-                        resultText = ruleResultWaiting
-                        selectedRuleIds = emptySet()
-                        if (it == RulePageCategory.System) loadSystemLinks()
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
-                    colors = TabRowDefaults.tabRowColors(
-                        backgroundColor = MiuixTheme.colorScheme.surface,
-                        contentColor = MiuixTheme.colorScheme.onSurfaceContainerHigh,
-                        selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
-                        selectedContentColor = MiuixTheme.colorScheme.onSurface,
-                    ),
-                )
+                // 详情 / 系统 原本是独立的一行 TabRow，和下面的分类胶囊重复了一层导航。
+                // 现在「系统」并进分类胶囊行做首项，这里不再占位。
             }
-            if (groupMenuMode && sortedGroupCategories.isNotEmpty()) {
+            if (categoryMenuMode) {
                 GroupCategoryMenuBar(
                     categories = sortedGroupCategories.map { it.id to it.name },
                     ordinals = categoryOrdinals,
                     selectedId = activeGroupCategory?.id,
                     counts = groupCounts,
+                    systemSelected = selectedCategory == RulePageCategory.System,
+                    onSelectSystem = {
+                        selectedCategory = RulePageCategory.System
+                        selectedRuleIds = emptySet()
+                        if (editMode) onEditModeChange(false)
+                        loadSystemLinks()
+                    },
                     onSelect = {
+                        selectedCategory = RulePageCategory.Detail
                         selectedGroupCategoryId = it
                         selectedRuleIds = emptySet()
+                        resultText = ruleResultWaiting
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = PagePadding, top = 2.dp, end = PagePadding, bottom = 2.dp),
+                        .padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 2.dp),
                 )
             }
             LazyColumn(

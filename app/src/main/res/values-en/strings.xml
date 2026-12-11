@@ -125,8 +125,11 @@
     <string name="rule_test_collapsed_summary">Paste something to see which rule matches</string>
     <string name="rule_empty_title">No %1$s rules yet</string>
     <string name="rule_selected_count">%1$d selected</string>
+    <string name="rule_selection_hint">Tap rules to batch edit</string>
     <string name="rule_action_enable">Enable</string>
     <string name="rule_action_disable">Disable</string>
+    <string name="rule_action_change_package_short">App</string>
+    <string name="rule_action_move_group_short">Move</string>
     <string name="rule_add_dialog_summary">Pick the kind of rule to create</string>
     <string name="rule_menu_browser">Simulated browser</string>
     <string name="rule_system_link_title">System link handling</string>

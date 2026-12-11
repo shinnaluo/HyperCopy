@@ -37,9 +37,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
@@ -288,100 +290,115 @@ internal fun RuleSelectionBar(
     onMoveToGroupClick: (() -> Unit)? = null,
     onSetEnabledClick: ((Boolean) -> Unit)? = null,
 ) {
+    // 一行放不下八个控件：之前所有动作挤在单 Row 里，标题被挤成一字一行的竖排。
+    // 现在拆成「标题行 + 动作行」，动作只在真的选中了规则时出现。
+    val hasBulkActions = selectedCount > 0 &&
+        (onSetEnabledClick != null || onChangePackageClick != null || onMoveToGroupClick != null)
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainerHigh),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            IconButton(
-                onClick = onCloseClick,
-                minWidth = 36.dp,
-                minHeight = 36.dp,
-                cornerRadius = 18.dp,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = MiuixIcons.Close,
-                    contentDescription = stringResource(R.string.action_cancel_selection),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.rule_selected_count, selectedCount),
-                style = MiuixTheme.textStyles.headline1,
-                modifier = Modifier.weight(1f),
-            )
-            // 批量启用 / 停用：图标集里没有 Check、Block 这类可用图形，直接上文字，
-            // 免得为了两个按钮去引一套新图标
-            if (onSetEnabledClick != null) {
-                TextButton(
-                    text = stringResource(R.string.rule_action_enable),
-                    onClick = { onSetEnabledClick(true) },
-                )
-                TextButton(
-                    text = stringResource(R.string.rule_action_disable),
-                    onClick = { onSetEnabledClick(false) },
-                )
-            }
-            if (onChangePackageClick != null) {
                 IconButton(
-                    onClick = onChangePackageClick,
-                    minWidth = 36.dp,
-                    minHeight = 36.dp,
-                    cornerRadius = 18.dp,
+                    onClick = onCloseClick,
+                    minWidth = 32.dp,
+                    minHeight = 32.dp,
+                    cornerRadius = 16.dp,
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Edit,
-                        contentDescription = stringResource(R.string.rule_action_change_package),
+                        imageVector = MiuixIcons.Close,
+                        contentDescription = stringResource(R.string.action_cancel_selection),
                         tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
-            }
-            if (onMoveToGroupClick != null) {
+                Text(
+                    text = if (selectedCount > 0) {
+                        stringResource(R.string.rule_selected_count, selectedCount)
+                    } else {
+                        stringResource(R.string.rule_selection_hint)
+                    },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selectedCount > 0) {
+                        MiuixTheme.colorScheme.onSurface
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 6.dp),
+                )
                 IconButton(
-                    onClick = onMoveToGroupClick,
-                    minWidth = 36.dp,
-                    minHeight = 36.dp,
-                    cornerRadius = 18.dp,
+                    onClick = onSelectAllClick,
+                    minWidth = 32.dp,
+                    minHeight = 32.dp,
+                    cornerRadius = 16.dp,
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.ListView,
-                        contentDescription = stringResource(R.string.rule_action_move_group),
+                        imageVector = MiuixIcons.SelectAll,
+                        contentDescription = stringResource(
+                            if (allSelected) R.string.action_select_none else R.string.action_select_all,
+                        ),
                         tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
+                if (selectedCount > 0) {
+                    IconButton(
+                        onClick = onDeleteClick,
+                        minWidth = 32.dp,
+                        minHeight = 32.dp,
+                        cornerRadius = 16.dp,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Delete,
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
-            IconButton(
-                onClick = onSelectAllClick,
-                minWidth = 36.dp,
-                minHeight = 36.dp,
-                cornerRadius = 18.dp,
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.SelectAll,
-                    contentDescription = stringResource(if (allSelected) R.string.action_select_none else R.string.action_select_all),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            IconButton(
-                onClick = onDeleteClick,
-                minWidth = 36.dp,
-                minHeight = 36.dp,
-                cornerRadius = 18.dp,
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.Delete,
-                    contentDescription = stringResource(R.string.action_delete),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
-                )
+            if (hasBulkActions) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (onSetEnabledClick != null) {
+                        TextButton(
+                            text = stringResource(R.string.rule_action_enable),
+                            onClick = { onSetEnabledClick(true) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = stringResource(R.string.rule_action_disable),
+                            onClick = { onSetEnabledClick(false) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (onChangePackageClick != null) {
+                        TextButton(
+                            text = stringResource(R.string.rule_action_change_package_short),
+                            onClick = onChangePackageClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (onMoveToGroupClick != null) {
+                        TextButton(
+                            text = stringResource(R.string.rule_action_move_group_short),
+                            onClick = onMoveToGroupClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
     }
@@ -397,26 +414,28 @@ internal fun RuleEditBar(
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IconButton(
                 onClick = onCloseClick,
-                minWidth = 36.dp,
-                minHeight = 36.dp,
-                cornerRadius = 18.dp,
+                minWidth = 32.dp,
+                minHeight = 32.dp,
+                cornerRadius = 16.dp,
             ) {
                 Icon(
                     imageVector = MiuixIcons.Close,
                     contentDescription = stringResource(R.string.action_close),
                     tint = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
             Text(
                 text = stringResource(R.string.rule_sort_tip),
-                style = MiuixTheme.textStyles.headline1,
+                fontSize = 14.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 2,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -630,6 +649,8 @@ internal fun GroupCategoryMenuBar(
     selectedId: String?,
     counts: Map<String, Int>,
     modifier: Modifier = Modifier,
+    systemSelected: Boolean = false,
+    onSelectSystem: (() -> Unit)? = null,
     onSelect: (String) -> Unit,
 ) {
     Row(
@@ -637,36 +658,61 @@ internal fun GroupCategoryMenuBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        categories.forEach { (id, name) ->
-            val selected = id == selectedId
-            val count = counts[id] ?: 0
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        // 选中态用浅主色而不是实心主色：这一行是导航，实心蓝块比下面所有规则都抢眼
-                        if (selected) {
-                            MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        } else {
-                            MiuixTheme.colorScheme.surfaceContainerHigh
-                        },
-                    )
-                    .clickable { onSelect(id) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    // 去掉「一、二、三」编号：分类顺序不是用户要读的信息，反而和包名混在一起显得杂
-                    text = buildString {
-                        append(name)
-                        if (count > 0) append(" · ").append(count)
-                    },
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
-            }
+        // 「系统」原本独占一整行 TabRow，和下面的分类胶囊是同一层的导航，重复了一层。
+        // 并到这一行里做首个胶囊，页面就少一条横条
+        if (onSelectSystem != null) {
+            CategoryChip(
+                text = stringResource(R.string.category_system),
+                selected = systemSelected,
+                onClick = onSelectSystem,
+            )
         }
+        categories.forEach { (id, name) ->
+            val count = counts[id] ?: 0
+            CategoryChip(
+                text = buildString {
+                    append(name)
+                    if (count > 0) append(" · ").append(count)
+                },
+                selected = id == selectedId && !systemSelected,
+                onClick = { onSelect(id) },
+            )
+        }
+    }
+}
+
+/** 分类胶囊：选中用中性深底 + 粗字，不再用主色块——整页的彩色应当只出现在底栏。 */
+@Composable
+private fun CategoryChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) {
+                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                } else {
+                    MiuixTheme.colorScheme.surfaceContainerHigh
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.body2,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) {
+                MiuixTheme.colorScheme.onSurface
+            } else {
+                MiuixTheme.colorScheme.onSurfaceVariantSummary
+            },
+            maxLines = 1,
+        )
     }
 }
 
@@ -759,12 +805,13 @@ internal fun RuleGroupHeader(
             Text(
                 text = number,
                 style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.primary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(end = 8.dp),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = name, style = MiuixTheme.textStyles.headline1)
+            // 组标题要比规则行标题略大一号，否则两者同字号，页面看起来是一堆平铺的黑字
+            Text(text = name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 text = if (effectivePackage.isBlank()) {
                     count.toString()
@@ -785,7 +832,8 @@ internal fun RuleGroupHeader(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    // 中性胶囊：这一行已经有一个标题和一串包名，再放一块蓝底按钮会抢走全部注意力
+                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     .clickable(onClick = onChangeAppClick)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -793,7 +841,7 @@ internal fun RuleGroupHeader(
                 Text(
                     text = stringResource(R.string.rule_group_switch_primary),
                     style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.primary,
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -853,8 +901,8 @@ internal fun RuleTocRow(
             .padding(
                 start = (TocRowBaseIndent + tierIndent * TocRowIndentStep).dp,
                 end = 4.dp,
-                top = 7.dp,
-                bottom = 7.dp,
+                top = 5.dp,
+                bottom = 5.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -869,11 +917,12 @@ internal fun RuleTocRow(
                 )
                 Text(
                     text = title,
-                    style = MiuixTheme.textStyles.headline1,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
                     color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 150.dp),
+                    modifier = Modifier.widthIn(max = 180.dp),
                 )
                 // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
                 if (expandable) {
