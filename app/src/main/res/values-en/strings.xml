@@ -119,7 +119,7 @@
 
     <string name="rule_test_link_hint">Enter a copied URL or text</string>
     <string name="rule_test_text_hint">Enter a copied code or text</string>
-    <string name="rule_empty_link_description">Tap + in the lower left to open the built-in browser, or manually add a link rule.</string>
+    <string name="rule_empty_link_description">Use More → New rule in the top bar to open the built-in browser, or add a link rule manually.</string>
     <string name="rule_empty_text_description">Code and text rules can open an app or URL directly. Default rules can be edited.</string>
     <string name="rule_test_title">Test copied %1$s content</string>
     <string name="rule_test_collapsed_summary">Paste something to see which rule matches</string>
@@ -127,6 +127,7 @@
     <string name="rule_selected_count">%1$d selected</string>
     <string name="rule_action_enable">Enable</string>
     <string name="rule_action_disable">Disable</string>
+    <string name="rule_add_dialog_summary">Pick the kind of rule to create</string>
     <string name="rule_menu_browser">Simulated browser</string>
     <string name="rule_system_link_title">System link handling</string>
     <string name="rule_system_link_summary">When enabled, normal copied web links are first handled by Android Open supported links. If no dedicated app handles them, rule matching continues.</string>
@@ -295,6 +296,7 @@
     <string name="rule_priority_hint">One priority can hold several apps; the next one is used only when the previous is missing</string>
     <string name="rule_priority_tier">Priority %1$s</string>
     <string name="rule_priority_tier_candidates">%1$d candidates</string>
+    <string name="rule_tier_alternates">Alternates</string>
     <string name="rule_priority_current">Primary</string>
     <string name="rule_app_rules_count">%1$s · %2$d rules</string>
     <string name="jump_history_clear">Clear history</string>

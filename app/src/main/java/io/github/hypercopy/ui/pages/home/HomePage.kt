@@ -101,7 +101,6 @@ fun HomePage(
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     val settingsRepository = remember { SettingsRepository(context) }
-    val systemInfo = remember { homeSystemInfo(context) }
     val ruleRepository = remember { RuleRepository(context) }
     val workMode = clipboardMonitorMode.value
     val isShizukuMode = clipboardMonitorMode == ClipboardMonitorMode.Shizuku
@@ -195,7 +194,6 @@ fun HomePage(
                 notificationsEnabled = notificationsEnabled,
                 xposedService = xposedService,
                 jumpNotificationMode = jumpNotificationMode,
-                appVersion = systemInfo.appVersion,
             )
         }
         // 最近一条码和活动记录指向同一份历史，合成一张卡：上面点一下复制，下面进列表
@@ -507,70 +505,59 @@ private fun RequirementCard(
     notificationsEnabled: Boolean,
     xposedService: XposedService?,
     jumpNotificationMode: String,
-    appVersion: String,
 ) {
     val context = LocalContext.current
-    // 版本号不是权限，从清单里挪出来做成卡下小字，清单只剩下真正需要处理的状态
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Card {
-            Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding)) {
-                if (isShizukuMode) {
-                    RequirementRow(
-                        title = stringResource(R.string.permission_shizuku_status),
-                        content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
-                        ready = permissionGranted,
-                        onClick = { openAppDetails(context) },
-                    )
-                } else {
-                    val moduleDetail = lsposedVersion(xposedService)
-                    RequirementRow(
-                        title = stringResource(R.string.requirement_module),
-                        content = if (xposedService == null) {
-                            stringResource(R.string.requirement_disconnected)
-                        } else if (moduleDetail.isBlank()) {
-                            stringResource(R.string.permission_granted)
-                        } else {
-                            moduleDetail
-                        },
-                        ready = xposedService != null,
-                        onClick = { openLsposedManager(context) },
-                    )
-                    RequirementRow(
-                        title = stringResource(R.string.permission_root_status),
-                        content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
-                        ready = permissionGranted,
-                        onClick = { openAppDetails(context) },
-                    )
-                }
+    Card {
+        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding)) {
+            if (isShizukuMode) {
                 RequirementRow(
-                    title = stringResource(R.string.requirement_notification),
-                    content = stringResource(if (notificationsEnabled) R.string.permission_granted else R.string.permission_missing),
-                    ready = notificationsEnabled,
-                    onClick = { openNotificationSettings(context) },
+                    title = stringResource(R.string.permission_shizuku_status),
+                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
+                    ready = permissionGranted,
+                    onClick = { openAppDetails(context) },
+                )
+            } else {
+                val moduleDetail = lsposedVersion(xposedService)
+                RequirementRow(
+                    title = stringResource(R.string.requirement_module),
+                    content = if (xposedService == null) {
+                        stringResource(R.string.requirement_disconnected)
+                    } else if (moduleDetail.isBlank()) {
+                        stringResource(R.string.permission_granted)
+                    } else {
+                        moduleDetail
+                    },
+                    ready = xposedService != null,
+                    onClick = { openLsposedManager(context) },
                 )
                 RequirementRow(
-                    title = stringResource(R.string.battery_status),
-                    content = stringResource(
-                        if (batteryUnrestricted) R.string.battery_state_ok else R.string.battery_state_limited,
-                    ),
-                    ready = batteryUnrestricted,
-                    onClick = { openBatterySettings(context) },
-                )
-                RequirementRow(
-                    title = stringResource(R.string.requirement_jump_notification),
-                    content = jumpNotificationModeLabel(jumpNotificationMode),
-                    ready = true,
-                    bottomPadding = 0.dp,
+                    title = stringResource(R.string.permission_root_status),
+                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
+                    ready = permissionGranted,
+                    onClick = { openAppDetails(context) },
                 )
             }
+            RequirementRow(
+                title = stringResource(R.string.requirement_notification),
+                content = stringResource(if (notificationsEnabled) R.string.permission_granted else R.string.permission_missing),
+                ready = notificationsEnabled,
+                onClick = { openNotificationSettings(context) },
+            )
+            RequirementRow(
+                title = stringResource(R.string.battery_status),
+                content = stringResource(
+                    if (batteryUnrestricted) R.string.battery_state_ok else R.string.battery_state_limited,
+                ),
+                ready = batteryUnrestricted,
+                onClick = { openBatterySettings(context) },
+            )
+            RequirementRow(
+                title = stringResource(R.string.requirement_jump_notification),
+                content = jumpNotificationModeLabel(jumpNotificationMode),
+                ready = true,
+                bottomPadding = 0.dp,
+            )
         }
-        Text(
-            text = stringResource(R.string.info_app_version) + " " + appVersion,
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
     }
 }
 
@@ -628,17 +615,6 @@ private fun InfoText(
         color = contentColor,
         modifier = Modifier.padding(top = 2.dp, bottom = bottomPadding),
     )
-}
-
-private data class HomeSystemInfo(
-    val appVersion: String,
-)
-
-private fun homeSystemInfo(context: Context): HomeSystemInfo {
-    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-    val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
-    val versionName = packageInfo.versionName ?: "unknown"
-    return HomeSystemInfo(appVersion = "$versionName ($versionCode)")
 }
 
 private fun lsposedVersion(service: XposedService?): String {

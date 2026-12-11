@@ -79,7 +79,7 @@ import io.github.hypercopy.data.rules.triggerPatterns
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.activities.SystemLinkAppDetailActivity
-import io.github.hypercopy.ui.components.AddRuleMenu
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import io.github.hypercopy.ui.components.EmptyRulesCard
 import io.github.hypercopy.ui.components.HiddenWebViewResolver
 import io.github.hypercopy.ui.components.HyperSearchBar
@@ -135,6 +135,8 @@ fun RulesPage(
     systemLinkUserId: Int = 0,
     /** 上层在整包导入后加一，这里据此重读规则和分组，不用重启应用。 */
     refreshKey: Int = 0,
+    /** 顶栏「更多 → 新建规则」加一，这里弹出新建入口。 */
+    addRuleRequest: Int = 0,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -170,6 +172,21 @@ fun RulesPage(
     var selectedGroupCategoryId by remember { mutableStateOf<String?>(null) }
     // 分组视图里同一个 App 的多条规则会合并成一行；点开这一行能看到它下面全部规则
     var expandedCellKey by remember { mutableStateOf("") }
+    // 新建规则的入口从悬浮按钮挪到了顶栏「更多」，这里只负责把类型选择弹出来
+    var showAddRuleDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(addRuleRequest) {
+        if (addRuleRequest == 0) return@LaunchedEffect
+        when (selectedCategory) {
+            RulePageCategory.System -> Unit
+            // 文本页只有一种新建方式，直接进编辑页，不用再选一次
+            RulePageCategory.Text -> context.startActivity(
+                Intent(context, RuleEditorActivity::class.java)
+                    .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Text.value),
+            )
+            RulePageCategory.Link, RulePageCategory.Detail -> showAddRuleDialog = true
+        }
+    }
 
     // 整包导入会从外部改写规则和分组文件，这里跟着重读一次，别让用户看到导入前的列表
     LaunchedEffect(refreshKey) {
@@ -495,7 +512,7 @@ fun RulesPage(
                     start = PagePadding,
                     top = 4.dp,
                     end = PagePadding,
-                    bottom = bottomContentPadding + 84.dp,
+                    bottom = bottomContentPadding + 12.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -684,17 +701,21 @@ fun RulesPage(
                                             var lastTier = -1
                                             cells.forEachIndexed { index, cell ->
                                                 val tier = cell.tier
+                                                // 首选那层不再单独起标题：组标题已经写了「首选 云取」，
+                                                // 只需要在下面这批备选前面点一句，层级就够清楚
                                                 if (cells.size > 1 && tier != lastTier) {
                                                     lastTier = tier
-                                                    val sameTierCount = cells.count { it.tier == tier }
-                                                    RuleTierHeader(
-                                                        label = priorityTierLabel(tier),
-                                                        detail = if (sameTierCount > 1) {
-                                                            stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
-                                                        } else {
-                                                            ""
-                                                        },
-                                                    )
+                                                    if (tier > 1) {
+                                                        val sameTierCount = cells.count { it.tier == tier }
+                                                        RuleTierHeader(
+                                                            label = stringResource(R.string.rule_tier_alternates),
+                                                            detail = if (sameTierCount > 1) {
+                                                                stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
+                                                            } else {
+                                                                ""
+                                                            },
+                                                        )
+                                                    }
                                                 }
                                                 GroupCellRow(
                                                     ordinal = ordinalStart + index,
@@ -784,33 +805,67 @@ fun RulesPage(
             }
         }
 
-        if (selectedCategory != RulePageCategory.System && !sortMode && !batchMode) {
-            AddRuleMenu(
-                category = selectedCategory,
-                modifier = Modifier
-                    // 放左下角：右上区域是每行的开关，按钮压在那儿会挡住最后一条
-                    .align(Alignment.BottomStart)
-                    .padding(start = 24.dp, bottom = bottomContentPadding + 24.dp),
-                onBrowserClick = { context.startActivity(Intent(context, RuleBrowserActivity::class.java)) },
-                onLinkRuleClick = {
-                    context.startActivity(
-                        Intent(context, RuleEditorActivity::class.java)
-                            .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Link.value),
+        if (showAddRuleDialog) {
+            // 原来是一枚悬浮 +，不管放哪个角都会盖住列表里的开关；改成弹窗后列表整列可点
+            OverlayDialog(
+                title = stringResource(R.string.action_add_rule),
+                summary = stringResource(R.string.rule_add_dialog_summary),
+                show = showAddRuleDialog,
+                onDismissRequest = { showAddRuleDialog = false },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (selectedCategory == RulePageCategory.Detail || selectedCategory == RulePageCategory.Link) {
+                        TextButton(
+                            text = stringResource(R.string.rule_menu_browser),
+                            onClick = {
+                                showAddRuleDialog = false
+                                context.startActivity(Intent(context, RuleBrowserActivity::class.java))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextButton(
+                            text = stringResource(R.string.rule_menu_new_link),
+                            onClick = {
+                                showAddRuleDialog = false
+                                context.startActivity(
+                                    Intent(context, RuleEditorActivity::class.java)
+                                        .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Link.value),
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (selectedCategory == RulePageCategory.Detail) {
+                        TextButton(
+                            text = stringResource(R.string.rule_menu_new_text),
+                            onClick = {
+                                showAddRuleDialog = false
+                                context.startActivity(
+                                    Intent(context, RuleEditorActivity::class.java)
+                                        .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Text.value),
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextButton(
+                            text = stringResource(R.string.rule_menu_new_express),
+                            onClick = {
+                                showAddRuleDialog = false
+                                context.startActivity(
+                                    Intent(context, RuleEditorActivity::class.java)
+                                        .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Express.value),
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    TextButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = { showAddRuleDialog = false },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                },
-                onTextRuleClick = {
-                    context.startActivity(
-                        Intent(context, RuleEditorActivity::class.java)
-                            .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Text.value),
-                    )
-                },
-                onExpressRuleClick = {
-                    context.startActivity(
-                        Intent(context, RuleEditorActivity::class.java)
-                            .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Express.value),
-                    )
-                },
-            )
+                }
+            }
         }
 
         resolvingUrl?.let { url ->
@@ -1330,7 +1385,8 @@ private fun GroupCellRow(
             trailingLabel = "",
             trailingHighlight = false,
             enabled = cell.rules.any { it.enabled },
-            tierIndent = (tier - 1).coerceIn(0, 3),
+            // 不再按层级缩进：包名本来就长，右移 26dp 只会让它更早被截断，顺序交给编号
+            tierIndent = 0,
             selected = cell.rules.any { it.id in selectedIds },
             selectionMode = batchMode,
             expandable = cell.rules.size > 1,
@@ -1353,7 +1409,7 @@ private fun GroupCellRow(
                     trailingLabel = "",
                     trailingHighlight = false,
                     enabled = child.enabled,
-                    tierIndent = (tier - 1).coerceIn(0, 3) + 1,
+                    tierIndent = 0,
                     selected = child.id in selectedIds,
                     selectionMode = batchMode,
                     onClick = { onOpenRule(child) },

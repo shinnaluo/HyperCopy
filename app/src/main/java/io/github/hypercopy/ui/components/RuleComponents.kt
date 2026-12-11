@@ -644,8 +644,9 @@ internal fun GroupCategoryMenuBar(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(
+                        // 选中态用浅主色而不是实心主色：这一行是导航，实心蓝块比下面所有规则都抢眼
                         if (selected) {
-                            MiuixTheme.colorScheme.primary
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
                         } else {
                             MiuixTheme.colorScheme.surfaceContainerHigh
                         },
@@ -655,13 +656,13 @@ internal fun GroupCategoryMenuBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
+                    // 去掉「一、二、三」编号：分类顺序不是用户要读的信息，反而和包名混在一起显得杂
                     text = buildString {
-                        ordinals[id]?.let { append(it).append("、") }
                         append(name)
-                        if (count > 0) append(" ").append(count)
+                        if (count > 0) append(" · ").append(count)
                     },
                     style = MiuixTheme.textStyles.body2,
-                    color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+                    color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
             }
@@ -917,7 +918,7 @@ internal fun RuleTocRow(
     }
 }
 
-/** 目录里的「第 N 优先级」小标题，右侧带「N 个候选」。 */
+/** 目录里的优先级小标题：只在「备选」层出现一次，首选那层由组标题交代。 */
 @Composable
 internal fun RuleTierHeader(
     label: String,
@@ -925,19 +926,19 @@ internal fun RuleTierHeader(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 8.dp, top = 10.dp, bottom = 1.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.primary,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         if (detail.isNotBlank()) {
             Text(
                 text = " · " + detail,
                 style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.8f),
             )
         }
     }

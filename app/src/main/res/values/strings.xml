@@ -132,7 +132,7 @@
     <!-- 规则页 -->
     <string name="rule_test_link_hint">输入复制后的 URL 或文本</string>
     <string name="rule_test_text_hint">输入复制后的口令或文本</string>
-    <string name="rule_empty_link_description">点击左下角 + 打开内置浏览器，或手动添加链接规则。</string>
+    <string name="rule_empty_link_description">点右上角「更多 → 新建规则」可打开内置浏览器，或手动添加链接规则。</string>
     <string name="rule_empty_text_description">口令和文本规则支持直接打开 App 或打开 URL。默认规则可点进编辑修改。</string>
     <string name="rule_test_title">测试%1$s复制内容</string>
     <string name="rule_test_collapsed_summary">粘贴一条复制内容，看看命中哪条规则</string>
@@ -140,6 +140,7 @@
     <string name="rule_selected_count">已选择 %1$d 项</string>
     <string name="rule_action_enable">启用</string>
     <string name="rule_action_disable">停用</string>
+    <string name="rule_add_dialog_summary">选择要新建的规则类型</string>
     <string name="rule_menu_browser">模拟浏览器</string>
     <string name="rule_system_link_title">系统链接处理</string>
     <string name="rule_system_link_summary">开启后，复制普通网页链接时优先交给安卓“打开受支持的链接”处理；没有专属 App 处理时再继续匹配规则。</string>
@@ -314,6 +315,7 @@
     <string name="rule_priority_hint">同一优先级可以放多个 App，前一个没装才用下一个</string>
     <string name="rule_priority_tier">第%1$s优先级</string>
     <string name="rule_priority_tier_candidates">%1$d 个候选</string>
+    <string name="rule_tier_alternates">备选</string>
     <string name="rule_priority_current">首选</string>
     <string name="rule_app_rules_count">%1$s · %2$d 条规则</string>
     <string name="jump_history_clear">清空</string>

@@ -440,6 +440,8 @@ fun AppScreen(
                         var ruleSortMode by remember { mutableStateOf(false) }
                         var ruleEditMode by remember { mutableStateOf(false) }
                         var ruleActionsAvailable by remember { mutableStateOf(false) }
+                        // 新建规则改成从「更多」里进：原来那枚悬浮 + 会压在列表行的开关上
+                        var addRuleRequest by remember { mutableIntStateOf(0) }
                         var systemLinkUserId by remember { mutableStateOf(settingsRepository.readSystemLinkUserId()) }
                         Scaffold(
                             topBar = {
@@ -472,6 +474,14 @@ fun AppScreen(
                                                     entries = listOf(
                                                         DropdownEntry(
                                                             items = listOf(
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.action_add_rule),
+                                                                    selected = false,
+                                                                    onClick = {
+                                                                        showRulesMenu = false
+                                                                        addRuleRequest++
+                                                                    },
+                                                                ),
                                                                 DropdownItem(
                                                                     text = stringResource(R.string.action_sort_rule),
                                                                     selected = ruleSortMode,
@@ -564,6 +574,7 @@ fun AppScreen(
                                 editMode = ruleEditMode,
                                 onEditModeChange = { ruleEditMode = it },
                                 onRuleActionsAvailableChange = { ruleActionsAvailable = it },
+                                addRuleRequest = addRuleRequest,
                                 topContentPadding = pagePadding.calculateTopPadding(),
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                                 systemLinkUserId = systemLinkUserId,
