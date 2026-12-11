@@ -1,4 +1,4 @@
-﻿package io.github.hypercopy.ui.components
+package io.github.hypercopy.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -66,6 +66,8 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Edit
+import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -145,6 +147,7 @@ internal fun RuleSelectionBar(
     onChangePackageClick: (() -> Unit)? = null,
     onMoveToGroupClick: (() -> Unit)? = null,
     onSetEnabledClick: ((Boolean) -> Unit)? = null,
+    onShareClick: (() -> Unit)? = null,
 ) {
     // 一行放不下八个控件：之前所有动作挤在单 Row 里，标题被挤成一字一行的竖排。
     // 现在拆成「标题行 + 动作行」，动作只在真的选中了规则时出现。
@@ -192,6 +195,14 @@ internal fun RuleSelectionBar(
                     onClick = onSelectAllClick,
                 )
                 if (selectedCount > 0) {
+                    // 选几条规则发出去（微信 / 笔记 / 另一台机器），对方粘进「导入」框就能增量合并
+                    if (onShareClick != null) {
+                        SmallIconButton(
+                            icon = MiuixIcons.Forward,
+                            contentDescription = stringResource(R.string.rule_share_chooser),
+                            onClick = onShareClick,
+                        )
+                    }
                     SmallIconButton(
                         icon = MiuixIcons.Delete,
                         contentDescription = stringResource(R.string.action_delete),
@@ -413,6 +424,7 @@ internal fun GroupCategoryMenuBar(
     cloudSelected: Boolean = false,
     onSelectCloud: (() -> Unit)? = null,
     onSelect: (String) -> Unit,
+    onManage: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
@@ -446,6 +458,14 @@ internal fun GroupCategoryMenuBar(
                 },
                 selected = id == selectedId && !systemSelected && !cloudSelected,
                 onClick = { onSelect(id) },
+            )
+        }
+        // 分组名和顺序以前只能跟着规则自动生成，改不了；这里补一个入口
+        if (onManage != null) {
+            SmallIconButton(
+                icon = MiuixIcons.Edit,
+                contentDescription = stringResource(R.string.rule_group_manage_title),
+                onClick = onManage,
             )
         }
     }

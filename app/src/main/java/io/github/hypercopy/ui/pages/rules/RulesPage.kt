@@ -160,6 +160,7 @@ fun RulesPage(
     var selectedRuleIds by remember { mutableStateOf(emptySet<String>()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPackagePicker by remember { mutableStateOf(false) }
+    var showGroupManage by remember { mutableStateOf(false) }
     val groupRepository = remember { RuleGroupRepository(context.applicationContext) }
     var groupConfig by remember { mutableStateOf(groupRepository.read()) }
     var pickingGroupId by remember { mutableStateOf<String?>(null) }
@@ -522,6 +523,10 @@ fun RulesPage(
                             rules = repository.readRules()
                         }
                     },
+                    onShareClick = {
+                        val chosen = rules.filter { it.id in selectedRuleIds }
+                        if (chosen.isNotEmpty()) shareRules(context, chosen)
+                    },
                 )
 
                 // 详情 / 系统 原本是独立的一行 TabRow，和下面的分类胶囊重复了一层导航。
@@ -552,6 +557,11 @@ fun RulesPage(
                         selectedCategory = RulePageCategory.Detail
                         selectedGroupCategoryId = it
                         selectedRuleIds = emptySet()
+                    },
+                    onManage = if (showCloud || selectedCategory == RulePageCategory.System) {
+                        null
+                    } else {
+                        { showGroupManage = true }
                     },
                     // 顶栏下方的浮动条（排序 / 批量）已经占掉了「避开折叠顶栏」的那段留白，
                     // 分类胶囊再叠一次 topContentPadding 会空出七八十 dp，这里只留常规间距
@@ -1020,6 +1030,30 @@ fun RulesPage(
 
         // 重复规则的处理只留诊断页一处出口：这里既弹窗又给按钮，和「规则库体检」重复，
         // 两边的停用/删除逻辑还得各维护一套。规则页只负责筛出来看。
+
+        GroupManageDialog(
+            show = showGroupManage,
+            groups = groupConfig.groups
+                .filter { it.categoryId == activeGroupCategory?.id }
+                .sortedBy { it.sort },
+            onDismiss = { showGroupManage = false },
+            onRename = { groupId, name ->
+                if (groupRepository.rename(groupId, name)) {
+                    groupConfig = groupRepository.read()
+                } else {
+                    context.toast(R.string.rule_group_manage_rename_failed)
+                }
+            },
+            onMove = { groupId, delta ->
+                if (groupRepository.move(groupId, delta)) groupConfig = groupRepository.read()
+            },
+            onDelete = { groupId ->
+                if (groupRepository.delete(groupId)) {
+                    groupConfig = groupRepository.read()
+                    context.toast(R.string.rule_group_manage_deleted)
+                }
+            },
+        )
 
         WindowDialog(
             title = stringResource(R.string.rule_dialog_delete_title),

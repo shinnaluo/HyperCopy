@@ -220,6 +220,60 @@ class RuleGroupRepository(private val context: Context) {
         context.filesDir.resolve(FILE_NAME).writeText(toJson(config).toString(2))
     }
 
+    /** 改分组名。id 不存在或新名为空返回 false。 */
+    fun rename(groupId: String, name: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return false
+        val config = read()
+        if (config.groups.none { it.id == groupId }) return false
+        persist(
+            config.copy(
+                groups = config.groups.map { group ->
+                    if (group.id == groupId) group.copy(name = trimmed) else group
+                },
+            ),
+        )
+        return true
+    }
+
+    /**
+     * 删分组。组里的规则不删：`groupKey` 指向不存在的组时，列表本来就按「未分组」兜底。
+     */
+    fun delete(groupId: String): Boolean {
+        val config = read()
+        if (config.groups.none { it.id == groupId }) return false
+        persist(config.copy(groups = config.groups.filterNot { it.id == groupId }))
+        return true
+    }
+
+    /**
+     * 在同一大类里前后挪一位。
+     *
+     * 挪完把这一类的 sort 重新压平：内置表的 sort 是带间隔的，直接交换两个 sort 值
+     * 会和第三组的间隔撞上，顺序就变得不确定。
+     */
+    fun move(groupId: String, delta: Int): Boolean {
+        val config = read()
+        val target = config.groups.firstOrNull { it.id == groupId } ?: return false
+        val sameCategory = config.groups.filter { it.categoryId == target.categoryId }.sortedBy { it.sort }
+        val index = sameCategory.indexOfFirst { it.id == groupId }
+        val swapIndex = index + delta
+        if (index < 0 || swapIndex !in sameCategory.indices) return false
+        val reordered = sameCategory.toMutableList()
+        val tmp = reordered[index]
+        reordered[index] = reordered[swapIndex]
+        reordered[swapIndex] = tmp
+        val newSorts = reordered.mapIndexed { position, group -> group.id to position }.toMap()
+        persist(
+            config.copy(
+                groups = config.groups.map { group ->
+                    newSorts[group.id]?.let { group.copy(sort = it) } ?: group
+                },
+            ),
+        )
+        return true
+    }
+
     private fun toJson(config: RuleGroupConfig): JSONObject {
         val root = JSONObject().put("version", 1)
         root.put("categories", JSONArray().also { array ->

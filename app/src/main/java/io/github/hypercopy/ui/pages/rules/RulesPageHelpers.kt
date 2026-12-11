@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import java.util.Locale
@@ -98,4 +99,24 @@ internal fun appLabel(context: android.content.Context, rule: RuleConfig): Strin
     val alias = rule.name.substringAfter("（", "").substringBefore("）", "")
     if (alias.isNotBlank()) return alias
     return rule.name.substringBefore("（")
+}
+/**
+ * 把选中的规则当文本发出去。
+ *
+ * 走 ACTION_SEND 的纯文本而不是文件：微信、笔记、聊天窗口都能直接接住，
+ * 对方把这串 JSON 粘回「导入」框就完成一次增量合并，比传文件少两步。
+ */
+internal fun shareRules(context: android.content.Context, rules: List<RuleConfig>) {
+    if (rules.isEmpty()) return
+    val text = RuleTransfer.exportBundle(rules)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_SUBJECT, context.getString(R.string.rule_share_subject, rules.size))
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+    }
+    runCatching {
+        context.startActivity(
+            android.content.Intent.createChooser(send, context.getString(R.string.rule_share_chooser)),
+        )
+    }
 }
