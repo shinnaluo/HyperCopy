@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.window.WindowDialog
+import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,11 +37,10 @@ import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
-import io.github.hypercopy.ui.components.SettingsSectionTitle
 import io.github.hypercopy.ui.components.SettingsStatus
-import io.github.hypercopy.ui.components.SmsCodeTestDialog
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchAction
+import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.JumpNotificationMode
 import io.github.hypercopy.ui.framework.PagePadding
@@ -143,7 +143,6 @@ fun SettingsPage(
     val miuiIslandSupported = remember { MiuiDevice.supportsFocusNotification() }
     var showKeywordsDialog by remember { mutableStateOf(false) }
     var showPatternDialog by remember { mutableStateOf(false) }
-    var showTestDialog by remember { mutableStateOf(false) }
     var showBlockedPicker by remember { mutableStateOf(false) }
     // 备份导入先过一道预检：文本和账都存在这里，用户点确认才真写
     var showImportConfirm by remember { mutableStateOf(false) }
@@ -169,21 +168,31 @@ fun SettingsPage(
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
             // 读文件只为了算账，真正的写入等用户看清「写几条、删几条」再执行
-            val loaded = withContext(Dispatchers.IO) {
+            val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    val text = context.contentResolver.openInputStream(uri)
+                    context.contentResolver.openInputStream(uri)
                         ?.bufferedReader()
                         ?.use { it.readText() }
                         .orEmpty()
-                    val preview = FullBackup.preview(context, text)
-                    if (preview == null) null else text to preview
                 }.getOrNull()
             }
-            if (loaded == null) {
+            if (text.isNullOrBlank()) {
                 context.toast(R.string.settings_backup_failed)
-            } else {
-                pendingImport = loaded
-                showImportConfirm = true
+                return@launch
+            }
+            val preview = withContext(Dispatchers.IO) { FullBackup.preview(context, text) }
+            when {
+                // 认不出来就直接说明白：以前任何 JSON 都会被当成备份、导进去还报「已恢复 0 项」
+                preview == null || preview.verdict == FullBackup.Verdict.NOT_BACKUP ->
+                    context.toast(R.string.settings_backup_not_ours)
+
+                preview.verdict == FullBackup.Verdict.TOO_NEW ->
+                    context.toast(R.string.settings_backup_too_new)
+
+                else -> {
+                    pendingImport = text to preview
+                    showImportConfirm = true
+                }
             }
         }
     }
@@ -194,8 +203,10 @@ fun SettingsPage(
             val result = withContext(Dispatchers.IO) {
                 runCatching { FullBackup.import(context, text) }.getOrNull()
             }
-            if (result == null || result.prefsApplied < 0) {
-                context.toast(R.string.settings_backup_failed)
+            if (result == null || result.prefsApplied == FullBackup.REJECT_NOT_BACKUP) {
+                context.toast(R.string.settings_backup_not_ours)
+            } else if (result.prefsApplied == FullBackup.REJECT_TOO_NEW) {
+                context.toast(R.string.settings_backup_too_new)
             } else {
                 // 开关各自 remember 着，导入完让上层重读；不重建 Activity 是为了留在设置页，
                 // 也顺带把桌面图标、日志级别、监听服务这些副作用重放一遍
@@ -247,7 +258,6 @@ fun SettingsPage(
         R.string.settings_sms_code_blocked,
         R.string.settings_sms_code_keywords,
         R.string.settings_sms_code_pattern,
-        R.string.settings_sms_code_test,
         R.string.settings_sms_code_notify_minutes,
         R.string.settings_sms_code_guard,
     )
@@ -309,7 +319,7 @@ fun SettingsPage(
         }
         if (showNotify) {
             // ---- 通知与提醒 ----
-            item { SettingsSectionTitle(stringResource(R.string.settings_section_notify)) }
+            item { GroupHeader(stringResource(R.string.settings_section_notify)) }
             item {
                 Card {
                     OverlayDropdownPreference(
@@ -428,12 +438,6 @@ fun SettingsPage(
                             summary = stringResource(R.string.settings_sms_code_pattern_summary),
                             onClick = { showPatternDialog = true },
                         )
-                        SettingsActionWithArrow(
-                            icon = MiuixIcons.Search,
-                            title = stringResource(R.string.settings_sms_code_test),
-                            summary = stringResource(R.string.settings_sms_code_test_summary),
-                            onClick = { showTestDialog = true },
-                        )
                         OverlayDropdownPreference(
                             title = stringResource(R.string.settings_sms_code_notify_minutes),
                             summary = stringResource(R.string.settings_sms_code_notify_minutes_summary),
@@ -459,7 +463,7 @@ fun SettingsPage(
         }
         if (showJump) {
             // ---- 跳转行为 ----
-            item { SettingsSectionTitle(stringResource(R.string.settings_section_behaviour)) }
+            item { GroupHeader(stringResource(R.string.settings_section_behaviour)) }
             item {
                 Card {
                     OverlayDropdownPreference(
@@ -514,7 +518,7 @@ fun SettingsPage(
         }
         if (showAppearance) {
             // ---- 界面与外观 ----
-            item { SettingsSectionTitle(stringResource(R.string.settings_section_appearance)) }
+            item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
             item {
                 Card {
                     SettingsActionWithArrow(
@@ -542,7 +546,7 @@ fun SettingsPage(
         }
         if (showMaintenance) {
             // ---- 维护与诊断 ----
-            item { SettingsSectionTitle(stringResource(R.string.settings_section_maintenance)) }
+            item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
             item {
                 Card {
                     SettingsActionWithArrow(
@@ -623,12 +627,6 @@ fun SettingsPage(
             showPatternDialog = false
         },
     )
-    SmsCodeTestDialog(
-        show = showTestDialog,
-        keywords = smsCodeKeywords,
-        pattern = smsCodePattern,
-        onDismissRequest = { showTestDialog = false },
-    )
     PackagePickerDialog(
         show = showBlockedPicker,
         title = stringResource(R.string.sms_code_blocked_pick_title),
@@ -658,7 +656,7 @@ fun SettingsPage(
                 importing.second.rulesRemoved,
                 importing.second.groupsInBackup,
                 importing.second.prefsCount,
-            )
+            ) + BackupStampLine(importing.second.exportedAt)
         },
         show = showImportConfirm,
         onDismissRequest = {
@@ -693,6 +691,15 @@ fun SettingsPage(
     }
 }
 
+/** 备份是哪天导的：以前导出写了 `exportedAt` 却没人读，预检里看不到这份文件的新旧。 */
+@Composable
+private fun BackupStampLine(exportedAt: Long): String =
+    if (exportedAt <= 0L) {
+        ""
+    } else {
+        "\n" + stringResource(R.string.settings_backup_exported_at, AppTimeText.dateTime(exportedAt))
+    }
+
 private data class LogLevelOption(val label: String, val value: Int)
 
 private data class JumpNotificationModeOption(val label: String, val value: JumpNotificationMode)
@@ -723,7 +730,7 @@ private fun smsNotifyMinutesOptions() = listOf(
 
 @Composable
 private fun logLevelOptions() = listOf(
-    LogLevelOption(stringResource(R.string.log_off), Config.LOG_LEVEL_OFF),
+    LogLevelOption(stringResource(R.string.action_close), Config.LOG_LEVEL_OFF),
     LogLevelOption(stringResource(R.string.log_basic), Config.LOG_LEVEL_BASIC),
     LogLevelOption(stringResource(R.string.log_debug), Config.LOG_LEVEL_DEBUG),
 )

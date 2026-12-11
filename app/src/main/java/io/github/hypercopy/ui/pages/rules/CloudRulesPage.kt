@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.pages.cloudrules
+package io.github.hypercopy.ui.pages.rules
 
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
@@ -38,11 +38,12 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
+import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.RulePageCategory
-import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.components.titleRes
+import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.StatusColors
@@ -53,9 +54,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -122,7 +120,12 @@ fun CloudRulesPage(
 
     fun downloadInstalledRules() {
         val installedRules = cloudRules.filter { it.packageName in installedPackageNames }
-        val rules = installedRules.filter { it.stableId() !in downloadedIds && downloadingIds[it.fileName] != true }
+        downloadBatch(installedRules)
+    }
+
+    /** 一次点全都要下载的入口：已安装的全下，或者当前筛出来的这一屏全下。 */
+    fun downloadBatch(candidates: List<CloudRule>) {
+        val rules = candidates.filter { it.stableId() !in downloadedIds && downloadingIds[it.fileName] != true }
         if (rules.isEmpty()) {
             context.toast(R.string.cloud_toast_no_installed_rules_to_download)
             return
@@ -233,13 +236,30 @@ fun CloudRulesPage(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
-                        SmallTitle(
-                            text = stringResource(
-                                R.string.cloud_rules_count,
-                                filteredRules.size,
-                                stringResource(selectedCategory.titleRes()),
-                            ),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.cloud_rules_count,
+                                    filteredRules.size,
+                                    stringResource(selectedCategory.titleRes()),
+                                ),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            // 只能一条条点的时候，换机或初次导入要重复几百次
+                            val pending = filteredRules.count { it.stableId() !in downloadedIds }
+                            if (pending > 0) {
+                                TextButton(
+                                    text = stringResource(R.string.cloud_download_all, pending),
+                                    onClick = { downloadBatch(filteredRules) },
+                                    enabled = downloadingIds.values.none { it },
+                                )
+                            }
+                        }
                     }
                     item {
                         HyperSearchBar(
@@ -275,17 +295,22 @@ private fun CloudRulesHeader(
     selectedCategory: RulePageCategory,
     onSelected: (RulePageCategory) -> Unit,
 ) {
-    RuleCategoryTabs(
-        selectedCategory = selectedCategory,
-        onSelected = onSelected,
-        modifier = Modifier.fillMaxWidth().padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
-        colors = TabRowDefaults.tabRowColors(
-            backgroundColor = MiuixTheme.colorScheme.surface,
-            contentColor = MiuixTheme.colorScheme.onSurfaceContainerHigh,
-            selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
-            selectedContentColor = MiuixTheme.colorScheme.onSurface,
-        ),
-    )
+    // 云规则是规则页的一个分区，分类切换必须和上一层的胶囊行同一种写法。
+    // 以前这里用 TabRow，进云规则后同一页上下两套导航语言。
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(RulePageCategory.Link, RulePageCategory.Text).forEach { category ->
+            CategoryChip(
+                text = stringResource(category.titleRes()),
+                selected = selectedCategory == category,
+                onClick = { onSelected(category) },
+            )
+        }
+    }
 }
 
 @Composable
@@ -384,24 +409,17 @@ private fun CloudRuleCard(
                         strokeWidth = 2.dp,
                     )
                 } else {
-                    IconButton(
+                    SmallIconButton(
+                        icon = if (downloaded) MiuixIcons.Basic.Check else MiuixIcons.Download,
+                        contentDescription = stringResource(if (downloaded) R.string.action_update_rule else R.string.action_download_rule),
                         onClick = onDownload,
-                        minWidth = 36.dp,
-                        minHeight = 36.dp,
-                        cornerRadius = 18.dp,
+                        tint = if (downloaded) StatusColors.Success else MiuixTheme.colorScheme.onSurface,
                         backgroundColor = if (downloaded) {
                             StatusColors.Success.copy(alpha = 0.12f)
                         } else {
                             MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
                         },
-                    ) {
-                        Icon(
-                            imageVector = if (downloaded) MiuixIcons.Basic.Check else MiuixIcons.Download,
-                            contentDescription = stringResource(if (downloaded) R.string.action_update_rule else R.string.action_download_rule),
-                            tint = if (downloaded) StatusColors.Success else MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    )
                 }
             },
         )

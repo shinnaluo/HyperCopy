@@ -62,6 +62,7 @@ import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.components.eventKindLabel
+import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
@@ -76,7 +77,6 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
@@ -223,15 +223,15 @@ fun HomePage(
                 }
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Link,
-                    title = stringResource(R.string.home_events),
+                    title = stringResource(R.string.events_title),
                     summary = when {
-                        eventCount <= 0 -> stringResource(R.string.home_events_empty)
+                        eventCount <= 0 -> stringResource(R.string.events_title_empty)
                         latestEvent != null -> stringResource(
-                            R.string.home_events_summary,
+                            R.string.events_title_summary,
                             AppTimeText.clock(latestEvent!!.at),
                             eventKindLabel(latestEvent!!.kind),
                         )
-                        else -> stringResource(R.string.home_events_summary_count, eventCount)
+                        else -> stringResource(R.string.events_title_summary_count, eventCount)
                     },
                     onClick = { context.startActivity(Intent(context, JumpHistoryActivity::class.java)) },
                 )
@@ -439,21 +439,15 @@ private fun StatusActionRow(
             null
         } else {
             {
-                IconButton(
+                // 尺寸不再手写：全 App 的小图标按钮只有 SmallIconButton 这一种规格
+                SmallIconButton(
+                    icon = MiuixIcons.ChevronForward,
+                    contentDescription = actionContentDescription,
                     onClick = onActionClick,
-                    minWidth = 32.dp,
-                    minHeight = 32.dp,
-                    cornerRadius = 16.dp,
-                    backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
                     modifier = Modifier.padding(start = 12.dp),
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.ChevronForward,
-                        contentDescription = actionContentDescription,
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
+                )
             }
         },
     )

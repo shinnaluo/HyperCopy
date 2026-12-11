@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed 模块</string>
 
@@ -56,7 +56,6 @@
     <string name="cloned_app_user_fallback">用户 %1$d</string>
     <string name="log_level">日志级别</string>
     <string name="log_level_summary">控制模块输出日志的详细程度</string>
-    <string name="log_off">关闭</string>
     <string name="log_basic">基础</string>
     <string name="log_debug">调试</string>
     <string name="auto_check_update">自动检查更新</string>
@@ -132,8 +131,6 @@
     <string name="rule_test_text_hint">输入复制后的口令或文本</string>
     <string name="rule_empty_link_description">点右上角「更多 → 新建规则」可打开内置浏览器，或手动添加链接规则。</string>
     <string name="rule_empty_text_description">口令和文本规则支持直接打开 App 或打开 URL。默认规则可点进编辑修改。</string>
-    <string name="rule_test_title">测试%1$s复制内容</string>
-    <string name="rule_test_collapsed_summary">粘贴一条复制内容，看看命中哪条规则</string>
     <string name="rule_empty_title">还没有%1$s规则</string>
     <string name="rule_selected_count">已选 %1$d 项</string>
     <string name="rule_selection_hint">点选规则，可批量处理</string>
@@ -163,7 +160,6 @@
     <string name="rule_filter_empty">当前筛选下没有规则</string>
     <string name="rule_filter_empty_hint">把快筛切回「全部」就能看到这一类下的所有规则</string>
     <string name="rule_system_empty_description">未读取到系统链接应用，或当前 user 没有可管理的受支持链接。</string>
-    <string name="rule_system_test_running">正在通过 user %1$d 打开系统链接</string>
     <string name="rule_system_test_started">已通过 user %1$s 交给系统打开链接</string>
     <string name="rule_system_load_failed">系统链接读取失败：%1$s</string>
     <string name="rule_system_app_link_allowed">在应用中打开</string>
@@ -347,8 +343,8 @@
     <string name="rule_toast_variant_exists">%1$s 已在这个分组里</string>
     <string name="rule_toast_priority_set">已把 %1$s 提到第一优先级</string>
     <string name="rule_toast_priority_already">%1$s 已经是首选</string>
-    <string name="settings_diagnostics">规则诊断</string>
-    <string name="settings_diagnostics_summary">输入一条链接，看它会命中哪条规则、卡在哪一步</string>
+    <string name="settings_diagnostics">诊断与测试</string>
+    <string name="settings_diagnostics_summary">诊断链接命中与规则库，测试验证码解析</string>
     <string name="settings_strip_tracking">去除链接跟踪参数</string>
     <string name="settings_strip_tracking_summary">打开前摘掉 utm_source、spm 这类分享统计参数，业务参数一律不动</string>
     <string name="settings_usage_ordering">同层候选按使用频率排序</string>
@@ -378,7 +374,6 @@
     <string name="diagnostics_log_export_summary">保留最近 500 行，排查看不到的现象时用</string>
     <string name="diagnostics_log_exported">日志已导出</string>
     <string name="requirement_tap_to_grant">点按重新申请</string>
-    <string name="home_events">活动记录</string>
     <string name="home_events_empty">暂无记录</string>
     <string name="home_events_summary">最近 %1$s · %2$s</string>
     <string name="home_events_summary_count">共 %1$d 条</string>
@@ -516,4 +511,16 @@
     <string name="diagnostics_copy_report">复制诊断报告</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string>    <string name="settings_search_hint">搜索设置</string>
-    <string name="settings_search_empty">没有匹配的设置项</string></resources>
+    <string name="settings_search_empty">没有匹配的设置项</string>    <string name="settings_backup_not_ours">这不是 HyperCopy 的备份文件</string>
+    <string name="settings_backup_too_new">备份来自更新的版本，请先升级 HyperCopy</string>
+    <string name="settings_backup_exported_at">备份时间：%1$s</string>
+    <string name="cloud_download_all">下载全部 %1$d 条</string>
+    <string name="diagnostics_section_diagnose">诊断</string>
+    <string name="diagnostics_section_test">测试</string>
+    <string name="diagnostics_rules_probe">规则库</string>
+    <string name="diagnostics_rules_ok">%1$d 条规则，没有重复</string>
+    <string name="diagnostics_rules_duplicated">%1$d 条规则，其中 %2$d 条重复</string>
+    <string name="diagnostics_reset_usage">重置使用频率</string>
+    <string name="diagnostics_reset_usage_summary">已累计 %1$d 次命中，清零后重新按使用频率排</string>
+    <string name="diagnostics_reset_usage_done">使用频率已清零</string>
+    <string name="events_retention_hint">只保留最近 3 天、最多 100 条，更早的记录会自动清理</string></resources>

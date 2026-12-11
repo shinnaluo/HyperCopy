@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.pages.rules
+﻿package io.github.hypercopy.ui.pages.rules
 
 import android.content.Context
 import android.content.Intent
@@ -49,7 +49,6 @@ import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.AppClipboard
-import io.github.hypercopy.clipboard.handling.OneRedirectResolver
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
@@ -58,12 +57,9 @@ import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
-import io.github.hypercopy.data.rules.RuleTarget
-import io.github.hypercopy.data.rules.RuleTargetType
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.rules.effectivePriorities
-import io.github.hypercopy.data.rules.extractFirstInputUrl
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.toIntent
 import io.github.hypercopy.data.rules.triggerPatterns
@@ -73,11 +69,9 @@ import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.activities.SystemLinkAppDetailActivity
-import io.github.hypercopy.ui.pages.cloudrules.CloudRulesPage
 import io.github.hypercopy.ui.components.EmptyRulesCard
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.GroupCategoryMenuBar
-import io.github.hypercopy.ui.components.HiddenWebViewResolver
 import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
@@ -91,7 +85,6 @@ import io.github.hypercopy.ui.components.RuleTierHeader
 import io.github.hypercopy.ui.components.RuleTocRow
 import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.SystemLinkHandlingCard
-import io.github.hypercopy.ui.components.TestRuleCard
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ChipCornerRadius
@@ -156,18 +149,13 @@ fun RulesPage(
     var systemLinkHandling by remember { mutableStateOf(settingsRepository.readSystemLinkHandling()) }
     var systemLinkClearClipboardAfterJump by remember { mutableStateOf(settingsRepository.readSystemLinkClearClipboardAfterJump()) }
     var selectedCategory by remember { mutableStateOf(RulePageCategory.Detail) }
-    var testInput by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
     // 快筛：只看停用的 / 只看重复的，翻规则时不用再一条条瞄开关
     var quickFilter by remember { mutableStateOf(RuleQuickFilter.All) }
     // 云规则分区：分类胶囊里的一档，和「系统」同级，选中后正文换成云端列表
     var showCloud by remember { mutableStateOf(false) }
-    val ruleResultWaiting = stringResource(R.string.rule_result_waiting)
-    var resultText by remember(ruleResultWaiting) { mutableStateOf(ruleResultWaiting) }
     var systemLinkApps by remember { mutableStateOf<List<SystemLinkApp>>(emptyList()) }
     var systemLinkLoading by remember { mutableStateOf(false) }
-    var resolvingUrl by remember { mutableStateOf<String?>(null) }
-    var resolvingRule by remember { mutableStateOf<RuleConfig?>(null) }
     var selectedRuleIds by remember { mutableStateOf(emptySet<String>()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showDuplicateDialog by remember { mutableStateOf(false) }
@@ -302,35 +290,16 @@ fun RulesPage(
     val displayedCategoryRules = if (sortMode) sortedCategoryRules ?: categoryRules else categoryRules
     // 冲突提示：id 重复，或「名称 + 目标包名 + 匹配正则」完全一样的两条，运行时只会有一条真正生效，
     // 与其让用户自己翻半天，不如在行上标一个「重复」。这里顺便当快筛的一档用，所以要先于过滤算出来。
-    val conflictRuleIds = remember(rules) {
-        val sameId = rules.groupBy { it.id }.filterValues { it.size > 1 }.keys
-        val sameBody = rules
-            .groupBy { "${it.name}\u0000${it.target.packageName}\u0000${it.matchRegex}" }
-            .values
-            .filter { it.size > 1 }
-            .flatMap { group -> group.map { it.id } }
-        sameId.toSet() + sameBody
-    }
+    val conflictRuleIds = remember(rules) { RuleDuplicates.conflictingIds(rules) }
     // 搜索范围：名称、包名、匹配正则、参数正则、目标模板 / 动作，以及所属分组名。
     // 以前只认名称和包名，想按「bilibili://」「UTS」「网盘」这种词找规则基本搜不到。
     val groupNamesByKey = remember(groupConfig) {
         groupConfig.groups.associate { it.id to it.name }
     }
     // 每组重复只留最早建的那一条，其余是可以被清掉的「多余项」。
-    // 删掉规则不可恢复，所以清理动作默认只停用，删除单独给一个红色按钮。
+    // 判重实现收在 RuleDuplicates 里，诊断页的规则库体检用的是同一份。
     val duplicateExtras = remember(rules, conflictRuleIds) {
-        if (conflictRuleIds.isEmpty()) {
-            emptySet()
-        } else {
-            val keep = rules
-                .filter { it.id in conflictRuleIds }
-                .groupBy { "${it.id}\u0000${it.target.packageName}\u0000${it.matchRegex}" }
-                .values
-                .mapNotNull { group -> group.minByOrNull { if (it.createdAt > 0) it.createdAt else Long.MAX_VALUE } }
-                .map { it.id }
-                .toSet()
-            conflictRuleIds - keep
-        }
+        RuleDuplicates.extras(rules, conflictRuleIds)
     }
     val filteredCategoryRules = remember(
         displayedCategoryRules,
@@ -495,7 +464,7 @@ fun RulesPage(
                 .getOrElse { throwable ->
                     HyperLog.d("HyperCopy", "load system links failed", throwable)
                     (context as? android.app.Activity)?.runOnUiThread {
-                        resultText = context.getString(R.string.rule_system_load_failed, throwable.message.orEmpty())
+                        context.toast(context.getString(R.string.rule_system_load_failed, throwable.message.orEmpty()))
                     }
                     emptyList()
                 }
@@ -583,7 +552,6 @@ fun RulesPage(
                         selectedCategory = RulePageCategory.Detail
                         selectedGroupCategoryId = it
                         selectedRuleIds = emptySet()
-                        resultText = ruleResultWaiting
                     },
                     // 顶栏下方的浮动条（排序 / 批量）已经占掉了「避开折叠顶栏」的那段留白，
                     // 分类胶囊再叠一次 topContentPadding 会空出七八十 dp，这里只留常规间距
@@ -637,63 +605,6 @@ fun RulesPage(
                 }
             }
             if (!sortMode && !batchMode) {
-                item {
-                    TestRuleCard(
-                        category = selectedCategory,
-                        value = testInput,
-                        resultText = resultText,
-                        onValueChange = { testInput = it },
-                        onExecute = {
-                            if (selectedCategory == RulePageCategory.System) {
-                                resultText = context.getString(R.string.rule_system_test_running, systemLinkUserId)
-                                thread(name = "HyperCopySystemLinkTest") {
-                                    val inputUrl = extractFirstInputUrl(testInput)
-                                    val success = inputUrl?.let { systemLinkRepository.openLink(systemLinkUserId, it) } == true
-                                    (context as? android.app.Activity)?.runOnUiThread {
-                                        resultText = context.getString(
-                                            if (success) R.string.rule_system_test_started else R.string.rule_result_launch_failed,
-                                            if (success) systemLinkUserId.toString() else "no url found",
-                                        )
-                                    }
-                                }
-                            } else {
-                                resultText = executeRuleTest(
-                                    context = context,
-                                    input = testInput,
-                                    rules = categoryRules,
-                                    category = selectedCategory,
-                                    onStartWebViewResolve = { url, rule ->
-                                        resolvingUrl = url
-                                        resolvingRule = rule
-                                    },
-                                    onStartRedirectParse = { url, rule ->
-                                        resultText = context.getString(R.string.rule_result_match_redirect_parse, rule.name)
-                                        thread(name = "HyperCopyRedirectTest") {
-                                            val redirectedUrl = OneRedirectResolver.resolve(url)
-                                            val intent = rule.parseIntent(
-                                                redirectedUrl,
-                                                requireMatch = false,
-                                                extraParameters = mapOf("input" to testInput.trim(), "redirectUrl" to redirectedUrl),
-                                            )
-                                            (context as? android.app.Activity)?.runOnUiThread {
-                                                if (intent == null) {
-                                                    resultText = context.getString(R.string.rule_result_redirect_parse_no_param, redirectedUrl)
-                                                } else {
-                                                    resultText = runCatching { context.startActivity(intent) }
-                                                        .fold(
-                                                            onSuccess = { context.getString(R.string.rule_result_match_parse_open, rule.name, intent.data) },
-                                                            onFailure = { context.getString(R.string.rule_result_launch_failed, it.message) },
-                                                        )
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onStartActivity = { context.startActivity(it) },
-                                )
-                            }
-                        },
-                    )
-                }
                 item {
                     HyperSearchBar(
                         query = searchText,
@@ -1011,49 +922,6 @@ fun RulesPage(
                     )
                 }
             }
-        }
-
-        resolvingUrl?.let { url ->
-            HiddenWebViewResolver(
-                url = url,
-                onResolved = { resolvedUrl ->
-                    resolvingUrl = null
-                    val rule = resolvingRule
-                    resolvingRule = null
-                    val intent = RuleTarget(
-                        type = if (resolvedUrl.startsWith("intent://", true)) RuleTargetType.Intent else RuleTargetType.Url,
-                        template = resolvedUrl,
-                        packageName = if (resolvedUrl.startsWith("intent://", true)) "" else rule?.target?.packageName.orEmpty(),
-                    ).toIntent(emptyMap())
-                    resultText = context.getString(R.string.rule_result_webview_resolved, resolvedUrl)
-                    runCatching { context.startActivity(intent) }
-                        .onFailure { resultText = context.getString(R.string.rule_result_launch_failed, it.message) }
-                },
-                onTimeout = {
-                    val rule = resolvingRule
-                    resolvingUrl = null
-                    resolvingRule = null
-                    if (rule == null) {
-                        resultText = context.getString(R.string.rule_result_webview_no_jump)
-                    } else {
-                        val intent = RuleTarget(
-                            type = RuleTargetType.Url,
-                            template = url,
-                            packageName = rule.target.packageName,
-                        ).toIntent(emptyMap())
-                        resultText = context.getString(R.string.rule_result_webview_fallback, intent.data)
-                        runCatching { context.startActivity(intent) }
-                            .onFailure { resultText = context.getString(R.string.rule_result_launch_failed, it.message) }
-                    }
-                },
-                onPageLoaded = {
-                    context.toast(R.string.rule_toast_page_loaded)
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .heightIn(max = 320.dp),
-            )
         }
 
         // 首选应用 / 优先级目录：同一优先级可以放多个 App（含同一个 App 的多条正则），点一下就能提到第一优先级

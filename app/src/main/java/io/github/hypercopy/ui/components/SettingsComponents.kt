@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.components
+﻿package io.github.hypercopy.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -97,11 +97,6 @@ fun GroupHeader(
         color = color,
         modifier = modifier.padding(start = 4.dp, top = topPadding),
     )
-}
-
-@Composable
-fun SettingsSectionTitle(text: String, modifier: Modifier = Modifier) {
-    GroupHeader(text = text, modifier = modifier)
 }
 
 /** 只是可点的一行，尾部什么都没有。 */

@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed module</string>
 
@@ -48,7 +48,6 @@
     <string name="cloned_app_user_fallback">User %1$d</string>
     <string name="log_level">Log level</string>
     <string name="log_level_summary">Control how much detail the module logs</string>
-    <string name="log_off">Off</string>
     <string name="log_basic">Basic</string>
     <string name="log_debug">Debug</string>
     <string name="auto_check_update">Check updates automatically</string>
@@ -119,8 +118,6 @@
     <string name="rule_test_text_hint">Enter a copied code or text</string>
     <string name="rule_empty_link_description">Use More → New rule in the top bar to open the built-in browser, or add a link rule manually.</string>
     <string name="rule_empty_text_description">Code and text rules can open an app or URL directly. Default rules can be edited.</string>
-    <string name="rule_test_title">Test copied %1$s content</string>
-    <string name="rule_test_collapsed_summary">Paste something to see which rule matches</string>
     <string name="rule_empty_title">No %1$s rules yet</string>
     <string name="rule_selected_count">%1$d selected</string>
     <string name="rule_selection_hint">Tap rules to batch edit</string>
@@ -150,7 +147,6 @@
     <string name="rule_filter_empty">No rules match this filter</string>
     <string name="rule_filter_empty_hint">Switch the filter back to All to see every rule in this category</string>
     <string name="rule_system_empty_description">No system link apps were found, or the current user has no supported links to manage.</string>
-    <string name="rule_system_test_running">Opening system link with user %1$d</string>
     <string name="rule_system_test_started">Sent link to the system with user %1$s</string>
     <string name="rule_system_load_failed">Failed to load system links: %1$s</string>
     <string name="rule_system_app_link_allowed">Open in app</string>
@@ -329,7 +325,6 @@
     <string name="rule_toast_priority_set">%1$s is now first priority</string>
     <string name="rule_toast_priority_already">%1$s is already primary</string>
     <string name="requirement_tap_to_grant">Tap to request again</string>
-    <string name="home_events">Activity</string>
     <string name="home_events_empty">Nothing yet</string>
     <string name="home_events_summary">Last %1$s · %2$s</string>
     <string name="home_events_summary_count">%1$d records</string>
@@ -430,8 +425,8 @@
     <string name="settings_mail_code_granted">On. Code emails from QQ Mail, NetEase Mail, Gmail and Outlook are handled like SMS.</string>
     <string name="settings_mail_code_summary">Off. Tap to grant notification access so email codes can be extracted too.</string>
     <!-- 诊断页与逐条设置项：早期只做了中文，这里补齐 -->
-<string name="settings_diagnostics">Rule diagnostics</string>
-    <string name="settings_diagnostics_summary">Paste a link to see which rule it hits and where it gets stuck</string>
+<string name="settings_diagnostics">Diagnose &amp; test</string>
+    <string name="settings_diagnostics_summary">Diagnose link matching and the rule library, test SMS parsing</string>
     <string name="settings_strip_tracking">Strip tracking parameters</string>
     <string name="settings_strip_tracking_summary">Drops share-tracking parameters such as utm_source and spm before opening. Business parameters are never touched.</string>
     <string name="settings_usage_ordering">Order same-tier candidates by usage</string>
@@ -498,4 +493,16 @@
     <string name="diagnostics_copy_report">Copy report</string>
     <string name="settings_about">About</string>
     <string name="settings_about_summary">Version %1$s · original author 1812z</string>    <string name="settings_search_hint">Search settings</string>
-    <string name="settings_search_empty">No matching settings</string></resources>
+    <string name="settings_search_empty">No matching settings</string>    <string name="settings_backup_not_ours">This is not a HyperCopy backup file</string>
+    <string name="settings_backup_too_new">Backup comes from a newer version, please update HyperCopy first</string>
+    <string name="settings_backup_exported_at">Backup time: %1$s</string>
+    <string name="cloud_download_all">Download all %1$d</string>
+    <string name="diagnostics_section_diagnose">Diagnose</string>
+    <string name="diagnostics_section_test">Test</string>
+    <string name="diagnostics_rules_probe">Rule library</string>
+    <string name="diagnostics_rules_ok">%1$d rules, no duplicates</string>
+    <string name="diagnostics_rules_duplicated">%1$d rules, %2$d duplicated</string>
+    <string name="diagnostics_reset_usage">Reset usage counts</string>
+    <string name="diagnostics_reset_usage_summary">%1$d hits recorded; sorting restarts from zero</string>
+    <string name="diagnostics_reset_usage_done">Usage counts cleared</string>
+    <string name="events_retention_hint">Only the last 3 days (max 100) are kept; older records are cleaned up automatically</string></resources>

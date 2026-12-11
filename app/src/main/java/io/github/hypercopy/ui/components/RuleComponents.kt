@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.components
+﻿package io.github.hypercopy.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -59,9 +59,6 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.TabRowColors
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -73,81 +70,7 @@ import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@Composable
-internal fun RuleCategoryTabs(
-    selectedCategory: RulePageCategory,
-    onSelected: (RulePageCategory) -> Unit,
-    modifier: Modifier = Modifier,
-    colors: TabRowColors = TabRowDefaults.tabRowColors(),
-) {
-    // 只剩云规则页在用（链接 / 文本两种），本地页的分类已并入胶囊行
-    TabRowWithContour(
-        tabs = cloudRuleCategoryTabTitles.map { stringResource(it) },
-        selectedTabIndex = selectedCategory.cloudTabIndex(),
-        onTabSelected = { onSelected(cloudRulePageCategoryFromTab(it)) },
-        modifier = modifier.fillMaxWidth(),
-        colors = colors,
-    )
-}
 
-@Composable
-internal fun TestRuleCard(
-    category: RulePageCategory,
-    value: String,
-    resultText: String,
-    onValueChange: (String) -> Unit,
-    onExecute: () -> Unit,
-) {
-    // 默认收起成一行：这只是偶尔用的工具，常驻展开会把整张规则列表挤到第二屏
-    var expanded by remember { mutableStateOf(false) }
-    Card {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            SettingsRow(
-                title = stringResource(R.string.rule_test_title, stringResource(category.titleRes())),
-                summary = stringResource(R.string.rule_test_collapsed_summary),
-                onClick = { expanded = !expanded },
-                trailing = {
-                    Icon(
-                        imageVector = MiuixIcons.ChevronForward,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.rotate(if (expanded) 90f else 0f).size(16.dp),
-                    )
-                },
-            )
-            if (expanded) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(
-                        start = CardInnerPadding,
-                        end = CardInnerPadding,
-                        bottom = CardInnerPadding,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = stringResource(category.testHintRes()),
-                        singleLine = false,
-                        maxLines = 3,
-                    )
-                    Text(
-                        text = resultText,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    TextButton(
-                        text = stringResource(R.string.action_run_test),
-                        onClick = onExecute,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun SystemLinkHandlingCard(

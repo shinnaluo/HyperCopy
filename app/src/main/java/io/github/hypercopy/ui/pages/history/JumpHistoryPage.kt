@@ -213,6 +213,15 @@ fun JumpHistoryPage(
                 }
             }
         }
+        // 记录会自己消失，界面上得说清楚：否则用户找不到三天前那一条，只会当成丢数据
+        item(key = "history_retention") {
+            Text(
+                text = stringResource(R.string.events_retention_hint),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+            )
+        }
     }
 }
 

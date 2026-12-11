@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.pages.rules
+﻿package io.github.hypercopy.ui.pages.rules
 
 import android.content.Intent
 import android.content.Context
@@ -37,6 +37,7 @@ import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.toJson
 import io.github.hypercopy.data.rules.triggerPatterns
 import io.github.hypercopy.ui.components.PackagePickerDialog
+import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
@@ -255,14 +256,11 @@ private fun PackageNameField(
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onPickClick, minWidth = 40.dp, minHeight = 40.dp, cornerRadius = 20.dp) {
-            Icon(
-                imageVector = MiuixIcons.Edit,
-                contentDescription = stringResource(R.string.rule_action_change_package),
-                tint = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        SmallIconButton(
+            icon = MiuixIcons.Edit,
+            contentDescription = stringResource(R.string.rule_action_change_package),
+            onClick = onPickClick,
+        )
     }
 }
 

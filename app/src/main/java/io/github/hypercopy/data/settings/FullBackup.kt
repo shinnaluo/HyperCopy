@@ -31,6 +31,19 @@ object FullBackup {
     /** 内层 prefs 文档自己的格式号，和整包格式分开走，两者版本不联动。 */
     const val PREFS_FORMAT_VERSION = 1
 
+    /** [ImportResult.prefsApplied] 的两个失败值，区分「这不是本 App 的备份」和「备份比当前版本新」。 */
+    const val REJECT_NOT_BACKUP = -1
+    const val REJECT_TOO_NEW = -2
+
+    /**
+     * 文件认不认得出来。
+     *
+     * 以前只做 `JSONObject(text)` 就开导，随便一个 JSON 都能走到「已恢复 0 项设置」，
+     * 拿别的 App 的备份进来看着像成功、实际什么都没发生。现在按 `app` / `format`
+     * 两个字段先判一次，认不出来就不让用户点确认。
+     */
+    enum class Verdict { OK, NOT_BACKUP, TOO_NEW }
+
     /**
      * @param groupsRestored 分组配置有没有一起恢复。v3 之前的备份没有这一段，
      *   规则里的 `groupKey` 会指向不存在的组，得让用户知道需要重新分组。
@@ -60,6 +73,9 @@ object FullBackup {
         val prefsCount: Int,
         /** 备份里有没有 rules 段：老备份没有，导入时不动本地规则。 */
         val hasRules: Boolean,
+        /** 导出时间，0 表示备份里没写（v1/v2 的老文件）。 */
+        val exportedAt: Long = 0L,
+        val verdict: Verdict = Verdict.OK,
     ) {
         /** 导入后会从本地消失的条数（备份里没有、本地新建的）。 */
         val rulesRemoved: Int get() = if (hasRules) (localRules - rulesInBackup).coerceAtLeast(0) else 0
@@ -75,7 +91,23 @@ object FullBackup {
             groupsInBackup = groupArray?.length() ?: 0,
             prefsCount = root.optJSONObject("prefs")?.length() ?: 0,
             hasRules = rulesArray != null,
+            exportedAt = root.optLong("exportedAt", 0L),
+            verdict = verdictOf(root),
         )
+    }
+
+    /**
+     * 认文件。没有 `app` 字段的老文件只要格式号认得出、里面确实有 prefs/rules/groups 之一
+     * 就放行——v3 之前手写的单段文件就是这么存的，不认会把老备份挡在外面。
+     */
+    private fun verdictOf(root: JSONObject): Verdict {
+        val app = root.optString("app")
+        if (app.isNotEmpty() && app != Config.APPLICATION_ID) return Verdict.NOT_BACKUP
+        val format = root.optInt("format", 0)
+        if (format <= 0) return Verdict.NOT_BACKUP
+        if (format > FORMAT_VERSION) return Verdict.TOO_NEW
+        val hasSection = root.has("prefs") || root.has("rules") || root.has("groups")
+        return if (hasSection) Verdict.OK else Verdict.NOT_BACKUP
     }
 
     fun export(context: Context): String {
@@ -101,7 +133,14 @@ object FullBackup {
      */
     fun import(context: Context, text: String): ImportResult {
         val root = runCatching { JSONObject(text) }.getOrNull()
-            ?: return ImportResult(prefsApplied = -1, rulesWritten = 0)
+            ?: return ImportResult(prefsApplied = REJECT_NOT_BACKUP, rulesWritten = 0)
+
+        // 和 preview 同一套判定：预检被绕过（比如直接喂文本）时这里也要挡住
+        when (verdictOf(root)) {
+            Verdict.NOT_BACKUP -> return ImportResult(prefsApplied = REJECT_NOT_BACKUP, rulesWritten = 0)
+            Verdict.TOO_NEW -> return ImportResult(prefsApplied = REJECT_TOO_NEW, rulesWritten = 0)
+            Verdict.OK -> Unit
+        }
 
         val prefs = root.optJSONObject("prefs")
         val applied = if (prefs == null) {

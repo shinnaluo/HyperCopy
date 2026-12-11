@@ -18,6 +18,9 @@ object AppTimeText {
     /** 首页这种「今天发生的」场景只要时分：14:32 */
     fun clock(millis: Long): String = format("HH:mm", millis)
 
+    /** 跨年份也要看清的场合（备份文件是什么时候导的）：2026-12-11 14:32 */
+    fun dateTime(millis: Long): String = format("yyyy-MM-dd HH:mm", millis)
+
     private fun format(pattern: String, millis: Long): String =
         SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
 }

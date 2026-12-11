@@ -18,20 +18,6 @@ internal enum class RulePageCategory {
     Text,
 }
 
-internal val cloudRuleCategoryTabTitles: List<Int> = listOf(
-    R.string.category_link,
-    R.string.category_text,
-)
-
-internal fun cloudRulePageCategoryFromTab(index: Int): RulePageCategory = when (index) {
-    1 -> RulePageCategory.Text
-    else -> RulePageCategory.Link
-}
-
-internal fun RulePageCategory.cloudTabIndex(): Int = when (this) {
-    RulePageCategory.Text -> 1
-    else -> 0
-}
 
 internal fun RulePageCategory.ruleCategories(): Set<RuleCategory> = when (this) {
     RulePageCategory.System -> emptySet()

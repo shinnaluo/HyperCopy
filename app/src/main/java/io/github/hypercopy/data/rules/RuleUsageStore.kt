@@ -49,6 +49,21 @@ object RuleUsageStore {
         schedulePersist(context.applicationContext)
     }
 
+    /**
+     * 清零全部计数。
+     *
+     * 计数只增不减，用上一段时间后「同层按使用频率排序」就被几条老规则长期占住，
+     * 新加的规则永远排在后面。给一个重来的入口，比让这列变成历史包袱好。
+     */
+    fun reset(context: Context) {
+        val map = load(context)
+        synchronized(map) { map.clear() }
+        version++
+        pendingPersist?.cancel(false)
+        pendingPersist = null
+        flush(context)
+    }
+
     /** 规则被删掉后清掉对应计数，免得 JSON 里越积越多。 */
     fun prune(context: Context, aliveIds: Set<String>) {
         val map = load(context)
