@@ -22,8 +22,8 @@ import kotlin.concurrent.thread
  * 规则页的纯逻辑与后台动作。
  *
  * 原来这些都挤在 RulesPage.kt 里，页面文件一个 1400 行既放布局又放线程/数据转换，
-    }
-}
+ * 改一处要翻半屏。这里只放「与界面无关」的部分：系统链接开关、App 显示名、规则合并、测试执行。
+ */
 
 internal fun toggleSystemLinkApp(
     context: android.content.Context,
