@@ -23,6 +23,7 @@ import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
 import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
 import io.github.hypercopy.data.history.JumpHistoryRepository
+import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -98,19 +99,29 @@ object PendingJumpCoordinator {
         pending = null
         NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID)
         handler.removeCallbacks(entry.expireRunnable)
-        recordJump(appContext, entry.jump, TRIGGER_CONFIRMED)
         when (val jump = entry.jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(appContext, jump.intent)) {
+                var launched = false
                 launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
-                    ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId)
+                    launched = ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId)
                 }
+                recordJump(appContext, jump, TRIGGER_CONFIRMED, launched)
             } else {
+                // 预检就不过：结果不是「跳过去了」，记成「只打开了应用」，理由一并落库
+                recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = false, openAppOnly = true)
                 openTargetAppOnly(appContext, jump, selectedUserId)
             }
-            is PendingJump.WebViewJump -> entry.preload?.continueLaunch(appContext, selectedUserId)
-                ?: HeadlessWebViewResolver.resolveAndLaunch(appContext, jump.url, jump.packageName, entry.clearClipboardAfterJump, selectedUserId)
-            is PendingJump.SystemLinkJump -> launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
-                SystemLinkRepository(appContext).openLink(selectedUserId ?: jump.userId, jump.url)
+            is PendingJump.WebViewJump -> {
+                recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = true)
+                entry.preload?.continueLaunch(appContext, selectedUserId)
+                    ?: HeadlessWebViewResolver.resolveAndLaunch(appContext, jump.url, jump.packageName, entry.clearClipboardAfterJump, selectedUserId)
+            }
+            is PendingJump.SystemLinkJump -> {
+                var opened = false
+                launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
+                    opened = SystemLinkRepository(appContext).openLink(selectedUserId ?: jump.userId, jump.url)
+                }
+                recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = opened)
             }
         }
     }
@@ -137,28 +148,37 @@ object PendingJumpCoordinator {
 
     private fun launch(context: Context, jump: PendingJump, clearClipboardAfterJump: Boolean) {
         val configuredUserId = selectedClonedAppUserId(context)
-        recordJump(context, jump, TRIGGER_AUTO)
         when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(context, jump.intent)) {
+                var launched = false
                 launchAfterClipboardClear(context, clearClipboardAfterJump) {
-                    ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId)
+                    launched = ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId)
                 }
+                recordJump(context, jump, TRIGGER_AUTO, launched)
             } else {
+                recordJump(context, jump, TRIGGER_AUTO, launched = false, openAppOnly = true)
                 openTargetAppOnly(context, jump, configuredUserId)
             }
-            is PendingJump.WebViewJump -> HeadlessWebViewResolver.resolveAndLaunch(
-                context,
-                jump.url,
-                jump.packageName,
-                clearClipboardAfterJump,
-                configuredUserId,
-            )
-            is PendingJump.SystemLinkJump -> launchAfterClipboardClear(context, clearClipboardAfterJump) {
-                val repository = SystemLinkRepository(context)
-                val userId = configuredUserId ?: jump.userId
-                if (jump.packageName.isBlank() || repository.isPackageInstalledForUser(userId, jump.packageName)) {
-                    repository.openLink(userId, jump.url)
+            is PendingJump.WebViewJump -> {
+                recordJump(context, jump, TRIGGER_AUTO, launched = true)
+                HeadlessWebViewResolver.resolveAndLaunch(
+                    context,
+                    jump.url,
+                    jump.packageName,
+                    clearClipboardAfterJump,
+                    configuredUserId,
+                )
+            }
+            is PendingJump.SystemLinkJump -> {
+                var opened = false
+                launchAfterClipboardClear(context, clearClipboardAfterJump) {
+                    val repository = SystemLinkRepository(context)
+                    val userId = configuredUserId ?: jump.userId
+                    if (jump.packageName.isBlank() || repository.isPackageInstalledForUser(userId, jump.packageName)) {
+                        opened = repository.openLink(userId, jump.url)
+                    }
                 }
+                recordJump(context, jump, TRIGGER_AUTO, launched = opened)
             }
         }
     }
@@ -272,12 +292,33 @@ object PendingJumpCoordinator {
         }.getOrDefault(packageName)
     }
 
-    /** 跳转历史：记规则名、落地 App 和跳转链接，失败不影响跳转本身。 */
-    private fun recordJump(context: Context, jump: PendingJump, trigger: String) {
+    /**
+     * 跳转历史：记规则名、落地 App、跳转链接，以及**跳成没跳成**。
+     *
+     * 以前只记「发起过一次跳转」，失败和成功在记录里长得一模一样，用户回头翻记录
+     * 仍然不知道为什么没反应。现在结果和失败原因一起落库，活动记录里直接能看到。
+     */
+    private fun recordJump(
+        context: Context,
+        jump: PendingJump,
+        trigger: String,
+        launched: Boolean,
+        openAppOnly: Boolean = false,
+    ) {
         val link = when (jump) {
             is PendingJump.IntentJump -> jump.intent.data?.toString().orEmpty()
             is PendingJump.WebViewJump -> jump.url
             is PendingJump.SystemLinkJump -> jump.url
+        }
+        val result = when {
+            openAppOnly -> JumpResult.OPEN_APP_ONLY
+            launched -> JumpResult.OK
+            else -> JumpResult.FAILED
+        }
+        val reason = when {
+            openAppOnly -> JumpResult.REASON_TARGET_REJECTS
+            launched -> ""
+            else -> JumpResult.REASON_LAUNCH_FAILED
         }
         runCatching {
             JumpHistoryRepository(context).record(
@@ -286,6 +327,8 @@ object PendingJumpCoordinator {
                 packageName = jump.packageName,
                 link = link,
                 trigger = trigger,
+                result = result,
+                reason = reason,
             )
         }.onFailure { HyperLog.w(TAG, "record jump history failed: ${it.message}") }
     }

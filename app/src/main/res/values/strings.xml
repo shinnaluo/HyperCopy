@@ -227,6 +227,8 @@
     <string name="editor_action_add_regex">添加正则</string>
     <string name="editor_label_target_component">目标界面</string>
     <string name="editor_target_component_default">应用默认入口</string>
+    <string name="editor_layer_hint">第 %1$d 层：同组规则按层号从小到大试，通过预检的那条先跳</string>
+    <string name="editor_layer_hint_new">保存后排进所在分组的层，同组规则是并列候选</string>
     <string name="editor_action_pick_component">选择界面</string>
     <string name="editor_action_test_jump">试跳这个界面</string>
     <string name="activity_picker_title">选择直达界面</string>
@@ -234,6 +236,7 @@
     <string name="activity_picker_launcher_badge">入口</string>
     <string name="activity_picker_default_option">应用默认入口（首页）</string>
     <string name="activity_picker_empty">这个应用没有导出可直达的界面，只能打开首页</string>
+    <string name="activity_picker_no_deeplink">这个应用只对外公开首页。想直达更深的页面，得靠应用自己把页面导出，模块这边绕不过去。</string>
     <string name="editor_placeholder_help_title">占位符说明</string>
     <string name="editor_placeholder_help_copy_hint">点一下说明可复制对应占位符。</string>
     <string name="editor_placeholder_help_input"><![CDATA[${input}：完整复制内容。]]></string>
@@ -362,6 +365,10 @@
     <string name="rule_priority_current">首选</string>
     <string name="rule_app_rules_count">%1$s · %2$d 条规则</string>
     <string name="jump_history_copied">已复制链接</string>
+    <string name="jump_result_open_app_only">只打开了应用，没到目标页面</string>
+    <string name="jump_result_failed">跳转失败</string>
+    <string name="jump_reason_target_rejects">目标应用不接受这个链接</string>
+    <string name="jump_reason_launch_failed">系统拒绝了启动请求</string>
     <string name="jump_history_code_copied">已复制验证码</string>
     <string name="rule_priority_set_first">设为第一</string>
     <string name="rule_priority_add_variant">添加候选应用</string>
@@ -538,6 +545,12 @@
     <string name="diagnostics_section_test">测试</string>
     <string name="diagnostics_rules_probe">规则库</string>
     <string name="diagnostics_rules_ok">%1$d 条规则，没有重复</string>
+    <string name="diagnostics_audit_summary">另有 %1$d 条静态问题</string>
+    <string name="diagnostics_audit_invalid">「%1$s」的触发正则写错了，永远不会命中：%2$s</string>
+    <string name="diagnostics_audit_shadowed">「%1$s」和前面的规则抢同一条链接，轮不到它：%2$s</string>
+    <string name="diagnostics_audit_placeholder">「%1$s」的模板用到第 %2$d 个捕获组，但正则没这么多组</string>
+    <string name="diagnostics_audit_package">「%1$s」的目标应用没装：%2$s</string>
+    <string name="diagnostics_audit_more">还有 %1$d 条同类问题，去规则页逐条看</string>
     <string name="diagnostics_rules_duplicated">%1$d 条规则，其中 %2$d 条重复</string>
     <string name="diagnostics_reset_usage">重置使用频率</string>
     <string name="diagnostics_reset_usage_summary">已累计 %1$d 次命中，清零后重新按使用频率排</string>

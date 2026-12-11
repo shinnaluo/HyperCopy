@@ -1,13 +1,18 @@
 package io.github.hypercopy.ui.pages.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.window.WindowDialog
+import io.github.hypercopy.ui.components.GroupHeader
+import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,18 +27,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
+import io.github.hypercopy.MiuiDevice
+import io.github.hypercopy.R
+import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.FileStamp
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.FullBackup
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
-import io.github.hypercopy.HyperLog
-import io.github.hypercopy.MiuiDevice
-import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeExtractor
-import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
-import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
@@ -45,16 +48,15 @@ import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.JumpNotificationMode
-import io.github.hypercopy.ui.framework.PagePadding
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Community
@@ -70,9 +72,7 @@ import top.yukonga.miuix.kmp.icon.extended.Theme
 import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Unpin
 import top.yukonga.miuix.kmp.icon.extended.Update
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun SettingsPage(

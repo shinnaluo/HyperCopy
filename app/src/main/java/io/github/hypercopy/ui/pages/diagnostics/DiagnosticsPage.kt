@@ -29,7 +29,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.clipboard.AppClipboard
+import io.github.hypercopy.data.rules.auditRules
 import io.github.hypercopy.data.rules.diagnoseRules
+import io.github.hypercopy.data.rules.RuleAuditIssue
+import io.github.hypercopy.data.rules.RuleAuditKind
 import io.github.hypercopy.data.rules.DiagnosticsReport
 import io.github.hypercopy.data.rules.RuleDiagnosis
 import io.github.hypercopy.data.rules.RuleDuplicates
@@ -99,11 +102,20 @@ fun DiagnosticsPage(
     var ruleCount by remember { mutableStateOf(0) }
     var duplicateExtras by remember { mutableStateOf<Set<String>>(emptySet()) }
     var usageTotal by remember { mutableStateOf(0) }
+    // 静态体检：不依赖某段文本，正则写错、两条规则抢同一个链接、目标应用卸了都能提前查出来
+    var auditIssues by remember { mutableStateOf(emptyList<RuleAuditIssue>()) }
     fun refreshRuleStats() {
         val all = repository.readRules()
         ruleCount = all.size
         duplicateExtras = RuleDuplicates.extras(all)
         usageTotal = RuleUsageStore.counts(context).values.sum()
+        val packageManager = context.packageManager
+        auditIssues = auditRules(
+            rules = all,
+            installed = all.mapNotNull { it.target.packageName.takeIf { name -> name.isNotBlank() } }
+                .filter { name -> runCatching { packageManager.getApplicationInfo(name, 0) }.isSuccess }
+                .toSet(),
+        ).filter { it.kind != RuleAuditKind.Shadowed || it.ruleId !in duplicateExtras }
     }
     LaunchedEffect(Unit) { refreshRuleStats() }
 
@@ -242,6 +254,26 @@ fun DiagnosticsPage(
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.textButtonColors(
                                         color = StatusColors.Danger,
+                                    ),
+                                )
+                            }
+                        }
+                        // 静态体检的结论按条铺开：这类问题改法各不相同，汇总成一句「有 3 个问题」没用
+                        if (auditIssues.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.diagnostics_audit_summary, auditIssues.size),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(top = SpacingXxs),
+                            )
+                            auditIssues.take(AUDIT_PREVIEW_LIMIT).forEach { issue ->
+                                HintLine(auditIssueText(issue))
+                            }
+                            if (auditIssues.size > AUDIT_PREVIEW_LIMIT) {
+                                HintLine(
+                                    stringResource(
+                                        R.string.diagnostics_audit_more,
+                                        auditIssues.size - AUDIT_PREVIEW_LIMIT,
                                     ),
                                 )
                             }
@@ -555,6 +587,22 @@ private fun HintLine(text: String) {
         style = MiuixTheme.textStyles.body2,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
+}
+
+/** 静态体检的预览条数：卡片里铺三条足够定位，再多就该去规则页逐条改了。 */
+private const val AUDIT_PREVIEW_LIMIT = 3
+
+/** 一条静态体检发现的说明文案；四种毛病的改法完全不同，各说各的。 */
+@Composable
+private fun auditIssueText(issue: RuleAuditIssue): String = when (issue.kind) {
+    RuleAuditKind.PatternInvalid -> stringResource(R.string.diagnostics_audit_invalid, issue.ruleName, issue.detail)
+    RuleAuditKind.Shadowed -> stringResource(R.string.diagnostics_audit_shadowed, issue.ruleName, issue.detail)
+    RuleAuditKind.PlaceholderMissing -> stringResource(
+        R.string.diagnostics_audit_placeholder,
+        issue.ruleName,
+        issue.groupIndex,
+    )
+    RuleAuditKind.PackageMissing -> stringResource(R.string.diagnostics_audit_package, issue.ruleName, issue.detail)
 }
 
 /** 日志文件名带上时间，连着导两次不会互相覆盖。 */

@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
+import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
@@ -203,6 +204,8 @@ fun RuleEditorPage(
                             onClear = { componentClass = "" },
                         )
                     }
+                    // 层号以前只存在于规则文件里，界面上完全看不到：同一分组里谁先试完全靠猜
+                    EditorLayerHint(layer = editingRule?.let { listOf(it).effectivePriorities().first() } ?: 0)
                     TextButton(
                         text = stringResource(R.string.action_save_rule),
                         onClick = {
@@ -232,8 +235,10 @@ fun RuleEditorPage(
                                     packageName = savedPackage,
                                     component = if (componentClass.isNotBlank() && savedPackage.isNotBlank()) "$savedPackage/$componentClass" else "",
                                 ),
-                                // 保留原有分组，避免编辑一次就被重新推断到别的组
+                                // 保留原有分组和层号：以前只留分组，编辑一次 priority 就归零，
+                                // 得等下一次重排才补回来，中间这段时间顺序是乱的
                                 groupKey = editingRule?.groupKey,
+                                priority = editingRule?.priority ?: 0,
                             )
                             repository.saveRule(rule)
                             context.toast(R.string.rule_toast_saved)
@@ -310,6 +315,25 @@ private fun PackageNameField(
             onClick = onPickClick,
         )
     }
+}
+
+/**
+ * 层号提示：只回答一个问题——这条规则在同一分组里第几个被尝试。
+ *
+ * 层号来自 [effectivePriorities]，和运行时 `resolveRule` 的遍历顺序一致；
+ * 新建的规则还没落库，排不出层，就说清楚保存后会归到所在分组。
+ */
+@Composable
+private fun EditorLayerHint(layer: Int) {
+    Text(
+        text = if (layer > 0) {
+            stringResource(R.string.editor_layer_hint, layer)
+        } else {
+            stringResource(R.string.editor_layer_hint_new)
+        },
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    )
 }
 
 @Composable

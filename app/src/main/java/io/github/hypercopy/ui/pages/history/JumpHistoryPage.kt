@@ -1,20 +1,20 @@
 package io.github.hypercopy.ui.pages.history
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,35 +22,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy.Config
-import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.AppClipboard
+import io.github.hypercopy.Config
 import io.github.hypercopy.data.events.EventEntry
-import io.github.hypercopy.data.history.JumpHistoryEntry
-import io.github.hypercopy.ui.components.EmptyPage
 import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.data.history.JumpHistoryEntry
+import io.github.hypercopy.data.history.JumpResult
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.CategoryChip
+import io.github.hypercopy.ui.components.EmptyPage
+import io.github.hypercopy.ui.components.eventKindColor
+import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
-import io.github.hypercopy.ui.components.eventKindColor
-import io.github.hypercopy.ui.components.eventKindLabel
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.AppTimeText
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.CardInnerPadding
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
@@ -145,6 +142,7 @@ fun JumpHistoryPage(
                             title = entry.appLabel.ifBlank { entry.packageName },
                             timeText = AppTimeText.stamp(entry.at),
                             lines = listOfNotNull(
+                                jumpOutcomeText(entry),
                                 entry.ruleName.takeIf { it.isNotBlank() },
                                 entry.link.takeIf { it.isNotBlank() },
                             ),
@@ -176,6 +174,30 @@ fun JumpHistoryPage(
 
 /** 折叠时每段各铺这么多条；要往下翻的多半是刚发生的事，没必要一次铺满 100 条。 */
 private const val COLLAPSED_COUNT = 20
+
+/** 一行最多铺三条说明（结果、规则名、链接）；再多就把列表行撑得太高。 */
+private const val HISTORY_LINE_LIMIT = 3
+
+/**
+ * 跳转结果说明，只有「没完全成功」才占一行。
+ *
+ * 以前成功和失败在记录里长得一模一样，用户翻到一条点不动的记录，也没法判断是规则
+ * 不匹配、目标应用不收这个链接，还是系统压根没让启动。成功的不加字，保持列表干净。
+ */
+@Composable
+private fun jumpOutcomeText(entry: JumpHistoryEntry): String? {
+    val label = when (entry.result) {
+        JumpResult.OPEN_APP_ONLY -> stringResource(R.string.jump_result_open_app_only)
+        JumpResult.FAILED -> stringResource(R.string.jump_result_failed)
+        else -> return null
+    }
+    val reason = when (entry.reason) {
+        JumpResult.REASON_TARGET_REJECTS -> stringResource(R.string.jump_reason_target_rejects)
+        JumpResult.REASON_LAUNCH_FAILED -> stringResource(R.string.jump_reason_launch_failed)
+        else -> return label
+    }
+    return "$label · $reason"
+}
 
 /** 只在真的还有没显示的内容时才出现；展开后给一条「收起」，省得滑回顶部。 */
 @Composable
@@ -273,7 +295,7 @@ private fun HistoryRow(
                     modifier = Modifier.padding(start = SpacingSm),
                 )
             }
-            lines.take(2).forEachIndexed { index, line ->
+            lines.take(HISTORY_LINE_LIMIT).forEachIndexed { index, line ->
                 Text(
                     text = line,
                     style = MiuixTheme.textStyles.body2,
@@ -286,4 +308,3 @@ private fun HistoryRow(
         }
     }
 }
-import io.github.hypercopy.ui.framework.SpacingSm

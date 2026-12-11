@@ -192,3 +192,88 @@ fun stripTrackingParams(url: String): String {
     val tail = if (hashStart > 0) url.substring(hashStart) else ""
     return if (kept.isEmpty()) head + tail else head + "?" + kept.joinToString("&") + tail
 }
+
+/**
+ * 规则库静态体检的一条发现。
+ *
+ * [diagnoseRules] 是「拿一段文本问：为什么这条没跳」，必须先有现场；而很多毛病
+ * （正则写错、两条规则抢同一个链接、目标应用已经卸了）不用文本也能查出来，
+ * 这类问题以前只能等用户碰上再说。这里补的就是这块的判定。
+ */
+enum class RuleAuditKind {
+    /** 触发正则编译不过，这条规则永远不会命中。 */
+    PatternInvalid,
+
+    /** 和前面某条规则的正则完全一样，永远轮不到它。 */
+    Shadowed,
+
+    /** 模板里引用了第 N 个捕获组，但正则没有这么多组，跳转会缺参数。 */
+    PlaceholderMissing,
+
+    /** 目标应用没装，规则到这一条就只能退让。 */
+    PackageMissing,
+}
+
+data class RuleAuditIssue(
+    val ruleId: String,
+    val ruleName: String,
+    val kind: RuleAuditKind,
+    /** 出问题的正则或包名，展示时原样带出来，方便直接去改。 */
+    val detail: String = "",
+    /** [RuleAuditKind.PlaceholderMissing] 用：模板要的第几个捕获组。 */
+    val groupIndex: Int = 0,
+)
+
+/** 模板里的捕获组占位符：写作 `${1}`，也容忍 `$1`。 */
+private val PLACEHOLDER = Regex("\\$\\{(\\d+)}|\\$(\\d+)")
+
+/**
+ * 把整个规则库过一遍，返回值得用户动手的发现（只查启用的规则）。
+ *
+ * 顺序跟着规则库走，同一条规则最多报一种问题：修完一处再回头看下一处，比一口气
+ * 报五条更好处理。
+ */
+fun auditRules(rules: List<RuleConfig>, installed: Set<String>): List<RuleAuditIssue> {
+    val issues = mutableListOf<RuleAuditIssue>()
+    val seenTriggers = HashSet<String>()
+    for (rule in rules) {
+        if (!rule.enabled) continue
+        val triggers = rule.triggerRegexes.map { it.trim() }.filter { it.isNotEmpty() }
+            .ifEmpty { listOf(rule.matchRegex.trim()) }
+
+        val invalid = triggers.firstOrNull { runCatching { Regex(it) }.isFailure }
+        if (invalid != null) {
+            issues += RuleAuditIssue(rule.id, rule.name, RuleAuditKind.PatternInvalid, invalid)
+            continue
+        }
+
+        val shadowed = triggers.firstOrNull { !seenTriggers.add(it) }
+        if (shadowed != null) {
+            issues += RuleAuditIssue(rule.id, rule.name, RuleAuditKind.Shadowed, shadowed)
+            continue
+        }
+
+        // 组数取所有触发器里最宽的那条：多触发器允许写法不同，只要有够用的就不算错
+        val groupCount = triggers.mapNotNull { pattern -> runCatching { Regex(pattern).groupCount() }.getOrNull() }
+            .maxOrNull() ?: 0
+        val wanted = PLACEHOLDER.findAll(rule.target.template).mapNotNull { match ->
+            (match.groups[1]?.value ?: match.groups[2]?.value)?.toIntOrNull()
+        }.maxOrNull() ?: 0
+        if (wanted > groupCount) {
+            issues += RuleAuditIssue(
+                ruleId = rule.id,
+                ruleName = rule.name,
+                kind = RuleAuditKind.PlaceholderMissing,
+                detail = rule.target.template,
+                groupIndex = wanted,
+            )
+            continue
+        }
+
+        val packageName = rule.target.packageName.trim()
+        if (packageName.isNotEmpty() && packageName !in installed) {
+            issues += RuleAuditIssue(rule.id, rule.name, RuleAuditKind.PackageMissing, packageName)
+        }
+    }
+    return issues
+}

@@ -166,6 +166,18 @@ internal fun ActivityPickerDialog(
                             )
                         }
                     }
+                    // 只导出首页的应用（多数网盘就是这样）以前只显示一行「入口」，用户会以为
+                    // 是自己没找到云下载那一项。这里把话说透：不是没找到，是应用没开放。
+                    if (loaded && activities.isNotEmpty() && activities.none { !it.isLauncher }) {
+                        item(key = "__no_deeplink__") {
+                            Text(
+                                text = stringResource(R.string.activity_picker_no_deeplink),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = SpacingSm),
+                            )
+                        }
+                    }
                 }
             }
         }

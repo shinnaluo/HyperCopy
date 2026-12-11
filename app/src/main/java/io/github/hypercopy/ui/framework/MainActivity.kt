@@ -1,10 +1,10 @@
 package io.github.hypercopy.ui.framework
 
 import android.app.ActivityManager
-import android.content.ContextWrapper
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.content.ContextWrapper
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
@@ -19,9 +19,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.github.hypercopy.data.settings.SettingsRepository
 import java.util.Locale
 import kotlin.concurrent.thread
