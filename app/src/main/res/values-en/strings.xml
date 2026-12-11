@@ -279,7 +279,6 @@
     <string name="rule_package_picker_use_manual">Use “%1$s” as entered</string>
     <string name="rule_package_picker_manual_hint">Manually typed package name, tap to confirm</string>
     <string name="rule_toast_package_replaced">Updated the target app of %1$d rules</string>
-    <string name="rule_action_move_group">Move to group</string>
     <string name="rule_dialog_move_group_title">Move to group</string>
     <string name="rule_dialog_move_group_summary">Move %1$d selected rules to:</string>
     <string name="rule_dialog_move_group_apply">Move to selected group</string>
@@ -472,10 +471,6 @@
     <string name="diagnostics_island_blocked">Blocked by the system; the network bypass is used instead</string>
     <string name="diagnostics_island_ok">Fine, nothing blocked it</string>
     <string name="diagnostics_copy_report">Copy report</string>
-    <string name="sms_code_age_now">just now</string>
-    <string name="sms_code_age_minutes">%1$d min ago</string>
-    <string name="sms_code_age_hours">%1$d h ago</string>
-    <string name="sms_code_age_days">%1$d d ago</string>
     <string name="settings_about">About</string>
     <string name="settings_about_summary">Version %1$s · original author 1812z</string>    <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No matching settings</string></resources>

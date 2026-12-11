@@ -1,6 +1,5 @@
 package io.github.hypercopy.clipboard.privileged
 
-import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuProcess

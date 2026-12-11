@@ -2,8 +2,6 @@ package io.github.hypercopy.clipboard.privileged
 
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
-import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.toast

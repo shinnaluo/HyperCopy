@@ -7,7 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +41,6 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.hypercopy.R
-import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -51,12 +48,8 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TabRowColors
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
@@ -65,14 +58,11 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -80,14 +70,13 @@ internal fun RuleCategoryTabs(
     selectedCategory: RulePageCategory,
     onSelected: (RulePageCategory) -> Unit,
     modifier: Modifier = Modifier,
-    includeSystem: Boolean = false,
     colors: TabRowColors = TabRowDefaults.tabRowColors(),
 ) {
-    val titles = if (includeSystem) localRuleCategoryTabTitles else cloudRuleCategoryTabTitles
+    // 只剩云规则页在用（链接 / 文本两种），本地页的分类已并入胶囊行
     TabRowWithContour(
-        tabs = titles.map { stringResource(it) },
-        selectedTabIndex = if (includeSystem) selectedCategory.tabIndex() else selectedCategory.cloudTabIndex(),
-        onTabSelected = { onSelected(if (includeSystem) localRulePageCategoryFromTab(it) else cloudRulePageCategoryFromTab(it)) },
+        tabs = cloudRuleCategoryTabTitles.map { stringResource(it) },
+        selectedTabIndex = selectedCategory.cloudTabIndex(),
+        onTabSelected = { onSelected(cloudRulePageCategoryFromTab(it)) },
         modifier = modifier.fillMaxWidth(),
         colors = colors,
     )
@@ -199,68 +188,6 @@ internal fun SystemLinkAppListCard(
                 }
             },
         )
-    }
-}
-
-@Composable
-internal fun SystemLinkDomainCard(
-    app: SystemLinkApp,
-    showHeader: Boolean = true,
-    onAppEnabledChange: (Boolean) -> Unit,
-    onDomainEnabledChange: (String, Boolean) -> Unit,
-) {
-    Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (showHeader) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PackageIcon(packageName = app.packageName, modifier = Modifier.padding(end = 12.dp))
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(text = app.label, style = MiuixTheme.textStyles.headline1)
-                        Text(
-                            text = app.packageName,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text = stringResource(R.string.rule_system_app_link_allowed), style = MiuixTheme.textStyles.body2)
-                    Text(
-                        text = stringResource(R.string.rule_system_app_link_allowed_summary),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Switch(
-                    checked = app.linkHandlingAllowed,
-                    onCheckedChange = { onAppEnabledChange(!app.linkHandlingAllowed) },
-                )
-            }
-            app.domains.forEach { domain ->
-                val isVerified = domain.state.equals("verified", ignoreCase = true)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(text = domain.host, style = MiuixTheme.textStyles.body2)
-                        Text(
-                            text = domain.state,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    Switch(
-                        checked = if (isVerified) true else domain.enabled,
-                        enabled = !isVerified,
-                        onCheckedChange = {
-                            if (!isVerified) onDomainEnabledChange(domain.host, !domain.enabled)
-                        },
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -572,80 +499,12 @@ internal fun RuleCard(
         }
     }
 }
-
-@Composable
-internal fun AddRuleMenu(
-    category: RulePageCategory,
-    modifier: Modifier = Modifier,
-    onBrowserClick: () -> Unit,
-    onLinkRuleClick: () -> Unit,
-    onTextRuleClick: () -> Unit = {},
-    onExpressRuleClick: () -> Unit,
-) {
-    var showPopup by remember { mutableStateOf(false) }
-    val isDetail = category == RulePageCategory.Detail
-    val items = if (isDetail) {
-        listOf(
-            stringResource(R.string.rule_menu_browser),
-            stringResource(R.string.rule_menu_new_link),
-            stringResource(R.string.rule_menu_new_text),
-            stringResource(R.string.rule_menu_new_express),
-        )
-    } else {
-        listOf(stringResource(R.string.rule_menu_browser), stringResource(R.string.action_add_rule))
-    }
-
-    Box(modifier = modifier) {
-        FloatingActionButton(onClick = {
-            if (isDetail || category == RulePageCategory.Link) showPopup = true else onExpressRuleClick()
-        }) {
-            Icon(
-                imageVector = MiuixIcons.Add,
-                contentDescription = stringResource(R.string.action_add_rule),
-                tint = MiuixTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(28.dp),
-            )
-        }
-        OverlayListPopup(
-            show = showPopup && (isDetail || category == RulePageCategory.Link),
-            // 按钮在左下角，菜单跟着左边界对齐才不会被屏幕边缘裁掉
-            alignment = PopupPositionProvider.Align.Start,
-            onDismissRequest = { showPopup = false },
-        ) {
-            ListPopupColumn {
-                items.forEachIndexed { index, text ->
-                    DropdownImpl(
-                        text = text,
-                        optionSize = items.size,
-                        isSelected = false,
-                        index = index,
-                        onSelectedIndexChange = {
-                            showPopup = false
-                            if (isDetail) {
-                                when (index) {
-                                    0 -> onBrowserClick()
-                                    1 -> onLinkRuleClick()
-                                    2 -> onTextRuleClick()
-                                    else -> onExpressRuleClick()
-                                }
-                            } else {
-                                if (index == 0) onBrowserClick() else onLinkRuleClick()
-                            }
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
  * 大类横向菜单栏：一、网盘类 / 二、媒体类 …，右侧带该大类的规则条数。
  */
 @Composable
 internal fun GroupCategoryMenuBar(
     categories: List<Pair<String, String>>,
-    ordinals: Map<String, String>,
     selectedId: String?,
     counts: Map<String, Int>,
     modifier: Modifier = Modifier,
@@ -713,62 +572,6 @@ private fun CategoryChip(
             },
             maxLines = 1,
         )
-    }
-}
-
-/**
- * 大类竖向导航：一、网盘类 / 二、媒体类 … 顺序即优先级，纵向排列更像目录。
- */
-@Composable
-internal fun GroupCategorySideNav(
-    categories: List<Pair<String, String>>,
-    ordinals: Map<String, String>,
-    selectedId: String?,
-    counts: Map<String, Int>,
-    modifier: Modifier = Modifier,
-    onSelect: (String) -> Unit,
-) {
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        categories.forEach { (id, name) ->
-            val selected = id == selectedId
-            val count = counts[id] ?: 0
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                    )
-                    .clickable { onSelect(id) }
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = ordinals[id]?.let { "$it、" } ?: "",
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Text(
-                    text = name,
-                    style = MiuixTheme.textStyles.body2,
-                    color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (count > 0) {
-                    Text(
-                        text = count.toString(),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
     }
 }
 

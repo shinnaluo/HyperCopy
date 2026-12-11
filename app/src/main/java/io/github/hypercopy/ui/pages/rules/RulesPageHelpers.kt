@@ -22,31 +22,6 @@ import kotlin.concurrent.thread
  * 规则页的纯逻辑与后台动作。
  *
  * 原来这些都挤在 RulesPage.kt 里，页面文件一个 1400 行既放布局又放线程/数据转换，
- * 改一处要翻半屏。这里只放「与界面无关」的部分：系统链接开关、App 显示名、规则合并、测试执行。
- */
-
-internal fun toggleSystemLinkDomain(
-    context: android.content.Context,
-    repository: SystemLinkRepository,
-    userId: Int,
-    app: SystemLinkApp,
-    host: String,
-    enabled: Boolean,
-    onReloaded: (List<SystemLinkApp>) -> Unit,
-) {
-    thread(name = "HyperCopySystemLinkToggle") {
-        if (!Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+").matches(app.packageName)) {
-            HyperLog.d("HyperCopy", "invalid system link package: ${app.packageName}")
-            return@thread
-        }
-        runCatching { repository.setDomainEnabled(userId, app.packageName, host, enabled) }
-            .onFailure { HyperLog.d("HyperCopy", "toggle system link failed", it) }
-        val apps = runCatching { repository.readApps(userId) }
-            .getOrElse { throwable ->
-                HyperLog.d("HyperCopy", "reload system links failed", throwable)
-                listOf(app)
-            }
-        (context as? android.app.Activity)?.runOnUiThread { onReloaded(apps) }
     }
 }
 

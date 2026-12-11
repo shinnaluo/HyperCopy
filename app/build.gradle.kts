@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.hypercopy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 63
-        versionName = "v1.62"
+        versionCode = 64
+        versionName = "v1.63"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -64,7 +64,7 @@ android {
     buildFeatures {
         compose = true
     }
-    // 单元测试只跑纯 JVM 逻辑（正则/模板解析），碰到 Android 桩方法返回默认值而不是抛异常
+    // 鍗曞厓娴嬭瘯鍙窇绾?JVM 閫昏緫锛堟鍒?妯℃澘瑙ｆ瀽锛夛紝纰板埌 Android 妗╂柟娉曡繑鍥為粯璁ゅ€艰€屼笉鏄姏寮傚父
     testOptions {
         unitTests.isReturnDefaultValues = true
     }

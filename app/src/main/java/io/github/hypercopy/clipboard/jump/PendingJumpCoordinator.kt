@@ -1,12 +1,8 @@
 package io.github.hypercopy.clipboard.jump
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -57,11 +53,6 @@ object PendingJumpCoordinator {
     private val nextId = AtomicLong(1L)
     @Volatile
     private var pending: Entry? = null
-    /** 已创建过的通知渠道（按渠道 id 记），避免每次弹通知都向系统重复注册。 */
-    private val readyChannels = java.util.Collections.newSetFromMap(
-        java.util.concurrent.ConcurrentHashMap<String, Boolean>(),
-    )
-
     fun submit(context: Context, jump: PendingJump, clearClipboardAfterJump: Boolean = false) {
         val appContext = context.applicationContext
         val notificationMode = SettingsRepository(appContext).readJumpNotificationMode()

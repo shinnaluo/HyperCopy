@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import androidx.core.content.ContextCompat
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R

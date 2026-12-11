@@ -80,17 +80,6 @@ object SmsCodeRecordStore {
             write(file(context), updated)
         }
     }
-
-    /** 单条删除，按时间戳定位（时间戳就是我们给记录用的 id）。 */
-    fun remove(context: Context, time: Long) {
-        synchronized(lock) {
-            val records = read(file(context))
-            val kept = records.filterNot { it.time == time }
-            if (kept.size == records.size) return
-            write(file(context), kept)
-        }
-    }
-
     /**
      * 用户在记录页点复制之后，把那条标成「已复制」。
      *

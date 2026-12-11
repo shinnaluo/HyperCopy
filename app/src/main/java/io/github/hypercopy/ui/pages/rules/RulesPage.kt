@@ -2,7 +2,6 @@ package io.github.hypercopy.ui.pages.rules
 
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,10 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -58,7 +55,6 @@ import io.github.hypercopy.HyperLog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.clipboard.handling.OneRedirectResolver
-import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
@@ -68,12 +64,9 @@ import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.rules.RuleTarget
 import io.github.hypercopy.data.rules.RuleTargetType
-import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.extractFirstInputUrl
-import io.github.hypercopy.data.rules.findRule
 import io.github.hypercopy.data.rules.parseIntent
-import io.github.hypercopy.data.rules.resolveInputUrl
 import io.github.hypercopy.data.rules.toIntent
 import io.github.hypercopy.data.rules.triggerPatterns
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
@@ -85,7 +78,6 @@ import io.github.hypercopy.ui.components.HiddenWebViewResolver
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.RuleCard
-import io.github.hypercopy.ui.components.RuleCategoryTabs
 import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleGroupDef
@@ -100,13 +92,10 @@ import io.github.hypercopy.ui.components.RuleSelectionBar
 import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.SystemLinkHandlingCard
 import io.github.hypercopy.ui.components.TestRuleCard
-import io.github.hypercopy.ui.components.ruleActionLabelRes
 import io.github.hypercopy.ui.components.ruleCategories
-import io.github.hypercopy.ui.components.titleRes
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -115,7 +104,6 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.floor
-import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -483,7 +471,6 @@ fun RulesPage(
             if (categoryMenuMode) {
                 GroupCategoryMenuBar(
                     categories = sortedGroupCategories.map { it.id to it.name },
-                    ordinals = categoryOrdinals,
                     selectedId = activeGroupCategory?.id,
                     counts = groupCounts,
                     systemSelected = selectedCategory == RulePageCategory.System,

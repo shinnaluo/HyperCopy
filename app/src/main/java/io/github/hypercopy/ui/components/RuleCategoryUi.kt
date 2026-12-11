@@ -18,36 +18,10 @@ internal enum class RulePageCategory {
     Text,
 }
 
-@StringRes
-internal fun rulePageTabTitle(category: RulePageCategory): Int = when (category) {
-    RulePageCategory.System -> R.string.category_system
-    RulePageCategory.Detail -> R.string.category_detail
-    RulePageCategory.Link -> R.string.category_link
-    RulePageCategory.Text -> R.string.category_text
-}
-
-/** 本地规则页：默认落在「详情」，系统链接接管放第二。 */
-internal val localRuleCategoryTabTitles: List<Int> = listOf(
-    R.string.category_detail,
-    R.string.category_system,
-)
-
 internal val cloudRuleCategoryTabTitles: List<Int> = listOf(
     R.string.category_link,
     R.string.category_text,
 )
-
-internal fun RulePageCategory.tabIndex(): Int = when (this) {
-    RulePageCategory.Detail -> 0
-    RulePageCategory.System -> 1
-    RulePageCategory.Link -> 1
-    RulePageCategory.Text -> 1
-}
-
-internal fun localRulePageCategoryFromTab(index: Int): RulePageCategory = when (index) {
-    1 -> RulePageCategory.System
-    else -> RulePageCategory.Detail
-}
 
 internal fun cloudRulePageCategoryFromTab(index: Int): RulePageCategory = when (index) {
     1 -> RulePageCategory.Text

@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,7 +64,6 @@ import androidx.core.content.ContextCompat
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
-import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.settings.SettingsRepository
@@ -101,7 +99,6 @@ import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Filter
 import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.Import
 import top.yukonga.miuix.kmp.icon.extended.ListView
@@ -319,7 +316,7 @@ fun AppScreen(
                                 xposedService = xposedService,
                                 clipboardMonitorMode = clipboardMonitorMode,
                                 onClipboardMonitorModeChange = applyClipboardMonitorMode,
-                                topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
+                                topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )
                         }
@@ -422,7 +419,7 @@ fun AppScreen(
                         ) { pagePadding ->
                             CloudRulesPage(
                                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                                topContentPadding = pagePadding.calculateTopPadding(),
+                                topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                                 bottomContentPadding = DockBottomInset,
                                 showInstalledOnly = showInstalledOnly,
                                 cloudSource = cloudSource,
@@ -575,7 +572,7 @@ fun AppScreen(
                                 onEditModeChange = { ruleEditMode = it },
                                 onRuleActionsAvailableChange = { ruleActionsAvailable = it },
                                 addRuleRequest = addRuleRequest,
-                                topContentPadding = pagePadding.calculateTopPadding(),
+                                topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                                 systemLinkUserId = systemLinkUserId,
                                 refreshKey = dataVersion,
@@ -736,7 +733,7 @@ fun AppScreen(
                                 },
                                 onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
                                 onSettingsImported = { reloadSettings() },
-                                topContentPadding = pagePadding.calculateTopPadding() + 12.dp,
+                                topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                             )
                         }
@@ -865,6 +862,9 @@ private fun FloatingDock(
 
 /** 底栏浮在内容上方，页面底部要留出它的高度，最后一项才不会被挡住。 */
 private val DockBottomInset = 96.dp
+
+/** 顶栏（含大标题）与页面第一行之间固定的呼吸间距，四个 Tab 统一走这一个值。 */
+private val PageTopInset = 12.dp
 
 /**
  * 跳到本应用在系统里的权限页。

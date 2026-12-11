@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
-import io.github.hypercopy.Config
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
 import io.github.hypercopy.data.settings.SettingsRepository
