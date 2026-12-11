@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.components
+﻿package io.github.hypercopy.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -37,17 +37,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.systemlink.SystemLinkApp
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ChipHeight
 import io.github.hypercopy.ui.framework.ChipLabelSize
+import io.github.hypercopy.ui.framework.RowHighlightRadius
 import io.github.hypercopy.ui.framework.RuleGroupTitleSize
 import io.github.hypercopy.ui.framework.RuleTitleSize
 import io.github.hypercopy.ui.framework.TocRowVerticalPadding
-import io.github.hypercopy.ui.framework.CardInnerPadding
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -263,7 +264,7 @@ internal fun RuleSelectionBar(
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 6.dp),
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
                 )
                 IconButton(
                     onClick = onSelectAllClick,
@@ -498,7 +499,7 @@ internal fun RuleCard(
                     minHeight = ChipHeight,
                     cornerRadius = ChipHeight / 2,
                     backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
-                    modifier = Modifier.padding(start = 10.dp),
+                    modifier = Modifier.padding(start = 12.dp),
                 ) {
                     Icon(
                         imageVector = MiuixIcons.ChevronForward,
@@ -570,7 +571,7 @@ private fun CategoryChip(
                 },
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -594,7 +595,7 @@ internal fun RuleCategoryHeader(name: String, modifier: Modifier = Modifier) {
         text = name,
         style = MiuixTheme.textStyles.body2,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
     )
 }
 
@@ -613,7 +614,7 @@ internal fun RuleGroupHeader(
     onChangeAppClick: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!number.isNullOrBlank()) {
@@ -697,7 +698,7 @@ internal fun RuleTocRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(RowHighlightRadius))
             // 分组视图里选中后必须有底色，否则长按选了哪一条完全看不出来
             .background(if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
             // 缩进的行在左侧补一条引导线，层级是「挂在上一条下面」而不是凭空右移
@@ -730,7 +731,7 @@ internal fun RuleTocRow(
                     text = numberLabel,
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(end = 6.dp),
+                    modifier = Modifier.padding(end = 8.dp),
                 )
                 Text(
                     text = title,
@@ -758,7 +759,7 @@ internal fun RuleTocRow(
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
                         maxLines = 1,
-                        modifier = Modifier.padding(end = 10.dp),
+                        modifier = Modifier.padding(end = 12.dp),
                     )
                 }
                 if (trailingLabel.isNotBlank()) {
@@ -767,7 +768,7 @@ internal fun RuleTocRow(
                         style = MiuixTheme.textStyles.body2,
                         color = if (trailingHighlight) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
-                        modifier = Modifier.padding(end = 10.dp),
+                        modifier = Modifier.padding(end = 12.dp),
                     )
                 }
             }

@@ -89,7 +89,7 @@ internal fun SmsCodeTestDialog(
     var tested by remember(show) { mutableStateOf(false) }
 
     WindowDialog(
-        title = stringResource(R.string.sms_code_test_title),
+        title = stringResource(R.string.settings_sms_code_test),
         summary = stringResource(R.string.sms_code_test_summary),
         show = show,
         onDismissRequest = onDismissRequest,

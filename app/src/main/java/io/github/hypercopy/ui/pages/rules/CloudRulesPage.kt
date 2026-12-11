@@ -35,6 +35,7 @@ import io.github.hypercopy.data.rules.CloudRuleException
 import io.github.hypercopy.data.rules.CloudRulesRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.RulePageCategory
@@ -113,7 +114,7 @@ fun CloudRulesPage(
                         context.toast(R.string.cloud_toast_refresh_success)
                     }
                 }
-                .onFailure { error = (it as? CloudRuleException)?.message ?: context.getString(R.string.cloud_error_load) }
+                .onFailure { error = (it as? CloudRuleException)?.message ?: context.getString(R.string.cloud_load_failed) }
             loading = false
             refreshDownloadedIds()
         }
@@ -132,8 +133,8 @@ fun CloudRulesPage(
                 downloadingIds[rule.fileName] = true
                 runCatching { cloudRepository.downloadRule(rule) }
                     .onSuccess { config ->
-                        localRepository.saveRule(config)
-                        successCount++
+                        // 和规则包导入共用一套判定：同一条规则换个来源下载不会再变成两份
+                        if (localRepository.mergeRule(config)) successCount++
                     }
                 downloadingIds[rule.fileName] = false
             }
@@ -184,9 +185,16 @@ fun CloudRulesPage(
         scope.launch {
             runCatching { cloudRepository.downloadRule(rule) }
                 .onSuccess { config ->
-                    localRepository.saveRule(config)
+                    val written = localRepository.mergeRule(config)
                     refreshDownloadedIds()
-                    context.toast(context.getString(R.string.cloud_toast_added, config.name))
+                    // 内容没变就不说「已添加」，否则用户会以为多出一条
+                    context.toast(
+                        if (written) {
+                            context.getString(R.string.cloud_toast_added, config.name)
+                        } else {
+                            context.getString(R.string.cloud_toast_already_present, config.name)
+                        },
+                    )
                 }
                 .onFailure {
                     context.toast(context.getString(R.string.cloud_toast_download_failed, (it as? CloudRuleException)?.message ?: it.message))
@@ -342,18 +350,13 @@ private fun CloudRulesEmptyCard(isSearching: Boolean) {
             modifier = Modifier.fillMaxWidth().padding(CardInnerPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(if (isSearching) R.string.cloud_no_match else R.string.cloud_empty),
-                style = MiuixTheme.textStyles.title3,
-            )
-            Text(
-                text = if (isSearching) {
+            EmptyTextBlock(
+                title = stringResource(if (isSearching) R.string.cloud_no_match else R.string.cloud_empty),
+                summary = if (isSearching) {
                     stringResource(R.string.cloud_no_match_hint)
                 } else {
                     stringResource(R.string.cloud_empty_hint)
                 },
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
     }

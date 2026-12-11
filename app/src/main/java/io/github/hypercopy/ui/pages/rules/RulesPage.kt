@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.pages.rules
+﻿package io.github.hypercopy.ui.pages.rules
 
 import android.content.Context
 import android.content.Intent
@@ -40,73 +40,79 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy.R
-import io.github.hypercopy.clipboard.AppClipboard
-import io.github.hypercopy.ui.framework.PagePadding
-import io.github.hypercopy.ui.framework.StatusColors
-import io.github.hypercopy.ui.framework.toast
-import io.github.hypercopy.ui.framework.toastLong
-import io.github.hypercopy.HyperLog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.handling.OneRedirectResolver
+import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.RuleGroupDef
+import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
-import io.github.hypercopy.data.rules.RuleTransfer
-import io.github.hypercopy.data.rules.RuleUsageStore
-import io.github.hypercopy.data.settings.SettingsRepository
-import io.github.hypercopy.data.systemlink.SystemLinkApp
-import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.rules.RuleTarget
 import io.github.hypercopy.data.rules.RuleTargetType
+import io.github.hypercopy.data.rules.RuleTransfer
+import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.extractFirstInputUrl
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.toIntent
 import io.github.hypercopy.data.rules.triggerPatterns
+import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.data.systemlink.SystemLinkApp
+import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.activities.SystemLinkAppDetailActivity
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import io.github.hypercopy.ui.components.EmptyRulesCard
+import io.github.hypercopy.ui.components.EmptyTextBlock
+import io.github.hypercopy.ui.components.GroupCategoryMenuBar
 import io.github.hypercopy.ui.components.HiddenWebViewResolver
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.RuleCard
-import io.github.hypercopy.ui.components.RuleEditBar
-import io.github.hypercopy.data.rules.DefaultRuleGroups
-import io.github.hypercopy.data.rules.RuleGroupDef
-import io.github.hypercopy.data.rules.RuleGroupRepository
-import io.github.hypercopy.ui.components.GroupCategoryMenuBar
 import io.github.hypercopy.ui.components.RuleCategoryHeader
+import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.ui.components.RuleGroupHeader
-import io.github.hypercopy.ui.components.RuleTierHeader
-import io.github.hypercopy.ui.components.RuleTocRow
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleSelectionBar
+import io.github.hypercopy.ui.components.RuleTierHeader
+import io.github.hypercopy.ui.components.RuleTocRow
 import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.SystemLinkHandlingCard
 import io.github.hypercopy.ui.components.TestRuleCard
 import io.github.hypercopy.ui.components.ruleCategories
+import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.ChipCornerRadius
+import io.github.hypercopy.ui.framework.ChipHeight
+import io.github.hypercopy.ui.framework.ChipLabelSize
+import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.RowHighlightRadius
+import io.github.hypercopy.ui.framework.StatusColors
+import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.toastLong
+import kotlin.concurrent.thread
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
-import kotlin.concurrent.thread
-import kotlin.math.ceil
-import kotlin.math.floor
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -145,6 +151,8 @@ fun RulesPage(
     var selectedCategory by remember { mutableStateOf(RulePageCategory.Detail) }
     var testInput by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
+    // 快筛：只看停用的 / 只看重复的，翻规则时不用再一条条瞄开关
+    var quickFilter by remember { mutableStateOf(RuleQuickFilter.All) }
     val ruleResultWaiting = stringResource(R.string.rule_result_waiting)
     var resultText by remember(ruleResultWaiting) { mutableStateOf(ruleResultWaiting) }
     var systemLinkApps by remember { mutableStateOf<List<SystemLinkApp>>(emptyList()) }
@@ -282,13 +290,39 @@ fun RulesPage(
         rules.filter { it.category in selectedCategory.ruleCategories() }
     }
     val displayedCategoryRules = if (sortMode) sortedCategoryRules ?: categoryRules else categoryRules
-    val filteredCategoryRules = remember(displayedCategoryRules, sortMode, batchMode, searchText) {
+    // 冲突提示：id 重复，或「名称 + 目标包名 + 匹配正则」完全一样的两条，运行时只会有一条真正生效，
+    // 与其让用户自己翻半天，不如在行上标一个「重复」。这里顺便当快筛的一档用，所以要先于过滤算出来。
+    val conflictRuleIds = remember(rules) {
+        val sameId = rules.groupBy { it.id }.filterValues { it.size > 1 }.keys
+        val sameBody = rules
+            .groupBy { "${it.name}\u0000${it.target.packageName}\u0000${it.matchRegex}" }
+            .values
+            .filter { it.size > 1 }
+            .flatMap { group -> group.map { it.id } }
+        sameId.toSet() + sameBody
+    }
+    val filteredCategoryRules = remember(
+        displayedCategoryRules,
+        sortMode,
+        batchMode,
+        searchText,
+        quickFilter,
+        conflictRuleIds,
+    ) {
         if (sortMode || batchMode) {
             displayedCategoryRules
         } else {
             displayedCategoryRules.filter { rule ->
-                searchText.isBlank() || rule.name.contains(searchText, ignoreCase = true) ||
+                val hitQuery = searchText.isBlank() ||
+                    rule.name.contains(searchText, ignoreCase = true) ||
                     rule.target.packageName.contains(searchText, ignoreCase = true)
+                val hitQuick = when (quickFilter) {
+                    RuleQuickFilter.All -> true
+                    RuleQuickFilter.Enabled -> rule.enabled
+                    RuleQuickFilter.Disabled -> !rule.enabled
+                    RuleQuickFilter.Duplicated -> rule.id in conflictRuleIds
+                }
+                hitQuery && hitQuick
             }
         }
     }
@@ -299,17 +333,6 @@ fun RulesPage(
         }
     }
     val categoryRuleIds = remember(categoryRules) { categoryRules.map { it.id }.toSet() }
-    // 冲突提示：id 重复，或「名称 + 目标包名 + 匹配正则」完全一样的两条，运行时只会有一条真正生效，
-    // 与其让用户自己翻半天，不如在行上标一个「重复」
-    val conflictRuleIds = remember(rules) {
-        val sameId = rules.groupBy { it.id }.filterValues { it.size > 1 }.keys
-        val sameBody = rules
-            .groupBy { "${it.name}\u0000${it.target.packageName}\u0000${it.matchRegex}" }
-            .values
-            .filter { it.size > 1 }
-            .flatMap { group -> group.map { it.id } }
-        sameId.toSet() + sameBody
-    }
     // 「全选」只作用于当前看得见的规则，搜索结果之外的不会被暗中选择
     val visibleRuleIds = remember(filteredCategoryRules) { filteredCategoryRules.map { it.id }.toSet() }
 
@@ -619,6 +642,9 @@ fun RulesPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                item {
+                    QuickFilterRow(selected = quickFilter, onSelect = { quickFilter = it })
+                }
             }
             if (selectedCategory == RulePageCategory.System) {
                 when {
@@ -644,7 +670,17 @@ fun RulesPage(
                     }
                 }
             } else if (filteredCategoryRules.isEmpty()) {
-                item { EmptyRulesCard(selectedCategory) }
+                item {
+                    // 空是因为「筛掉了」还是「本来没有」要分开说，否则像是规则丢了
+                    if (quickFilter == RuleQuickFilter.All) {
+                        EmptyRulesCard(selectedCategory)
+                    } else {
+                        EmptyTextBlock(
+                            title = stringResource(R.string.rule_filter_empty),
+                            summary = stringResource(R.string.rule_filter_empty_hint),
+                        )
+                    }
+                }
             } else if (!sortMode) {
                 // 分组视图：类别 → 平台分组 → 组内规则（组内顺序即优先级，第一条生效）
                 // 菜单栏模式下只渲染当前大类，其余情况按大类优先级依次平铺
@@ -705,7 +741,7 @@ fun RulesPage(
                                         .padding(top = if (groupIndex > 0) 10.dp else 0.dp),
                                 ) {
                                     Card {
-                                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 8.dp)) {
                                             if (!singleApp) {
                                                 RuleGroupHeader(
                                                     number = null,
@@ -1138,7 +1174,7 @@ fun RulesPage(
                         val picked = category.id == pickedCategoryId
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(ChipCornerRadius))
                                 .background(
                                     if (picked) {
                                         MiuixTheme.colorScheme.primary
@@ -1177,7 +1213,7 @@ fun RulesPage(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(RowHighlightRadius))
                                 .background(
                                     if (picked) {
                                         MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
@@ -1520,6 +1556,54 @@ private fun GroupCellRow(
                     onLongClick = { onToggleSelection(setOf(child.id)) },
                     onSelectionToggle = { onToggleSelection(setOf(child.id)) },
                     onEnabledChange = { enabled -> onEnabledRulesChange(listOf(child), enabled) },
+                )
+            }
+        }
+    }
+}
+
+/** 规则快筛的四档：默认全看，另外三档分别是停用、启用、重复。 */
+private enum class RuleQuickFilter(val labelRes: Int) {
+    All(R.string.rule_filter_all),
+    Enabled(R.string.rule_filter_enabled),
+    Disabled(R.string.rule_filter_disabled),
+    Duplicated(R.string.rule_filter_duplicate),
+}
+
+/**
+ * 搜索框下面那排快筛胶囊。
+ *
+ * 用同一套 [ChipHeight] / [ChipCornerRadius]，和分组胶囊行保持同一高度，
+ * 免得两排胶囊一上一下、圆角和高度各是各的。
+ */
+@Composable
+private fun QuickFilterRow(selected: RuleQuickFilter, onSelect: (RuleQuickFilter) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RuleQuickFilter.entries.forEach { filter ->
+            val picked = filter == selected
+            Box(
+                modifier = Modifier
+                    .height(ChipHeight)
+                    .clip(RoundedCornerShape(ChipCornerRadius))
+                    .background(
+                        if (picked) {
+                            MiuixTheme.colorScheme.primary
+                        } else {
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                        },
+                    )
+                    .clickable { onSelect(filter) }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(filter.labelRes),
+                    fontSize = ChipLabelSize,
+                    color = if (picked) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.primary,
+                    maxLines = 1,
                 )
             }
         }

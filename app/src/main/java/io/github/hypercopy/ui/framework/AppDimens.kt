@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.framework
+﻿package io.github.hypercopy.ui.framework
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -33,6 +33,21 @@ val ChipLabelSize = 14.sp
 /** 规则行上下内边距：比设置行紧，一屏才放得下更多规则。 */
 val TocRowVerticalPadding = 5.dp
 
+/** 卡片圆角。以前 16/10/19/26 四个值散在各页，现在卡片只认这一个。 */
+val CardCornerRadius = 16.dp
+
+/** 胶囊型标签的圆角，取 [ChipHeight] 的一半，和高度一起决定观感。 */
+val ChipCornerRadius = ChipHeight / 2f
+
+/** 列表行被选中/长按时的底色圆角，比卡片小一档，贴在卡片里才不顶边。 */
+val RowHighlightRadius = 12.dp
+
+/** 底部浮动 Dock 的圆角；内层标签取同样的半径减掉 Dock 自身内边距，内外才是同心圆。 */
+val DockCornerRadius = 26.dp
+val DockTabCornerRadius = DockCornerRadius - 7.dp
+
+/** Dock 标签文字：底栏是唯一允许用 10sp 的地方，单独列出来免得再出现裸字号。 */
+val TabLabelSize = 10.sp
 /** 卡片内容区的左右内边距。 */
 val CardInnerPadding = 14.dp
 

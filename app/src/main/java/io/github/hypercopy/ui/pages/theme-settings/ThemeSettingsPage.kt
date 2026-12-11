@@ -42,7 +42,7 @@ fun ThemeSettingsPage(
         item {
             Card {
                 OverlayDropdownPreference(
-                    title = stringResource(R.string.color_mode),
+                    title = stringResource(R.string.theme_summary),
                     summary = stringResource(R.string.color_mode_summary),
                     items = colorModeOptions.map { it.label },
                     selectedIndex = colorModeOptions.indexOfFirst { it.value == colorMode }.coerceAtLeast(0),

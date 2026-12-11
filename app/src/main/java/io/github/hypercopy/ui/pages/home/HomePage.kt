@@ -1,7 +1,5 @@
 package io.github.hypercopy.ui.pages.home
 
-import io.github.hypercopy.ui.components.MonitorModeOption
-import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -59,8 +57,10 @@ import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.PrivilegedClipboard
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
+import io.github.hypercopy.ui.components.MonitorModeOption
 import io.github.hypercopy.ui.components.SettingsArrow
 import io.github.hypercopy.ui.components.SettingsRow
+import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -461,7 +461,7 @@ private fun StatusActionRow(
                     minHeight = 32.dp,
                     cornerRadius = 16.dp,
                     backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
-                    modifier = Modifier.padding(start = 10.dp),
+                    modifier = Modifier.padding(start = 12.dp),
                 ) {
                     Icon(
                         imageVector = MiuixIcons.ChevronForward,
@@ -585,7 +585,7 @@ private fun RequirementRow(
         }
         if (onClick != null) {
             Icon(
-                modifier = Modifier.padding(start = 6.dp).size(16.dp),
+                modifier = Modifier.padding(start = 8.dp).size(16.dp),
                 imageVector = MiuixIcons.ChevronForward,
                 contentDescription = stringResource(R.string.requirement_tap_to_grant),
                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,

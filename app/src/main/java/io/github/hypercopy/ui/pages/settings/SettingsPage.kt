@@ -113,7 +113,7 @@ fun SettingsPage(
     onRequestMailCodeAccess: () -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
-    onOpenTheme: () -> Unit,
+    onOpenTheme: () -> Unit,
     onOpenAppList: () -> Unit,
     /** 导入备份后让上层把各开关的 remember 状态重新读一遍，不需要重建 Activity。 */
     onSettingsImported: () -> Unit = {},
@@ -181,13 +181,15 @@ fun SettingsPage(
                         context.getString(
                             R.string.settings_backup_import_done,
                             result.prefsApplied.coerceAtLeast(0),
-                            result.rulesAdded + result.rulesUpdated,
+                            result.rulesWritten,
+                            result.rulesRemoved,
                         )
                     } else {
                         context.getString(
                             R.string.settings_backup_import_legacy,
                             result.prefsApplied.coerceAtLeast(0),
-                            result.rulesAdded + result.rulesUpdated,
+                            result.rulesWritten,
+                            result.rulesRemoved,
                         )
                     },
                 )

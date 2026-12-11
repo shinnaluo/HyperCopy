@@ -44,7 +44,7 @@ class AppListActivity : ComponentActivity() {
                 DropdownEntry(
                     items = listOf(
                         DropdownItem(
-                            text = stringResource(R.string.app_list_work_mode),
+                            text = stringResource(R.string.home_work_mode),
                             children = workModeOptions.map { (label, value) ->
                                 DropdownItem(
                                     text = label,

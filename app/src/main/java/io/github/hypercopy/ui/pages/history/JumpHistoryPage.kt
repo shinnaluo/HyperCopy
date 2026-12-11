@@ -1,7 +1,11 @@
-package io.github.hypercopy.ui.pages.history
+﻿package io.github.hypercopy.ui.pages.history
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -28,8 +33,8 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.history.JumpHistoryEntry
-import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.EmptyPage
+import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.eventKindColor
@@ -38,6 +43,7 @@ import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -72,6 +78,18 @@ fun JumpHistoryPage(
     var eventsExpanded by remember { mutableStateOf(false) }
     var entriesExpanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+
+    // 长按复制：验证码、链接、说明都能直接拿走，省得进详情再长按
+    val context = LocalContext.current
+    val copyText: (String) -> Unit = { text ->
+        if (text.isNotBlank()) {
+            runCatching {
+                val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                manager.setPrimaryClip(ClipData.newPlainText("HyperCopy", text))
+            }
+            context.toast(R.string.events_copy_done)
+        }
+    }
 
     // 搜索只在这一页里过滤，不改动仓库里的记录：找不到就把「没有匹配」摆出来，别让用户以为记录被清空了
     val filteredEvents = remember(events, query) {
@@ -134,6 +152,7 @@ fun JumpHistoryPage(
                             event = event,
                             timeText = AppTimeText.stamp(event.at),
                             onClick = { onEventClick(event) },
+                            onCopy = copyText,
                         )
                     }
                     ExpandToggle(
@@ -159,6 +178,9 @@ fun JumpHistoryPage(
                                 entry.link.takeIf { it.isNotBlank() },
                             ),
                             onClick = { onEntryClick(entry) },
+                            onLongClick = {
+                                copyText(entry.link.ifBlank { entry.appLabel.ifBlank { entry.packageName } })
+                            },
                         )
                     }
                     ExpandToggle(
@@ -193,7 +215,12 @@ private fun ExpandToggle(total: Int, expanded: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun EventRow(event: EventEntry, timeText: String, onClick: () -> Unit) {
+private fun EventRow(
+    event: EventEntry,
+    timeText: String,
+    onClick: () -> Unit,
+    onCopy: (String) -> Unit,
+) {
     val dot = @Composable {
         Box(
             modifier = Modifier
@@ -204,6 +231,8 @@ private fun EventRow(event: EventEntry, timeText: String, onClick: () -> Unit) {
     }
     // 验证码行把码本身放到标题位：翻历史时一眼就能看到六位数字，来源和时间各归各位
     val code = event.code
+    // 长按优先复制码，没有码就复制那行说明（命中规则名 / 失败原因都在里面）
+    val copyValue = code ?: event.detail
     if (code != null) {
         HistoryRow(
             leading = dot,
@@ -211,6 +240,7 @@ private fun EventRow(event: EventEntry, timeText: String, onClick: () -> Unit) {
             timeText = timeText,
             lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
             onClick = onClick,
+            onLongClick = { onCopy(copyValue) },
         )
     } else {
         HistoryRow(
@@ -219,6 +249,7 @@ private fun EventRow(event: EventEntry, timeText: String, onClick: () -> Unit) {
             timeText = timeText,
             lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
             onClick = null,
+            onLongClick = { onCopy(copyValue) },
         )
     }
 }
@@ -227,6 +258,7 @@ private fun EventRow(event: EventEntry, timeText: String, onClick: () -> Unit) {
  * 事件与跳转共用的一行：左边一个标记（圆点或应用图标），右边标题 + 时间，
  * 下面最多两行说明。两种记录本来只有左边那个标记不一样，没必要各写一份。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HistoryRow(
     leading: @Composable () -> Unit,
@@ -234,17 +266,19 @@ private fun HistoryRow(
     timeText: String,
     lines: List<String>,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val base = Modifier.fillMaxWidth()
-    val rowModifier = if (onClick == null) {
-        base.padding(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding)
+    val inner = Modifier.padding(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding)
+    // 有长按就统一走 combinedClickable：以前这里只挂 clickable，长按没有任何反应
+    val rowModifier = if (onClick == null && onLongClick == null) {
+        base.then(inner)
     } else {
-        base.clickable(onClick = onClick)
-            .padding(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding)
+        base.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick).then(inner)
     }
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
         leading()
-        Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
+        Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,

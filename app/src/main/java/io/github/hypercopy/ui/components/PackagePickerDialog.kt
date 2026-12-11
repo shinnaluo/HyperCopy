@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.CardInnerPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
@@ -101,7 +102,7 @@ internal fun PackagePickerDialog(
         show = show,
         onDismissRequest = onDismissRequest,
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HyperSearchBar(
                 query = query,
                 onQueryChange = { query = it },
@@ -121,11 +122,11 @@ internal fun PackagePickerDialog(
                         item(key = "__manual__") {
                             Card(modifier = Modifier.fillMaxWidth().clickable { onPick(keyword) }) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     PackageIcon(packageName = keyword, modifier = Modifier.size(32.dp))
-                                    Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
+                                    Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                                         Text(
                                             text = stringResource(R.string.rule_package_picker_use_manual, keyword),
                                             style = MiuixTheme.textStyles.headline1,
@@ -145,11 +146,11 @@ internal fun PackagePickerDialog(
                     items(filtered, key = { it.packageName }) { app ->
                         Card(modifier = Modifier.fillMaxWidth().clickable { onPick(app.packageName) }) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 PackageIcon(packageName = app.packageName, modifier = Modifier.size(32.dp))
-                                Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
+                                Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                                     Text(
                                         text = app.label,
                                         style = MiuixTheme.textStyles.headline1,

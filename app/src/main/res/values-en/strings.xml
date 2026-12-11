@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed module</string>
 
@@ -23,7 +23,6 @@
     <string name="battery_status">Battery settings</string>
     <string name="theme">Theme</string>
     <string name="theme_summary">Color mode</string>
-    <string name="color_mode">Color mode</string>
     <string name="color_mode_summary">Control light or dark display for the app</string>
     <string name="color_mode_system">Follow system</string>
     <string name="color_mode_light">Light</string>
@@ -63,7 +62,6 @@
     <string name="app_list_summary">Manage whitelist and blacklist apps</string>
     <string name="app_list_search_hint">Search app name or package name</string>
     <string name="app_list_menu_options">App list options</string>
-    <string name="app_list_work_mode">Work mode</string>
     <string name="app_list_whitelist">Whitelist</string>
     <string name="app_list_blacklist">Blacklist</string>
     <string name="app_list_ignore_jump">Prevent jumps back to source app</string>
@@ -103,6 +101,7 @@
     <string name="action_save_rule">Save rule</string>
     <string name="action_add_rule">Add rule</string>
     <string name="action_import_rule">Import rule</string>
+    <string name="action_rule_diagnostics">Rule diagnostics</string>
     <string name="action_export_rule">Export rule</string>
     <string name="action_share_rule">Share to cloud rules</string>
     <string name="action_download_rule">Download rule</string>
@@ -136,6 +135,12 @@
     <string name="rule_system_clear_clipboard_title">Clear clipboard after jump</string>
     <string name="rule_system_clear_clipboard_summary">Automatically clear the current clipboard after confirming a system link jump</string>
     <string name="rule_search_hint">Search name or package name</string>
+    <string name="rule_filter_all">All</string>
+    <string name="rule_filter_enabled">Enabled</string>
+    <string name="rule_filter_disabled">Disabled</string>
+    <string name="rule_filter_duplicate">Duplicated</string>
+    <string name="rule_filter_empty">No rules match this filter</string>
+    <string name="rule_filter_empty_hint">Switch the filter back to All to see every rule in this category</string>
     <string name="rule_system_empty_description">No system link apps were found, or the current user has no supported links to manage.</string>
     <string name="rule_system_test_running">Opening system link with user %1$d</string>
     <string name="rule_system_test_started">Sent link to the system with user %1$s</string>
@@ -203,11 +208,8 @@
     <string name="editor_link_action_parse">Parse parameter</string>
     <string name="editor_link_action_direct">Open directly</string>
     <string name="editor_link_action_webview">Simulate open</string>
-    <string name="editor_open_app">Open app directly</string>
-    <string name="editor_open_url">Open URL</string>
     <string name="editor_parse_after_redirect">Parse after redirect</string>
     <string name="editor_parse_after_redirect_summary">Follow only one HTTP redirect without loading the web page, then extract parameters from the expanded URL and jump</string>
-    <string name="editor_clear_clipboard_after_jump">Clear clipboard after jump</string>
     <string name="editor_clear_clipboard_after_jump_summary">Automatically clear the current clipboard after confirming a jump to avoid being asked to jump again in the target app</string>
     <string name="editor_action_add_regex">Add regex</string>
     <string name="editor_placeholder_help_title">Placeholder help</string>
@@ -238,7 +240,6 @@
     <string name="cloud_rules_count">%1$d %2$s rules</string>
     <string name="cloud_loading">Loading cloud rules...</string>
     <string name="cloud_load_failed">Load failed</string>
-    <string name="cloud_error_load">Load failed</string>
     <string name="cloud_empty">No cloud rules yet</string>
     <string name="cloud_empty_hint">The repository has no uploaded rules yet. You can submit them at https://github.com/shinnaluo/HyperCopy_Rules.</string>
     <string name="cloud_no_match">No matching rules</string>
@@ -251,6 +252,7 @@
     <string name="cloud_source_github">GitHub</string>
     <string name="cloud_source_accelerated">Accelerated source</string>
     <string name="cloud_toast_added">Added: %1$s</string>
+    <string name="cloud_toast_already_present">Already present locally: %1$s</string>
     <string name="cloud_toast_batch_added">Added %1$d rules</string>
     <string name="cloud_toast_download_failed">Download failed: %1$s</string>
     <string name="cloud_toast_no_installed_rules_to_download">No installed app rules available to download</string>
@@ -332,6 +334,7 @@
     <string name="events_section_jumps">Successful jumps</string>
     <string name="events_search_hint">Search source, link or code</string>
     <string name="events_search_empty">No matching records</string>
+    <string name="events_copy_done">Copied</string>
     <string name="event_matched">Jumped</string>
     <string name="event_no_match">No rule matched</string>
     <string name="event_skipped">Skipped</string>
@@ -397,7 +400,6 @@
     <string name="sms_code_pattern_hint">e.g. \\d{6}</string>
     <string name="settings_sms_code_test">Code test</string>
     <string name="settings_sms_code_test_summary">Paste a real SMS and check whether your rules catch it</string>
-    <string name="sms_code_test_title">Code test</string>
     <string name="sms_code_test_summary">Uses your current keywords and regex</string>
     <string name="sms_code_test_hint">Paste SMS content</string>
     <string name="sms_code_test_run">Test</string>
@@ -440,7 +442,6 @@
     <string name="diagnostics_pattern">Trigger regex: %1$s</string>
     <string name="diagnostics_params">Extracted parameters: %1$s</string>
     <string name="diagnostics_shadowed">A rule already matched above; this one is only a same-tier alternative</string>
-    <string name="diagnostics_show_all">Show all %1$d</string>
     <string name="diagnostics_show_key">Show key entries only</string>
     <string name="diagnostics_copied">Copied</string>
     <string name="diagnostics_log_export">Export runtime log</string>
@@ -457,10 +458,10 @@
     <string name="settings_backup_export">Export backup</string>
     <string name="settings_backup_export_summary">Settings, rules and groups in one JSON file for the next phone</string>
     <string name="settings_backup_import">Import backup</string>
-    <string name="settings_backup_import_summary">Restore from a JSON file; groups are written before rules</string>
+    <string name="settings_backup_import_summary">Restore from a JSON file; rules follow the backup, newer local ones are removed</string>
     <string name="settings_backup_export_done">Settings exported</string>
-    <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules; this backup has no groups, so rules were re-grouped by name</string>
-    <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules</string>
+    <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have; this backup has no groups, so rules were re-grouped by name</string>
+    <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have</string>
     <string name="settings_backup_failed">Could not read or write the backup file</string>
 
     <!-- Super island -->

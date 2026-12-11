@@ -37,11 +37,11 @@ object FullBackup {
      */
     data class ImportResult(
         val prefsApplied: Int,
-        val rulesAdded: Int,
-        val rulesUpdated: Int,
+        val rulesWritten: Int,
+        val rulesRemoved: Int = 0,
         val groupsRestored: Boolean = false,
     ) {
-        val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesAdded + rulesUpdated
+        val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesWritten
     }
 
     fun defaultFileName(now: Long = System.currentTimeMillis()): String =
@@ -64,12 +64,13 @@ object FullBackup {
     /**
      * 导入整包。返回实际写入的数量；文件根本认不出来时 [ImportResult.prefsApplied] 为 -1。
      *
-     * 规则走 [RuleRepository.importRules]，同 id 覆盖、按名称+目标再去一次重，
-     * 所以反复导入同一份备份不会把规则翻倍。
+     * 整包备份是「那一刻的快照」，所以恢复走 [RuleRepository.replaceAll]：以备份里的规则为准，
+     * 本地多出来的（备份之后新建的）会被清掉，恢复完的状态和备份时一致。
+     * 如果只是想往现有库里补几条，用规则页的导入规则包，那条路径是增量合并。
      */
     fun import(context: Context, text: String): ImportResult {
         val root = runCatching { JSONObject(text) }.getOrNull()
-            ?: return ImportResult(prefsApplied = -1, rulesAdded = 0, rulesUpdated = 0)
+            ?: return ImportResult(prefsApplied = -1, rulesWritten = 0)
 
         val prefs = root.optJSONObject("prefs")
         val applied = if (prefs == null) {
@@ -97,11 +98,11 @@ object FullBackup {
                 rulesFromJson(JSONObject().put("rules", rulesArray).toString())
             }.getOrDefault(emptyList())
         }
-        val result = if (rules.isEmpty()) {
-            io.github.hypercopy.data.rules.RuleImportResult(added = 0, updated = 0)
-        } else {
-            RuleRepository(context).importRules(rules)
-        }
+        // 区分「没有规则段」（很老的备份，别动本地规则）和「规则段是空数组」（那一刻确实一条都没有，要清空）
+        val hasRulesSection = rulesArray != null
+        val written = if (hasRulesSection) rules.size else 0
+        // replaceAll 顺手返回被清理掉的条数：备份之后新建、备份里没有的那些
+        val removed = if (hasRulesSection) RuleRepository(context).replaceAll(rules) else 0
 
         // 分组段缺失时（v3 之前的备份），导进来的 groupKey 全是悬空的：界面上像未分组，
         // 但按组改目标、按组排序这些操作都是按 groupKey 精确匹配，悬空就一律失效。
@@ -115,8 +116,8 @@ object FullBackup {
 
         return ImportResult(
             prefsApplied = applied,
-            rulesAdded = result.added,
-            rulesUpdated = result.updated,
+            rulesWritten = written,
+            rulesRemoved = removed,
             groupsRestored = groupsRestored,
         )
     }

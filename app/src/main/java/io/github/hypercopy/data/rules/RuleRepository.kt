@@ -80,6 +80,40 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
+     * 按 id 和内容双重判定写入一条规则，专给「云端下载」这类外部来源用。
+     *
+     * [saveRule] 只认 id：云端规则的 id 是 `cloud_link_文件名`，同一条规则如果之前是从
+     * 规则包导入的（真实 id），再下载一次就会在列表里多出一份一模一样的。这里补一次内容判定，
+     * 命中就原地覆盖。返回 true 表示本地规则确实变了，false 表示内容相同、什么都没写。
+     */
+    fun mergeRule(rule: RuleConfig): Boolean {
+        val grouped = if (rule.groupKey.isNullOrBlank()) {
+            rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
+        } else {
+            rule
+        }
+        val normalized = grouped.copy(updatedAt = System.currentTimeMillis())
+        val current = readRules().toMutableList()
+        val index = RuleTransfer.indexOfSameRule(current, normalized)
+        if (index >= 0) {
+            if (current[index] == normalized) return false
+            current[index] = normalized
+        } else {
+            current.add(normalized)
+        }
+        persistRules(current)
+        return true
+    }
+
+    /** 整包备份恢复用：用备份里的规则整体替换本地规则，语义是「回到备份那一刻」。 */
+    fun replaceAll(rules: List<RuleConfig>): Int {
+        val removed = (readRules().map { it.id }.toSet() - rules.map { it.id }.toSet()).size
+        persistRules(rules)
+        autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
+        return removed
+    }
+
+    /**
      * 批量启用 / 停用。只落一次盘，别在循环里调 [setRuleEnabled]。
      *
      * @return 实际改动的条数，全是同一个状态时返回 0，调用方也没什么可提示的。

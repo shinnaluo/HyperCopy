@@ -234,7 +234,7 @@ fun DiagnosticsPage(
             val toggleText = if (showAll) {
                 stringResource(R.string.diagnostics_show_key)
             } else {
-                stringResource(R.string.diagnostics_show_all, current.items.size)
+                stringResource(R.string.events_show_all, current.items.size)
             }
             Card {
                 Text(

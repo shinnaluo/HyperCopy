@@ -1,4 +1,4 @@
-package io.github.hypercopy.ui.framework
+﻿package io.github.hypercopy.ui.framework
 
 import android.Manifest
 import android.content.Context
@@ -51,9 +51,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -61,10 +58,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
-import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
@@ -75,6 +74,7 @@ import io.github.hypercopy.mail.MailCodeAccess
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
+import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.ui.pages.cloudrules.CloudRulesPage
 import io.github.hypercopy.ui.pages.home.HomePage
 import io.github.hypercopy.ui.pages.rules.RulesPage
@@ -103,9 +103,9 @@ import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.Import
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -521,6 +521,18 @@ fun AppScreen(
                                                                         showImportDialog = true
                                                                     },
                                                                 ),
+                                                                // 诊断页原来只挂在设置里，用户排查「为什么不跳」时在规则页翻规则，
+                                                                // 顺手从这里直接进去，比退出去找设置少两步
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.action_rule_diagnostics),
+                                                                    selected = false,
+                                                                    onClick = {
+                                                                        showRulesMenu = false
+                                                                        context.startActivity(
+                                                                            Intent(context, RuleDiagnosticsActivity::class.java),
+                                                                        )
+                                                                    },
+                                                                ),
                                                             ),
                                                         ),
                                                     ),
@@ -828,11 +840,11 @@ private fun FloatingDock(
     val glassBottom = if (dark) Color(0xFF161618).copy(alpha = 0.98f) else Color(0xFFF4F4F8).copy(alpha = 0.99f)
     val borderTop = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.80f)
     val borderBottom = if (dark) Color.White.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.22f)
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(DockCornerRadius)
 
     Row(
         modifier = modifier
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
             .fillMaxWidth()
             .height(62.dp)
             .shadow(
@@ -853,7 +865,7 @@ private fun FloatingDock(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(19.dp))
+                    .clip(RoundedCornerShape(DockTabCornerRadius))
                     .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                     .clickable(role = Role.Tab) { onTabClick(tab) },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -867,7 +879,7 @@ private fun FloatingDock(
                 )
                 Text(
                     text = stringResource(tab.labelRes),
-                    fontSize = 10.sp,
+                    fontSize = TabLabelSize,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     color = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(top = 2.dp),

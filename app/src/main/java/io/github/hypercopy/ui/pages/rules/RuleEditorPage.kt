@@ -295,7 +295,7 @@ private fun ClearClipboardAfterJumpSwitch(checked: Boolean, onCheckedChange: (Bo
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = stringResource(R.string.editor_clear_clipboard_after_jump), style = MiuixTheme.textStyles.headline1)
+            Text(text = stringResource(R.string.rule_system_clear_clipboard_title), style = MiuixTheme.textStyles.headline1)
             Text(text = stringResource(R.string.editor_clear_clipboard_after_jump_summary), style = MiuixTheme.textStyles.body2)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
@@ -402,8 +402,8 @@ private fun linkActionTabs() = listOf(
 
 @Composable
 private fun categoryOpenModeTabs() = listOf(
-    stringResource(R.string.editor_open_app),
-    stringResource(R.string.editor_open_url),
+    stringResource(R.string.rule_action_direct_open_app),
+    stringResource(R.string.rule_action_open_url),
 )
 
 private fun defaultEditorValues(context: Context, category: RuleCategory, sourceUrl: String, targetUrl: String): EditorDefaults = when (category) {
