@@ -1,6 +1,7 @@
-﻿package io.github.hypercopy.ui.framework
+package io.github.hypercopy.ui.framework
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,14 @@ val CardCornerRadius = 16.dp
 
 /** 胶囊型标签的圆角，取 [ChipHeight] 的一半，和高度一起决定观感。 */
 val ChipCornerRadius = ChipHeight / 2f
+
+/**
+ * 真正的「胶囊」形状：高度不定的小标签（徽标、组内切换按钮）用它。
+ *
+ * 以前这些位置写的是 `RoundedCornerShape(50)`，靠百分比算半径，
+ * 和 [ChipCornerRadius] 是两套算法，同一个界面里能看出差别。
+ */
+val CapsuleShape = RoundedCornerShape(percent = 50)
 
 /** 列表行被选中/长按时的底色圆角，比卡片小一档，贴在卡片里才不顶边。 */
 val RowHighlightRadius = 12.dp

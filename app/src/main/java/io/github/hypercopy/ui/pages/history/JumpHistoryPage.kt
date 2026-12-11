@@ -1,11 +1,10 @@
-﻿package io.github.hypercopy.ui.pages.history
+package io.github.hypercopy.ui.pages.history
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,10 +29,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.hypercopy.Config
 import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.history.JumpHistoryEntry
 import io.github.hypercopy.ui.components.EmptyPage
+import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
@@ -78,25 +81,30 @@ fun JumpHistoryPage(
     var eventsExpanded by remember { mutableStateOf(false) }
     var entriesExpanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // 按结果类型筛：翻「为什么没跳」的时候，先把一页成功记录滤掉
+    var eventFilter by remember { mutableStateOf(EventFilter.All) }
 
-    // 长按复制：验证码、链接、说明都能直接拿走，省得进详情再长按
+    // 长按复制：验证码、链接、说明都能直接拿走，省得进详情再长按。
+    // 走 AppClipboard 的校验版：写不进去时不弹「已复制」，免得用户以为拿走了
     val context = LocalContext.current
     val copyText: (String) -> Unit = { text ->
         if (text.isNotBlank()) {
-            runCatching {
-                val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                manager.setPrimaryClip(ClipData.newPlainText("HyperCopy", text))
-            }
-            context.toast(R.string.events_copy_done)
+            val ok = AppClipboard.copyVerified(
+                context = context,
+                text = text,
+                label = Config.CLIP_LABEL_TEXT,
+            )
+            context.toast(if (ok) R.string.events_copy_done else R.string.clipboard_copy_failed)
         }
     }
 
     // 搜索只在这一页里过滤，不改动仓库里的记录：找不到就把「没有匹配」摆出来，别让用户以为记录被清空了
-    val filteredEvents = remember(events, query) {
+    val filteredEvents = remember(events, query, eventFilter) {
+        val byKind = eventFilter.kinds?.let { kinds -> events.filter { it.kind in kinds } } ?: events
         if (query.isBlank()) {
-            events
+            byKind
         } else {
-            events.filter { event ->
+            byKind.filter { event ->
                 event.detail.contains(query, ignoreCase = true) ||
                     event.code?.contains(query, ignoreCase = true) == true
             }
@@ -131,6 +139,20 @@ fun JumpHistoryPage(
                 onQueryChange = { query = it },
                 label = stringResource(R.string.events_search_hint),
             )
+        }
+        item(key = "history_filter") {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EventFilter.entries.forEach { filter ->
+                    CategoryChip(
+                        text = stringResource(filter.labelRes),
+                        selected = filter == eventFilter,
+                        onClick = { eventFilter = filter },
+                    )
+                }
+            }
         }
         if (filteredEvents.isEmpty() && filteredEntries.isEmpty()) {
             item(key = "history_no_match") {
@@ -196,6 +218,23 @@ fun JumpHistoryPage(
 
 /** 折叠时每段各铺这么多条；要往下翻的多半是刚发生的事，没必要一次铺满 100 条。 */
 private const val COLLAPSED_COUNT = 20
+
+/**
+ * 活动记录的类型筛选。
+ *
+ * 九种事件直接铺九个胶囊太长，按用户实际会问的问题归成四组：
+ * 「跳没跳成」「为什么跳过」「出错」「验证码」。
+ */
+private enum class EventFilter(val labelRes: Int, val kinds: Set<EventKind>?) {
+    All(R.string.event_filter_all, null),
+    Matched(R.string.event_filter_matched, setOf(EventKind.Matched)),
+    Skipped(R.string.event_filter_skipped, setOf(EventKind.Skipped, EventKind.NoMatch)),
+    Failed(
+        R.string.event_filter_failed,
+        setOf(EventKind.Timeout, EventKind.LaunchFailed, EventKind.PermissionLost, EventKind.MonitorStopped),
+    ),
+    SmsCode(R.string.event_filter_sms_code, setOf(EventKind.SmsCode)),
+}
 
 
 /** 只在真的还有没显示的内容时才出现；展开后给一条「收起」，省得滑回顶部。 */

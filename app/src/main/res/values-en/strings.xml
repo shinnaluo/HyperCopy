@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed module</string>
 
@@ -139,6 +139,14 @@
     <string name="rule_filter_enabled">Enabled</string>
     <string name="rule_filter_disabled">Disabled</string>
     <string name="rule_filter_duplicate">Duplicated</string>
+    <string name="rule_duplicate_hint">%1$d rules are duplicates; keeping the oldest in each group</string>
+    <string name="rule_duplicate_clean">Clean up</string>
+    <string name="rule_duplicate_dialog_title">Clean duplicate rules</string>
+    <string name="rule_duplicate_dialog_summary">The oldest rule in each group stays. The other %1$d can be disabled (reversible) or deleted outright.</string>
+    <string name="rule_duplicate_disable">Disable extras</string>
+    <string name="rule_duplicate_delete">Delete extras</string>
+    <string name="rule_duplicate_disabled">Disabled %1$d duplicate rules</string>
+    <string name="rule_duplicate_deleted">Deleted %1$d duplicate rules</string>
     <string name="rule_filter_empty">No rules match this filter</string>
     <string name="rule_filter_empty_hint">Switch the filter back to All to see every rule in this category</string>
     <string name="rule_system_empty_description">No system link apps were found, or the current user has no supported links to manage.</string>
@@ -333,6 +341,11 @@
     <string name="events_section_events">Recent events</string>
     <string name="events_section_jumps">Successful jumps</string>
     <string name="events_search_hint">Search source, link or code</string>
+    <string name="event_filter_all">All</string>
+    <string name="event_filter_matched">Matched</string>
+    <string name="event_filter_skipped">Skipped</string>
+    <string name="event_filter_failed">Errors</string>
+    <string name="event_filter_sms_code">Codes</string>
     <string name="events_search_empty">No matching records</string>
     <string name="events_copy_done">Copied</string>
     <string name="event_matched">Jumped</string>
@@ -463,6 +476,9 @@
     <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have; this backup has no groups, so rules were re-grouped by name</string>
     <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have</string>
     <string name="settings_backup_failed">Could not read or write the backup file</string>
+    <string name="settings_backup_import_confirm_title">Import this backup?</string>
+    <string name="settings_backup_import_confirm_summary">The backup holds %1$d rules, %4$d groups and %5$d settings. Local rules will be replaced by these %1$d (currently %2$d); the extra %3$d will be deleted.</string>
+    <string name="settings_backup_import_confirm_action">Import</string>
 
     <!-- Super island -->
     <string name="island_jump_title">Open</string>

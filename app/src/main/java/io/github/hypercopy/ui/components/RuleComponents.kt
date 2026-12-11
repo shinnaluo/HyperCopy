@@ -1,4 +1,4 @@
-﻿package io.github.hypercopy.ui.components
+package io.github.hypercopy.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -43,6 +43,8 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.CapsuleShape
+import io.github.hypercopy.ui.framework.ChipCornerRadius
 import io.github.hypercopy.ui.framework.ChipHeight
 import io.github.hypercopy.ui.framework.ChipLabelSize
 import io.github.hypercopy.ui.framework.RowHighlightRadius
@@ -236,19 +238,11 @@ internal fun RuleSelectionBar(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
+                SmallIconButton(
+                    icon = MiuixIcons.Close,
+                    contentDescription = stringResource(R.string.action_cancel_selection),
                     onClick = onCloseClick,
-                    minWidth = ChipHeight,
-                    minHeight = ChipHeight,
-                    cornerRadius = ChipHeight / 2,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Close,
-                        contentDescription = stringResource(R.string.action_cancel_selection),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+                )
                 Text(
                     text = if (selectedCount > 0) {
                         stringResource(R.string.rule_selected_count, selectedCount)
@@ -266,35 +260,19 @@ internal fun RuleSelectionBar(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
                 )
-                IconButton(
+                SmallIconButton(
+                    icon = MiuixIcons.SelectAll,
+                    contentDescription = stringResource(
+                        if (allSelected) R.string.action_select_none else R.string.action_select_all,
+                    ),
                     onClick = onSelectAllClick,
-                    minWidth = ChipHeight,
-                    minHeight = ChipHeight,
-                    cornerRadius = ChipHeight / 2,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.SelectAll,
-                        contentDescription = stringResource(
-                            if (allSelected) R.string.action_select_none else R.string.action_select_all,
-                        ),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+                )
                 if (selectedCount > 0) {
-                    IconButton(
+                    SmallIconButton(
+                        icon = MiuixIcons.Delete,
+                        contentDescription = stringResource(R.string.action_delete),
                         onClick = onDeleteClick,
-                        minWidth = ChipHeight,
-                        minHeight = ChipHeight,
-                        cornerRadius = ChipHeight / 2,
-                    ) {
-                        Icon(
-                            imageVector = MiuixIcons.Delete,
-                            contentDescription = stringResource(R.string.action_delete),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    )
                 }
             }
             if (hasBulkActions) {
@@ -348,19 +326,11 @@ internal fun RuleEditBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            IconButton(
+            SmallIconButton(
+                icon = MiuixIcons.Close,
+                contentDescription = stringResource(R.string.action_close),
                 onClick = onCloseClick,
-                minWidth = ChipHeight,
-                minHeight = ChipHeight,
-                cornerRadius = ChipHeight / 2,
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.Close,
-                    contentDescription = stringResource(R.string.action_close),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+            )
             Text(
                 text = stringResource(R.string.rule_sort_tip),
                 fontSize = ChipLabelSize,
@@ -444,7 +414,7 @@ internal fun RuleCard(
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onPrimary,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
+                                .clip(CapsuleShape)
                                 .background(MiuixTheme.colorScheme.primary)
                                 .padding(horizontal = 8.dp, vertical = 1.dp),
                         )
@@ -493,21 +463,14 @@ internal fun RuleCard(
             }
             if (!selectionMode && !sortMode) {
                 Switch(checked = rule.enabled, onCheckedChange = { onEnabledChange(!rule.enabled) })
-                IconButton(
+                SmallIconButton(
+                    icon = MiuixIcons.ChevronForward,
+                    contentDescription = stringResource(R.string.action_edit),
                     onClick = onEditClick,
-                    minWidth = ChipHeight,
-                    minHeight = ChipHeight,
-                    cornerRadius = ChipHeight / 2,
-                    backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
                     modifier = Modifier.padding(start = 12.dp),
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.ChevronForward,
-                        contentDescription = stringResource(R.string.action_edit),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
+                )
             }
         }
     }
@@ -523,6 +486,8 @@ internal fun GroupCategoryMenuBar(
     modifier: Modifier = Modifier,
     systemSelected: Boolean = false,
     onSelectSystem: (() -> Unit)? = null,
+    cloudSelected: Boolean = false,
+    onSelectCloud: (() -> Unit)? = null,
     onSelect: (String) -> Unit,
 ) {
     Row(
@@ -539,6 +504,15 @@ internal fun GroupCategoryMenuBar(
                 onClick = onSelectSystem,
             )
         }
+        // 云规则原本是底部 Dock 外面一个进不去的独立 Tab，并进来当同层分区后
+        // 它在哪、怎么回去都不用再猜
+        if (onSelectCloud != null) {
+            CategoryChip(
+                text = stringResource(R.string.tab_cloud_rules),
+                selected = cloudSelected,
+                onClick = onSelectCloud,
+            )
+        }
         categories.forEach { (id, name) ->
             val count = counts[id] ?: 0
             CategoryChip(
@@ -546,23 +520,61 @@ internal fun GroupCategoryMenuBar(
                     append(name)
                     if (count > 0) append(" · ").append(count)
                 },
-                selected = id == selectedId && !systemSelected,
+                selected = id == selectedId && !systemSelected && !cloudSelected,
                 onClick = { onSelect(id) },
             )
         }
     }
 }
 
-/** 分类胶囊：选中用中性深底 + 粗字，不再用主色块——整页的彩色应当只出现在底栏。 */
+/**
+ * 小号图标按钮：选择栏、排序条、规则行右侧那几个 32dp 的胶囊按钮。
+ *
+ * 这几处以前各自把 minWidth / minHeight / cornerRadius 抄一遍，
+ * 尺寸改一次要翻五处，圆角还容易写成 Dp 和 Float 两个版本。
+ */
 @Composable
-private fun CategoryChip(
+internal fun SmallIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = MiuixTheme.colorScheme.onSurface,
+    backgroundColor: Color = Color.Transparent,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+        minWidth = ChipHeight,
+        minHeight = ChipHeight,
+        cornerRadius = ChipHeight / 2,
+        backgroundColor = backgroundColor,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+/**
+ * 全 App 唯一的胶囊：分组菜单栏、云规则分区、规则快筛、分类菜单都用它。
+ *
+ * 以前这里有三种写法——百分比圆角 + 8dp 竖距的中性胶囊、主色底的快筛胶囊、
+ * 固定高度的分类胶囊，同一页上下两排能差 2dp、颜色语言也不一样。
+ */
+@Composable
+internal fun CategoryChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .height(ChipHeight)
+            .clip(RoundedCornerShape(ChipCornerRadius))
             .background(
                 if (selected) {
                     MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)
@@ -571,12 +583,12 @@ private fun CategoryChip(
                 },
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = text,
-            style = MiuixTheme.textStyles.body2,
+            fontSize = ChipLabelSize,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             color = if (selected) {
                 MiuixTheme.colorScheme.onSurface
@@ -588,14 +600,15 @@ private fun CategoryChip(
     }
 }
 
-/** 类别分区标题：网盘类 / 媒体类 / 购物类 … */
+/** 类别分区标题：网盘类 / 媒体类 / 购物类 … 比组标题弱一档，复用同一份 [GroupHeader]。 */
 @Composable
 internal fun RuleCategoryHeader(name: String, modifier: Modifier = Modifier) {
-    Text(
+    GroupHeader(
         text = name,
+        modifier = modifier,
+        topPadding = 8.dp,
         style = MiuixTheme.textStyles.body2,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
     )
 }
 
@@ -647,7 +660,7 @@ internal fun RuleGroupHeader(
         if (onChangeAppClick != null) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(CapsuleShape)
                     // 中性胶囊：这一行已经有一个标题和一串包名，再放一块蓝底按钮会抢走全部注意力
                     .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     .clickable(onClick = onChangeAppClick)

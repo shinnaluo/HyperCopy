@@ -1,4 +1,4 @@
-﻿package io.github.hypercopy.ui.pages.rules
+package io.github.hypercopy.ui.pages.rules
 
 import android.content.Context
 import android.content.Intent
@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.AppClipboard
@@ -72,10 +73,12 @@ import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.activities.SystemLinkAppDetailActivity
+import io.github.hypercopy.ui.pages.cloudrules.CloudRulesPage
 import io.github.hypercopy.ui.components.EmptyRulesCard
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.GroupCategoryMenuBar
 import io.github.hypercopy.ui.components.HiddenWebViewResolver
+import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.RuleCard
@@ -92,8 +95,6 @@ import io.github.hypercopy.ui.components.TestRuleCard
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ChipCornerRadius
-import io.github.hypercopy.ui.framework.ChipHeight
-import io.github.hypercopy.ui.framework.ChipLabelSize
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.RowHighlightRadius
 import io.github.hypercopy.ui.framework.StatusColors
@@ -136,6 +137,12 @@ fun RulesPage(
     refreshKey: Int = 0,
     /** 顶栏「更多 → 新建规则」加一，这里弹出新建入口。 */
     addRuleRequest: Int = 0,
+    /** 云规则分区的数据源、刷新与批量下载开关，都由上层顶栏菜单驱动。 */
+    cloudSource: String = Config.CLOUD_SOURCE_ACCELERATED,
+    cloudRefreshTrigger: Int = 0,
+    cloudDownloadInstalledTrigger: Int = 0,
+    cloudShowInstalledOnly: Boolean = false,
+    onCloudActiveChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -153,6 +160,8 @@ fun RulesPage(
     var searchText by remember { mutableStateOf("") }
     // 快筛：只看停用的 / 只看重复的，翻规则时不用再一条条瞄开关
     var quickFilter by remember { mutableStateOf(RuleQuickFilter.All) }
+    // 云规则分区：分类胶囊里的一档，和「系统」同级，选中后正文换成云端列表
+    var showCloud by remember { mutableStateOf(false) }
     val ruleResultWaiting = stringResource(R.string.rule_result_waiting)
     var resultText by remember(ruleResultWaiting) { mutableStateOf(ruleResultWaiting) }
     var systemLinkApps by remember { mutableStateOf<List<SystemLinkApp>>(emptyList()) }
@@ -161,6 +170,7 @@ fun RulesPage(
     var resolvingRule by remember { mutableStateOf<RuleConfig?>(null) }
     var selectedRuleIds by remember { mutableStateOf(emptySet<String>()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showDuplicateDialog by remember { mutableStateOf(false) }
     var showPackagePicker by remember { mutableStateOf(false) }
     val groupRepository = remember { RuleGroupRepository(context.applicationContext) }
     var groupConfig by remember { mutableStateOf(groupRepository.read()) }
@@ -301,6 +311,27 @@ fun RulesPage(
             .flatMap { group -> group.map { it.id } }
         sameId.toSet() + sameBody
     }
+    // 搜索范围：名称、包名、匹配正则、参数正则、目标模板 / 动作，以及所属分组名。
+    // 以前只认名称和包名，想按「bilibili://」「UTS」「网盘」这种词找规则基本搜不到。
+    val groupNamesByKey = remember(groupConfig) {
+        groupConfig.groups.associate { it.id to it.name }
+    }
+    // 每组重复只留最早建的那一条，其余是可以被清掉的「多余项」。
+    // 删掉规则不可恢复，所以清理动作默认只停用，删除单独给一个红色按钮。
+    val duplicateExtras = remember(rules, conflictRuleIds) {
+        if (conflictRuleIds.isEmpty()) {
+            emptySet()
+        } else {
+            val keep = rules
+                .filter { it.id in conflictRuleIds }
+                .groupBy { "${it.id}\u0000${it.target.packageName}\u0000${it.matchRegex}" }
+                .values
+                .mapNotNull { group -> group.minByOrNull { if (it.createdAt > 0) it.createdAt else Long.MAX_VALUE } }
+                .map { it.id }
+                .toSet()
+            conflictRuleIds - keep
+        }
+    }
     val filteredCategoryRules = remember(
         displayedCategoryRules,
         sortMode,
@@ -308,14 +339,14 @@ fun RulesPage(
         searchText,
         quickFilter,
         conflictRuleIds,
+        groupNamesByKey,
     ) {
         if (sortMode || batchMode) {
             displayedCategoryRules
         } else {
             displayedCategoryRules.filter { rule ->
                 val hitQuery = searchText.isBlank() ||
-                    rule.name.contains(searchText, ignoreCase = true) ||
-                    rule.target.packageName.contains(searchText, ignoreCase = true)
+                    rule.matchesQuery(searchText, groupNamesByKey[rule.groupKey])
                 val hitQuick = when (quickFilter) {
                     RuleQuickFilter.All -> true
                     RuleQuickFilter.Enabled -> rule.enabled
@@ -376,6 +407,10 @@ fun RulesPage(
         }
     }
 
+    BackHandler(enabled = showCloud) {
+        showCloud = false
+    }
+
     BackHandler(enabled = sortMode && selectedCategory != RulePageCategory.System) {
         onSortModeChange(false)
     }
@@ -388,13 +423,16 @@ fun RulesPage(
         selectedRuleIds = emptySet()
     }
 
-    LaunchedEffect(selectedCategory, categoryRuleIds) {
+    // 云规则分区没有排序/编辑这些动作，顶栏据此换成「刷新 + 云端菜单」
+    LaunchedEffect(showCloud) { onCloudActiveChange(showCloud) }
+
+    LaunchedEffect(selectedCategory, categoryRuleIds, showCloud) {
         selectedRuleIds = selectedRuleIds.intersect(categoryRuleIds)
-        if (selectedCategory == RulePageCategory.System) {
+        if (selectedCategory == RulePageCategory.System || showCloud) {
             onSortModeChange(false)
             onEditModeChange(false)
         }
-        onRuleActionsAvailableChange(selectedCategory != RulePageCategory.System)
+        onRuleActionsAvailableChange(selectedCategory != RulePageCategory.System && !showCloud)
     }
 
     LaunchedEffect(sortMode, selectedCategory, categoryRuleIds) {
@@ -525,14 +563,23 @@ fun RulesPage(
                     categories = sortedGroupCategories.map { it.id to it.name },
                     selectedId = activeGroupCategory?.id,
                     counts = groupCounts,
-                    systemSelected = selectedCategory == RulePageCategory.System,
+                    systemSelected = selectedCategory == RulePageCategory.System && !showCloud,
                     onSelectSystem = {
+                        showCloud = false
                         selectedCategory = RulePageCategory.System
                         selectedRuleIds = emptySet()
                         if (editMode) onEditModeChange(false)
                         loadSystemLinks()
                     },
+                    cloudSelected = showCloud,
+                    onSelectCloud = {
+                        showCloud = true
+                        selectedRuleIds = emptySet()
+                        if (editMode) onEditModeChange(false)
+                        if (sortMode) onSortModeChange(false)
+                    },
                     onSelect = {
+                        showCloud = false
                         selectedCategory = RulePageCategory.Detail
                         selectedGroupCategoryId = it
                         selectedRuleIds = emptySet()
@@ -549,6 +596,19 @@ fun RulesPage(
                             bottom = 2.dp,
                         ),
                 )
+            }
+            if (showCloud) {
+                // 云规则并进来当同层分区：顶栏、底栏、返回手势都不用换一套
+                CloudRulesPage(
+                    modifier = Modifier.weight(1f),
+                    topContentPadding = 4.dp,
+                    bottomContentPadding = bottomContentPadding,
+                    showInstalledOnly = cloudShowInstalledOnly,
+                    cloudSource = cloudSource,
+                    refreshTrigger = cloudRefreshTrigger,
+                    downloadInstalledTrigger = cloudDownloadInstalledTrigger,
+                )
+                return@Column
             }
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -644,6 +704,26 @@ fun RulesPage(
                 }
                 item {
                     QuickFilterRow(selected = quickFilter, onSelect = { quickFilter = it })
+                }
+                // 只标黄不给出口等于没解决：筛到重复时直接给一个清理入口
+                if (quickFilter == RuleQuickFilter.Duplicated && duplicateExtras.isNotEmpty()) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.rule_duplicate_hint, duplicateExtras.size),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                text = stringResource(R.string.rule_duplicate_clean),
+                                onClick = { showDuplicateDialog = true },
+                            )
+                        }
+                    }
                 }
             }
             if (selectedCategory == RulePageCategory.System) {
@@ -1076,6 +1156,46 @@ fun RulesPage(
                     text = stringResource(R.string.action_cancel),
                     onClick = { showPriorityDialog = false },
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        WindowDialog(
+            title = stringResource(R.string.rule_duplicate_dialog_title),
+            summary = stringResource(R.string.rule_duplicate_dialog_summary, duplicateExtras.size),
+            show = showDuplicateDialog,
+            onDismissRequest = { showDuplicateDialog = false },
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { showDuplicateDialog = false },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = stringResource(R.string.rule_duplicate_disable),
+                    onClick = {
+                        // 先取快照：停用后 duplicateExtras 会立刻重算成空集，toast 就没数字了
+                        val target = duplicateExtras
+                        repository.setRulesEnabled(target, false)
+                        rules = repository.readRules()
+                        showDuplicateDialog = false
+                        context.toast(context.getString(R.string.rule_duplicate_disabled, target.size))
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                TextButton(
+                    text = stringResource(R.string.rule_duplicate_delete),
+                    onClick = {
+                        val target = duplicateExtras
+                        repository.deleteRules(target)
+                        rules = repository.readRules()
+                        showDuplicateDialog = false
+                        context.toast(context.getString(R.string.rule_duplicate_deleted, target.size))
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
                 )
             }
         }
@@ -1573,8 +1693,8 @@ private enum class RuleQuickFilter(val labelRes: Int) {
 /**
  * 搜索框下面那排快筛胶囊。
  *
- * 用同一套 [ChipHeight] / [ChipCornerRadius]，和分组胶囊行保持同一高度，
- * 免得两排胶囊一上一下、圆角和高度各是各的。
+ * 直接复用 [CategoryChip]：这里以前另写了一套「主色底 + 百分比圆角」的胶囊，
+ * 和正上方的分组胶囊一对比，高度差 2dp、配色也是两套语言。
  */
 @Composable
 private fun QuickFilterRow(selected: RuleQuickFilter, onSelect: (RuleQuickFilter) -> Unit) {
@@ -1583,29 +1703,31 @@ private fun QuickFilterRow(selected: RuleQuickFilter, onSelect: (RuleQuickFilter
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         RuleQuickFilter.entries.forEach { filter ->
-            val picked = filter == selected
-            Box(
-                modifier = Modifier
-                    .height(ChipHeight)
-                    .clip(RoundedCornerShape(ChipCornerRadius))
-                    .background(
-                        if (picked) {
-                            MiuixTheme.colorScheme.primary
-                        } else {
-                            MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
-                        },
-                    )
-                    .clickable { onSelect(filter) }
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(filter.labelRes),
-                    fontSize = ChipLabelSize,
-                    color = if (picked) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.primary,
-                    maxLines = 1,
-                )
-            }
+            CategoryChip(
+                text = stringResource(filter.labelRes),
+                selected = filter == selected,
+                onClick = { onSelect(filter) },
+            )
         }
     }
+}
+/**
+ * 规则是否命中搜索词。
+ *
+ * 只比名称和包名太窄：用户想找「bilibili://」这种链接格式、想按「网盘」整组找，
+ * 或者只记得目标动作，都得能搜出来。
+ */
+private fun RuleConfig.matchesQuery(query: String, groupName: String?): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+    fun String?.hit() = this?.contains(q, ignoreCase = true) ?: false
+    return name.hit() ||
+        target.packageName.hit() ||
+        target.template.hit() ||
+        target.action.hit() ||
+        matchRegex.hit() ||
+        parameterRegex.hit() ||
+        groupName.hit() ||
+        triggerRegexes.any { it.contains(q, ignoreCase = true) } ||
+        extractionRegexes.any { it.contains(q, ignoreCase = true) }
 }

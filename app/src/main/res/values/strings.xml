@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed 模块</string>
 
@@ -152,6 +152,14 @@
     <string name="rule_filter_enabled">已启用</string>
     <string name="rule_filter_disabled">已停用</string>
     <string name="rule_filter_duplicate">重复</string>
+    <string name="rule_duplicate_hint">%1$d 条规则是重复的，每组只留最早一条</string>
+    <string name="rule_duplicate_clean">清理重复</string>
+    <string name="rule_duplicate_dialog_title">清理重复规则</string>
+    <string name="rule_duplicate_dialog_summary">每组只保留最早建的那一条，另外 %1$d 条可以停用（随时能打开回来），也可以直接删掉。</string>
+    <string name="rule_duplicate_disable">停用多余</string>
+    <string name="rule_duplicate_delete">删除多余</string>
+    <string name="rule_duplicate_disabled">已停用 %1$d 条重复规则</string>
+    <string name="rule_duplicate_deleted">已删除 %1$d 条重复规则</string>
     <string name="rule_filter_empty">当前筛选下没有规则</string>
     <string name="rule_filter_empty_hint">把快筛切回「全部」就能看到这一类下的所有规则</string>
     <string name="rule_system_empty_description">未读取到系统链接应用，或当前 user 没有可管理的受支持链接。</string>
@@ -382,6 +390,11 @@
     <string name="events_section_events">最近事件</string>
     <string name="events_section_jumps">成功跳转</string>
     <string name="events_search_hint">搜索来源、链接或验证码</string>
+    <string name="event_filter_all">全部</string>
+    <string name="event_filter_matched">命中</string>
+    <string name="event_filter_skipped">跳过</string>
+    <string name="event_filter_failed">异常</string>
+    <string name="event_filter_sms_code">验证码</string>
     <string name="events_search_empty">没有匹配的记录</string>
     <string name="events_copy_done">已复制</string>
     <string name="event_matched">已跳转</string>
@@ -481,6 +494,9 @@
     <string name="settings_backup_import_legacy">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；这份备份不含分组，规则已按现有分组重新归类</string>
     <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条</string>
     <string name="settings_backup_failed">备份文件读写失败</string>
+    <string name="settings_backup_import_confirm_title">导入这份备份？</string>
+    <string name="settings_backup_import_confirm_summary">备份里有 %1$d 条规则、%4$d 个分组、%5$d 项设置。导入后本地规则会被换成这 %1$d 条（当前 %2$d 条），多出来的 %3$d 条会一并清掉。</string>
+    <string name="settings_backup_import_confirm_action">开始导入</string>
 
     <!-- 超级岛 -->
     <string name="island_jump_title">跳转</string>

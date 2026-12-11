@@ -1,4 +1,4 @@
-﻿package io.github.hypercopy.ui.framework
+package io.github.hypercopy.ui.framework
 
 import android.Manifest
 import android.content.Context
@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -75,7 +74,6 @@ import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
 import io.github.hypercopy.ui.framework.toastLong
-import io.github.hypercopy.ui.pages.cloudrules.CloudRulesPage
 import io.github.hypercopy.ui.pages.home.HomePage
 import io.github.hypercopy.ui.pages.rules.RulesPage
 import io.github.hypercopy.ui.pages.settings.SettingsPage
@@ -97,7 +95,6 @@ import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Backup
-import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.Import
@@ -111,13 +108,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class Tab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val labelRes: Int) {
     Home(MiuixIcons.Backup, R.string.tab_home),
-    // 云规则不是日常入口，从底部 Dock 摘出来，改由「设置 → 云规则」进入
-    CloudRules(MiuixIcons.Carrier, R.string.tab_cloud_rules),
+    // 云规则不是独立 Tab 了，改成规则页里的一个分区（分类胶囊里的「云规则」）
     Rules(MiuixIcons.AppRecording, R.string.tab_rules),
     Settings(MiuixIcons.Settings, R.string.tab_settings),
 }
 
-/** 底部 Dock 只留三个高频入口；云规则用 Tab.CloudRules 承载，但不出现在 Dock 上。 */
+/** 底部 Dock 的三个高频入口。 */
 private val DockTabs = listOf(Tab.Home, Tab.Rules, Tab.Settings)
 
 @Composable
@@ -253,12 +249,6 @@ fun AppScreen(
         selectedTab = tabs[pagerState.settledPage]
     }
 
-    // 云规则是二级页面，返回键回到「设置」而不是直接退出 App
-    BackHandler(enabled = selectedTab == Tab.CloudRules) {
-        selectedTab = Tab.Settings
-        coroutineScope.launch { pagerState.animateScrollToPage(tabs.indexOf(Tab.Settings)) }
-    }
-
     LaunchedEffect(Unit) {
         if (autoCheckUpdate) {
             val result = withContext(Dispatchers.IO) { updateRepository.checkLatestRelease() }
@@ -335,113 +325,6 @@ fun AppScreen(
                         }
                     }
 
-                    Tab.CloudRules -> {
-                        val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
-                        var showCloudMenu by remember { mutableStateOf(false) }
-                        var showCloudSourcePopup by remember { mutableStateOf(false) }
-                        var showInstalledOnly by remember { mutableStateOf(false) }
-                        var cloudSource by remember { mutableStateOf(settingsRepository.readCloudSource()) }
-                        var refreshTrigger by remember { mutableIntStateOf(0) }
-                        var downloadInstalledTrigger by remember { mutableIntStateOf(0) }
-
-                        Scaffold(
-                            topBar = {
-                                TopAppBar(
-                                    title = stringResource(R.string.tab_cloud_rules),
-                                    largeTitle = stringResource(R.string.tab_cloud_rules),
-                                    scrollBehavior = scrollBehavior,
-                                    actions = {
-                                        IconButton(onClick = { refreshTrigger++ }) {
-                                            Icon(
-                                                imageVector = MiuixIcons.Refresh,
-                                                contentDescription = stringResource(R.string.action_refresh),
-                                            )
-                                        }
-                                        Box {
-                                            IconButton(onClick = { showCloudMenu = true }) {
-                                                Icon(
-                                                    imageVector = MiuixIcons.ListView,
-                                                    contentDescription = stringResource(R.string.cloud_menu_options),
-                                                )
-                                            }
-                                            OverlayCascadingListPopup(
-                                                show = showCloudMenu,
-                                                entries = listOf(
-                                                    DropdownEntry(
-                                                        items = listOf(
-                                                            DropdownItem(
-                                                                text = stringResource(R.string.cloud_menu_show_installed_only),
-                                                                selected = showInstalledOnly,
-                                                                onClick = {
-                                                                    showCloudMenu = false
-                                                                    showInstalledOnly = !showInstalledOnly
-                                                                },
-                                                            ),
-                                                            DropdownItem(
-                                                                text = stringResource(R.string.cloud_menu_download_installed),
-                                                                onClick = {
-                                                                    showCloudMenu = false
-                                                                    downloadInstalledTrigger++
-                                                                },
-                                                            ),
-                                                            DropdownItem(
-                                                                text = stringResource(R.string.cloud_menu_switch_source),
-                                                                onClick = {
-                                                                    showCloudMenu = false
-                                                                    showCloudSourcePopup = true
-                                                                },
-                                                            ),
-                                                        ),
-                                                    ),
-                                                ),
-                                                onDismissRequest = { showCloudMenu = false },
-                                            )
-                                            OverlayCascadingListPopup(
-                                                show = showCloudSourcePopup,
-                                                entries = listOf(
-                                                    DropdownEntry(
-                                                        items = listOf(
-                                                            DropdownItem(
-                                                                text = stringResource(R.string.cloud_source_accelerated),
-                                                                selected = cloudSource == Config.CLOUD_SOURCE_ACCELERATED,
-                                                                onClick = {
-                                                                    showCloudSourcePopup = false
-                                                                    settingsRepository.persistCloudSource(Config.CLOUD_SOURCE_ACCELERATED)
-                                                                    cloudSource = Config.CLOUD_SOURCE_ACCELERATED
-                                                                },
-                                                            ),
-                                                            DropdownItem(
-                                                                text = stringResource(R.string.cloud_source_github),
-                                                                selected = cloudSource == Config.CLOUD_SOURCE_GITHUB,
-                                                                onClick = {
-                                                                    showCloudSourcePopup = false
-                                                                    settingsRepository.persistCloudSource(Config.CLOUD_SOURCE_GITHUB)
-                                                                    cloudSource = Config.CLOUD_SOURCE_GITHUB
-                                                                },
-                                                            ),
-                                                        ),
-                                                    ),
-                                                ),
-                                                onDismissRequest = { showCloudSourcePopup = false },
-                                            )
-                                        }
-                                    },
-                                )
-                            },
-                            contentWindowInsets = WindowInsets.statusBars,
-                        ) { pagePadding ->
-                            CloudRulesPage(
-                                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                                topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
-                                bottomContentPadding = DockBottomInset,
-                                showInstalledOnly = showInstalledOnly,
-                                cloudSource = cloudSource,
-                                refreshTrigger = refreshTrigger,
-                                downloadInstalledTrigger = downloadInstalledTrigger,
-                            )
-                        }
-                    }
-
                     Tab.Rules -> {
                         val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
                         var showImportDialog by remember { mutableStateOf(false) }
@@ -457,6 +340,14 @@ fun AppScreen(
                         // 新建规则改成从「更多」里进：原来那枚悬浮 + 会压在列表行的开关上
                         var addRuleRequest by remember { mutableIntStateOf(0) }
                         var systemLinkUserId by remember { mutableStateOf(settingsRepository.readSystemLinkUserId()) }
+                        // 云规则已经是规则页里的一个分区：状态留在这里，只给顶栏菜单用
+                        var cloudActive by remember { mutableStateOf(false) }
+                        var showCloudMenu by remember { mutableStateOf(false) }
+                        var showCloudSourcePopup by remember { mutableStateOf(false) }
+                        var cloudShowInstalledOnly by remember { mutableStateOf(false) }
+                        var cloudSource by remember { mutableStateOf(settingsRepository.readCloudSource()) }
+                        var cloudRefreshTrigger by remember { mutableIntStateOf(0) }
+                        var cloudDownloadInstalledTrigger by remember { mutableIntStateOf(0) }
                         Scaffold(
                             topBar = {
                                 TopAppBar(
@@ -464,7 +355,83 @@ fun AppScreen(
                                     largeTitle = stringResource(R.string.tab_rules),
                                     scrollBehavior = scrollBehavior,
                                     actions = {
-                                        if (ruleActionsAvailable) {
+                                        if (cloudActive) {
+                                            // 云端分区只有刷新 + 一个来源/筛选菜单，不再套一层规则菜单
+                                            IconButton(onClick = { cloudRefreshTrigger++ }) {
+                                                Icon(
+                                                    imageVector = MiuixIcons.Refresh,
+                                                    contentDescription = stringResource(R.string.action_refresh),
+                                                )
+                                            }
+                                            Box {
+                                                IconButton(onClick = { showCloudMenu = true }) {
+                                                    Icon(
+                                                        imageVector = MiuixIcons.ListView,
+                                                        contentDescription = stringResource(R.string.cloud_menu_options),
+                                                    )
+                                                }
+                                                OverlayCascadingListPopup(
+                                                    show = showCloudMenu,
+                                                    entries = listOf(
+                                                        DropdownEntry(
+                                                            items = listOf(
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.cloud_menu_show_installed_only),
+                                                                    selected = cloudShowInstalledOnly,
+                                                                    onClick = {
+                                                                        showCloudMenu = false
+                                                                        cloudShowInstalledOnly = !cloudShowInstalledOnly
+                                                                    },
+                                                                ),
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.cloud_menu_download_installed),
+                                                                    onClick = {
+                                                                        showCloudMenu = false
+                                                                        cloudDownloadInstalledTrigger++
+                                                                    },
+                                                                ),
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.cloud_menu_switch_source),
+                                                                    onClick = {
+                                                                        showCloudMenu = false
+                                                                        showCloudSourcePopup = true
+                                                                    },
+                                                                ),
+                                                            ),
+                                                        ),
+                                                    ),
+                                                    onDismissRequest = { showCloudMenu = false },
+                                                )
+                                                OverlayCascadingListPopup(
+                                                    show = showCloudSourcePopup,
+                                                    entries = listOf(
+                                                        DropdownEntry(
+                                                            items = listOf(
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.cloud_source_accelerated),
+                                                                    selected = cloudSource == Config.CLOUD_SOURCE_ACCELERATED,
+                                                                    onClick = {
+                                                                        showCloudSourcePopup = false
+                                                                        settingsRepository.persistCloudSource(Config.CLOUD_SOURCE_ACCELERATED)
+                                                                        cloudSource = Config.CLOUD_SOURCE_ACCELERATED
+                                                                    },
+                                                                ),
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.cloud_source_github),
+                                                                    selected = cloudSource == Config.CLOUD_SOURCE_GITHUB,
+                                                                    onClick = {
+                                                                        showCloudSourcePopup = false
+                                                                        settingsRepository.persistCloudSource(Config.CLOUD_SOURCE_GITHUB)
+                                                                        cloudSource = Config.CLOUD_SOURCE_GITHUB
+                                                                    },
+                                                                ),
+                                                            ),
+                                                        ),
+                                                    ),
+                                                    onDismissRequest = { showCloudSourcePopup = false },
+                                                )
+                                            }
+                                        } else if (ruleActionsAvailable) {
                                             // 顶栏只留「编辑」和一个「更多」：排序/分享/导入都是低频动作，
                                             // 四个图标并排会把「规则」大标题挤成配角
                                             IconButton(onClick = {
@@ -540,7 +507,7 @@ fun AppScreen(
                                                 )
                                             }
                                         }
-                                        if (!ruleActionsAvailable) {
+                                        if (!ruleActionsAvailable && !cloudActive) {
                                             Box {
                                                 IconButton(onClick = { showRulesMenu = true }) {
                                                     Icon(
@@ -570,7 +537,7 @@ fun AppScreen(
                                             }
                                         }
                                         // 系统页要靠导入建规则，这两枚只留在这里：规则页已经收进「更多」
-                                        if (!ruleActionsAvailable) {
+                                        if (!ruleActionsAvailable && !cloudActive) {
                                             IconButton(onClick = { showExportDialog = true }) {
                                                 Icon(
                                                     imageVector = MiuixIcons.Forward,
@@ -609,6 +576,11 @@ fun AppScreen(
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockBottomInset,
                                 systemLinkUserId = systemLinkUserId,
                                 refreshKey = dataVersion,
+                                cloudSource = cloudSource,
+                                cloudRefreshTrigger = cloudRefreshTrigger,
+                                cloudDownloadInstalledTrigger = cloudDownloadInstalledTrigger,
+                                cloudShowInstalledOnly = cloudShowInstalledOnly,
+                                onCloudActiveChange = { cloudActive = it },
                             )
                         }
                     }

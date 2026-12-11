@@ -58,7 +58,7 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.PrivilegedClipboard
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.components.MonitorModeOption
-import io.github.hypercopy.ui.components.SettingsArrow
+import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.components.eventKindLabel
@@ -200,7 +200,7 @@ fun HomePage(
         item {
             Card {
                 latestCode?.let { record ->
-                    HomeLinkAction(
+                    SettingsActionWithArrow(
                         icon = MiuixIcons.Copy,
                         title = stringResource(R.string.home_latest_code),
                         summary = if (record.detail.isNotBlank()) {
@@ -221,7 +221,7 @@ fun HomePage(
                         },
                     )
                 }
-                HomeLinkAction(
+                SettingsActionWithArrow(
                     icon = MiuixIcons.Link,
                     title = stringResource(R.string.home_events),
                     summary = when {
@@ -239,13 +239,13 @@ fun HomePage(
         }
         item {
             Card {
-                HomeLinkAction(
+                SettingsActionWithArrow(
                     icon = MiuixIcons.Link,
                     title = stringResource(R.string.open_home_page),
                     summary = stringResource(R.string.open_home_page_summary),
                     onClick = { uriHandler.openUri(HOME_PAGE_URL) },
                 )
-                HomeLinkAction(
+                SettingsActionWithArrow(
                     icon = MiuixIcons.Community,
                     title = stringResource(R.string.original_author_project),
                     summary = stringResource(R.string.original_author_project_summary),
@@ -396,7 +396,7 @@ private fun MonitorModeCard(
                 summary = stringResource(R.string.clipboard_monitor_mode_summary),
                 items = options.map { it.label },
                 selectedIndex = options.indexOfFirst { it.value == selectedMode }.coerceAtLeast(0),
-                insideMargin = PaddingValues(horizontal = CardInnerPadding, vertical = 14.dp),
+                insideMargin = PaddingValues(horizontal = CardInnerPadding, vertical = CardInnerPadding),
                 onSelectedIndexChange = { onModeChange(options[it].value) },
             )
             if (showPermissionStatus) {
@@ -421,22 +421,6 @@ private fun MonitorModeCard(
     }
 }
 
-/**
- * 首页的行动行直接复用设置页那套 [SettingsRow]：图标在左、标题走 headline1、尾部箭头。
- *
- * 以前这里自绘了一个 Row，图标放右边、字号用手写 20sp/14sp + FontWeight，和设置页
- * 是两种观感；同一个人从首页点进设置会觉得「换了个 App」。
- */
-@Composable
-private fun HomeLinkAction(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    SettingsRow(
-        icon = icon,
-        title = title,
-        summary = summary,
-        onClick = onClick,
-        trailing = { SettingsArrow() },
-    )
-}
 
 @Composable
 private fun StatusActionRow(

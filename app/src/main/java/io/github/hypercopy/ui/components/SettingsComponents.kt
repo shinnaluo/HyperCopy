@@ -89,10 +89,12 @@ fun GroupHeader(
     modifier: Modifier = Modifier,
     topPadding: Dp = 4.dp,
     style: TextStyle = MiuixTheme.textStyles.title3,
+    color: Color = Color.Unspecified,
 ) {
     Text(
         text = text,
         style = style,
+        color = color,
         modifier = modifier.padding(start = 4.dp, top = topPadding),
     )
 }

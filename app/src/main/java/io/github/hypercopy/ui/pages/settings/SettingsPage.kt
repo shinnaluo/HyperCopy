@@ -1,5 +1,9 @@
 package io.github.hypercopy.ui.pages.settings
 
+import androidx.compose.foundation.layout.Row
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.window.WindowDialog
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -141,6 +145,9 @@ fun SettingsPage(
     var showPatternDialog by remember { mutableStateOf(false) }
     var showTestDialog by remember { mutableStateOf(false) }
     var showBlockedPicker by remember { mutableStateOf(false) }
+    // 备份导入先过一道预检：文本和账都存在这里，用户点确认才真写
+    var showImportConfirm by remember { mutableStateOf(false) }
+    var pendingImport by remember { mutableStateOf<Pair<String, FullBackup.Preview>?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),
@@ -161,14 +168,31 @@ fun SettingsPage(
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
-            val result = withContext(Dispatchers.IO) {
+            // 读文件只为了算账，真正的写入等用户看清「写几条、删几条」再执行
+            val loaded = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = context.contentResolver.openInputStream(uri)
                         ?.bufferedReader()
                         ?.use { it.readText() }
                         .orEmpty()
-                    FullBackup.import(context, text)
+                    text to FullBackup.preview(context, text)
                 }.getOrNull()
+            }
+            val preview = loaded?.second
+            if (loaded == null || preview == null) {
+                context.toast(R.string.settings_backup_failed)
+            } else {
+                pendingImport = loaded
+                showImportConfirm = true
+            }
+        }
+    }
+
+    // 导入是全量覆盖，先把账摆出来：这份备份写几条、本地会少几条
+    fun runImport(text: String) {
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { FullBackup.import(context, text) }.getOrNull()
             }
             if (result == null || result.prefsApplied < 0) {
                 context.toast(R.string.settings_backup_failed)
@@ -621,6 +645,52 @@ fun SettingsPage(
             showBlockedPicker = false
         },
     )
+    val importing = pendingImport
+    WindowDialog(
+        title = stringResource(R.string.settings_backup_import_confirm_title),
+        summary = if (importing == null) {
+            ""
+        } else {
+            stringResource(
+                R.string.settings_backup_import_confirm_summary,
+                importing.second.rulesInBackup,
+                importing.second.localRules,
+                importing.second.rulesRemoved,
+                importing.second.groupsInBackup,
+                importing.second.prefsCount,
+            )
+        },
+        show = showImportConfirm,
+        onDismissRequest = {
+            showImportConfirm = false
+            pendingImport = null
+        },
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            TextButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = {
+                    showImportConfirm = false
+                    pendingImport = null
+                },
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                text = stringResource(R.string.settings_backup_import_confirm_action),
+                onClick = {
+                    val text = importing?.first
+                    showImportConfirm = false
+                    pendingImport = null
+                    if (text != null) runImport(text)
+                },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
+    }
 }
 
 private data class LogLevelOption(val label: String, val value: Int)

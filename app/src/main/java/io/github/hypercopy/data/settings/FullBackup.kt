@@ -47,6 +47,37 @@ object FullBackup {
     fun defaultFileName(now: Long = System.currentTimeMillis()): String =
         FileStamp.fileName("hypercopy-backup", "json", now)
 
+    /**
+     * 导入前的账：备份里有什么、本地会被换成什么。
+     *
+     * 整包恢复是全量覆盖，点下去之前得让人知道「会写进去 120 条、删掉本地 8 条」，
+     * 而不是导入完了看一个 toast 才知道被清了几条。文件认不出来时返回 null。
+     */
+    data class Preview(
+        val rulesInBackup: Int,
+        val localRules: Int,
+        val groupsInBackup: Int,
+        val prefsCount: Int,
+        /** 备份里有没有 rules 段：老备份没有，导入时不动本地规则。 */
+        val hasRules: Boolean,
+    ) {
+        /** 导入后会从本地消失的条数（备份里没有、本地新建的）。 */
+        val rulesRemoved: Int get() = if (hasRules) (localRules - rulesInBackup).coerceAtLeast(0) else 0
+    }
+
+    fun preview(context: Context, text: String): Preview? {
+        val root = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        val rulesArray = root.optJSONArray("rules")
+        val groupArray = root.optJSONObject("groups")?.optJSONArray("groups")
+        return Preview(
+            rulesInBackup = rulesArray?.length() ?: 0,
+            localRules = runCatching { RuleRepository(context).readRules().size }.getOrDefault(0),
+            groupsInBackup = groupArray?.length() ?: 0,
+            prefsCount = root.optJSONObject("prefs")?.length() ?: 0,
+            hasRules = rulesArray != null,
+        )
+    }
+
     fun export(context: Context): String {
         val settings = runCatching { JSONObject(SettingsRepository(context).exportSettings()) }.getOrNull()
         val rules = runCatching { JSONObject(rulesToJson(RuleRepository(context).readRules())) }.getOrNull()
