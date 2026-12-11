@@ -150,9 +150,6 @@
     <string name="rule_filter_disabled">已停用</string>
     <string name="rule_filter_duplicate">重复</string>
     <string name="rule_duplicate_hint">%1$d 条规则是重复的，每组只留最早一条</string>
-    <string name="rule_duplicate_clean">清理重复</string>
-    <string name="rule_duplicate_dialog_title">清理重复规则</string>
-    <string name="rule_duplicate_dialog_summary">每组只保留最早建的那一条，另外 %1$d 条可以停用（随时能打开回来），也可以直接删掉。</string>
     <string name="rule_duplicate_disable">停用多余</string>
     <string name="rule_duplicate_delete">删除多余</string>
     <string name="rule_duplicate_disabled">已停用 %1$d 条重复规则</string>
@@ -332,8 +329,6 @@
     <string name="rule_tier_alternates">备选</string>
     <string name="rule_priority_current">首选</string>
     <string name="rule_app_rules_count">%1$s · %2$d 条规则</string>
-    <string name="jump_history_clear">清空</string>
-    <string name="jump_history_clear_confirm">最近的事件和跳转记录都会被删除，且无法恢复。</string>
     <string name="jump_history_copied">已复制链接</string>
     <string name="jump_history_code_copied">已复制验证码</string>
     <string name="rule_priority_set_first">设为第一</string>
@@ -384,13 +379,6 @@
     <string name="events_show_less">收起</string>
     <string name="events_section_events">最近事件</string>
     <string name="events_section_jumps">成功跳转</string>
-    <string name="events_search_hint">搜索来源、链接或验证码</string>
-    <string name="event_filter_all">全部</string>
-    <string name="event_filter_matched">命中</string>
-    <string name="event_filter_skipped">跳过</string>
-    <string name="event_filter_failed">异常</string>
-    <string name="event_filter_sms_code">验证码</string>
-    <string name="events_search_empty">没有匹配的记录</string>
     <string name="events_copy_done">已复制</string>
     <string name="event_matched">已跳转</string>
     <string name="event_no_match">未命中规则</string>
@@ -517,6 +505,11 @@
     <string name="cloud_download_all">下载全部 %1$d 条</string>
     <string name="diagnostics_section_diagnose">诊断</string>
     <string name="diagnostics_section_test">测试</string>
+<string name="diagnostics_permissions">权限自检</string>
+<string name="diagnostics_permission_notifications">通知权限</string>
+<string name="diagnostics_permission_battery">后台不受限</string>
+<string name="diagnostics_permission_overlay">悬浮窗</string>
+<string name="diagnostics_permission_mode">剪贴板监听</string>
     <string name="diagnostics_rules_probe">规则库</string>
     <string name="diagnostics_rules_ok">%1$d 条规则，没有重复</string>
     <string name="diagnostics_rules_duplicated">%1$d 条规则，其中 %2$d 条重复</string>

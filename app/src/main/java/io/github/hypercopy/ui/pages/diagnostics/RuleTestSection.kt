@@ -1,4 +1,4 @@
-﻿package io.github.hypercopy.ui.pages.diagnostics
+package io.github.hypercopy.ui.pages.diagnostics
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +33,6 @@ import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.testHintRes
 import io.github.hypercopy.ui.components.titleRes
-import io.github.hypercopy.ui.pages.rules.executeRuleTest
 import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card

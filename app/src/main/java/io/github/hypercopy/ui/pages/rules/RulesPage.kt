@@ -1,4 +1,4 @@
-﻿package io.github.hypercopy.ui.pages.rules
+package io.github.hypercopy.ui.pages.rules
 
 import android.content.Context
 import android.content.Intent
@@ -159,7 +159,6 @@ fun RulesPage(
     var systemLinkLoading by remember { mutableStateOf(false) }
     var selectedRuleIds by remember { mutableStateOf(emptySet<String>()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showDuplicateDialog by remember { mutableStateOf(false) }
     var showPackagePicker by remember { mutableStateOf(false) }
     val groupRepository = remember { RuleGroupRepository(context.applicationContext) }
     var groupConfig by remember { mutableStateOf(groupRepository.read()) }
@@ -617,24 +616,14 @@ fun RulesPage(
                 item {
                     QuickFilterRow(selected = quickFilter, onSelect = { quickFilter = it })
                 }
-                // 只标黄不给出口等于没解决：筛到重复时直接给一个清理入口
+                // 重复项在这里只标出来，处理统一去诊断页的「规则库体检」——出口只有一个
                 if (quickFilter == RuleQuickFilter.Duplicated && duplicateExtras.isNotEmpty()) {
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.rule_duplicate_hint, duplicateExtras.size),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(
-                                text = stringResource(R.string.rule_duplicate_clean),
-                                onClick = { showDuplicateDialog = true },
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.rule_duplicate_hint, duplicateExtras.size),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
                     }
                 }
             }
@@ -1029,45 +1018,8 @@ fun RulesPage(
             }
         }
 
-        WindowDialog(
-            title = stringResource(R.string.rule_duplicate_dialog_title),
-            summary = stringResource(R.string.rule_duplicate_dialog_summary, duplicateExtras.size),
-            show = showDuplicateDialog,
-            onDismissRequest = { showDuplicateDialog = false },
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                TextButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { showDuplicateDialog = false },
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(R.string.rule_duplicate_disable),
-                    onClick = {
-                        // 先取快照：停用后 duplicateExtras 会立刻重算成空集，toast 就没数字了
-                        val target = duplicateExtras
-                        repository.setRulesEnabled(target, false)
-                        rules = repository.readRules()
-                        showDuplicateDialog = false
-                        context.toast(context.getString(R.string.rule_duplicate_disabled, target.size))
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-                TextButton(
-                    text = stringResource(R.string.rule_duplicate_delete),
-                    onClick = {
-                        val target = duplicateExtras
-                        repository.deleteRules(target)
-                        rules = repository.readRules()
-                        showDuplicateDialog = false
-                        context.toast(context.getString(R.string.rule_duplicate_deleted, target.size))
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
-                )
-            }
-        }
+        // 重复规则的处理只留诊断页一处出口：这里既弹窗又给按钮，和「规则库体检」重复，
+        // 两边的停用/删除逻辑还得各维护一套。规则页只负责筛出来看。
 
         WindowDialog(
             title = stringResource(R.string.rule_dialog_delete_title),

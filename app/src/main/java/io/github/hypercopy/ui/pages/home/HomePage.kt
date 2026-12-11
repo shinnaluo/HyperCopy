@@ -68,6 +68,8 @@ import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.isBatteryUnrestricted
+import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import io.github.libxposed.service.XposedService
@@ -612,13 +614,6 @@ private fun jumpNotificationModeLabel(mode: String): String = stringResource(
     },
 )
 
-private fun areNotificationsEnabled(context: Context): Boolean =
-    NotificationManagerCompat.from(context.applicationContext).areNotificationsEnabled()
-
-private fun isBatteryUnrestricted(context: Context): Boolean {
-    val powerManager = context.getSystemService(PowerManager::class.java) ?: return true
-    return powerManager.isIgnoringBatteryOptimizations(context.packageName)
-}
 
 private fun openAppDetails(context: Context) {
     runCatching {

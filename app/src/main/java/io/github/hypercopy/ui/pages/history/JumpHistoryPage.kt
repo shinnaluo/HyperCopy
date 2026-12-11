@@ -80,9 +80,9 @@ fun JumpHistoryPage(
 
     var eventsExpanded by remember { mutableStateOf(false) }
     var entriesExpanded by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    // 按结果类型筛：翻「为什么没跳」的时候，先把一页成功记录滤掉
-    var eventFilter by remember { mutableStateOf(EventFilter.All) }
+
+    // 这一页就是「偶尔翻一眼」：不搜、不筛、不删、不导出，只往下看。
+    // 记录本身 3 天自动过期，界面上留一句说明就够。
 
     // 长按复制：验证码、链接、说明都能直接拿走，省得进详情再长按。
     // 走 AppClipboard 的校验版：写不进去时不弹「已复制」，免得用户以为拿走了
@@ -98,31 +98,6 @@ fun JumpHistoryPage(
         }
     }
 
-    // 搜索只在这一页里过滤，不改动仓库里的记录：找不到就把「没有匹配」摆出来，别让用户以为记录被清空了
-    val filteredEvents = remember(events, query, eventFilter) {
-        val byKind = eventFilter.kinds?.let { kinds -> events.filter { it.kind in kinds } } ?: events
-        if (query.isBlank()) {
-            byKind
-        } else {
-            byKind.filter { event ->
-                event.detail.contains(query, ignoreCase = true) ||
-                    event.code?.contains(query, ignoreCase = true) == true
-            }
-        }
-    }
-    val filteredEntries = remember(entries, query) {
-        if (query.isBlank()) {
-            entries
-        } else {
-            entries.filter { entry ->
-                entry.appLabel.contains(query, ignoreCase = true) ||
-                    entry.packageName.contains(query, ignoreCase = true) ||
-                    entry.ruleName.contains(query, ignoreCase = true) ||
-                    entry.link.contains(query, ignoreCase = true)
-            }
-        }
-    }
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -133,42 +108,11 @@ fun JumpHistoryPage(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "history_search") {
-            HyperSearchBar(
-                query = query,
-                onQueryChange = { query = it },
-                label = stringResource(R.string.events_search_hint),
-            )
-        }
-        item(key = "history_filter") {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                EventFilter.entries.forEach { filter ->
-                    CategoryChip(
-                        text = stringResource(filter.labelRes),
-                        selected = filter == eventFilter,
-                        onClick = { eventFilter = filter },
-                    )
-                }
-            }
-        }
-        if (filteredEvents.isEmpty() && filteredEntries.isEmpty()) {
-            item(key = "history_no_match") {
-                Text(
-                    text = stringResource(R.string.events_search_empty),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                )
-            }
-        }
-        if (filteredEvents.isNotEmpty()) {
+        if (events.isNotEmpty()) {
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_events)) }
             item {
                 Card {
-                    val visible = if (eventsExpanded) filteredEvents else filteredEvents.take(COLLAPSED_COUNT)
+                    val visible = if (eventsExpanded) events else events.take(COLLAPSED_COUNT)
                     visible.forEach { event ->
                         EventRow(
                             event = event,
@@ -178,7 +122,7 @@ fun JumpHistoryPage(
                         )
                     }
                     ExpandToggle(
-                        total = filteredEvents.size,
+                        total = events.size,
                         expanded = eventsExpanded,
                         onToggle = { eventsExpanded = !eventsExpanded },
                     )
@@ -189,7 +133,7 @@ fun JumpHistoryPage(
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_jumps)) }
             item {
                 Card {
-                    val visible = if (entriesExpanded) filteredEntries else filteredEntries.take(COLLAPSED_COUNT)
+                    val visible = if (entriesExpanded) entries else entries.take(COLLAPSED_COUNT)
                     visible.forEach { entry ->
                         HistoryRow(
                             leading = { PackageIcon(packageName = entry.packageName) },
@@ -206,7 +150,7 @@ fun JumpHistoryPage(
                         )
                     }
                     ExpandToggle(
-                        total = filteredEntries.size,
+                        total = entries.size,
                         expanded = entriesExpanded,
                         onToggle = { entriesExpanded = !entriesExpanded },
                     )
@@ -227,24 +171,6 @@ fun JumpHistoryPage(
 
 /** 折叠时每段各铺这么多条；要往下翻的多半是刚发生的事，没必要一次铺满 100 条。 */
 private const val COLLAPSED_COUNT = 20
-
-/**
- * 活动记录的类型筛选。
- *
- * 九种事件直接铺九个胶囊太长，按用户实际会问的问题归成四组：
- * 「跳没跳成」「为什么跳过」「出错」「验证码」。
- */
-private enum class EventFilter(val labelRes: Int, val kinds: Set<EventKind>?) {
-    All(R.string.event_filter_all, null),
-    Matched(R.string.event_filter_matched, setOf(EventKind.Matched)),
-    Skipped(R.string.event_filter_skipped, setOf(EventKind.Skipped, EventKind.NoMatch)),
-    Failed(
-        R.string.event_filter_failed,
-        setOf(EventKind.Timeout, EventKind.LaunchFailed, EventKind.PermissionLost, EventKind.MonitorStopped),
-    ),
-    SmsCode(R.string.event_filter_sms_code, setOf(EventKind.SmsCode)),
-}
-
 
 /** 只在真的还有没显示的内容时才出现；展开后给一条「收起」，省得滑回顶部。 */
 @Composable

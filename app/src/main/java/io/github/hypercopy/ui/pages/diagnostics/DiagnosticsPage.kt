@@ -1,10 +1,9 @@
-﻿package io.github.hypercopy.ui.pages.diagnostics
+package io.github.hypercopy.ui.pages.diagnostics
 
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,7 +42,7 @@ import io.github.hypercopy.data.rules.stripTrackingParams
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.clipboard.AppClipboard
-import io.github.hypercopy.ui.components.CategoryChip
+import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SmsCodeTestDialog
@@ -87,9 +85,8 @@ fun DiagnosticsPage(
     var report by remember { mutableStateOf<DiagnosticsReport?>(null) }
     var showAll by remember { mutableStateOf(false) }
 
-    // 一页两个分区：诊断看现象，测试做验证。以前测试是规则页的一张卡、验证码测试是设置页的一行弹窗，
-    // 三处入口都各自实现，实际都很少点；现在合成这一页。
-    var section by remember { mutableStateOf(0) }
+    // 一页到底，不再用「诊断 / 测试」两枚胶囊分区：两个分区都得先点一下才看得到东西，
+    // 而这里本来就是「出问题才进来」，多用一次点击都是浪费。往下滑就能把所有功能试一遍。
     var showSmsTest by remember { mutableStateOf(false) }
     val smsKeywords = remember { settingsRepository.readSmsCodeKeywords() }
     val smsPattern = remember { settingsRepository.readSmsCodePattern() }
@@ -162,39 +159,15 @@ fun DiagnosticsPage(
             contentPadding = PaddingValues(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item { DiagnosticsPermissionCard() }
+
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CategoryChip(
-                        text = stringResource(R.string.diagnostics_section_diagnose),
-                        selected = section == 0,
-                        onClick = { section = 0 },
-                    )
-                    CategoryChip(
-                        text = stringResource(R.string.diagnostics_section_test),
-                        selected = section == 1,
-                        onClick = { section = 1 },
-                    )
-                }
+                GroupHeader(
+                    topPadding = 0.dp,
+                    text = stringResource(R.string.diagnostics_section_diagnose),
+                )
             }
-    
-            if (section == 1) {
-                item { RuleTestSection(userId = systemLinkUserId) }
-                item {
-                    Card {
-                        SettingsActionWithArrow(
-                            icon = MiuixIcons.Carrier,
-                            title = stringResource(R.string.settings_sms_code_test),
-                            summary = stringResource(R.string.settings_sms_code_test_summary),
-                            onClick = { showSmsTest = true },
-                        )
-                    }
-                }
-                return@LazyColumn
-            }
-    
+
             item {
                 HyperSearchBar(
                     query = query,
@@ -304,6 +277,26 @@ fun DiagnosticsPage(
                 }
             }
     
+            item {
+                GroupHeader(
+                    topPadding = 0.dp,
+                    text = stringResource(R.string.diagnostics_section_test),
+                )
+            }
+
+            item { RuleTestSection(userId = systemLinkUserId) }
+
+            item {
+                Card {
+                    SettingsActionWithArrow(
+                        icon = MiuixIcons.Carrier,
+                        title = stringResource(R.string.settings_sms_code_test),
+                        summary = stringResource(R.string.settings_sms_code_test_summary),
+                        onClick = { showSmsTest = true },
+                    )
+                }
+            }
+
             val current = report
             if (current == null) {
                 item {
