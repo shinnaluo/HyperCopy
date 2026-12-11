@@ -17,6 +17,8 @@ import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.ui.activities.RuleBrowserActivity
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.components.RulePageCategory
+import io.github.hypercopy.ui.components.RuleTierHeader
+import io.github.hypercopy.ui.components.RuleTocRow
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.StatusColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
