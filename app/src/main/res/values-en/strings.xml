@@ -84,6 +84,7 @@
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_close">Close</string>
+    <string name="action_more">More</string>
     <string name="action_confirm">OK</string>
     <string name="action_delete">Delete</string>
     <string name="action_edit">Edit</string>
@@ -118,9 +119,10 @@
 
     <string name="rule_test_link_hint">Enter a copied URL or text</string>
     <string name="rule_test_text_hint">Enter a copied code or text</string>
-    <string name="rule_empty_link_description">Tap + in the lower right to open the built-in browser, or manually add a link rule.</string>
+    <string name="rule_empty_link_description">Tap + in the lower left to open the built-in browser, or manually add a link rule.</string>
     <string name="rule_empty_text_description">Code and text rules can open an app or URL directly. Default rules can be edited.</string>
     <string name="rule_test_title">Test copied %1$s content</string>
+    <string name="rule_test_collapsed_summary">Paste something to see which rule matches</string>
     <string name="rule_empty_title">No %1$s rules yet</string>
     <string name="rule_selected_count">%1$d selected</string>
     <string name="rule_action_enable">Enable</string>
@@ -295,7 +297,9 @@
     <string name="rule_priority_tier_candidates">%1$d candidates</string>
     <string name="rule_priority_current">Primary</string>
     <string name="rule_app_rules_count">%1$s · %2$d rules</string>
-    <string name="jump_history_clear">Clear</string>
+    <string name="jump_history_clear">Clear history</string>
+    <string name="jump_history_clear_confirm">Recent events and jump records will be deleted and cannot be restored.</string>
+    <string name="jump_history_code_copied">Code copied</string>
     <string name="jump_history_copied">Link copied</string>
     <string name="rule_priority_set_first">Make first</string>
     <string name="rule_priority_add_variant">Add candidate app</string>
@@ -387,23 +391,12 @@
     <string name="sms_code_test_run">Test</string>
     <string name="sms_code_test_hit">Detected: %1$s</string>
     <string name="sms_code_test_miss">No code detected</string>
-    <string name="settings_sms_code_records">Code history</string>
-    <string name="settings_sms_code_records_summary">Keep a copy of recent codes, tap one to copy it again</string>
-    <string name="sms_code_records_title">Code history</string>
-    <string name="sms_code_records_summary">Last %1$d, tap one to copy</string>
-    <string name="sms_code_records_empty">No record yet</string>
-    <string name="sms_code_records_clear">Clear</string>
-    <string name="sms_code_records_filled">Filled</string>
-    <string name="sms_code_records_copied">Copied</string>
-    <string name="sms_code_records_not_copied">Not copied</string>
     <string name="settings_sms_code_notify_minutes">Notification lifetime</string>
     <string name="settings_sms_code_notify_minutes_summary">How long the fill notification stays when nothing was filled</string>
     <string name="sms_notify_minutes_0">Keep</string>
     <string name="sms_notify_minutes_1">1 min</string>
     <string name="sms_notify_minutes_5">5 min</string>
     <string name="sms_notify_minutes_10">10 min</string>
-    <string name="sms_code_records_delete">Delete</string>
-    <string name="sms_code_records_clear_confirm">Tap again to clear</string>
     <string name="settings_sms_code_notify_permission">Notifications are off</string>
     <string name="settings_sms_code_notify_permission_summary">Without notifications the code banner and its Fill button never appear. Tap to enable.</string>
     <string name="settings_mail_code">Email codes</string>
@@ -467,8 +460,6 @@
     <string name="home_latest_code_summary">%1$s · %2$s · tap to copy</string>
     <string name="home_latest_code_summary_time">%1$s · tap to copy</string>
     <string name="home_latest_code_copied">Code copied</string>
-    <string name="home_latest_code_all">All codes</string>
-    <string name="home_latest_code_all_summary">Latest 50, copy or delete one by one</string>
 
     <!-- Island probe -->
     <string name="diagnostics_island_probe">Super island probe</string>
