@@ -84,7 +84,7 @@ internal fun GroupManageDialog(
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(
-                                    text = stringResource(R.string.rule_group_manage_rename_action),
+                                    text = stringResource(R.string.action_save),
                                     onClick = {
                                         onRename(group.id, editingName)
                                         editingId = null

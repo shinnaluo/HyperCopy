@@ -1544,7 +1544,7 @@ private enum class RuleQuickFilter(val labelRes: Int) {
     All(R.string.rule_filter_all),
     Enabled(R.string.rule_filter_enabled),
     Disabled(R.string.rule_filter_disabled),
-    Duplicated(R.string.rule_filter_duplicate),
+    Duplicated(R.string.rule_conflict_badge),
 }
 
 /**

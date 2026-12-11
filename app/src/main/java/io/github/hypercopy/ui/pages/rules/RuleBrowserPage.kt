@@ -154,7 +154,7 @@ private fun InterceptedJumpSheet(jump: InterceptedJump, onDismiss: () -> Unit, o
                 Text(text = stringResource(R.string.browser_dialog_jump_detected), style = MiuixTheme.textStyles.title3)
                 Text(text = stringResource(R.string.browser_dialog_jump_hint), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 DraftField(stringResource(R.string.browser_label_web_page), sourceUrl, onValueChange = { sourceUrl = it })
-                DraftField(stringResource(R.string.browser_label_jump), targetUrl, onValueChange = { targetUrl = it })
+                DraftField(stringResource(R.string.action_jump), targetUrl, onValueChange = { targetUrl = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     TextButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
                     TextButton(

@@ -94,7 +94,7 @@ fun JumpHistoryPage(
                 text = text,
                 label = Config.CLIP_LABEL_TEXT,
             )
-            context.toast(if (ok) R.string.events_copy_done else R.string.clipboard_copy_failed)
+            context.toast(if (ok) R.string.action_copied else R.string.clipboard_copy_failed)
         }
     }
 

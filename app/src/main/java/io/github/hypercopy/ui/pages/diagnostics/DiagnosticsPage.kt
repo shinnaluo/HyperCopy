@@ -454,7 +454,7 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
                         val copied = AppClipboard.copyVerified(context, buildReportText(context, report))
                         context.toast(
                             context.getString(
-                                if (copied) R.string.diagnostics_copied else R.string.clipboard_copy_failed,
+                                if (copied) R.string.action_copied else R.string.clipboard_copy_failed,
                             ),
                         )
                     },
