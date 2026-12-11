@@ -65,7 +65,7 @@ object EventLogRepository {
     private const val MAX_SMS_CODES = 30
 
     /** 记录只留 3 天：验证码几分钟就失效，跳转事件过了两天也没人再回头看。 */
-    private const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
+    internal const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
     private const val FLUSH_INTERVAL_MILLIS = 1_000L
 
     private val lock = Any()
@@ -117,8 +117,11 @@ object EventLogRepository {
      * 所以验证码单独留 [MAX_SMS_CODES] 条保底，超出总量上限时才动它。
      */
     private fun trim(list: MutableList<EventEntry>) {
-        val cutoff = System.currentTimeMillis() - KEEP_MILLIS
-        list.removeAll { it.at < cutoff }
+        val kept = retainWithinWindow(list, System.currentTimeMillis())
+        if (kept.size != list.size) {
+            list.clear()
+            list.addAll(kept)
+        }
         var smsKept = list.count { it.kind == EventKind.SmsCode }
         var index = list.lastIndex
         while (index >= 0 && (list.size > MAX_ENTRIES || smsKept > MAX_SMS_CODES)) {
@@ -148,10 +151,10 @@ object EventLogRepository {
                 ),
             )
         }
-        val cutoff = System.currentTimeMillis() - KEEP_MILLIS
-        if (list.removeAll { it.at < cutoff }) write(context, list)
-        cache = list
-        return list
+        val kept = retainWithinWindow(list, System.currentTimeMillis())
+        if (kept.size != list.size) write(context, kept)
+        cache = kept.toMutableList()
+        return cache
     }
 
     private fun write(context: Context, list: List<EventEntry>): Boolean {
@@ -168,4 +171,15 @@ object EventLogRepository {
         }
         return JsonListStore.write(context, FILE_NAME, array, TAG)
     }
+}
+
+/**
+ * 只留下 [EventLogRepository.KEEP_MILLIS] 内的记录。
+ *
+ * 单独拎出来是为了能直接单测：这一层不碰文件也不碰 Context。时间戳在未来的（改过系统时间）
+ * 一并保留，用户刚记的一条不该因为时钟不准被吞掉。
+ */
+internal fun retainWithinWindow(entries: List<EventEntry>, now: Long): List<EventEntry> {
+    val cutoff = now - EventLogRepository.KEEP_MILLIS
+    return entries.filter { it.at >= cutoff }
 }
