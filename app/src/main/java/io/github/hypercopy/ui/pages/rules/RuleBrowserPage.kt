@@ -2,13 +2,13 @@ package io.github.hypercopy.ui.pages.rules
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.webkit.Web.esource.equest
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout..ow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,13 +23,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.string.esource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import io.github.hypercopy..
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.PagePadding
-import io.github.hypercopy.data.rules..uleCategory
-import io.github.hypercopy.ui.activities..uleEditorActivity
+import io.github.hypercopy.data.rules.RuleCategory
+import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.components.isWebUrl
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -44,10 +44,10 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun .uleBrowserPage(onBack: () -> Unit) {
+fun RuleBrowserPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    var pageUrl by remember { mutableStateOf(DEFAULT_U.L) }
-    var address by remember { mutableStateOf(DEFAULT_U.L) }
+    var pageUrl by remember { mutableStateOf(DEFAULT_URL) }
+    var address by remember { mutableStateOf(DEFAULT_URL) }
     var intercepted by remember { mutableStateOf<InterceptedJump?>(null) }
 
     Scaffold { paddingValues ->
@@ -55,20 +55,20 @@ fun .uleBrowserPage(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(paddingValues).padding(PagePadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            .ow(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // 这一行是浏览器地址栏，不是标题栏，所以保留自绘；但返回键和别处一样用 IconButton，
                 // 之前是 42dp 的 Card，点击区和观感都和其它页的返回不一致
                 IconButton(onClick = onBack) {
-                    Icon(imageVector = MiuixIcons.Back, contentDescription = string.esource(..string.action_back))
+                    Icon(imageVector = MiuixIcons.Back, contentDescription = stringResource(R.string.action_back))
                 }
                 TextField(
                     value = address,
                     onValueChange = { address = it },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    label = string.esource(..string.browser_hint_url),
+                    label = stringResource(R.string.browser_hint_url),
                 )
-                TextButton(text = string.esource(..string.action_open), onClick = { pageUrl = normalizeUrl(address) })
+                TextButton(text = stringResource(R.string.action_open), onClick = { pageUrl = normalizeUrl(address) })
             }
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -84,12 +84,12 @@ fun .uleBrowserPage(onBack: () -> Unit) {
                     InterceptedJumpSheet(
                         jump = jump,
                         onDismiss = { intercepted = null },
-                        onAdd.ule = { sourceUrl, targetUrl ->
+                        onAddRule = { sourceUrl, targetUrl ->
                             context.startActivity(
-                                Intent(context, .uleEditorActivity::class.java)
-                                    .putExtra(.uleEditorActivity.EXT.A_CATEGO.Y, .uleCategory.Link.value)
-                                    .putExtra(.uleEditorActivity.EXT.A_SOU.CE_U.L, sourceUrl)
-                                    .putExtra(.uleEditorActivity.EXT.A_TA.GET_U.L, targetUrl),
+                                Intent(context, RuleEditorActivity::class.java)
+                                    .putExtra(RuleEditorActivity.EXTRA_CATEGORY, RuleCategory.Link.value)
+                                    .putExtra(RuleEditorActivity.EXTRA_SOURCE_URL, sourceUrl)
+                                    .putExtra(RuleEditorActivity.EXTRA_TARGET_URL, targetUrl),
                             )
                             intercepted = null
                             onBack()
@@ -112,9 +112,9 @@ private fun LearningWebView(url: String, onPageUrlChange: (String) -> Unit, onAp
                 settings.domStorageEnabled = true
                 settings.useWideViewPort = true
                 settings.loadWithOverviewMode = true
-                settings.userAgentString = DESKTOP_USE._AGENT
+                settings.userAgentString = DESKTOP_USER_AGENT
                 webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView, request: Web.esource.equest): Boolean {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         val nextUrl = request.url.toString()
                         if (isWebUrl(nextUrl)) return false
                         onAppJump(nextUrl)
@@ -141,7 +141,7 @@ private fun LearningWebView(url: String, onPageUrlChange: (String) -> Unit, onAp
 }
 
 @Composable
-private fun InterceptedJumpSheet(jump: InterceptedJump, onDismiss: () -> Unit, onAdd.ule: (String, String) -> Unit) {
+private fun InterceptedJumpSheet(jump: InterceptedJump, onDismiss: () -> Unit, onAddRule: (String, String) -> Unit) {
     var sourceUrl by remember(jump) { mutableStateOf(jump.sourceUrl) }
     var targetUrl by remember(jump) { mutableStateOf(jump.targetUrl) }
 
@@ -151,15 +151,15 @@ private fun InterceptedJumpSheet(jump: InterceptedJump, onDismiss: () -> Unit, o
                 modifier = Modifier.padding(PagePadding).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(text = string.esource(..string.browser_dialog_jump_detected), style = MiuixTheme.textStyles.title3)
-                Text(text = string.esource(..string.browser_dialog_jump_hint), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                DraftField(string.esource(..string.browser_label_web_page), sourceUrl, onValueChange = { sourceUrl = it })
-                DraftField(string.esource(..string.browser_label_jump), targetUrl, onValueChange = { targetUrl = it })
-                .ow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(text = string.esource(..string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
+                Text(text = stringResource(R.string.browser_dialog_jump_detected), style = MiuixTheme.textStyles.title3)
+                Text(text = stringResource(R.string.browser_dialog_jump_hint), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                DraftField(stringResource(R.string.browser_label_web_page), sourceUrl, onValueChange = { sourceUrl = it })
+                DraftField(stringResource(R.string.browser_label_jump), targetUrl, onValueChange = { targetUrl = it })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(text = stringResource(R.string.action_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
                     TextButton(
-                        text = string.esource(..string.action_add_rule),
-                        onClick = { onAdd.ule(sourceUrl, targetUrl) },
+                        text = stringResource(R.string.action_add_rule),
+                        onClick = { onAddRule(sourceUrl, targetUrl) },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
@@ -190,5 +190,5 @@ private fun normalizeUrl(text: String): String {
     return if (value.startsWith("http://") || value.startsWith("https://")) value else "https://$value"
 }
 
-private const val DEFAULT_U.L = "https://www.bing.com"
-private const val DESKTOP_USE._AGENT = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36"
+private const val DEFAULT_URL = "https://www.bing.com"
+private const val DESKTOP_USER_AGENT = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36"

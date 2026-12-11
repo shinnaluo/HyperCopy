@@ -2,7 +2,7 @@ package io.github.hypercopy.ui.pages.rules
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout..ow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,10 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.string.esource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy..
-import io.github.hypercopy.data.rules..uleGroupDef
+import io.github.hypercopy.R
+import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.StatusColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -37,9 +37,9 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 @Composable
 internal fun GroupManageDialog(
     show: Boolean,
-    groups: List<.uleGroupDef>,
+    groups: List<RuleGroupDef>,
     onDismiss: () -> Unit,
-    on.ename: (String, String) -> Unit,
+    onRename: (String, String) -> Unit,
     onMove: (String, Int) -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -47,14 +47,14 @@ internal fun GroupManageDialog(
     var editingName by remember { mutableStateOf("") }
 
     WindowDialog(
-        title = string.esource(..string.rule_group_manage_title),
+        title = stringResource(R.string.rule_group_manage_title),
         summary = if (groups.isEmpty()) {
-            string.esource(..string.rule_group_manage_empty)
+            stringResource(R.string.rule_group_manage_empty)
         } else {
-            string.esource(..string.rule_group_manage_summary, groups.size)
+            stringResource(R.string.rule_group_manage_summary, groups.size)
         },
         show = show,
-        onDismiss.equest = onDismiss,
+        onDismissRequest = onDismiss,
     ) {
         // 分组一多（截图里 9 个）对话框会顶到底部，「关闭」被裁掉半截。
         // 列表单独装进一个有上限的滚动区，关闭按钮永远留在下面。
@@ -73,20 +73,20 @@ internal fun GroupManageDialog(
                             TextField(
                                 value = editingName,
                                 onValueChange = { editingName = it },
-                                label = string.esource(..string.rule_group_manage_rename_hint),
+                                label = stringResource(R.string.rule_group_manage_rename_hint),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                             )
-                            .ow(modifier = Modifier.fillMaxWidth()) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
                                 TextButton(
-                                    text = string.esource(..string.action_cancel),
+                                    text = stringResource(R.string.action_cancel),
                                     onClick = { editingId = null },
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(
-                                    text = string.esource(..string.rule_group_manage_rename_action),
+                                    text = stringResource(R.string.rule_group_manage_rename_action),
                                     onClick = {
-                                        on.ename(group.id, editingName)
+                                        onRename(group.id, editingName)
                                         editingId = null
                                     },
                                     modifier = Modifier.weight(1f),
@@ -94,9 +94,9 @@ internal fun GroupManageDialog(
                                 )
                             }
                         } else {
-                            .ow(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(
-                                    text = string.esource(..string.rule_group_manage_rename),
+                                    text = stringResource(R.string.rule_group_manage_rename),
                                     onClick = {
                                         editingId = group.id
                                         editingName = group.name
@@ -104,19 +104,19 @@ internal fun GroupManageDialog(
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(
-                                    text = string.esource(..string.rule_group_manage_up),
+                                    text = stringResource(R.string.rule_group_manage_up),
                                     onClick = { onMove(group.id, -1) },
                                     enabled = index > 0,
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(
-                                    text = string.esource(..string.rule_group_manage_down),
+                                    text = stringResource(R.string.rule_group_manage_down),
                                     onClick = { onMove(group.id, 1) },
                                     enabled = index < groups.lastIndex,
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(
-                                    text = string.esource(..string.action_delete),
+                                    text = stringResource(R.string.action_delete),
                                     onClick = { onDelete(group.id) },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
@@ -127,7 +127,7 @@ internal fun GroupManageDialog(
                 }
             }
             TextButton(
-                text = string.esource(..string.action_close),
+                text = stringResource(R.string.action_close),
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth().padding(top = CardInnerPadding),
             )

@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout..ow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,12 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.string.esource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
-import io.github.hypercopy..
+import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.history.JumpHistoryEntry
@@ -44,7 +44,7 @@ import io.github.hypercopy.ui.components.eventKindColor
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
-import io.github.hypercopy.ui.framework.List.owVerticalPadding
+import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.Card
@@ -71,8 +71,8 @@ fun JumpHistoryPage(
 ) {
     if (entries.isEmpty() && events.isEmpty()) {
         EmptyPage(
-            title = string.esource(..string.events_empty),
-            summary = string.esource(..string.events_empty_summary),
+            title = stringResource(R.string.events_empty),
+            summary = stringResource(R.string.events_empty_summary),
             modifier = modifier.padding(top = topContentPadding, bottom = bottomContentPadding),
         )
         return
@@ -94,7 +94,7 @@ fun JumpHistoryPage(
                 text = text,
                 label = Config.CLIP_LABEL_TEXT,
             )
-            context.toast(if (ok) ..string.events_copy_done else ..string.clipboard_copy_failed)
+            context.toast(if (ok) R.string.events_copy_done else R.string.clipboard_copy_failed)
         }
     }
 
@@ -109,12 +109,12 @@ fun JumpHistoryPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (events.isNotEmpty()) {
-            item { GroupHeader(topPadding = 0.dp, text = string.esource(..string.events_section_events)) }
+            item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_events)) }
             item {
                 Card {
                     val visible = if (eventsExpanded) events else events.take(COLLAPSED_COUNT)
                     visible.forEach { event ->
-                        Event.ow(
+                        EventRow(
                             event = event,
                             timeText = AppTimeText.stamp(event.at),
                             onClick = { onEventClick(event) },
@@ -130,12 +130,12 @@ fun JumpHistoryPage(
             }
         }
         if (entries.isNotEmpty()) {
-            item { GroupHeader(topPadding = 0.dp, text = string.esource(..string.events_section_jumps)) }
+            item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_jumps)) }
             item {
                 Card {
                     val visible = if (entriesExpanded) entries else entries.take(COLLAPSED_COUNT)
                     visible.forEach { entry ->
-                        History.ow(
+                        HistoryRow(
                             leading = { PackageIcon(packageName = entry.packageName) },
                             title = entry.appLabel.ifBlank { entry.packageName },
                             timeText = AppTimeText.stamp(entry.at),
@@ -160,7 +160,7 @@ fun JumpHistoryPage(
         // 记录会自己消失，界面上得说清楚：否则用户找不到三天前那一条，只会当成丢数据
         item(key = "history_retention") {
             Text(
-                text = string.esource(..string.events_retention_hint),
+                text = stringResource(R.string.events_retention_hint),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
@@ -176,12 +176,12 @@ private const val COLLAPSED_COUNT = 20
 @Composable
 private fun ExpandToggle(total: Int, expanded: Boolean, onToggle: () -> Unit) {
     if (total <= COLLAPSED_COUNT) return
-    .ow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         TextButton(
             text = if (expanded) {
-                string.esource(..string.events_show_less)
+                stringResource(R.string.events_show_less)
             } else {
-                string.esource(..string.events_show_all, total)
+                stringResource(R.string.events_show_all, total)
             },
             onClick = onToggle,
         )
@@ -189,7 +189,7 @@ private fun ExpandToggle(total: Int, expanded: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun Event.ow(
+private fun EventRow(
     event: EventEntry,
     timeText: String,
     onClick: () -> Unit,
@@ -208,7 +208,7 @@ private fun Event.ow(
     // 长按优先复制码，没有码就复制那行说明（命中规则名 / 失败原因都在里面）
     val copyValue = code ?: event.detail
     if (code != null) {
-        History.ow(
+        HistoryRow(
             leading = dot,
             title = code,
             timeText = timeText,
@@ -217,7 +217,7 @@ private fun Event.ow(
             onLongClick = { onCopy(copyValue) },
         )
     } else {
-        History.ow(
+        HistoryRow(
             leading = dot,
             title = eventKindLabel(event.kind),
             timeText = timeText,
@@ -234,7 +234,7 @@ private fun Event.ow(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun History.ow(
+private fun HistoryRow(
     leading: @Composable () -> Unit,
     title: String,
     timeText: String,
@@ -243,17 +243,17 @@ private fun History.ow(
     onLongClick: (() -> Unit)? = null,
 ) {
     val base = Modifier.fillMaxWidth()
-    val inner = Modifier.padding(horizontal = CardInnerPadding, vertical = List.owVerticalPadding)
+    val inner = Modifier.padding(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding)
     // 有长按就统一走 combinedClickable：以前这里只挂 clickable，长按没有任何反应
     val rowModifier = if (onClick == null && onLongClick == null) {
         base.then(inner)
     } else {
         base.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick).then(inner)
     }
-    .ow(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
         leading()
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-            .ow(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     style = MiuixTheme.textStyles.headline1,
