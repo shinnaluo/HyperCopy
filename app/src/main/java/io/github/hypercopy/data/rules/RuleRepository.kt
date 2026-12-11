@@ -198,22 +198,6 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
-     * 清掉规则包里已经下线的历史规则。
-     *
-     * 规则包只能新增/覆盖，没法表达删除：v1.20 删掉的老「阿里云盘」规则（id `databox_15`）
-     * 在升级设备上会一直留着，和新的「阿里云盘分享」抢首命中。这里启动时按 id 摘掉，
-     * 只删这批内置规则，不动用户自建规则。返回删掉的条数。
-     */
-    fun retireLegacyRules(): Int {
-        val retiredIds = LEGACY_RULE_IDS
-        val rules = readRules()
-        val kept = rules.filterNot { it.id in retiredIds }
-        if (kept.size == rules.size) return 0
-        persistRules(kept)
-        return rules.size - kept.size
-    }
-
-    /**
      * 批量替换目标应用：把选中规则的 packageName 一次换掉，模板与正则原样保留。
      * 换 B 站/网盘这类有多条规则的平台时不用逐条改。
      */
@@ -428,40 +412,6 @@ class RuleRepository(private val context: Context) {
             if (insertAt < 0) mutable.size else insertAt,
             moving.map { it.copy(priority = 1) },
         )
-        persistRules(mutable)
-        return true
-    }
-
-    /**
-     * 把组内某条规则提升到第一优先级：
-     * - 已经在第一优先级里 → 挪到该层最前面（成为首选）；
-     * - 还在后面的层 → 设成第一优先级，并插到第一优先级末尾，成为同层的候选 App。
-     * 规则引擎按顺序跳过没装的包，所以同一层放多个候选 = 「云取没装就看云溪」。
-     */
-    fun setFirstPriority(groupKey: String, ruleId: String): Boolean {
-        val currentRules = readRules()
-        val groupRules = currentRules.filter { it.groupKey == groupKey }
-        val first = groupRules.firstOrNull() ?: return false
-        val target = groupRules.firstOrNull { it.id == ruleId } ?: return false
-        if (groupRules.size == 1) return false
-        val mutable = currentRules.toMutableList()
-        // 第一层显式化：把组首那条标成 priority = 1，后面才知道谁跟它同层
-        if (first.priority != 1) {
-            val firstIndex = mutable.indexOfFirst { it.id == first.id }
-            if (firstIndex >= 0) mutable[firstIndex] = mutable[firstIndex].copy(priority = 1)
-        }
-        val wasFirstTier = target.priority == 1 || target.id == first.id
-        if (wasFirstTier && target.id == first.id) return false
-        val targetIndex = mutable.indexOfFirst { it.id == ruleId }
-        if (targetIndex < 0) return false
-        val moved = mutable.removeAt(targetIndex).copy(priority = 1)
-        val remaining = mutable.filter { it.groupKey == groupKey }
-        val insertIndex = if (wasFirstTier) {
-            remaining.firstOrNull()?.let { rest -> mutable.indexOfFirst { it.id == rest.id } }
-        } else {
-            remaining.lastOrNull { it.priority == 1 }?.let { tail -> mutable.indexOfFirst { it.id == tail.id } + 1 }
-        } ?: mutable.indexOfFirst { it.groupKey == groupKey }
-        mutable.add(insertIndex.coerceIn(0, mutable.size), moved)
         persistRules(mutable)
         return true
     }

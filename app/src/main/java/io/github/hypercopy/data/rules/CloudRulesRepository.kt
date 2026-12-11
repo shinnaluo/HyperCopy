@@ -77,6 +77,8 @@ class CloudRulesRepository(private val source: String = Config.CLOUD_SOURCE_GITH
                         folder = folder,
                         downloadUrl = "$ACCELERATED_BASE/${file.removePrefix("rules/")}",
                         size = 0L,
+                        // index.json 里的内容 hash：客户端拿它和本地记的比对，判断远端是否改过
+                        hash = entry.optString("hash"),
                     ),
                 )
             }
@@ -238,6 +240,8 @@ data class CloudRule(
     val folder: String,
     val downloadUrl: String,
     val size: Long,
+    /** 远端内容 hash（加速源才有）；空串表示这一条不参与更新比对 */
+    val hash: String = "",
 ) {
     fun fileNameWithoutExt(): String =
         if (fileName.endsWith(".json", ignoreCase = true)) fileName.removeSuffix(".json").removeSuffix(".JSON") else fileName

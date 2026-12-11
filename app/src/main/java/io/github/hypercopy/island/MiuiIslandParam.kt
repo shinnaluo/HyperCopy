@@ -42,10 +42,6 @@ object MiuiIslandParam {
         notification.extras.putString(KEY_PARAM, param)
     }
 
-    fun writeParam(notification: Notification, param: String) {
-        notification.extras.putString(KEY_PARAM, param)
-    }
-
     fun build(
         ticker: String,
         bigTitle: String,

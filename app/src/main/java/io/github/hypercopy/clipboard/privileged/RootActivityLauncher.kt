@@ -31,7 +31,6 @@ object RootActivityLauncher {
         }
     }
 
-    fun intentToCommandPreview(intent: Intent): String = IntentAmStartCommand.build(intent)
 }
 
 fun Intent.withResolvedActivity(packageManager: android.content.pm.PackageManager): Intent {

@@ -149,19 +149,6 @@ object SmsCodeExtractor {
 
     private val COMPANY_PATTERN = Regex("""(?<=【)[^】]{1,20}(?=】)|(?<=\[)[^\[\]]{1,20}(?=\])""")
 
-    /** 日志 / 活动记录里用，只留长度和末两位，避免把完整验证码写进本地文件。 */
-    fun mask(code: String): String {
-        if (code.length <= 2) return "*".repeat(code.length)
-        return "*".repeat(code.length - 2) + code.takeLast(2)
-    }
-
-    /** 第一个出现的关键词；都没有就返回 null。 */
-    fun firstKeyword(text: String, extraKeywords: List<String> = emptyList()): String? {
-        if (text.isBlank()) return null
-        val keywords = if (extraKeywords.isEmpty()) KEYWORDS else extraKeywords + KEYWORDS
-        return scanFirstKeyword(text, keywords)
-    }
-
     /** 关键词列表已经拼好，直接扫。 */
     private fun scanFirstKeyword(text: String, keywords: List<String>): String? {
         var best: String? = null

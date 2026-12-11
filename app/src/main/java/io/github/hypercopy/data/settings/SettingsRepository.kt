@@ -98,10 +98,6 @@ class SettingsRepository(private val context: Context) {
         return preferences().getString(Config.KEY_APP_LANGUAGE, Config.DEFAULT_APP_LANGUAGE) ?: Config.DEFAULT_APP_LANGUAGE
     }
 
-    fun persistAppLanguage(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_APP_LANGUAGE, value) }
-    }
-
     fun readColorMode(): String {
         return preferences().getString(Config.KEY_COLOR_MODE, Config.DEFAULT_COLOR_MODE) ?: Config.DEFAULT_COLOR_MODE
     }
@@ -227,6 +223,20 @@ class SettingsRepository(private val context: Context) {
             if (trimmed.isNotEmpty() && seen.add(trimmed)) result += trimmed
         }
         return result
+    }
+
+    /**
+     * 撤掉一个云端关键词包：把包里那些词从本地删掉，返回实际删掉的条数。
+     * 只删自己的词，用户手填的其他关键词不动。
+     */
+    fun removeSmsKeywords(targets: List<String>): Int {
+        if (targets.isEmpty()) return 0
+        val drop = targets.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val existing = SmsCodeExtractor.parseKeywords(readSmsCodeKeywords())
+        val remain = existing.filterNot { it in drop }
+        val removed = existing.size - remain.size
+        if (removed > 0) persistSmsCodeKeywords(remain.joinToString(","))
+        return removed
     }
 
     /** 用户自定义的验证码正则原文，空串表示用内置。 */

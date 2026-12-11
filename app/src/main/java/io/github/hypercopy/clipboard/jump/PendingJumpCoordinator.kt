@@ -176,8 +176,8 @@ object PendingJumpCoordinator {
                 content = content,
                 packageName = entry.jump.packageName,
                 jumpActions = actions,
-                ticker = context.getString(R.string.island_jump_ticker),
-                centerTitle = context.getString(R.string.island_jump_title),
+                ticker = context.getString(R.string.action_jump),
+                centerTitle = context.getString(R.string.action_jump),
             )
         }
         // Normal notification mode reaches notify() below without live or MIUI extras.

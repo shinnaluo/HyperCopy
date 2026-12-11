@@ -64,20 +64,6 @@ object RuleUsageStore {
         flush(context)
     }
 
-    /** 规则被删掉后清掉对应计数，免得 JSON 里越积越多。 */
-    fun prune(context: Context, aliveIds: Set<String>) {
-        val map = load(context)
-        val changed = synchronized(map) {
-            if (map.keys.all { it in aliveIds }) {
-                false
-            } else {
-                map.keys.retainAll(aliveIds)
-                true
-            }
-        }
-        if (changed) schedulePersist(context.applicationContext)
-    }
-
     private fun load(context: Context): MutableMap<String, Int> {
         cache?.let { return it }
         val map = mutableMapOf<String, Int>()

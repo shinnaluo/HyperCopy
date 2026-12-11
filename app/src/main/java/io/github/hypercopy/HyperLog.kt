@@ -90,11 +90,6 @@ object HyperLog {
         }
     }
 
-    /** 清空缓冲，顺带在导出后收一下内存。 */
-    fun clearBuffer() {
-        synchronized(bufferLock) { buffer.clear() }
-    }
-
     private fun record(level: String, tag: String, message: String) {
         val line = "${FileStamp.logTimestamp()} $level/$tag $message"
         synchronized(bufferLock) {

@@ -718,13 +718,7 @@ fun AppScreen(
                                         smsNotifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
                                         // 权限有了但还是不弹，说明是被系统设置里关掉的，只能跳过去手动开
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                            )
-                                        }
+                                        openNotificationSettings(context)
                                     }
                                 },
                                 onRequestMailCodeAccess = { MailCodeAccess.openSettings(context) },

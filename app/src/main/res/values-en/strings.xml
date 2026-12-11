@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed module</string>
 
@@ -136,7 +136,6 @@
     <string name="rule_filter_all">All</string>
     <string name="rule_filter_enabled">Enabled</string>
     <string name="rule_filter_disabled">Disabled</string>
-    <string name="rule_filter_duplicate">Duplicated</string>
     <string name="rule_duplicate_hint">%1$d rules are duplicates; keeping the oldest in each group</string>
     <string name="rule_duplicate_disable">Disable extras</string>
     <string name="rule_duplicate_delete">Delete extras</string>
@@ -237,7 +236,6 @@
     <string name="browser_dialog_jump_detected">App jump detected</string>
     <string name="browser_dialog_jump_hint">You can long-press the content below to copy it. The browser only intercepts jumps. Add rules manually.</string>
     <string name="browser_label_web_page">Web page</string>
-    <string name="browser_label_jump">Jump</string>
 
     <string name="cloud_rules_count">%1$d %2$s rules</string>
     <string name="cloud_loading">Loading cloud rules...</string>
@@ -255,11 +253,15 @@
     <string name="cloud_source_accelerated">Accelerated source</string>
     <string name="cloud_toast_added">Added: %1$s</string>
     <string name="cloud_toast_already_present">Already present locally: %1$s</string>
+    <string name="cloud_toast_updated">Updated: %1$s</string>
+    <string name="cloud_rule_outdated_summary">%1$s · Update available</string>
     <string name="cloud_toast_batch_added">Added %1$d rules</string>
     <string name="cloud_toast_download_failed">Download failed: %1$s</string>
     <string name="cloud_sms_pack_summary">Verification keyword pack</string>
     <string name="cloud_sms_add">Add keywords</string>
-    <string name="cloud_sms_added">Added</string>
+    <string name="cloud_sms_remove">Remove keyword pack</string>
+    <string name="cloud_sms_pack_added_summary">Added · %1$d keywords</string>
+    <string name="cloud_toast_sms_removed">Removed: %1$s (%2$d keywords)</string>
     <string name="cloud_sms_search_hint">Search keyword packs</string>
     <string name="cloud_sms_empty">No cloud SMS rules yet</string>
     <string name="cloud_sms_empty_description">The repo\'s sms folder has no keyword packs yet. Drop in a JSON ({"keywords":["code","OTP"]}) and it shows up here.</string>
@@ -315,7 +317,6 @@
 <string name="rule_group_manage_empty">No groups in this category yet</string>
 <string name="rule_group_manage_rename">Rename</string>
 <string name="rule_group_manage_rename_hint">Group name</string>
-<string name="rule_group_manage_rename_action">Save</string>
 <string name="rule_group_manage_rename_failed">Name cannot be empty</string>
 <string name="rule_group_manage_up">Up</string>
 <string name="rule_group_manage_down">Down</string>
@@ -352,7 +353,6 @@
     <string name="events_show_less">Show less</string>
     <string name="events_section_events">Recent events</string>
     <string name="events_section_jumps">Successful jumps</string>
-    <string name="events_copy_done">Copied</string>
     <string name="event_matched">Jumped</string>
     <string name="event_no_match">No rule matched</string>
     <string name="event_skipped">Skipped</string>
@@ -399,6 +399,7 @@
     <string name="sms_code_fill_failed_copied">No input box found, the code is copied</string>
     <string name="clipboard_copy_failed">Could not write to the clipboard, tap again</string>
     <string name="action_save">Save</string>
+    <string name="action_copied">Copied</string>
     <string name="settings_sms_code_fill_delay">Fill delay</string>
     <string name="settings_sms_code_fill_delay_summary">Wait a moment before typing when the field is not on screen yet</string>
     <string name="sms_fill_delay_immediate">Immediately</string>
@@ -461,7 +462,6 @@
     <string name="diagnostics_params">Extracted parameters: %1$s</string>
     <string name="diagnostics_shadowed">A rule already matched above; this one is only a same-tier alternative</string>
     <string name="diagnostics_show_key">Show key entries only</string>
-    <string name="diagnostics_copied">Copied</string>
     <string name="diagnostics_log_export">Export runtime log</string>
     <string name="diagnostics_log_export_summary">Keeps the last 500 lines for troubleshooting</string>
     <string name="diagnostics_log_exported">Log exported</string>
@@ -486,8 +486,6 @@
     <string name="settings_backup_import_confirm_action">Import</string>
 
     <!-- Super island -->
-    <string name="island_jump_title">Open</string>
-    <string name="island_jump_ticker">Open</string>
 
     <!-- Latest code on home -->
     <string name="home_latest_code">Latest code</string>

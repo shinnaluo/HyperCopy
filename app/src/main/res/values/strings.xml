@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">HyperCopy</string>
     <string name="xposed_description">HyperCopy Xposed 模块</string>
 
@@ -149,7 +149,6 @@
     <string name="rule_filter_all">全部</string>
     <string name="rule_filter_enabled">已启用</string>
     <string name="rule_filter_disabled">已停用</string>
-    <string name="rule_filter_duplicate">重复</string>
     <string name="rule_duplicate_hint">%1$d 条规则是重复的，每组只留最早一条</string>
     <string name="rule_duplicate_disable">停用多余</string>
     <string name="rule_duplicate_delete">删除多余</string>
@@ -252,7 +251,6 @@
     <string name="browser_dialog_jump_detected">检测到 App 跳转</string>
     <string name="browser_dialog_jump_hint">下面内容可以长按复制。浏览器只负责拦截，规则请手动添加。</string>
     <string name="browser_label_web_page">网页</string>
-    <string name="browser_label_jump">跳转</string>
 
     <!-- 默认规则名 -->
 
@@ -273,11 +271,15 @@
     <string name="cloud_source_accelerated">加速源</string>
     <string name="cloud_toast_added">已添加：%1$s</string>
     <string name="cloud_toast_already_present">本地已有相同规则：%1$s</string>
+    <string name="cloud_toast_updated">已更新：%1$s</string>
+    <string name="cloud_rule_outdated_summary">%1$s · 有新版本</string>
     <string name="cloud_toast_batch_added">已添加 %1$d 条规则</string>
     <string name="cloud_toast_download_failed">下载失败：%1$s</string>
     <string name="cloud_sms_pack_summary">验证码关键词包</string>
     <string name="cloud_sms_add">加入关键词</string>
-    <string name="cloud_sms_added">已加入</string>
+    <string name="cloud_sms_remove">移除关键词包</string>
+    <string name="cloud_sms_pack_added_summary">已加入 · %1$d 个关键词</string>
+    <string name="cloud_toast_sms_removed">已移除：%1$s（%2$d 个关键词）</string>
     <string name="cloud_sms_search_hint">搜索关键词包名称</string>
     <string name="cloud_sms_empty">云端暂无短信规则</string>
     <string name="cloud_sms_empty_description">仓库的 sms 目录还没有关键词包。放进一个 JSON（{"keywords":["验证码","动态码"]}）即可在这里出现。</string>
@@ -334,7 +336,6 @@
 <string name="rule_group_manage_empty">当前大类下还没有分组</string>
 <string name="rule_group_manage_rename">改名</string>
 <string name="rule_group_manage_rename_hint">分组名称</string>
-<string name="rule_group_manage_rename_action">保存</string>
 <string name="rule_group_manage_rename_failed">名称不能为空</string>
 <string name="rule_group_manage_up">上移</string>
 <string name="rule_group_manage_down">下移</string>
@@ -386,7 +387,6 @@
     <string name="diagnostics_params">提取参数：%1$s</string>
     <string name="diagnostics_shadowed">前面已有规则命中，这条只是同层备选</string>
     <string name="diagnostics_show_key">只看关键几条</string>
-    <string name="diagnostics_copied">已复制</string>
     <string name="diagnostics_log_export">导出运行日志</string>
     <string name="diagnostics_log_export_summary">保留最近 500 行，排查看不到的现象时用</string>
     <string name="diagnostics_log_exported">日志已导出</string>
@@ -401,7 +401,6 @@
     <string name="events_show_less">收起</string>
     <string name="events_section_events">最近事件</string>
     <string name="events_section_jumps">成功跳转</string>
-    <string name="events_copy_done">已复制</string>
     <string name="event_matched">已跳转</string>
     <string name="event_no_match">未命中规则</string>
     <string name="event_skipped">已跳过</string>
@@ -448,6 +447,7 @@
     <string name="sms_code_fill_failed_copied">没找到输入框，验证码已复制</string>
     <string name="clipboard_copy_failed">复制到剪贴板失败，再点一次试试</string>
     <string name="action_save">保存</string>
+    <string name="action_copied">已复制</string>
     <string name="settings_sms_code_fill_delay">填入延迟</string>
     <string name="settings_sms_code_fill_delay_summary">登录页刚打开、输入框还没出来时，等一会儿再填</string>
     <string name="sms_fill_delay_immediate">立即</string>
@@ -504,8 +504,6 @@
     <string name="settings_backup_import_confirm_action">开始导入</string>
 
     <!-- 超级岛 -->
-    <string name="island_jump_title">跳转</string>
-    <string name="island_jump_ticker">跳转</string>
 
     <!-- 首页最近验证码 -->
     <string name="home_latest_code">最近验证码</string>

@@ -1,14 +1,14 @@
 package io.github.hypercopy.ui.pages.diagnostics
 
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivity.esult
+import androidx.activity.result.contract.Activity.esultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout..ow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,22 +24,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.string.esource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.hypercopy.R
+import io.github.hypercopy..
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.FileStamp
-import io.github.hypercopy.data.rules.DiagnosticsReport
-import io.github.hypercopy.data.rules.RuleDuplicates
-import io.github.hypercopy.data.rules.RuleDiagnosis
-import io.github.hypercopy.data.rules.RuleRepository
-import io.github.hypercopy.data.rules.RuleUsageStore
-import io.github.hypercopy.data.rules.RuleVerdict
-import io.github.hypercopy.data.rules.diagnoseRules
+import io.github.hypercopy.data.rules.Diagnostics.eport
+import io.github.hypercopy.data.rules..uleDuplicates
+import io.github.hypercopy.data.rules..uleDiagnosis
+import io.github.hypercopy.data.rules..ule.epository
+import io.github.hypercopy.data.rules..uleUsageStore
+import io.github.hypercopy.data.rules..uleVerdict
+import io.github.hypercopy.data.rules.diagnose.ules
 import io.github.hypercopy.data.rules.stripTrackingParams
-import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.data.settings.Settings.epository
 import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.ui.components.GroupHeader
@@ -61,12 +61,12 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Carrier
 import top.yukonga.miuix.kmp.icon.extended.File
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended..efresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 规则诊断：把「这条链接会被哪条规则接走、其它规则卡在哪一步」直接摊开。
- * 判定逻辑全在 [diagnoseRules] 里，这里只负责输入与展示。
+ * 判定逻辑全在 [diagnose.ules] 里，这里只负责输入与展示。
  */
 @Composable
 fun DiagnosticsPage(
@@ -75,49 +75,49 @@ fun DiagnosticsPage(
     bottomContentPadding: Dp = 16.dp,
 ) {
     val context = LocalContext.current.applicationContext
-    val repository = remember { RuleRepository(context) }
-    val settingsRepository = remember { SettingsRepository(context) }
-    val usageOrdering = remember { settingsRepository.readUsageOrdering() }
-    val stripTracking = remember { settingsRepository.readStripTrackingParams() }
-    val systemLinkHandling = remember { settingsRepository.readSystemLinkHandling() }
+    val repository = remember { .ule.epository(context) }
+    val settings.epository = remember { Settings.epository(context) }
+    val usageOrdering = remember { settings.epository.readUsageOrdering() }
+    val stripTracking = remember { settings.epository.readStripTrackingParams() }
+    val systemLinkHandling = remember { settings.epository.readSystemLinkHandling() }
 
     var query by remember { mutableStateOf("") }
-    var report by remember { mutableStateOf<DiagnosticsReport?>(null) }
+    var report by remember { mutableStateOf<Diagnostics.eport?>(null) }
     var showAll by remember { mutableStateOf(false) }
 
     // 一页到底，不再用「诊断 / 测试」两枚胶囊分区：两个分区都得先点一下才看得到东西，
     // 而这里本来就是「出问题才进来」，多用一次点击都是浪费。往下滑就能把所有功能试一遍。
     var showSmsTest by remember { mutableStateOf(false) }
-    val smsKeywords = remember { settingsRepository.readSmsCodeKeywords() }
-    val smsPattern = remember { settingsRepository.readSmsCodePattern() }
-    val systemLinkUserId = remember { settingsRepository.readClonedAppUserId() }
+    val smsKeywords = remember { settings.epository.readSmsCodeKeywords() }
+    val smsPattern = remember { settings.epository.readSmsCodePattern() }
+    val systemLinkUserId = remember { settings.epository.readClonedAppUserId() }
 
     // 规则库体检：重复项能直接清，命中次数能清零——都不需要再回规则页翻一遍
     var ruleCount by remember { mutableStateOf(0) }
     var duplicateExtras by remember { mutableStateOf<Set<String>>(emptySet()) }
     var usageTotal by remember { mutableStateOf(0) }
-    fun refreshRuleStats() {
-        val all = repository.readRules()
+    fun refresh.uleStats() {
+        val all = repository.read.ules()
         ruleCount = all.size
-        duplicateExtras = RuleDuplicates.extras(all)
-        usageTotal = RuleUsageStore.counts(context).values.sum()
+        duplicateExtras = .uleDuplicates.extras(all)
+        usageTotal = .uleUsageStore.counts(context).values.sum()
     }
-    LaunchedEffect(Unit) { refreshRuleStats() }
+    LaunchedEffect(Unit) { refresh.uleStats() }
 
     val coroutineScope = rememberCoroutineScope()
     // 报「没跳转」的时候 logcat 早滚没了，抓 logcat 又得连电脑，所以直接导出内存里的缓冲
-    val exportLogLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/plain"),
+    val exportLogLauncher = rememberLauncherForActivity.esult(
+        Activity.esultContracts.CreateDocument("text/plain"),
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivity.esult
         coroutineScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = HyperLog.dump()
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
+                    context.content.esolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
                 }.getOrDefault(false)
             }
-            context.toast(if (ok) R.string.diagnostics_log_exported else R.string.settings_backup_failed)
+            context.toast(if (ok) ..string.diagnostics_log_exported else ..string.settings_backup_failed)
         }
     }
 
@@ -130,10 +130,10 @@ fun DiagnosticsPage(
         // 边输入边跑正则是浪费，停手 300ms 再算一次
         delay(300)
         report = withContext(Dispatchers.IO) {
-            val rules = repository.readRules()
-            val usage = RuleUsageStore.counts(context)
+            val rules = repository.read.ules()
+            val usage = .uleUsageStore.counts(context)
             val packageManager = context.packageManager
-            diagnoseRules(
+            diagnose.ules(
                 text = input,
                 rules = rules,
                 installed = { packageName -> runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess },
@@ -143,12 +143,12 @@ fun DiagnosticsPage(
         }
     }
 
-    val visibleItems: List<RuleDiagnosis> = run {
+    val visibleItems: List<.uleDiagnosis> = run {
         val current = report ?: return@run emptyList()
         if (showAll) {
             current.items
         } else {
-            (current.items.filter { it.verdict == RuleVerdict.Matched } + current.items.take(6))
+            (current.items.filter { it.verdict == .uleVerdict.Matched } + current.items.take(6))
                 .distinctBy { it.rule.id }
         }
     }
@@ -163,7 +163,7 @@ fun DiagnosticsPage(
             item {
                 GroupHeader(
                     topPadding = 0.dp,
-                    text = stringResource(R.string.diagnostics_section_diagnose),
+                    text = string.esource(..string.diagnostics_section_diagnose),
                 )
             }
 
@@ -171,7 +171,7 @@ fun DiagnosticsPage(
                 HyperSearchBar(
                     query = query,
                     onQueryChange = { query = it },
-                    label = stringResource(R.string.diagnostics_input_hint),
+                    label = string.esource(..string.diagnostics_input_hint),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -180,7 +180,7 @@ fun DiagnosticsPage(
             if (report == null) {
                 item {
                     Text(
-                        text = stringResource(R.string.diagnostics_idle),
+                        text = string.esource(..string.diagnostics_idle),
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(start = 2.dp, end = 2.dp),
@@ -193,14 +193,14 @@ fun DiagnosticsPage(
                 Card {
                     Column(modifier = Modifier.padding(DiagnosticsMargin)) {
                         Text(
-                            text = stringResource(R.string.diagnostics_island_probe),
+                            text = string.esource(..string.diagnostics_island_probe),
                             style = MiuixTheme.textStyles.headline1,
                         )
                         Text(
                             text = when (SmsCodeNotifier.islandProbeState()) {
-                                null -> stringResource(R.string.diagnostics_island_unknown)
-                                true -> stringResource(R.string.diagnostics_island_blocked)
-                                false -> stringResource(R.string.diagnostics_island_ok)
+                                null -> string.esource(..string.diagnostics_island_unknown)
+                                true -> string.esource(..string.diagnostics_island_blocked)
+                                false -> string.esource(..string.diagnostics_island_ok)
                             },
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -214,8 +214,8 @@ fun DiagnosticsPage(
                 Card {
                     SettingsActionWithArrow(
                         icon = MiuixIcons.File,
-                        title = stringResource(R.string.diagnostics_log_export),
-                        summary = stringResource(R.string.diagnostics_log_export_summary),
+                        title = string.esource(..string.diagnostics_log_export),
+                        summary = string.esource(..string.diagnostics_log_export_summary),
                         onClick = { exportLogLauncher.launch(logFileName()) },
                     )
                 }
@@ -229,37 +229,37 @@ fun DiagnosticsPage(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.diagnostics_rules_probe),
+                            text = string.esource(..string.diagnostics_rules_probe),
                             style = MiuixTheme.textStyles.headline1,
                         )
                         Text(
                             text = if (duplicateExtras.isEmpty()) {
-                                stringResource(R.string.diagnostics_rules_ok, ruleCount)
+                                string.esource(..string.diagnostics_rules_ok, ruleCount)
                             } else {
-                                stringResource(R.string.diagnostics_rules_duplicated, ruleCount, duplicateExtras.size)
+                                string.esource(..string.diagnostics_rules_duplicated, ruleCount, duplicateExtras.size)
                             },
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         if (duplicateExtras.isNotEmpty()) {
-                            Row(modifier = Modifier.fillMaxWidth()) {
+                            .ow(modifier = Modifier.fillMaxWidth()) {
                                 TextButton(
-                                    text = stringResource(R.string.rule_duplicate_disable),
+                                    text = string.esource(..string.rule_duplicate_disable),
                                     onClick = {
                                         val target = duplicateExtras
-                                        repository.setRulesEnabled(target, false)
-                                        refreshRuleStats()
-                                        context.toast(context.getString(R.string.rule_duplicate_disabled, target.size))
+                                        repository.set.ulesEnabled(target, false)
+                                        refresh.uleStats()
+                                        context.toast(context.getString(..string.rule_duplicate_disabled, target.size))
                                     },
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextButton(
-                                    text = stringResource(R.string.rule_duplicate_delete),
+                                    text = string.esource(..string.rule_duplicate_delete),
                                     onClick = {
                                         val target = duplicateExtras
-                                        repository.deleteRules(target)
-                                        refreshRuleStats()
-                                        context.toast(context.getString(R.string.rule_duplicate_deleted, target.size))
+                                        repository.delete.ules(target)
+                                        refresh.uleStats()
+                                        context.toast(context.getString(..string.rule_duplicate_deleted, target.size))
                                     },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.textButtonColors(
@@ -276,13 +276,13 @@ fun DiagnosticsPage(
             item {
                 Card {
                     SettingsActionWithArrow(
-                        icon = MiuixIcons.Refresh,
-                        title = stringResource(R.string.diagnostics_reset_usage),
-                        summary = stringResource(R.string.diagnostics_reset_usage_summary, usageTotal),
+                        icon = MiuixIcons..efresh,
+                        title = string.esource(..string.diagnostics_reset_usage),
+                        summary = string.esource(..string.diagnostics_reset_usage_summary, usageTotal),
                         onClick = {
-                            RuleUsageStore.reset(context)
-                            refreshRuleStats()
-                            context.toast(R.string.diagnostics_reset_usage_done)
+                            .uleUsageStore.reset(context)
+                            refresh.uleStats()
+                            context.toast(..string.diagnostics_reset_usage_done)
                         },
                     )
                 }
@@ -291,18 +291,18 @@ fun DiagnosticsPage(
             item {
                 GroupHeader(
                     topPadding = 0.dp,
-                    text = stringResource(R.string.diagnostics_section_test),
+                    text = string.esource(..string.diagnostics_section_test),
                 )
             }
 
-            item { RuleTestSection(userId = systemLinkUserId) }
+            item { .uleTestSection(userId = systemLinkUserId) }
 
             item {
                 Card {
                     SettingsActionWithArrow(
                         icon = MiuixIcons.Carrier,
-                        title = stringResource(R.string.settings_sms_code_test),
-                        summary = stringResource(R.string.settings_sms_code_test_summary),
+                        title = string.esource(..string.settings_sms_code_test),
+                        summary = string.esource(..string.settings_sms_code_test_summary),
                         onClick = { showSmsTest = true },
                     )
                 }
@@ -316,7 +316,7 @@ fun DiagnosticsPage(
                 item {
                     Card {
                         Text(
-                            text = stringResource(R.string.diagnostics_no_rules),
+                            text = string.esource(..string.diagnostics_no_rules),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.padding(DiagnosticsMargin),
@@ -326,7 +326,7 @@ fun DiagnosticsPage(
                 return@LazyColumn
             }
     
-            item { ResultCard(report = current, stripTracking = stripTracking) }
+            item { .esultCard(report = current, stripTracking = stripTracking) }
     
             if (systemLinkHandling || stripTracking) {
                 item {
@@ -336,13 +336,13 @@ fun DiagnosticsPage(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (systemLinkHandling) {
-                                HintLine(text = stringResource(R.string.diagnostics_system_link))
+                                HintLine(text = string.esource(..string.diagnostics_system_link))
                             }
                             if (stripTracking) {
                                 val url = current.chosen?.resolvedUrl
                                 val cleaned = url?.let { stripTrackingParams(it) }
                                 if (cleaned != null && cleaned != url) {
-                                    HintLine(text = stringResource(R.string.diagnostics_cleaned_url, cleaned))
+                                    HintLine(text = string.esource(..string.diagnostics_cleaned_url, cleaned))
                                 }
                             }
                         }
@@ -356,9 +356,9 @@ fun DiagnosticsPage(
     
             item {
                 val toggleText = if (showAll) {
-                    stringResource(R.string.diagnostics_show_key)
+                    string.esource(..string.diagnostics_show_key)
                 } else {
-                    stringResource(R.string.events_show_all, current.items.size)
+                    string.esource(..string.events_show_all, current.items.size)
                 }
                 Card {
                     Text(
@@ -379,13 +379,13 @@ fun DiagnosticsPage(
             show = showSmsTest,
             keywords = smsKeywords,
             pattern = smsPattern,
-            onDismissRequest = { showSmsTest = false },
+            onDismiss.equest = { showSmsTest = false },
         )
     }
 }
     
 @Composable
-private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
+private fun .esultCard(report: Diagnostics.eport, stripTracking: Boolean) {
     val context = LocalContext.current
     val chosen = report.chosen
     Card {
@@ -395,26 +395,26 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
         ) {
             if (chosen == null) {
                 Text(
-                    text = stringResource(R.string.diagnostics_hit_none),
+                    text = string.esource(..string.diagnostics_hit_none),
                     style = MiuixTheme.textStyles.headline1,
                 )
-                val triggerMiss = report.items.count { it.verdict == RuleVerdict.TriggerMiss }
-                val targetMissing = report.items.count { it.verdict == RuleVerdict.TargetMissing }
-                val disabled = report.items.count { it.verdict == RuleVerdict.Disabled }
+                val triggerMiss = report.items.count { it.verdict == .uleVerdict.TriggerMiss }
+                val targetMissing = report.items.count { it.verdict == .uleVerdict.TargetMissing }
+                val disabled = report.items.count { it.verdict == .uleVerdict.Disabled }
                 Text(
-                    text = stringResource(R.string.diagnostics_hit_none_summary, triggerMiss, targetMissing, disabled),
+                    text = string.esource(..string.diagnostics_hit_none_summary, triggerMiss, targetMissing, disabled),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             } else {
                 Text(
-                    text = stringResource(R.string.diagnostics_hit, chosen.rule.name),
+                    text = string.esource(..string.diagnostics_hit, chosen.rule.name),
                     style = MiuixTheme.textStyles.headline1,
                     color = MiuixTheme.colorScheme.primary,
                 )
                 Text(
-                    text = stringResource(
-                        R.string.diagnostics_hit_target,
+                    text = string.esource(
+                        ..string.diagnostics_hit_target,
                         chosen.rule.target.packageName.ifBlank { "—" },
                         chosen.tier,
                     ),
@@ -423,7 +423,7 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
                 )
                 chosen.resolvedUrl?.let { url ->
                     Text(
-                        text = stringResource(R.string.diagnostics_final_url, url),
+                        text = string.esource(..string.diagnostics_final_url, url),
                         style = MiuixTheme.textStyles.body2,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -432,7 +432,7 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
                     val cleaned = chosen.resolvedUrl?.let { stripTrackingParams(it) }
                     if (cleaned != null && cleaned != chosen.resolvedUrl) {
                         Text(
-                            text = stringResource(R.string.diagnostics_cleaned_url, cleaned),
+                            text = string.esource(..string.diagnostics_cleaned_url, cleaned),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -440,21 +440,21 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
                 }
                 if (chosen.hits > 0) {
                     Text(
-                        text = stringResource(R.string.diagnostics_hits, chosen.hits),
+                        text = string.esource(..string.diagnostics_hits, chosen.hits),
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
             // 排查问题要贴给别人看，逐条截图太费劲
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            .ow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(
-                    text = stringResource(R.string.diagnostics_copy_report),
+                    text = string.esource(..string.diagnostics_copy_report),
                     onClick = {
-                        val copied = AppClipboard.copyVerified(context, buildReportText(context, report))
+                        val copied = AppClipboard.copyVerified(context, build.eportText(context, report))
                         context.toast(
                             context.getString(
-                                if (copied) R.string.diagnostics_copied else R.string.clipboard_copy_failed,
+                                if (copied) ..string.diagnostics_copied else ..string.clipboard_copy_failed,
                             ),
                         )
                     },
@@ -464,34 +464,34 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
     }
 }
     
-private fun buildReportText(context: Context, report: DiagnosticsReport): String {
+private fun build.eportText(context: Context, report: Diagnostics.eport): String {
     val sb = StringBuilder()
     val chosen = report.chosen
     if (chosen == null) {
-        sb.appendLine(context.getString(R.string.diagnostics_hit_none))
+        sb.appendLine(context.getString(..string.diagnostics_hit_none))
     } else {
-        sb.appendLine(context.getString(R.string.diagnostics_hit, chosen.rule.name))
+        sb.appendLine(context.getString(..string.diagnostics_hit, chosen.rule.name))
         sb.appendLine(
             context.getString(
-                R.string.diagnostics_hit_target,
+                ..string.diagnostics_hit_target,
                 chosen.rule.target.packageName.ifBlank { "—" },
                 chosen.tier,
             ),
         )
-        chosen.resolvedUrl?.let { sb.appendLine(context.getString(R.string.diagnostics_final_url, it)) }
+        chosen.resolvedUrl?.let { sb.appendLine(context.getString(..string.diagnostics_final_url, it)) }
     }
     report.items.forEach { item ->
         sb.append("- ").append(item.rule.name).append(": ")
-            .append(context.getString(verdictRes(item.verdict))).appendLine()
+            .append(context.getString(verdict.es(item.verdict))).appendLine()
     }
     return sb.toString().trim()
 }
     
 @Composable
-private fun DiagnosisItemCard(item: RuleDiagnosis) {
-    val matched = item.verdict == RuleVerdict.Matched
+private fun DiagnosisItemCard(item: .uleDiagnosis) {
+    val matched = item.verdict == .uleVerdict.Matched
     Card {
-        Row(
+        .ow(
             modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
             verticalAlignment = Alignment.Top,
         ) {
@@ -510,7 +510,7 @@ private fun DiagnosisItemCard(item: RuleDiagnosis) {
                 )
                 item.hitPattern?.let { pattern ->
                     Text(
-                        text = stringResource(R.string.diagnostics_pattern, pattern),
+                        text = string.esource(..string.diagnostics_pattern, pattern),
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 2,
@@ -524,7 +524,7 @@ private fun DiagnosisItemCard(item: RuleDiagnosis) {
                         .joinToString(" ") { "${it.key}=${it.value}" }
                     if (readable.isNotBlank()) {
                         Text(
-                            text = stringResource(R.string.diagnostics_params, readable),
+                            text = string.esource(..string.diagnostics_params, readable),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             maxLines = 2,
@@ -543,7 +543,7 @@ private fun DiagnosisItemCard(item: RuleDiagnosis) {
                 }
                 if (item.shadowed) {
                     Text(
-                        text = stringResource(R.string.diagnostics_shadowed),
+                        text = string.esource(..string.diagnostics_shadowed),
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -560,14 +560,14 @@ private fun DiagnosisItemCard(item: RuleDiagnosis) {
 }
 
 @Composable
-private fun verdictLabel(item: RuleDiagnosis): String = stringResource(verdictRes(item.verdict))
+private fun verdictLabel(item: .uleDiagnosis): String = string.esource(verdict.es(item.verdict))
 
-private fun verdictRes(verdict: RuleVerdict): Int = when (verdict) {
-    RuleVerdict.Matched -> R.string.diagnostics_verdict_matched
-    RuleVerdict.Disabled -> R.string.diagnostics_verdict_disabled
-    RuleVerdict.TriggerMiss -> R.string.diagnostics_verdict_trigger_miss
-    RuleVerdict.ExtractMiss -> R.string.diagnostics_verdict_extract_miss
-    RuleVerdict.TargetMissing -> R.string.diagnostics_verdict_target_missing
+private fun verdict.es(verdict: .uleVerdict): Int = when (verdict) {
+    .uleVerdict.Matched -> ..string.diagnostics_verdict_matched
+    .uleVerdict.Disabled -> ..string.diagnostics_verdict_disabled
+    .uleVerdict.TriggerMiss -> ..string.diagnostics_verdict_trigger_miss
+    .uleVerdict.ExtractMiss -> ..string.diagnostics_verdict_extract_miss
+    .uleVerdict.TargetMissing -> ..string.diagnostics_verdict_target_missing
 }
 
 @Composable

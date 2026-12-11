@@ -56,13 +56,6 @@ class SystemLinkRepository(private val context: Context) {
         return result
     }
 
-    fun readDomains(userId: Int, packageName: String): List<SystemLinkDomain> {
-        val output = runFirstSuccessful(
-            "pm get-app-links --user $userId ${IntentAmStartCommand.shellQuote(packageName)}",
-        )
-        return parseDomains(output)
-    }
-
     fun setDomainEnabled(userId: Int, packageName: String, host: String, enabled: Boolean): Boolean {
         val value = if (enabled) "true" else "false"
         val result = runFirstSuccessfulResult(

@@ -99,12 +99,6 @@ fun GroupHeader(
     )
 }
 
-/** 只是可点的一行，尾部什么都没有。 */
-@Composable
-fun SettingsAction(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    SettingsRow(icon = icon, title = title, summary = summary, onClick = onClick)
-}
-
 /** 可点的一行，尾部箭头。 */
 @Composable
 fun SettingsActionWithArrow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
@@ -133,25 +127,6 @@ fun SwitchRow(title: String, summary: String, checked: Boolean, onCheckedChange:
         role = Role.Switch,
         onClick = onCheckedChange,
         trailing = { Switch(checked = checked, onCheckedChange = { onCheckedChange() }) },
-    )
-}
-
-/** 尾部是状态文字的一行（权限、省电、版本号这类）。 */
-@Composable
-fun StatusRow(
-    title: String,
-    summary: String,
-    statusText: String,
-    statusColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    icon: ImageVector? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    SettingsRow(
-        title = title,
-        summary = summary,
-        icon = icon,
-        onClick = onClick,
-        trailing = { SettingsStatus(text = statusText, color = statusColor) },
     )
 }
 

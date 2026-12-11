@@ -1,11 +1,8 @@
 package io.github.hypercopy.ui.pages.home
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.PowerManager
-import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +67,11 @@ import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.isBatteryUnrestricted
 import io.github.hypercopy.ui.framework.areNotificationsEnabled
+import io.github.hypercopy.ui.framework.openAppDetails
+import io.github.hypercopy.ui.framework.openBatterySettings
+import io.github.hypercopy.ui.framework.openLsposedManager
+import io.github.hypercopy.ui.framework.openNotificationSettings
+import io.github.hypercopy.ui.framework.openOverlaySettings
 import io.github.hypercopy.ui.framework.overlayGranted
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
@@ -626,70 +628,6 @@ private fun jumpNotificationModeLabel(mode: String): String = stringResource(
     },
 )
 
-
-private fun openAppDetails(context: Context) {
-    runCatching {
-        context.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }
-}
-
-private fun openNotificationSettings(context: Context) {
-    runCatching {
-        context.startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }
-}
-
-/** 悬浮窗授权页没有统一入口，部分 ROM 不认 ACTION_MANAGE_OVERLAY_PERMISSION，退回应用详情。 */
-private fun openOverlaySettings(context: Context) {
-    val packageUri = Uri.parse("package:${context.packageName}")
-    val intents = listOf(
-        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri),
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri),
-    )
-    for (intent in intents) {
-        runCatching {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        }.onFailure { throwable ->
-            if (throwable !is ActivityNotFoundException) return@onFailure
-        }
-    }
-}
-
-/** 三件套里最容易卡住的是「模块没在作用域里」，所以这一行直接跳到 LSPosed 管理器。 */
-private fun openLsposedManager(context: Context) {
-    val launcher = context.packageManager.getLaunchIntentForPackage("org.lsposed.manager")
-    if (launcher == null) {
-        openAppDetails(context)
-        return
-    }
-    runCatching { context.startActivity(launcher.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        .onFailure { openAppDetails(context) }
-}
-
-private fun openBatterySettings(context: Context) {
-    val packageUri = Uri.parse("package:${context.packageName}")
-    val intents = listOf(
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri),
-        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-        Intent(Settings.ACTION_SETTINGS),
-    )
-    for (intent in intents) {
-        runCatching {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        }.onFailure { throwable ->
-            if (throwable !is ActivityNotFoundException) return@onFailure
-        }
-    }
-}
 
 
 

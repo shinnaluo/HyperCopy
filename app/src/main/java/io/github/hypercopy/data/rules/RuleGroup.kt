@@ -23,12 +23,6 @@ data class RuleGroupConfig(
     val categories: List<RuleCategoryDef>,
     val groups: List<RuleGroupDef>,
 ) {
-    fun groupOf(id: String?): RuleGroupDef? = groups.firstOrNull { it.id == id }
-
-    fun categoryOf(groupId: String?): RuleCategoryDef? {
-        val group = groupOf(groupId) ?: return null
-        return categories.firstOrNull { it.id == group.categoryId }
-    }
 }
 
 /**
