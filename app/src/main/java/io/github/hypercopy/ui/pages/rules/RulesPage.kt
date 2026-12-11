@@ -499,9 +499,16 @@ fun RulesPage(
                         selectedRuleIds = emptySet()
                         resultText = ruleResultWaiting
                     },
+                    // 顶栏下方的浮动条（排序 / 批量）已经占掉了「避开折叠顶栏」的那段留白，
+                    // 分类胶囊再叠一次 topContentPadding 会空出七八十 dp，这里只留常规间距
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = 2.dp),
+                        .padding(
+                            start = PagePadding,
+                            top = if (sortMode || batchMode) 8.dp else topContentPadding,
+                            end = PagePadding,
+                            bottom = 2.dp,
+                        ),
                 )
             }
             LazyColumn(
