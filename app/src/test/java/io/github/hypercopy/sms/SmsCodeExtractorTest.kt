@@ -171,6 +171,13 @@ class SmsCodeExtractorTest {
     }
 
     @Test
+    fun acceptsFullWidthDigits() {
+        // 少数国产模板会写全角数字
+        assertEquals("123456", SmsCodeExtractor.extract("验证码 １２３４５６"))
+        assertEquals("AB12CD", SmsCodeExtractor.extract("驗證碼：ＡＢ１２ＣＤ"))
+    }
+
+    @Test
     fun extractsLongTokenByContext() {
         // 超过常规上限（数字 8 位 / 字母数字 12 位）的长串，只在关键词附近、且不在订单语境里才认
         assertEquals("a1b2c3d4e5f6a7b8", SmsCodeExtractor.extract("验证码 为 a1b2c3d4e5f6a7b8"))
@@ -184,7 +191,7 @@ class SmsCodeExtractorTest {
     }
 
     @Test
-    fun joinsCodeSplitBySpaces() {
+    fun joinsCodeSplitBySpacesInEnglish() {
         assertEquals("123456789012", SmsCodeExtractor.extract("Your verification code is 1234 5678 9012"))
         assertEquals("12345678", SmsCodeExtractor.extract("Your Instagram code is 1234 5678"))
     }
