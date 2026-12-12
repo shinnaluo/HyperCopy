@@ -20,3 +20,8 @@ keystore.properties
 # 系统与编辑器杂项
 .DS_Store
 Thumbs.db
+
+# 本地 AI 编码工具配置（只对本人机器有意义，且会间接暴露本地调试方式）
+opencode.json
+.opencode/
+.workbuddy/
