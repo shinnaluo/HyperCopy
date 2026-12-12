@@ -47,15 +47,6 @@ internal fun RulePageCategory.folderName(): String = when (this) {
 }
 
 @StringRes
-internal fun RulePageCategory.testHintRes(): Int = when (this) {
-    RulePageCategory.System -> R.string.rule_test_link_hint
-    RulePageCategory.Detail -> R.string.rule_test_link_hint
-    RulePageCategory.Link -> R.string.rule_test_link_hint
-    RulePageCategory.Text -> R.string.rule_test_text_hint
-    RulePageCategory.Sms -> R.string.rule_test_text_hint
-}
-
-@StringRes
 internal fun RulePageCategory.emptyDescriptionRes(): Int = when (this) {
     RulePageCategory.System -> R.string.rule_system_empty_description
     RulePageCategory.Detail -> R.string.rule_empty_link_description

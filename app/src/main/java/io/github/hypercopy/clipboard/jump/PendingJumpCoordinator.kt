@@ -23,6 +23,7 @@ import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
 import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
 import io.github.hypercopy.data.history.JumpHistoryRepository
+import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
@@ -36,9 +37,6 @@ import java.util.concurrent.TimeUnit
 
 object PendingJumpCoordinator {
     private const val TAG = "HyperCopy"
-    private const val NORMAL_CHANNEL_ID = "hypercopy_jump_normal"
-    private const val LIVE_CHANNEL_ID = "hypercopy_jump_live"
-    private const val MIUI_ISLAND_CHANNEL_ID = "hypercopy_jump_miui_island"
     private const val NOTIFICATION_ID = 2001
     private const val EXPIRE_MILLIS = 5_000L
 
@@ -256,7 +254,7 @@ object PendingJumpCoordinator {
         val actions = if (collapsed) emptyList() else jumpActions(context, entry)
         HyperLog.d(TAG, "jump notification actions target=${entry.jump.packageName} count=${actions.size} collapsed=$collapsed titles=${actions.joinToString { it.title }}")
         if (pending?.id != entry.id) return
-        val title = appLabel(context, entry.jump.packageName).ifBlank { context.getString(R.string.notification_jump_title) }
+        val title = context.packageLabel(entry.jump.packageName).ifBlank { context.getString(R.string.notification_jump_title) }
         val content = entry.jump.title.ifBlank { context.getString(R.string.notification_jump_text) }
         val appIcon = AppIconCache.loadNow(context, entry.jump.packageName)
         // 通知自己的超时也要跟着阶段走：小岛只留 5 秒，大岛留 8 秒（单候选还是 5 秒）。
@@ -379,7 +377,7 @@ object PendingJumpCoordinator {
 
         /** 候选按钮上的字：优先目标应用名，拿不到名字就退回规则名，再不行就「跳转」。 */
     private fun candidateLabel(context: Context, jump: PendingJump, index: Int): String {
-            val app = appLabel(context, jump.packageName)
+            val app = context.packageLabel(jump.packageName)
         if (app.isNotBlank()) return app
         if (jump.title.isNotBlank()) return jump.title
         return if (index == 0) context.getString(R.string.action_jump) else context.getString(R.string.action_jump_other)
@@ -396,14 +394,6 @@ object PendingJumpCoordinator {
         val settingsRepository = SettingsRepository(context.applicationContext)
         if (!settingsRepository.readDetectClonedApp()) return null
         return settingsRepository.readClonedAppUserId().takeIf { it != Config.CLONED_APP_USER_AUTO }
-    }
-
-    private fun appLabel(context: Context, packageName: String): String {
-        if (packageName.isBlank()) return ""
-        return runCatching {
-            val info = context.packageManager.getApplicationInfo(packageName, 0)
-            context.packageManager.getApplicationLabel(info).toString()
-        }.getOrDefault(packageName)
     }
 
     /**
@@ -437,7 +427,7 @@ object PendingJumpCoordinator {
         runCatching {
             JumpHistoryRepository(context).record(
                 ruleName = jump.title,
-                appLabel = appLabel(context, jump.packageName),
+                appLabel = context.packageLabel(jump.packageName),
                 packageName = jump.packageName,
                 link = link,
                 trigger = trigger,
@@ -499,7 +489,7 @@ object PendingJumpCoordinator {
             JumpChoiceInfo(
                 index = index,
                 title = jump.title,
-                appLabel = appLabel(appContext, jump.packageName),
+                appLabel = appContext.packageLabel(jump.packageName),
                 packageName = jump.packageName,
             )
         }

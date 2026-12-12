@@ -55,9 +55,6 @@ val ChipLabelSize = 14.sp
 /** 规则行上下内边距：比设置行紧，一屏才放得下更多规则。 */
 val TocRowVerticalPadding = 5.dp
 
-/** 卡片圆角。以前 16/10/19/26 四个值散在各页，现在卡片只认这一个。 */
-val CardCornerRadius = 16.dp
-
 /** 胶囊型标签的圆角，取 [ChipHeight] 的一半，和高度一起决定观感。 */
 val ChipCornerRadius = ChipHeight / 2f
 

@@ -120,8 +120,6 @@
     <string name="category_express">Express</string>
     <string name="category_sms">SMS</string>
 
-    <string name="rule_test_link_hint">Enter a copied URL or text</string>
-    <string name="rule_test_text_hint">Enter a copied code or text</string>
     <string name="rule_test_hint">Paste something to judge all three</string>
     <string name="rule_test_group_link">Link rules</string>
     <string name="rule_test_group_text">Text rules</string>
@@ -167,13 +165,6 @@
     <string name="rule_system_app_link_allowed_summary">Control whether this app is allowed to handle supported links</string>
     <string name="rule_system_user_menu">System link user</string>
     <string name="rule_sort_tip">Rules match from top to bottom</string>
-    <string name="rule_result_input_required">Please enter %1$s content to test</string>
-    <string name="rule_result_no_match">No %1$s rule matched</string>
-    <string name="rule_result_match_no_param">Matched %1$s, but the parameter regex extracted no content</string>
-    <string name="rule_result_match_parse_open">Matched %1$s, opening parsed parameter: %2$s</string>
-    <string name="rule_result_match_direct_open">Matched %1$s, opening directly: %2$s</string>
-    <string name="rule_result_match_webview">Matched %1$s, opening with simulated WebView. After the page loads, it will tap once. If no jump occurs in 2 seconds, the target app opens directly.</string>
-    <string name="rule_result_match_redirect_parse">Matched %1$s, resolving one redirect.</string>
     <string name="rule_result_launch_failed">Launch failed: %1$s</string>
     <string name="rule_toast_import_failed">Import failed: %1$s</string>
     <string name="rule_toast_exported">Rule JSON copied to clipboard</string>

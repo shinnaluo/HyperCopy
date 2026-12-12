@@ -7,6 +7,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.jump.PendingJump
 import io.github.hypercopy.clipboard.jump.PendingJumpCoordinator
 import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleConfig
@@ -87,14 +88,14 @@ object ClipboardTextHandler {
         val appContext = context.applicationContext
         val settings = settingsFor(appContext)
         if (shouldSkipByAppList(source, settings.appListWorkMode, settings.appListPackages)) {
-            record(appContext, EventKind.Skipped, R.string.event_detail_app_list, appLabel(appContext, source))
+            record(appContext, EventKind.Skipped, R.string.event_detail_app_list, appContext.packageLabel(source))
             return
         }
 
         if (settings.systemLinkHandling) {
             val systemJump = SystemLinkHandler.createJump(appContext, input)
             if (systemJump != null && !shouldIgnoreJump(source, systemJump.packageName, settings.ignoreJumpApp)) {
-                record(appContext, EventKind.Matched, R.string.event_detail_system_link, appLabel(appContext, systemJump.packageName))
+                record(appContext, EventKind.Matched, R.string.event_detail_system_link, appContext.packageLabel(systemJump.packageName))
                 submitJump(appContext, systemJump, settings.systemLinkClearClipboardAfterJump)
                 return
             }
@@ -119,10 +120,10 @@ object ClipboardTextHandler {
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
                     HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
-                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appLabel(appContext, targetPackageName))
+                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(targetPackageName))
                     return
                 }
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, targetPackageName), ruleId = rule.id)
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(targetPackageName), ruleId = rule.id)
                 submitJump(
                     appContext,
                     PendingJump.IntentJump(
@@ -140,10 +141,10 @@ object ClipboardTextHandler {
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
                     HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
-                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appLabel(appContext, targetPackageName))
+                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(targetPackageName))
                     return
                 }
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, targetPackageName), ruleId = rule.id)
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(targetPackageName), ruleId = rule.id)
                 submitJump(
                     appContext,
                     PendingJump.IntentJump(
@@ -157,7 +158,7 @@ object ClipboardTextHandler {
             }
             RuleActionMode.WebViewResolveAndOpen -> {
                 if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) return
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, rule.target.packageName), ruleId = rule.id)
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(rule.target.packageName), ruleId = rule.id)
                 startWebViewResolve(appContext, rule, input, settings.stripTrackingParams)
             }
         }
@@ -296,14 +297,6 @@ object ClipboardTextHandler {
         runCatching {
             EventLogRepository.record(context, kind, context.getString(templateRes, *args), ruleId = ruleId)
         }
-    }
-
-    private fun appLabel(context: Context, packageName: String): String {
-        if (packageName.isBlank()) return ""
-        return runCatching {
-            val info = context.packageManager.getApplicationInfo(packageName, 0)
-            context.packageManager.getApplicationLabel(info).toString()
-        }.getOrDefault(packageName)
     }
 
     private fun preview(text: String): String {

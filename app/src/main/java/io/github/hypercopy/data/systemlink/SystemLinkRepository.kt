@@ -6,6 +6,7 @@ import io.github.hypercopy.clipboard.privileged.IntentAmStartCommand
 import io.github.hypercopy.clipboard.privileged.PrivilegedShell
 import io.github.hypercopy.clipboard.privileged.ShellResult
 import io.github.hypercopy.data.rules.normalizeInputUrl
+import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.settings.SettingsRepository
 import java.util.concurrent.ConcurrentHashMap
 
@@ -117,7 +118,7 @@ class SystemLinkRepository(private val context: Context) {
             if (domains.isNotEmpty()) {
                 apps += SystemLinkApp(
                     packageName = packageName,
-                    label = appLabel(packageName),
+                    label = context.packageLabel(packageName),
                     linkHandlingAllowed = parseLinkHandlingAllowed(domainLines),
                     domains = domains,
                 )
@@ -233,13 +234,6 @@ class SystemLinkRepository(private val context: Context) {
         if (!PACKAGE_NAME_REGEX.matches(packageName)) return null
         if (suffix.isNotEmpty() && !UUID_REGEX.matches(suffix)) return null
         return packageName
-    }
-
-    private fun appLabel(packageName: String): String {
-        return runCatching {
-            val info = context.packageManager.getApplicationInfo(packageName, 0)
-            context.packageManager.getApplicationLabel(info).toString()
-        }.getOrDefault(packageName)
     }
 
     private fun shellQuote(value: String): String = IntentAmStartCommand.shellQuote(value)

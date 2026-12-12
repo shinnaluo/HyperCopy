@@ -133,8 +133,6 @@
     <string name="category_sms">短信</string>
 
     <!-- 规则页 -->
-    <string name="rule_test_link_hint">输入复制后的 URL 或文本</string>
-    <string name="rule_test_text_hint">输入复制后的口令或文本</string>
     <string name="rule_test_hint">粘贴一段内容，三档一起判</string>
     <string name="rule_test_group_link">链接规则</string>
     <string name="rule_test_group_text">文本规则</string>
@@ -180,13 +178,6 @@
     <string name="rule_system_app_link_allowed_summary">控制该应用是否允许接管受支持链接</string>
     <string name="rule_system_user_menu">系统链接用户</string>
     <string name="rule_sort_tip">规则从上往下顺序命中</string>
-    <string name="rule_result_input_required">请输入要测试的%1$s内容</string>
-    <string name="rule_result_no_match">未命中%1$s规则</string>
-    <string name="rule_result_match_no_param">命中 %1$s，但参数正则没有提取到内容</string>
-    <string name="rule_result_match_parse_open">命中 %1$s，解析参数打开：%2$s</string>
-    <string name="rule_result_match_direct_open">命中 %1$s，直接打开：%2$s</string>
-    <string name="rule_result_match_webview">命中 %1$s，正在用 WebView 模拟打开。页面加载后会通用点击一次，2 秒无跳转则直接打开目标 App。</string>
-    <string name="rule_result_match_redirect_parse">命中 %1$s，正在解析一次重定向。</string>
     <string name="rule_result_launch_failed">启动失败：%1$s</string>
     <string name="rule_toast_import_failed">导入失败：%1$s</string>
     <string name="rule_toast_exported">规则 JSON 已复制到剪贴板</string>
