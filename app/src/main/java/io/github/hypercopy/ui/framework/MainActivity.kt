@@ -23,6 +23,7 @@ import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.mail.MailCodePoller
 import java.util.Locale
 import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -89,6 +90,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         updateRecentsVisibility(SettingsRepository(applicationContext).readHideFromRecents())
+        // 回到 App 顺手补查一次邮箱：用户在等验证码时最常做的就是切回来看看
+        MailCodePoller.requestPoll(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {

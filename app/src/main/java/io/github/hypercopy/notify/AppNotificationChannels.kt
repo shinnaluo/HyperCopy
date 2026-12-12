@@ -15,6 +15,9 @@ import io.github.hypercopy.R
  */
 object AppNotificationChannels {
     const val SMS_CODE = "hypercopy_sms_code"
+
+    /** 邮箱验证码单独一个渠道：有人只想静音邮件那一边，不该连短信一起关掉。 */
+    const val MAIL_CODE = "hypercopy_mail_code"
     const val JUMP_NORMAL = "hypercopy_jump_normal"
     const val JUMP_LIVE = "hypercopy_jump_live"
     const val JUMP_ISLAND = "hypercopy_jump_miui_island"
@@ -27,7 +30,8 @@ object AppNotificationChannels {
      */
     const val FOREGROUND_SERVICE = "clipboard_monitor_service_v2"
 
-    private val ready = mutableSetOf<String>()
+    // 邮箱轮询在后台线程发通知，UI 线程也会发验证码通知，这个集合两边都会碰
+    private val ready = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     fun idForJumpMode(notificationMode: String): String {
         return when (notificationMode) {
@@ -61,6 +65,7 @@ object AppNotificationChannels {
     private fun nameRes(id: String): Int {
         return when (id) {
             SMS_CODE -> R.string.sms_code_channel_name
+            MAIL_CODE -> R.string.mail_code_channel_name
             JUMP_NORMAL -> R.string.notification_channel_jump_normal_name
             JUMP_ISLAND -> R.string.notification_channel_jump_miui_island_name
             FOREGROUND_SERVICE -> R.string.notification_channel_foreground_service_name
@@ -71,6 +76,7 @@ object AppNotificationChannels {
     private fun descriptionRes(id: String): Int {
         return when (id) {
             SMS_CODE -> R.string.sms_code_channel_description
+            MAIL_CODE -> R.string.mail_code_channel_description
             JUMP_NORMAL -> R.string.notification_channel_jump_normal_description
             JUMP_ISLAND -> R.string.notification_channel_jump_miui_island_description
             FOREGROUND_SERVICE -> R.string.notification_channel_foreground_service_description

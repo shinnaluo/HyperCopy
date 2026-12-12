@@ -6,9 +6,14 @@ import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.notify.AppNotificationChannels
 
 /**
- * 一条短信的完整处理链：提取 → 去重 → 写剪贴板 → 记一笔 → 弹通知 →（可选）填入。
+ * 一条验证码的完整处理链：提取 → 去重 → 写剪贴板 → 记一笔 → 弹通知 →（可选）填入。
+ *
+ * 短信和邮箱共用这一条链，区别只在来源名和两个总开关：[dispatch] 走短信开关，
+ * [dispatchMail] 走邮箱开关。写剪贴板、自动填入、通知留存这些选项两边共用一套配置——
+ * 用户调好的「填多快、留几分钟」没有理由按来源再配一遍。
  *
  * 写到剪贴板和自动填入是两条独立的开关，各自互不影响。填入一律逐字键入：
  * 一次性粘贴会拉起 HyperOS 的剪贴板浮层，那层浮层在真机上会把系统界面带崩，这条路已废弃。
@@ -19,10 +24,19 @@ import io.github.hypercopy.data.settings.SettingsRepository
 object SmsCodeDispatcher {
     private const val TAG = "HyperCopy"
 
-    fun dispatch(context: Context, body: String, sender: String) {
+    fun dispatch(context: Context, body: String, sender: String) = handle(context, body, sender, fromMail = false)
+
+    /** 邮箱来源：走邮箱总开关，通知走独立渠道，活动记录里显示「QQ邮箱」这类来源名。 */
+    fun dispatchMail(context: Context, body: String, sender: String) = handle(context, body, sender, fromMail = true)
+
+    private fun handle(context: Context, body: String, sender: String, fromMail: Boolean) {
         if (body.isBlank()) return
         val settings = SettingsRepository(context)
-        if (!settings.readSmsCodeEnabled()) return
+        if (fromMail) {
+            if (!settings.readMailCodeEnabled()) return
+        } else if (!settings.readSmsCodeEnabled()) {
+            return
+        }
 
         val keywords = SmsCodeExtractor.parseKeywords(settings.readSmsCodeKeywords())
         val code = SmsCodeExtractor.extract(
@@ -38,18 +52,19 @@ object SmsCodeDispatcher {
                 SmsCodeExtractor.hasKeyword(body, keywords) &&
                 SmsCodeDeduplicator.acceptMiss(sender, System.currentTimeMillis())
             ) {
-                // 只留发送方尾号：关键词和正文字数属于排查细节，日志里有，不该塞进用户看的历史
+                // 短信只留发送方尾号：关键词和正文字数属于排查细节，日志里有，不该塞进用户看的历史；
+                // 邮箱的来源本身就是「QQ邮箱」这种名字，直接用它
                 EventLogRepository.record(
                     context,
                     EventKind.SmsCode,
-                    "未识别 · ${senderTail(sender)}",
+                    "未识别 · ${sourceName(sender, fromMail)}",
                 )
             }
             return
         }
         val now = System.currentTimeMillis()
         if (!SmsCodeDeduplicator.accept(body, sender, code, now)) {
-            HyperLog.d(TAG, "duplicated sms code, skip")
+            HyperLog.d(TAG, "duplicated code, skip")
             return
         }
 
@@ -58,13 +73,13 @@ object SmsCodeDispatcher {
         val autoFill = settings.readSmsCodeAutoFill()
 
         val copied = if (writeClipboard) PrivilegedClipboard.write(context, code) else false
-        HyperLog.d(TAG, "sms code extracted len=${code.length}, copied=$copied")
+        HyperLog.d(TAG, "code extracted len=${code.length}, copied=$copied")
         // 活动记录就是验证码的唯一历史：只留「来源」和码本身，时间由事件带着；
         // 复制/填入的过程细节没必要写给用户看
         EventLogRepository.record(
             context,
             EventKind.SmsCode,
-            codeSource(company, sender),
+            codeSource(company, sender, fromMail),
             code,
         )
         // 先注入：注入走一次有序广播，正常几十毫秒就回来了，拿到结果才知道该不该弹通知
@@ -88,13 +103,14 @@ object SmsCodeDispatcher {
             SmsCodeNotifier.show(
                 context,
                 code,
-                sender,
+                sourceName(sender, fromMail),
                 company,
                 settings.readSmsCodeNotifyMinutes(),
                 // 没开写剪贴板时才用超级岛：开了的话普通通知已经带「填入」，够了
                 island = !writeClipboard && settings.readSmsCodeIsland() && MiuiDevice.supportsFocusNotification(),
                 // 没复制成功就别在文案里说「已复制」
                 clipboardWritten = copied,
+                channel = if (fromMail) AppNotificationChannels.MAIL_CODE else AppNotificationChannels.SMS_CODE,
             )
         }
     }
@@ -106,7 +122,13 @@ object SmsCodeDispatcher {
         return "尾号" + digits.takeLast(4)
     }
 
-    /** 活动记录里的来源：优先用短信签名解析出的公司，没有就退到发送方尾号。 */
-    private fun codeSource(company: String, sender: String): String =
-        company.ifBlank { senderTail(sender) }
+    /** 邮箱来源本来就是一个名字（「QQ邮箱」），再做尾号处理只会变成「未知号码」。 */
+    private fun sourceName(sender: String, fromMail: Boolean): String =
+        if (fromMail) sender.ifBlank { MAIL_FALLBACK } else senderTail(sender)
+
+    /** 活动记录里的来源：优先用短信签名解析出的公司，没有就退到发送方。 */
+    private fun codeSource(company: String, sender: String, fromMail: Boolean): String =
+        company.ifBlank { sourceName(sender, fromMail) }
+
+    private const val MAIL_FALLBACK = "邮箱"
 }

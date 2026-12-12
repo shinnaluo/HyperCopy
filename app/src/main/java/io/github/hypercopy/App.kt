@@ -4,6 +4,7 @@ import android.app.Application
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.rules.TriggerIndexSync
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.mail.MailCodePoller
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import java.util.concurrent.CopyOnWriteArraySet
@@ -15,6 +16,8 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
         installCrashLogger()
         XposedServiceHelper.registerListener(this)
         ClipboardMonitorController.startForCurrentMode(this)
+        // 邮箱验证码的 IMAP 兜底闹钟：进程一起来就重排一次（重启、升级后系统闹钟会被清掉）
+        MailCodePoller.schedule(this)
         // 启动时把触发索引同步给 hook（重启后 hook 内存为空，靠这一次补回，避免退化成全量转发）
         Thread({ TriggerIndexSync.sync(this) }, "HyperCopy-TriggerSync").start()
     }

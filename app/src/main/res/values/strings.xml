@@ -493,8 +493,51 @@
     <string name="settings_sms_code_notify_permission">通知权限没开</string>
     <string name="settings_sms_code_notify_permission_summary">没开通知就看不到验证码通知和「填入」按钮，点这里去打开</string>
     <string name="settings_mail_code">邮箱验证码</string>
-    <string name="settings_mail_code_granted">已开启，QQ 邮箱、网易邮箱、Gmail、Outlook 的验证码邮件会和短信一样处理</string>
-    <string name="settings_mail_code_summary">未开启。点一下去系统里给「通知使用权」，之后邮箱验证码也能提取</string>
+    <string name="settings_mail_code_granted">已开启 · QQ 邮箱已接入，其余邮箱待开发</string>
+    <string name="settings_mail_code_summary">已关闭。开启后从邮件通知和收件箱里取验证码</string>
+
+    <!-- 邮箱验证码详情 -->
+    <string name="mail_code_qq_title">QQ 邮箱</string>
+    <string name="mail_code_qq_ready">已接入 · 通知监听优先，IMAP 兜底</string>
+    <string name="mail_code_notify_access">通知使用权</string>
+    <string name="mail_code_notify_access_granted">已授权，邮件通知里的验证码能直接取</string>
+    <string name="mail_code_notify_access_missing">未授权。授权之前读不到任何邮件通知</string>
+    <string name="mail_code_qq_app_notify">QQ 邮箱通知</string>
+    <string name="mail_code_qq_app_notify_ok">开着。通知里带验证码时不需要 IMAP</string>
+    <string name="mail_code_qq_app_notify_blocked">被关掉了，邮件到了也不会提醒</string>
+    <string name="mail_code_qq_app_notify_missing">没装 QQ 邮箱，这一项可以跳过</string>
+    <string name="mail_code_address">邮箱地址</string>
+    <string name="mail_code_address_missing">未填写。填完整的 QQ 邮箱地址才能用 IMAP 兜底</string>
+    <string name="mail_code_auth">IMAP 授权码</string>
+    <string name="mail_code_auth_missing">未填写。是网页版生成的 16 位授权码，不是 QQ 密码</string>
+    <string name="mail_code_auth_filled">已填写 · 末四位 %1$s</string>
+    <string name="mail_code_auth_dialog_summary">在 mail.qq.com 的「账号与安全」里开启 IMAP 并生成授权码，16 位。改过 QQ 密码后要重新生成</string>
+    <string name="mail_code_address_dialog_summary">填完整的 QQ 邮箱地址，形如 123456789@qq.com</string>
+    <string name="mail_code_address_hint">123456789@qq.com</string>
+    <string name="mail_code_auth_hint">16 位授权码</string>
+    <string name="mail_code_progress_title">IMAP 检查</string>
+    <string name="mail_code_progress_last">最近检查</string>
+    <string name="mail_code_progress_never">还没检查过</string>
+    <string name="mail_code_progress_status_ok">正常</string>
+    <string name="mail_code_progress_status_auth">授权失败，请重新生成授权码</string>
+    <string name="mail_code_progress_status_network">网络失败，下一轮自动重试</string>
+    <string name="mail_code_progress_status_none">未配置</string>
+    <string name="mail_code_check_now">立即检查一次</string>
+    <string name="mail_code_check_running">正在检查…</string>
+    <string name="mail_code_others_title">其他邮箱</string>
+    <string name="mail_code_net_ease">网易邮箱</string>
+    <string name="mail_code_gmail">Gmail</string>
+    <string name="mail_code_outlook">Outlook</string>
+    <string name="mail_code_status_ready">已接入</string>
+    <string name="mail_code_status_pending">待开发</string>
+    <string name="mail_code_footnote">通知监听优先：邮件 App 弹通知时顺带取码，不耗电也不碰账号。IMAP 只在通知取不到时兜底，每 15 分钟查一次，亮屏和回到 App 时补查。授权码只存在本机，导出备份默认不带。</string>
+    <string name="mail_code_channel_name">邮箱验证码</string>
+    <string name="mail_code_channel_description">从邮件里提取到的验证码</string>
+    <string name="mail_code_auth_failed_title">邮箱验证码：授权失败</string>
+    <string name="mail_code_auth_failed_text">QQ 邮箱的 IMAP 授权码失效了，重新生成一个填进设置里</string>
+    <string name="export_center_include_secrets">包含授权码</string>
+    <string name="export_center_include_secrets_summary">关着时导出的是脱敏包，换机后需要重新填一次授权码</string>
+    <string name="requirement_qq_mail_notify">QQ 邮箱通知</string>
 
     <!-- 设置页分组 -->
     <string name="settings_section_notify">通知与验证码</string>

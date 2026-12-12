@@ -65,9 +65,10 @@ import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.update.UpdateCheckResult
 import io.github.hypercopy.data.update.UpdateRepository
-import io.github.hypercopy.mail.MailCodeAccess
+import io.github.hypercopy.mail.MailCodePoller
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.AppListActivity
+import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
 import io.github.hypercopy.ui.framework.toastLong
@@ -172,8 +173,8 @@ fun AppScreen(
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
     // 通知被关掉时，验证码通知（连同「填入」按钮）根本不会出现，得在设置页里显式提示
     var smsCodeNotifyGranted by remember { mutableStateOf(smsCodeNotifyAllowed(context)) }
-    // 邮箱验证码靠「通知使用权」，同样是从系统设置回来才变，和通知权限一起刷新
-    var mailCodeGranted by remember { mutableStateOf(MailCodeAccess.isGranted(context)) }
+    // 邮箱验证码的总开关：详情页自己读授权状态和进度，这里只留列表上的那个开关
+    var mailCodeEnabled by remember { mutableStateOf(settingsRepository.readMailCodeEnabled()) }
     /** 库被整包导入改过之后加一，规则页据此重读；不需要重建 Activity。 */
     var dataVersion by remember { mutableIntStateOf(0) }
 
@@ -215,6 +216,7 @@ fun AppScreen(
         smsCodePattern = settingsRepository.readSmsCodePattern()
         smsCodeBlockedApps = settingsRepository.readSmsCodeBlockedApps()
         smsCodeNotifyMinutes = settingsRepository.readSmsCodeNotifyMinutes()
+        mailCodeEnabled = settingsRepository.readMailCodeEnabled()
         settingsRepository.applyDerivedSettings()
         dataVersion++
     }
@@ -231,7 +233,6 @@ fun AppScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 smsCodeNotifyGranted = smsCodeNotifyAllowed(context)
-                mailCodeGranted = MailCodeAccess.isGranted(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -604,7 +605,7 @@ fun AppScreen(
                                 smsCodeBlockedApps = smsCodeBlockedApps,
                                 smsCodeNotifyMinutes = smsCodeNotifyMinutes,
                                 smsCodeNotifyGranted = smsCodeNotifyGranted,
-                                mailCodeGranted = mailCodeGranted,
+                                mailCodeEnabled = mailCodeEnabled,
                                 onLogLevelChange = {
                                     logLevel = it
                                     settingsRepository.persistLogLevel(it)
@@ -703,7 +704,15 @@ fun AppScreen(
                                         openNotificationSettings(context)
                                     }
                                 },
-                                onRequestMailCodeAccess = { MailCodeAccess.openSettings(context) },
+                                onMailCodeEnabledChange = { enabled ->
+                                    mailCodeEnabled = enabled
+                                    settingsRepository.persistMailCodeEnabled(enabled)
+                                    // 关掉就把闹钟撤了，打开就排上；schedule 内部会再看一遍开关
+                                    MailCodePoller.schedule(context.applicationContext)
+                                },
+                                onOpenMailCode = {
+                                    context.startActivity(Intent(context, MailCodeActivity::class.java))
+                                },
                                 onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
                                 onOpenDiagnostics = {
                                     context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))

@@ -1,0 +1,187 @@
+package io.github.hypercopy.mail
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import io.github.hypercopy.Config
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.R
+import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.sms.SmsCodeDispatcher
+import io.github.hypercopy.ui.framework.MainActivity
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * 邮箱验证码的兜底通道：定时去 IMAP 收件箱翻最近几封邮件。
+ *
+ * 主通道是通知监听（[MailCodeNotificationListener]）——邮件 App 弹通知时顺手就能拿到验证码，
+ * 不耗电也不碰账号。这条路只在「邮件 App 没开通知」或「通知里没带验证码」时才用得上，
+ * 所以频率放到最低：15 分钟一次，用户亮屏回前台时再补一次，息屏期间完全不跑。
+ *
+ * 调度的两个细节：
+ * - 用 `setAndAllowWhileIdle` 的单次闹钟，每轮结束再排下一轮。`setInexactRepeating` 在 Doze
+ *   里会被无限期推迟，兜底通道反而最先失效。
+ * - 重启后闹钟会丢。系统在开机时会把通知监听服务绑起来，所以只要用户给过通知使用权，
+ *   [MailCodeNotificationListener] 起来时会顺手重排一次（见那里）。
+ */
+object MailCodePoller {
+    private const val TAG = "HyperCopy"
+    private const val REQUEST_CODE = 4211
+
+    /** 两次自动检查之间的最短间隔：亮屏、回前台、闹钟可能撞在一起，不能连着跑三遍。 */
+    private const val MIN_INTERVAL_MILLIS = 60_000L
+
+    private const val NOTIFICATION_ID = 1202
+
+    /** 同一时刻只跑一轮：闹钟和亮屏补查同时进来时，第二次直接放弃。 */
+    private val running = AtomicBoolean(false)
+
+    /**
+     * 排下一次检查。
+     *
+     * 开关关着或账号没配齐就撤掉闹钟，别留一个什么都不做的定时器在系统里。
+     */
+    fun schedule(context: Context) {
+        val app = context.applicationContext
+        val settings = SettingsRepository(app)
+        if (!settings.readMailCodeEnabled() || !settings.hasMailImapAccount()) {
+            cancel(app)
+            return
+        }
+        val alarmManager = app.getSystemService(AlarmManager::class.java) ?: return
+        val at = System.currentTimeMillis() + Config.MAIL_POLL_INTERVAL_MINUTES * 60_000L
+        runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pendingIntent(app)) }
+            .onFailure { HyperLog.d(TAG, "schedule mail poll failed", it) }
+    }
+
+    fun cancel(context: Context) {
+        val app = context.applicationContext
+        runCatching { app.getSystemService(AlarmManager::class.java)?.cancel(pendingIntent(app)) }
+    }
+
+    /**
+     * 请求补查一次（亮屏、回前台、用户点了「立即检查」）。
+     *
+     * 非手动的情况会先看一眼屏幕状态和上次时间：息屏时不查，一分钟内不重复查。
+     */
+    fun requestPoll(context: Context, manual: Boolean = false) {
+        val app = context.applicationContext
+        val settings = SettingsRepository(app)
+        if (!settings.readMailCodeEnabled() || !settings.hasMailImapAccount()) return
+        if (!manual) {
+            if (!isInteractive(app)) return
+            if (System.currentTimeMillis() - settings.readMailLastPollAt() < MIN_INTERVAL_MILLIS) return
+        }
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "HyperCopy-MailPoll").apply { isDaemon = true }
+        }
+        executor.execute {
+            runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }
+            executor.shutdown()
+        }
+    }
+
+    /** 真跑一轮；阻塞，调用方负责放到后台线程。 */
+    fun pollNow(context: Context) {
+        val app = context.applicationContext
+        if (!running.compareAndSet(false, true)) return
+        try {
+            val settings = SettingsRepository(app)
+            if (!settings.readMailCodeEnabled()) return
+            if (!settings.hasMailImapAccount()) {
+                settings.persistMailStatus(Config.MAIL_STATUS_NONE)
+                return
+            }
+            val previous = settings.readMailStatus()
+            settings.persistMailLastPollAt(System.currentTimeMillis())
+            val outcome = ImapClient.fetchRecent(
+                address = settings.readMailQqAddress(),
+                authCode = settings.readMailQqAuthCode(),
+                sinceUid = settings.readMailLastUid(),
+            )
+            when (outcome) {
+                ImapClient.Outcome.AuthFailed -> {
+                    HyperLog.d(TAG, "mail auth failed")
+                    settings.persistMailStatus(Config.MAIL_STATUS_AUTH)
+                    // 只在状态从别的值翻成失败时提醒一次：QQ 改密码会让授权码全失效，
+                    // 不提示的话用户只会觉得「这功能不工作了」
+                    if (previous != Config.MAIL_STATUS_AUTH) notifyAuthFailed(app)
+                }
+
+                ImapClient.Outcome.NetworkFailed -> {
+                    HyperLog.d(TAG, "mail network failed")
+                    settings.persistMailStatus(Config.MAIL_STATUS_NETWORK)
+                }
+
+                is ImapClient.Outcome.Messages -> {
+                    val list = outcome.list
+                    var maxUid = settings.readMailLastUid()
+                    list.forEach { message ->
+                        // 主题里也常写「验证码：123456」，一起交给提取器，正文认不出时还能靠它
+                        SmsCodeDispatcher.dispatchMail(
+                            app,
+                            "${message.subject}\n${message.body}",
+                            MAIL_LABEL,
+                        )
+                        if (message.uid > maxUid) maxUid = message.uid
+                    }
+                    // 游标要往前走，哪怕这批邮件里没一条是验证码：否则同一批会被每 15 分钟翻一遍
+                    if (maxUid > settings.readMailLastUid()) settings.persistMailLastUid(maxUid)
+                    settings.persistMailStatus(Config.MAIL_STATUS_OK)
+                    HyperLog.d(TAG, "mail poll fetched ${list.size}, cursor=$maxUid")
+                }
+            }
+        } finally {
+            running.set(false)
+            schedule(app)
+        }
+    }
+
+    private fun isInteractive(context: Context): Boolean {
+        val power = context.getSystemService(PowerManager::class.java) ?: return true
+        return power.isInteractive
+    }
+
+    private fun pendingIntent(context: Context): PendingIntent {
+        val intent = Intent(context, MailCodePollReceiver::class.java).setAction(Config.ACTION_MAIL_POLL)
+        return PendingIntent.getBroadcast(
+            context,
+            REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** 授权码失效的提醒：点开落到 App 里，用户自己去重新生成一个。 */
+    private fun notifyAuthFailed(context: Context) {
+        AppNotificationChannels.ensure(context, AppNotificationChannels.MAIL_CODE)
+        val open = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, AppNotificationChannels.MAIL_CODE)
+            .setSmallIcon(android.R.drawable.ic_menu_upload)
+            .setContentTitle(context.getString(R.string.mail_code_auth_failed_title))
+            .setContentText(context.getString(R.string.mail_code_auth_failed_text))
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText(context.getString(R.string.mail_code_auth_failed_text)),
+            )
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
+            .onFailure { HyperLog.d(TAG, "post mail auth notification failed", it) }
+    }
+
+    /** 活动记录里显示的来源名，和短信的「尾号xxxx」区分开。 */
+    private const val MAIL_LABEL = "QQ邮箱"
+}

@@ -186,6 +186,57 @@ object Config {
     /** 写剪贴板时带的标签，hook 侧据此跳过「验证码回流进规则引擎」。 */
     const val CLIP_LABEL_SMS_CODE = "hypercopy:sms-code"
 
+    // ---- 邮箱验证码 ----
+
+    /** 邮箱验证码总开关。和短信是两个独立开关，关掉短信不影响邮箱。 */
+    const val KEY_MAIL_CODE_ENABLED = "mail_code_enabled"
+
+    /** QQ 邮箱完整地址，IMAP 的用户名；只支持 QQ 邮箱，其余邮箱客户端走通知监听。 */
+    const val KEY_MAIL_QQ_ADDRESS = "mail_qq_address"
+
+    /**
+     * QQ 邮箱 16 位 IMAP 授权码。
+     *
+     * 这是敏感项：导出备份默认跳过它（见 [io.github.hypercopy.data.settings.SettingsRepository.exportSettings]），
+     * 用户显式勾选「包含授权码」时才会带出去。日志里一律不打印。
+     */
+    const val KEY_MAIL_QQ_AUTH_CODE = "mail_qq_auth_code"
+
+    /** 最近一次真正发起的检查时间，用来防抖和给详情页显示进度。 */
+    const val KEY_MAIL_LAST_POLL_AT = "mail_last_poll_at"
+
+    /** IMAP 收信游标：只取这个 UID 之后的邮件，避免同一封邮件被反复处理。 */
+    const val KEY_MAIL_LAST_UID = "mail_last_uid"
+
+    /** 最近一次的检查结论，详情页直接显示。 */
+    const val KEY_MAIL_STATUS = "mail_status"
+
+    const val KEY_MAIL_STATUS_AT = "mail_status_at"
+
+    /** 结论：正常 / 认证失败 / 网络失败 / 未配置。 */
+    const val MAIL_STATUS_OK = "ok"
+    const val MAIL_STATUS_AUTH = "auth"
+    const val MAIL_STATUS_NETWORK = "network"
+    const val MAIL_STATUS_NONE = "none"
+
+    /** 默认开：邮箱验证码是纯被动监听，不打开就等于这一整块功能不存在。 */
+    const val DEFAULT_MAIL_CODE_ENABLED = true
+
+    /** 轮询间隔：AlarmManager 的单次闹钟，Doze 下也能唤醒；用户亮屏时另有即时补查。 */
+    const val MAIL_POLL_INTERVAL_MINUTES = 15L
+
+    /** 首次拉取的窗口：最近 7 天、最多 10 封，避免把整个收件箱拉下来。 */
+    const val MAIL_RECENT_DAYS = 7
+    const val MAIL_RECENT_MAX = 10
+
+    const val MAIL_QQ_IMAP_HOST = "imap.qq.com"
+    const val MAIL_QQ_IMAP_PORT = 993
+
+    /** 单封邮件超过这个大小就不再读正文：验证码邮件都是几 KB，超大的基本是带附件的营销邮件。 */
+    const val MAIL_MAX_BODY_BYTES = 512 * 1024
+
+    const val ACTION_MAIL_POLL = "io.github.hypercopy.action.MAIL_POLL"
+
     /** 普通文本复制的标签；同一份文本不再到处写 `"HyperCopy"` / 空串。 */
     const val CLIP_LABEL_TEXT = "HyperCopy"
 

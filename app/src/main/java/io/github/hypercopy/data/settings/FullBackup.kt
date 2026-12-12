@@ -129,8 +129,15 @@ object FullBackup {
         return if (hasSection) Verdict.OK else Verdict.NOT_BACKUP
     }
 
-    fun export(context: Context): String {
-        val settings = runCatching { JSONObject(SettingsRepository(context).exportSettings()) }.getOrNull()
+    /**
+     * @param includeSecrets 是否把授权码这类凭据写进备份。默认 false：导出的文件常常被丢进
+     *   聊天记录或网盘，默认不该带原文；用户显式勾选才是「完整可迁移」的那一份。
+     *   脱敏导出会在 `redacted` 里列出被跳过的键，导入后对应项就是未配置状态。
+     */
+    fun export(context: Context, includeSecrets: Boolean = false): String {
+        val settings = runCatching {
+            JSONObject(SettingsRepository(context).exportSettings(includeSecrets))
+        }.getOrNull()
         val rules = runCatching { JSONObject(rulesToJson(RuleRepository(context).readRules())) }.getOrNull()
         val groups = runCatching { JSONObject(RuleGroupRepository(context).exportText()) }.getOrNull()
         return JSONObject()
@@ -138,6 +145,7 @@ object FullBackup {
             .put("format", FORMAT_VERSION)
             .put("exportedAt", System.currentTimeMillis())
             .put("prefs", settings?.optJSONObject("prefs") ?: JSONObject())
+            .put("redacted", settings?.optJSONArray("redacted") ?: JSONArray())
             .put("rules", rules?.optJSONArray("rules") ?: JSONArray())
             .put("groups", groups ?: JSONObject())
             .toString(2)

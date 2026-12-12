@@ -286,6 +286,70 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    // ---- 邮箱验证码 ----
+
+    /** 邮箱验证码总开关，和短信那条互不影响。 */
+    fun readMailCodeEnabled(): Boolean {
+        return preferences().getBoolean(Config.KEY_MAIL_CODE_ENABLED, Config.DEFAULT_MAIL_CODE_ENABLED)
+    }
+
+    fun persistMailCodeEnabled(value: Boolean) {
+        preferences().edit(commit = true) { putBoolean(Config.KEY_MAIL_CODE_ENABLED, value) }
+    }
+
+    fun readMailQqAddress(): String {
+        return preferences().getString(Config.KEY_MAIL_QQ_ADDRESS, "").orEmpty()
+    }
+
+    fun persistMailQqAddress(value: String) {
+        preferences().edit(commit = true) { putString(Config.KEY_MAIL_QQ_ADDRESS, value.trim()) }
+    }
+
+    /** 授权码：只在这里读写，日志和界面一律走脱敏形式，不要直接打印原文。 */
+    fun readMailQqAuthCode(): String {
+        return preferences().getString(Config.KEY_MAIL_QQ_AUTH_CODE, "").orEmpty()
+    }
+
+    fun persistMailQqAuthCode(value: String) {
+        preferences().edit(commit = true) { putString(Config.KEY_MAIL_QQ_AUTH_CODE, value.trim()) }
+    }
+
+    fun readMailLastPollAt(): Long {
+        return preferences().getLong(Config.KEY_MAIL_LAST_POLL_AT, 0L)
+    }
+
+    fun persistMailLastPollAt(value: Long) {
+        preferences().edit(commit = true) { putLong(Config.KEY_MAIL_LAST_POLL_AT, value) }
+    }
+
+    fun readMailLastUid(): Long {
+        return preferences().getLong(Config.KEY_MAIL_LAST_UID, 0L)
+    }
+
+    fun persistMailLastUid(value: Long) {
+        preferences().edit(commit = true) { putLong(Config.KEY_MAIL_LAST_UID, value) }
+    }
+
+    fun readMailStatus(): String {
+        return preferences().getString(Config.KEY_MAIL_STATUS, Config.MAIL_STATUS_NONE)
+            ?: Config.MAIL_STATUS_NONE
+    }
+
+    fun readMailStatusAt(): Long {
+        return preferences().getLong(Config.KEY_MAIL_STATUS_AT, 0L)
+    }
+
+    /** 结论和结论时间一起写：分开写会出现「状态新、时间旧」的错位。 */
+    fun persistMailStatus(status: String, at: Long = System.currentTimeMillis()) {
+        preferences().edit(commit = true) {
+            putString(Config.KEY_MAIL_STATUS, status)
+            putLong(Config.KEY_MAIL_STATUS_AT, at)
+        }
+    }
+
+    /** IMAP 账号齐不齐：地址和授权码都填了才算能轮询。 */
+    fun hasMailImapAccount(): Boolean = readMailQqAddress().isNotBlank() && readMailQqAuthCode().isNotBlank()
+
     fun readAppListWorkMode(): String {
         return preferences().getString(
             Config.KEY_APP_LIST_WORK_MODE,
@@ -407,10 +471,19 @@ class SettingsRepository(private val context: Context) {
      *
      * 不做逐项映射：设置项有四十来个，手写映射表迟早漏一项；直接按类型遍历 `prefs.all`，
      * 以后加新开关也不用回来改这里。
+     *
+     * @param includeSecrets 默认 false：授权码这类敏感项整条跳过，导出的文件可以随手丢在
+     *   聊天记录里；用户明确勾了「包含授权码」才带原文，那种文件才是完整可迁移的备份。
+     *   跳过的键名会写进 `redacted` 数组，导入侧和界面据此知道「这次备份里没有凭据」。
      */
-    fun exportSettings(): String {
+    fun exportSettings(includeSecrets: Boolean = false): String {
         val keys = JSONObject()
+        val redacted = JSONArray()
         preferences().all.forEach { (key, value) ->
+            if (!includeSecrets && key in SECRET_KEYS) {
+                redacted.put(key)
+                return@forEach
+            }
             val entry = when (value) {
                 is Boolean -> JSONObject().put("t", "b").put("v", value)
                 is Int -> JSONObject().put("t", "i").put("v", value)
@@ -429,6 +502,7 @@ class SettingsRepository(private val context: Context) {
             .put("app", Config.APPLICATION_ID)
             .put("format", FullBackup.PREFS_FORMAT_VERSION)
             .put("prefs", keys)
+            .put("redacted", redacted)
             .toString(2)
     }
 
@@ -491,6 +565,14 @@ class SettingsRepository(private val context: Context) {
 
     private companion object {
         const val DESKTOP_ICON_ALIAS = "io.github.hypercopy.ui.framework.MainActivityAlias"
+
+        /**
+         * 导出时要脱敏的键。
+         *
+         * 只放「泄露了能直接进别人账号」的东西：目前就是 QQ 邮箱 IMAP 授权码。
+         * 新增这类凭据时往这里加一条，导出侧不用再改。
+         */
+        val SECRET_KEYS = setOf(Config.KEY_MAIL_QQ_AUTH_CODE)
     }
 }
 

@@ -113,6 +113,21 @@ An actionable large island for 8 seconds, then a small one for 5 more, which can
 </tr>
 
 <tr>
+<td width="50%">
+
+### SMS Codes
+A code is pulled out of the SMS, written to the clipboard, or — with the clipboard off — shown as a focus notification with a copy button; it can also be typed into the current input field.
+
+</td>
+<td width="50%">
+
+### Mail Codes
+Take the code straight from a QQ Mail notification; only when that is missing does the IMAP fallback run. It reads `INBOX` only, never marks mail as read, polls every 15 minutes plus on screen-on, and keeps the auth code on-device.
+
+</td>
+</tr>
+
+<tr>
 <td colspan="2">
 
 ### Rule Diagnostics

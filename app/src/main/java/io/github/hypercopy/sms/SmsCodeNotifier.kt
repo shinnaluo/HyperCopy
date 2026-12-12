@@ -47,6 +47,7 @@ object SmsCodeNotifier {
     /**
      * @param company 短信签名（`【淘宝】` 里的「淘宝」），有就优先显示它，比 1069 开头的号码好认。
      * @param clipboardWritten 这次有没有真把码写进剪贴板；关掉写剪贴板时文案不能再写「已复制」。
+     * @param channel 短信和邮箱各走一个渠道：用户可能只想静音其中一边。
      */
     fun show(
         context: Context,
@@ -56,8 +57,9 @@ object SmsCodeNotifier {
         notifyMinutes: Int = Config.DEFAULT_SMS_CODE_NOTIFY_MINUTES,
         island: Boolean = false,
         clipboardWritten: Boolean = true,
+        channel: String = AppNotificationChannels.SMS_CODE,
     ) {
-        AppNotificationChannels.ensure(context, AppNotificationChannels.SMS_CODE)
+        AppNotificationChannels.ensure(context, channel)
         val source = company.ifBlank { sender }
         val text = when {
             source.isBlank() && clipboardWritten -> context.getString(R.string.sms_code_notification_text)
@@ -86,7 +88,7 @@ object SmsCodeNotifier {
             copyIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val builder = NotificationCompat.Builder(context, AppNotificationChannels.SMS_CODE)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_menu_upload)
             .setContentTitle(title)
             .setContentText(text)

@@ -45,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.clipboard.monitor.RootPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
+import io.github.hypercopy.mail.MailCodeAccess
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.events.EventKind
@@ -119,6 +120,9 @@ fun HomePage(
     var batteryUnrestricted by remember { mutableStateOf(isBatteryUnrestricted(context)) }
     var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
     var jumpNotificationMode by remember { mutableStateOf(settingsRepository.readJumpNotificationMode()) }
+    // 邮箱验证码开着、但 QQ 邮箱 App 自己的通知关着时，才在权限栏里提醒一句：
+    // 通知监听收不到通知就等于这条主通道断了
+    var qqMailNotifyBlocked by remember { mutableStateOf(false) }
     var latestEvent by remember { mutableStateOf<EventEntry?>(null) }
     var eventCount by remember { mutableIntStateOf(0) }
     var latestCode by remember { mutableStateOf<EventEntry?>(null) }
@@ -127,6 +131,9 @@ fun HomePage(
         batteryUnrestricted = isBatteryUnrestricted(context)
         notificationsEnabled = areNotificationsEnabled(context)
         jumpNotificationMode = settingsRepository.readJumpNotificationMode()
+        // 没开邮箱验证码就整条不显示：用户没在用这个功能，不该被一条无关的权限提醒占据版面
+        qqMailNotifyBlocked = settingsRepository.readMailCodeEnabled() &&
+            MailCodeAccess.qqMailNotificationsBlocked(context) == true
         val events = EventLogRepository.read(context)
         latestEvent = events.firstOrNull()
         eventCount = events.size
@@ -203,6 +210,7 @@ fun HomePage(
                 notificationsEnabled = notificationsEnabled,
                 xposedService = xposedService,
                 jumpNotificationMode = jumpNotificationMode,
+                showQqMailNotifyReminder = qqMailNotifyBlocked,
             )
         }
         // 最近一条码和活动记录指向同一份历史，合成一张卡：上面点一下复制，下面进列表
@@ -492,6 +500,7 @@ private fun RequirementCard(
     notificationsEnabled: Boolean,
     xposedService: XposedService?,
     jumpNotificationMode: String,
+    showQqMailNotifyReminder: Boolean,
 ) {
     val context = LocalContext.current
     Card {
@@ -530,6 +539,15 @@ private fun RequirementCard(
                 ready = notificationsEnabled,
                 onClick = { openNotificationSettings(context) },
             )
+            // 邮箱验证码开着才有这一行：QQ 邮箱 App 的通知一关，通知监听这条主通道就断了
+            if (showQqMailNotifyReminder) {
+                RequirementRow(
+                    title = stringResource(R.string.requirement_qq_mail_notify),
+                    content = stringResource(R.string.mail_code_qq_app_notify_blocked),
+                    ready = false,
+                    onClick = { MailCodeAccess.openMailAppNotificationSettings(context) },
+                )
+            }
 
             RequirementRow(
                 title = stringResource(R.string.battery_status),

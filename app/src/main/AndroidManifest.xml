@@ -116,6 +116,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.activities.MailCodeActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.activities.SystemLinkAppDetailActivity"
             android:exported="false" />
 
@@ -184,6 +188,15 @@
         <receiver
             android:name=".sms.SmsCodeFillReceiver"
             android:exported="false" />
+
+        <!-- IMAP 兜底的定时闹钟：每 15 分钟一次，自己排下一轮 -->
+        <receiver
+            android:name=".mail.MailCodePollReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="io.github.hypercopy.action.MAIL_POLL" />
+            </intent-filter>
+        </receiver>
 
         <!--
             邮箱验证码：只读邮件 App 的通知正文，不碰收件箱、不存邮箱账号。

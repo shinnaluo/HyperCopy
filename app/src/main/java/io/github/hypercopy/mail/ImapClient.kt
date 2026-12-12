@@ -1,0 +1,413 @@
+package io.github.hypercopy.mail
+
+import io.github.hypercopy.Config
+import io.github.hypercopy.HyperLog
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
+
+/**
+ * 只够捡验证码用的 IMAP 客户端。
+ *
+ * 没有引第三方邮件库：这里只做四件事——登录、选中收件箱、按 UID 取最近几封、读全文。
+ * 手写在 `SSLSocket` 上大约三百行，换来的是不往包里塞一个只用得上 5% 的邮件框架。
+ *
+ * 几条刻意的取舍：
+ * - 一律 `BODY.PEEK[]`，`PEEK` 表示「不置已读」——后台把用户的邮件标成已读是不可接受的副作用。
+ * - 只读 `INBOX`。QQ 邮箱的「广告邮件」是另一个目录，验证码偶尔会落进去，但这属于用户可选项，
+ *   不该默认去扫。
+ * - 单封超过 [Config.MAIL_MAX_BODY_BYTES] 直接跳过：验证码邮件都是几 KB，超大的基本是带附件的
+ *   营销邮件，读它纯属浪费流量和内存。
+ *
+ * 失败只分两类：[Outcome.AuthFailed]（授权码错了/被重置，必须让用户重新生成）和
+ * [Outcome.NetworkFailed]（连不上、超时、服务器报错，下一轮再试就行）。界面上这两种提示
+ * 完全不同，混成一句「检查失败」等于什么都没说。
+ */
+object ImapClient {
+    private const val TAG = "HyperCopy"
+    private const val TIMEOUT_MS = 15_000
+
+    sealed interface Outcome {
+        data class Messages(val list: List<MailMessage>) : Outcome
+        data object AuthFailed : Outcome
+        data object NetworkFailed : Outcome
+    }
+
+    /** @param body 已解码成纯文本的正文（HTML 会去掉标签），交给验证码提取器直接吃。 */
+    data class MailMessage(val uid: Long, val subject: String, val body: String)
+
+    /**
+     * 取最近一批邮件。
+     *
+     * @param sinceUid 游标：只取比它大的 UID。0 表示第一次跑，按「最近 [Config.MAIL_RECENT_DAYS] 天」
+     *   圈定范围再取最后 [Config.MAIL_RECENT_MAX] 封，避免把整个收件箱拉下来。
+     * @return 结果里的列表按 UID 升序，调用方处理完把最大 UID 存回去即可。
+     */
+    fun fetchRecent(address: String, authCode: String, sinceUid: Long): Outcome {
+        val socket = openSocket() ?: return Outcome.NetworkFailed
+        return try {
+            socket.use { ssl ->
+                val session = Session(ssl)
+                session.greet()
+                when (val login = session.command("LOGIN ${quote(address)} ${quote(authCode)}")) {
+                    is Reply.No -> {
+                        HyperLog.d(TAG, "imap login rejected: ${login.detail.take(80)}")
+                        Outcome.AuthFailed
+                    }
+
+                    is Reply.Error -> Outcome.NetworkFailed
+                    is Reply.Ok -> {
+                        when (session.command("SELECT \"INBOX\"")) {
+                            is Reply.Ok -> Unit
+                            else -> return Outcome.NetworkFailed
+                        }
+                        val uids = session.searchUids(sinceUid)
+                        if (uids.isEmpty()) {
+                            session.logout()
+                            return Outcome.Messages(emptyList())
+                        }
+                        val messages = mutableListOf<MailMessage>()
+                        uids.forEach { uid ->
+                            val raw = session.fetchRaw(uid) ?: return@forEach
+                            parse(raw, uid)?.let { messages += it }
+                        }
+                        session.logout()
+                        Outcome.Messages(messages)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            // 认证失败有时也以 IO 异常的形式冒出来（服务器直接断链），但绝大多数是网络问题，
+            // 归到网络失败让下一轮重试，别让用户以为授权码又坏了
+            HyperLog.d(TAG, "imap fetch failed", t)
+            Outcome.NetworkFailed
+        }
+    }
+
+    private fun openSocket(): SSLSocket? = runCatching {
+        val raw = Socket()
+        raw.connect(InetSocketAddress(Config.MAIL_QQ_IMAP_HOST, Config.MAIL_QQ_IMAP_PORT), TIMEOUT_MS)
+        raw.soTimeout = TIMEOUT_MS
+        val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+            .createSocket(raw, Config.MAIL_QQ_IMAP_HOST, Config.MAIL_QQ_IMAP_PORT, true) as SSLSocket
+        ssl.soTimeout = TIMEOUT_MS
+        ssl.startHandshake()
+        ssl
+    }.getOrNull()
+
+    /** IMAP 的引号字符串：反斜杠和双引号要转义，否则带引号的授权码会把命令截断。 */
+    private fun quote(value: String): String =
+        "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+    private sealed interface Reply {
+        data class Ok(val lines: List<String>) : Reply
+        data class No(val detail: String) : Reply
+        data object Error : Reply
+    }
+
+    /** 一条连接上的会话状态：标签自增、按行读、遇到字面量按长度读字节。 */
+    private class Session(private val socket: SSLSocket) {
+        private val input: InputStream = socket.inputStream
+        private val output: OutputStream = socket.outputStream
+        private var tagSeq = 0
+        private val buffer = ByteArrayOutputStream(8 * 1024)
+
+        /** 服务器的问候语，`* OK` 之外都不继续。 */
+        fun greet() {
+            readLine()
+        }
+
+        fun command(text: String): Reply {
+            val tag = "A${++tagSeq}"
+            write("$tag $text\r\n")
+            val lines = mutableListOf<String>()
+            while (true) {
+                val line = readLine() ?: return Reply.Error
+                lines += line
+                if (line.startsWith("$tag ")) {
+                    return when {
+                        line.startsWith("$tag OK") -> Reply.Ok(lines)
+                        line.startsWith("$tag NO") -> Reply.No(line)
+                        else -> Reply.Error
+                    }
+                }
+                // 字面量：行尾是 {字节数}，后面紧跟那么多原始字节，读完再继续读行
+                val size = literalSize(line) ?: continue
+                // 超限时不能只返回 null 而不消费这些字节：流会错位，后面的命令全成乱码。
+                // 直接中止这一条命令，连接留着也没意义了，上层按网络失败处理。
+                if (size > Config.MAIL_MAX_BODY_BYTES) return Reply.Error
+                readLiteral(size)?.let { buffer.write(it) }
+            }
+        }
+
+        /** `UID SEARCH` 的结果：一行 `* SEARCH 12 13 14`。 */
+        fun searchUids(sinceUid: Long): List<Long> {
+            val criteria = if (sinceUid > 0L) {
+                "UID ${sinceUid + 1}:*"
+            } else {
+                "SINCE ${sinceDate(Config.MAIL_RECENT_DAYS)}"
+            }
+            val reply = command("UID SEARCH $criteria")
+            if (reply !is Reply.Ok) return emptyList()
+            val all = reply.lines
+                .firstOrNull { it.startsWith("* SEARCH") }
+                ?.removePrefix("* SEARCH")
+                ?.trim()
+                ?.split(' ')
+                ?.mapNotNull { it.toLongOrNull() }
+                .orEmpty()
+            // 游标模式下 `UID n:*` 在没有新邮件时会把最大那封也返回，这里再卡一遍
+            return all.filter { it > sinceUid }.sorted().takeLast(Config.MAIL_RECENT_MAX)
+        }
+
+        /** 取一封邮件的完整原文；超过上限的不读正文，直接跳。 */
+        fun fetchRaw(uid: Long): String? {
+            buffer.reset()
+            val reply = command("UID FETCH $uid (BODY.PEEK[])")
+            if (reply !is Reply.Ok) return null
+            val bytes = buffer.toByteArray()
+            if (bytes.isEmpty() || bytes.size > Config.MAIL_MAX_BODY_BYTES) return null
+            // ISO-8859-1 在这里当「字节容器」用：每个字节原样映射成一个字符，后面按头里声明的
+            // 编码再转回真字符串，中间不会丢字节
+            return String(bytes, Charsets.ISO_8859_1)
+        }
+
+        fun logout() {
+            runCatching { write("A${++tagSeq} LOGOUT\r\n") }
+        }
+
+        private fun write(text: String) {
+            output.write(text.toByteArray(Charsets.ISO_8859_1))
+            output.flush()
+        }
+
+        private fun readLine(): String? {
+            val line = ByteArrayOutputStream(256)
+            while (true) {
+                val b = input.read()
+                if (b < 0) return null
+                if (b == '\n'.code) break
+                if (b != '\r'.code) line.write(b)
+                if (line.size() > 16 * 1024) return null
+            }
+            return String(line.toByteArray(), Charsets.ISO_8859_1)
+        }
+
+        private fun readLiteral(size: Int): ByteArray? {
+            if (size < 0 || size > Config.MAIL_MAX_BODY_BYTES) return null
+            val data = ByteArray(size)
+            var read = 0
+            while (read < size) {
+                val n = input.read(data, read, size - read)
+                if (n <= 0) return null
+                read += n
+            }
+            return data
+        }
+
+        private fun literalSize(line: String): Int? {
+            if (!line.endsWith("}")) return null
+            val open = line.lastIndexOf('{')
+            if (open < 0) return null
+            return line.substring(open + 1, line.length - 1).toIntOrNull()
+        }
+
+        private fun sinceDate(days: Int): String {
+            val calendar = Calendar.getInstance()
+            calendar.add(Calendar.DAY_OF_YEAR, -days)
+            // IMAP 的日期固定是 dd-MMM-yyyy 且必须是英文月份缩写，跟着设备语言走服务器会认不出
+            return SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH).format(calendar.time)
+        }
+    }
+
+    // ---- MIME 解析 ----
+
+    /**
+     * 从原文里取出主题和纯文本正文。
+     *
+     * 递归处理 `multipart/*`：优先 `text/plain`，没有再退回 `text/html` 去标签。
+     * 只要正文里没有数字就直接返回 null——验证码必然是数字，没必要交给后面的链路。
+     */
+    internal fun parse(raw: String, uid: Long): MailMessage? {
+        val split = splitHeaders(raw) ?: return null
+        val headers = parseHeaders(split.first)
+        val subject = decodeHeader(headers["subject"].orEmpty())
+        val body = extractText(headers, split.second)
+        if (body.isBlank()) return null
+        if (body.none { it.isDigit() } && subject.none { it.isDigit() }) return null
+        return MailMessage(uid = uid, subject = subject.take(200), body = body.take(8000))
+    }
+
+    /** 头/体分界：标准是空行，个别客户端发的是裸 LF。 */
+    private fun splitHeaders(raw: String): Pair<String, String>? {
+        val crlf = raw.indexOf("\r\n\r\n")
+        if (crlf >= 0) return raw.substring(0, crlf) to raw.substring(crlf + 4)
+        val lf = raw.indexOf("\n\n")
+        if (lf >= 0) return raw.substring(0, lf) to raw.substring(lf + 2)
+        return null
+    }
+
+    /** 折行（下一行以空白开头）要先接回去，否则长 Subject 会被截成好几段。 */
+    private fun parseHeaders(head: String): Map<String, String> {
+        val result = mutableMapOf<String, String>()
+        var currentKey: String? = null
+        head.split('\n').forEach { rawLine ->
+            val line = rawLine.trimEnd('\r')
+            if (line.isEmpty()) return@forEach
+            if ((line.startsWith(' ') || line.startsWith('\t')) && currentKey != null) {
+                result[currentKey!!] = result[currentKey!!].orEmpty() + line.trim()
+                return@forEach
+            }
+            val colon = line.indexOf(':')
+            if (colon <= 0) return@forEach
+            val key = line.substring(0, colon).trim().lowercase()
+            result[key] = line.substring(colon + 1).trim()
+            currentKey = key
+        }
+        return result
+    }
+
+    private fun extractText(headers: Map<String, String>, body: String, depth: Int = 0): String {
+        if (depth > 4) return ""
+        val contentType = headers["content-type"].orEmpty()
+        val encoding = headers["content-transfer-encoding"].orEmpty().lowercase()
+        val mime = contentType.substringBefore(';').trim().lowercase()
+
+        if (mime.startsWith("multipart/")) {
+            val boundary = parameter(contentType, "boundary") ?: return ""
+            val parts = splitParts(body, boundary)
+            // 纯文本优先：HTML 去标签之后常常只剩下一堆样式残渣，验证码反而更散
+            val decoded = parts.map { part ->
+                val split = splitHeaders(part) ?: return@map ""
+                extractText(parseHeaders(split.first), split.second, depth + 1)
+            }
+            return decoded.firstOrNull { it.isNotBlank() && !it.contains('<') }
+                ?: decoded.firstOrNull { it.isNotBlank() }
+                ?: ""
+        }
+
+        val charset = parameter(contentType, "charset")
+        val bytes = when {
+            encoding.contains("base64") -> runCatching {
+                android.util.Base64.decode(body.filterNot { it.isWhitespace() }, android.util.Base64.DEFAULT)
+            }.getOrNull() ?: return ""
+
+            encoding.contains("quoted-printable") -> quotedPrintable(body)
+            else -> body.toByteArray(Charsets.ISO_8859_1)
+        }
+        val text = decodeCharset(bytes, charset)
+        return if (mime == "text/html") stripHtml(text) else text
+    }
+
+    private fun splitParts(body: String, boundary: String): List<String> {
+        val marker = "--$boundary"
+        return body.split(marker)
+            .drop(1)
+            // 结束标记是 `--boundary--`
+            .filterNot { it.startsWith("--") }
+            .map { it.trimStart('\r', '\n') }
+    }
+
+    private fun parameter(contentType: String, name: String): String? {
+        val regex = Regex("(?i)$name\\s*=\\s*\"?([^\";\\r\\n]+)\"?")
+        return regex.find(contentType)?.groupValues?.getOrNull(1)?.trim()
+    }
+
+    private fun decodeCharset(bytes: ByteArray, charset: String?): String {
+        val candidates = listOfNotNull(charset?.lowercase(), "utf-8", "gb18030").distinct()
+        candidates.forEach { name ->
+            val result = runCatching { String(bytes, java.nio.charset.Charset.forName(name)) }.getOrNull()
+            if (result != null) return result
+        }
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    /** `=XX` 与软换行 `=\r\n`；顺手把裸 CRLF 归一成空格，否则提取器会被断行挡住。 */
+    private fun quotedPrintable(text: String): ByteArray {
+        val out = ByteArrayOutputStream(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            when {
+                c == '=' -> {
+                    when {
+                        i + 1 < text.length && (text[i + 1] == '\r' || text[i + 1] == '\n') -> {
+                            // 软换行：吞掉等号和换行
+                            i += 2
+                            if (i < text.length && text[i - 1] == '\r' && text[i] == '\n') i++
+                        }
+
+                        i + 2 < text.length -> {
+                            val hex = text.substring(i + 1, i + 3)
+                            val value = hex.toIntOrNull(16)
+                            if (value == null) {
+                                out.write(c.code)
+                                i++
+                            } else {
+                                out.write(value)
+                                i += 3
+                            }
+                        }
+
+                        else -> {
+                            out.write(c.code)
+                            i++
+                        }
+                    }
+                }
+
+                c == '\r' || c == '\n' -> {
+                    out.write(' '.code)
+                    i++
+                }
+
+                else -> {
+                    out.write(c.code)
+                    i++
+                }
+            }
+        }
+        return out.toByteArray()
+    }
+
+    /** 去标签 + 解开常见实体 + 压空白：够提取器按「验证码 123456」这种形态匹配。 */
+    private fun stripHtml(html: String): String {
+        return html
+            .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
+            .replace(Regex("(?i)<br\\s*/?>"), " ")
+            .replace(Regex("(?s)<[^>]+>"), " ")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace(Regex("[ \\t\\u00a0]+"), " ")
+            .replace(Regex("\\s*\\n\\s*"), "\n")
+            .trim()
+    }
+
+    /** 主题里的 `=?UTF-8?B?...?=` 编码词，不解码的话中文主题会是一串乱码。 */
+    private fun decodeHeader(value: String): String {
+        if (!value.contains("=?")) return value
+        val regex = Regex("(?i)=\\?([^?]+)\\?([BbQq])\\?([^?]*)\\?=")
+        return regex.replace(value) { match ->
+            val charset = match.groupValues[1]
+            val encoding = match.groupValues[2].uppercase()
+            val data = match.groupValues[3]
+            val bytes = if (encoding == "B") {
+                runCatching { android.util.Base64.decode(data, android.util.Base64.DEFAULT) }.getOrNull()
+            } else {
+                quotedPrintable(data.replace('_', ' '))
+            }
+            if (bytes == null) match.value else decodeCharset(bytes, charset)
+        }
+    }
+}

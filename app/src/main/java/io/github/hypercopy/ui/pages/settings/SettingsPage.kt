@@ -46,9 +46,11 @@ import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
+import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchAction
+import io.github.hypercopy.ui.components.SwitchRow
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.JumpNotificationMode
@@ -61,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Carrier
@@ -105,7 +108,7 @@ fun SettingsPage(
     smsCodeBlockedApps: Set<String>,
     smsCodeNotifyMinutes: Int,
     smsCodeNotifyGranted: Boolean,
-    mailCodeGranted: Boolean,
+    mailCodeEnabled: Boolean,
     onLogLevelChange: (Int) -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onHideFromRecentsChange: (Boolean) -> Unit,
@@ -126,7 +129,8 @@ fun SettingsPage(
     onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,
     onSmsCodeNotifyMinutesChange: (Int) -> Unit,
     onRequestSmsCodeNotifyPermission: () -> Unit,
-    onRequestMailCodeAccess: () -> Unit,
+    onMailCodeEnabledChange: (Boolean) -> Unit,
+    onOpenMailCode: () -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenTheme: () -> Unit,
@@ -162,6 +166,9 @@ fun SettingsPage(
     // 同一个入口也可能喂进「只含规则」的规则包：这时走增量合并，账用规则页那套三计数
     var pendingRulePack by remember { mutableStateOf<Pair<RuleImportPlan, RuleImportResult>?>(null) }
 
+    // 导出是否带上授权码：默认否，勾选只影响这一次导出
+    var exportSecrets by remember { mutableStateOf(false) }
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),
     ) { uri ->
@@ -169,7 +176,7 @@ fun SettingsPage(
         coroutineScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val text = FullBackup.export(context)
+                    val text = FullBackup.export(context, includeSecrets = exportSecrets)
                     context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
                 }.getOrDefault(false)
             }
@@ -339,6 +346,9 @@ fun SettingsPage(
         R.string.settings_sms_code_pattern,
         R.string.settings_sms_code_notify_minutes,
         R.string.settings_sms_code_guard,
+        R.string.settings_mail_code,
+        R.string.settings_mail_code_granted,
+        R.string.settings_mail_code_summary,
     )
     val showJump = sectionVisible(
         R.string.settings_section_behaviour,
@@ -442,15 +452,21 @@ fun SettingsPage(
                                 onClick = onRequestSmsCodeNotifyPermission,
                             )
                         }
-                        // 邮箱验证码走通知监听：已授权就只当说明行，没授权才是可点的授权入口
-                        SettingsActionWithArrow(
+                        // 邮箱验证码自己一个开关，和短信互不影响；点整行进详情页看各邮箱进度
+                        SettingsRow(
                             icon = MiuixIcons.Forward,
                             title = stringResource(R.string.settings_mail_code),
                             summary = stringResource(
-                                if (mailCodeGranted) R.string.settings_mail_code_granted
+                                if (mailCodeEnabled) R.string.settings_mail_code_granted
                                 else R.string.settings_mail_code_summary,
                             ),
-                            onClick = onRequestMailCodeAccess,
+                            onClick = onOpenMailCode,
+                            trailing = {
+                                Switch(
+                                    checked = mailCodeEnabled,
+                                    onCheckedChange = { onMailCodeEnabledChange(!mailCodeEnabled) },
+                                )
+                            },
                         )
                         SwitchAction(
                             icon = MiuixIcons.Copy,
@@ -848,6 +864,13 @@ fun SettingsPage(
         onDismissRequest = { showExportCenter = false },
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
+            // 授权码默认不带出去：导出的文件常常被丢进聊天记录，用户显式勾了才是完整备份
+            SwitchRow(
+                title = stringResource(R.string.export_center_include_secrets),
+                summary = stringResource(R.string.export_center_include_secrets_summary),
+                checked = exportSecrets,
+                onCheckedChange = { exportSecrets = !exportSecrets },
+            )
             TextButton(
                 text = stringResource(R.string.export_center_backup),
                 onClick = {
