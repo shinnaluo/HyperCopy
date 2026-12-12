@@ -232,7 +232,7 @@ object ImapClient {
     /**
      * 从原文里取出主题和纯文本正文。
      *
-     * 递归处理 `multipart/*`：优先 `text/plain`，没有再退回 `text/html` 去标签。
+     * 递归处理 `multipart` 类型：优先 `text/plain`，没有再退回 `text/html` 去标签。
      * 只要正文里没有数字就直接返回 null——验证码必然是数字，没必要交给后面的链路。
      */
     internal fun parse(raw: String, uid: Long): MailMessage? {
