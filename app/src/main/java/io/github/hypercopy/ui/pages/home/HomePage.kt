@@ -47,9 +47,11 @@ import io.github.hypercopy.clipboard.monitor.RootPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.mail.MailCodeAccess
 import io.github.hypercopy.Config
+import io.github.hypercopy.data.events.CodeMissSummary
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
+import io.github.hypercopy.data.events.summarizeMisses
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.R
@@ -126,6 +128,8 @@ fun HomePage(
     var latestEvent by remember { mutableStateOf<EventEntry?>(null) }
     var eventCount by remember { mutableIntStateOf(0) }
     var latestCode by remember { mutableStateOf<EventEntry?>(null) }
+    // 「看得到却没提取出来」的条数：验证码失败本来就是静默的，不摆在首页等于没有
+    var missSummary by remember { mutableStateOf(CodeMissSummary(0, 0)) }
 
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
         batteryUnrestricted = isBatteryUnrestricted(context)
@@ -140,6 +144,7 @@ fun HomePage(
         // 「最近一条码」直接从活动记录里挑，不再另存一张表：两边各留一份，清空时要靠调用方
         // 记得同时清两处，一旦漏掉就是「记录清空了、首页还挂着一条」
         latestCode = events.firstOrNull { it.kind == EventKind.SmsCode && !it.code.isNullOrBlank() }
+        missSummary = summarizeMisses(events)
         coroutineScope.launch {
             val rules = withContext(Dispatchers.IO) { ruleRepository.readRules() }
             enabledRuleCount = rules.count { it.enabled }
@@ -238,6 +243,17 @@ fun HomePage(
                         },
                     )
                 }
+                // 「最近一条是什么」后面直接挂上错过几条：验证码提取失败本来是静默的，
+                // 不摆到首页，用户得翻进活动记录才知道自己错过了一封
+                val missText = when {
+                    missSummary.total <= 0 -> ""
+                    missSummary.imageMiss > 0 -> stringResource(
+                        R.string.home_events_miss_image,
+                        missSummary.total,
+                        missSummary.imageMiss,
+                    )
+                    else -> stringResource(R.string.home_events_miss, missSummary.total)
+                }
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Link,
                     title = stringResource(R.string.events_title),
@@ -247,8 +263,8 @@ fun HomePage(
                             R.string.home_events_summary,
                             AppTimeText.clock(latestEvent!!.at),
                             eventKindLabel(latestEvent!!.kind),
-                        )
-                        else -> stringResource(R.string.home_events_summary_count, eventCount)
+                        ) + missText
+                        else -> stringResource(R.string.home_events_summary_count, eventCount) + missText
                     },
                     onClick = { context.startActivity(Intent(context, JumpHistoryActivity::class.java)) },
                 )

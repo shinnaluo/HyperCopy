@@ -407,6 +407,8 @@
     <string name="home_events_summary">最近 %1$s · %2$s</string>
     <string name="home_events_summary_count">共 %1$d 条</string>
     <string name="events_title">活动记录</string>
+    <string name="home_events_miss"> · 错过 %1$d 条</string>
+    <string name="home_events_miss_image"> · 错过 %1$d 条（图 %2$d）</string>
     <string name="events_empty">还没有活动记录</string>
     <string name="events_empty_summary">复制链接触发一次处理后会记在这里</string>
     <string name="events_show_all">显示全部 %1$d 条</string>

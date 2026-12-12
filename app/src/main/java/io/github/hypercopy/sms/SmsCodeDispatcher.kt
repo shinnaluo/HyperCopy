@@ -133,7 +133,11 @@ object SmsCodeDispatcher {
         val who = detail.ifBlank { sender }
         if (!SmsCodeDeduplicator.acceptMiss("ocr:$who", System.currentTimeMillis())) return
         val source = sourceName(sender, true)
-        val title = if (detail.isBlank()) "图片码未识别 · $source" else "图片码未识别 · $source · $detail"
+        val title = if (detail.isBlank()) {
+            "${EventLogRepository.IMAGE_MISS_PREFIX} · $source"
+        } else {
+            "${EventLogRepository.IMAGE_MISS_PREFIX} · $source · $detail"
+        }
         EventLogRepository.record(context, EventKind.SmsCode, title)
     }
 

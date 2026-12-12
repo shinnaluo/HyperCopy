@@ -58,6 +58,16 @@ data class EventEntry(
 )
 
 /**
+ * 验证码「看得到却没提取出来」的条数。
+ *
+ * [total] 是所有未识别的验证码事件，[imageMiss] 是其中属于图片码的那部分——
+ * 两者分开是因为处理路径完全不同：普通未识别要扩关键词，图片码要改识别。
+ */
+data class CodeMissSummary(val total: Int, val imageMiss: Int) {
+    val hasMiss: Boolean get() = total > 0
+}
+
+/**
  * 活动记录：把「命中 / 未命中 / 跳过 / 超时 / 启动失败 / 监听重建」按时间倒序留在本地。
  *
  * 只在内核里留最近 [MAX_ENTRIES] 条、且不超过 [KEEP_MILLIS]（3 天），不上传；写入按 [FLUSH_INTERVAL_MILLIS] 合并，
@@ -66,6 +76,14 @@ data class EventEntry(
 object EventLogRepository {
     private const val TAG = "HyperCopy"
     private const val FILE_NAME = "hypercopy_events.json"
+
+    /**
+     * 图片码未识别记录的固定前缀。
+     *
+     * 写（[io.github.hypercopy.sms.SmsCodeDispatcher.recordImageMiss]）和数（[codeMissSummary]）
+     * 都从这里取，改文案时不会出现「写的是新词、数的还是旧词」。
+     */
+    const val IMAGE_MISS_PREFIX = "图片码未识别"
     private const val MAX_ENTRIES = 100
     private const val MAX_SMS_CODES = 30
 
@@ -210,4 +228,21 @@ object EventLogRepository {
 internal fun retainWithinWindow(entries: List<EventEntry>, now: Long): List<EventEntry> {
     val cutoff = now - EventLogRepository.KEEP_MILLIS
     return entries.filter { it.at >= cutoff }
+}
+
+/**
+ * 数「验证码没提取出来」的条数，纯函数，方便直接单测。
+ *
+ * 只认验证码事件；带 code 的是提取成功的，不算错过。图片码单独数一份，
+ * 因为那是唯一能靠改识别逻辑改善的一类。
+ */
+internal fun summarizeMisses(entries: List<EventEntry>): CodeMissSummary {
+    var total = 0
+    var imageMiss = 0
+    entries.forEach { entry ->
+        if (entry.kind != EventKind.SmsCode || !entry.code.isNullOrBlank()) return@forEach
+        total++
+        if (entry.detail.startsWith(EventLogRepository.IMAGE_MISS_PREFIX)) imageMiss++
+    }
+    return CodeMissSummary(total, imageMiss)
 }
