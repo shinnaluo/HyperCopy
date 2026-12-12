@@ -125,15 +125,16 @@ object SmsCodeDispatcher {
      * 限流和普通「未识别」分开记（key 前缀 `ocr:`）：两者本来就可能是同一封邮件的两次尝试，
      * 但用户更需要看到「这封是图码」，别被普通的未识别记录挤掉。
      */
-    fun recordImageMiss(context: Context, sender: String) {
+    fun recordImageMiss(context: Context, sender: String, detail: String = "") {
         val settings = SettingsRepository(context)
         if (!settings.readMailCodeEnabled()) return
-        if (!SmsCodeDeduplicator.acceptMiss("ocr:$sender", System.currentTimeMillis())) return
-        EventLogRepository.record(
-            context,
-            EventKind.SmsCode,
-            "图片码未识别 · ${sourceName(sender, true)}",
-        )
+        // 限流按「具体哪一封」算：不同发件人的图码邮件互不占用名额，
+        // 否则用户刚错过一封就该看到一条，结果被同来源的另一封挤掉了
+        val who = detail.ifBlank { sender }
+        if (!SmsCodeDeduplicator.acceptMiss("ocr:$who", System.currentTimeMillis())) return
+        val source = sourceName(sender, true)
+        val title = if (detail.isBlank()) "图片码未识别 · $source" else "图片码未识别 · $source · $detail"
+        EventLogRepository.record(context, EventKind.SmsCode, title)
     }
 
     /** 发送方尾号：号码留后四位，106 这类长号也够定位，同时不至于把整个号码写进记录。 */

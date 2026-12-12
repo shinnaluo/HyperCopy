@@ -55,6 +55,8 @@ object ImapClient {
         val images: List<ByteArray> = emptyList(),
         /** 邮件发出时间（epoch 毫秒）。头里没有 `Date:` 或格式不认识时为 0，表示「不知道」。 */
         val sentAt: Long = 0L,
+        /** 发件人：`From:` 头解码后的原文，用来在活动记录里指认是哪一封。 */
+        val from: String = "",
     )
 
     /**
@@ -275,7 +277,23 @@ object ImapClient {
             body = body.take(8000),
             images = images,
             sentAt = parseDate(headers["date"]),
+            from = parseFrom(headers["from"]),
         )
+    }
+
+    /**
+     * 发件人：解码后的 `From:` 头，压掉多余空白再截断。
+     *
+     * 只用来在活动记录里指认「是哪一封」，不参与提码，所以保留「显示名 &lt;地址&gt;」的原始形态最省事——
+     * 用户认得出「Apple」也搜得到地址。
+     */
+    private fun parseFrom(raw: String?): String {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return ""
+        return decodeHeader(value)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(60)
     }
 
     /**

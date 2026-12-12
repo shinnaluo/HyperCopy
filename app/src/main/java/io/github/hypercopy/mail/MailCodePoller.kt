@@ -228,7 +228,7 @@ object MailCodePoller {
         if (code == null) {
             HyperLog.d(TAG, "mail ocr found no digit code")
             // 纯图片邮件认不出码时不要静默：活动记录里留一条，用户才知道「这封是图码，我错过了」
-            SmsCodeDispatcher.recordImageMiss(context, MAIL_LABEL)
+            SmsCodeDispatcher.recordImageMiss(context, MAIL_LABEL, message.from)
             return base
         }
         HyperLog.d(TAG, "mail ocr produced code len=${code.length}")

@@ -70,11 +70,13 @@ class MailCodeNotificationListener : NotificationListenerService() {
             extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it.toString()) }
         }
         val body = pieces.joinToString(" ").trim()
+        // 通知标题在邮件 App 里通常就是发件人，用来在活动记录里指认「是哪一封」
+        val senderHint = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         // 通知里没有数字，三种可能：不是验证码邮件、码在正文图片里（Apple、部分银行）、
         // 通知只写了「请查看邮件」。先看通知自带的大图能不能认出码（省一次收信），
         // 认不出来再催一次 IMAP——比干等 15 分钟的定时轮询强。
         if (body.isEmpty() || body.none { it.isDigit() }) {
-            if (!tryImageThenPoll(posted, label)) {
+            if (!tryImageThenPoll(posted, label, senderHint)) {
                 MailCodePoller.requestPoll(this)
             }
             return
@@ -92,7 +94,7 @@ class MailCodeNotificationListener : NotificationListenerService() {
      *
      * @return true 表示已经接手处理（调用方不要再催轮询）
      */
-    private fun tryImageThenPoll(sbn: StatusBarNotification, label: String): Boolean {
+    private fun tryImageThenPoll(sbn: StatusBarNotification, label: String, senderHint: String): Boolean {
         val settings = SettingsRepository(this)
         if (!settings.readMailOcrEnabled()) return false
         val bitmap = readPicture(sbn.notification) ?: return false
@@ -105,7 +107,7 @@ class MailCodeNotificationListener : NotificationListenerService() {
                 runCatching { SmsCodeDispatcher.dispatchMail(this, "验证码 $code", label) }
             } else {
                 // 通知里确实有图却没认出码：记一条再催轮询，别让用户以为邮件根本没到
-                runCatching { SmsCodeDispatcher.recordImageMiss(this, label) }
+                runCatching { SmsCodeDispatcher.recordImageMiss(this, label, senderHint) }
                 runCatching { MailCodePoller.requestPoll(this) }
             }
         }

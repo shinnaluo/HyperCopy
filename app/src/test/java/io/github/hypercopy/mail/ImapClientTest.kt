@@ -62,6 +62,21 @@ class ImapClientTest {
         assertEquals(0L, weird?.sentAt)
     }
 
+    @Test
+    fun readsAndDecodesSender() {
+        // 发件人用来在活动记录里指认「是哪一封」，编码词必须解出来，否则用户看到一串 =?UTF-8?B?...
+        val raw = mailWith(
+            "From: =?UTF-8?B?QXBwbGU=?= <no_reply@email.apple.com>",
+            "Your verification code is 482913",
+        )
+        assertEquals("Apple <no_reply@email.apple.com>", ImapClient.parse(raw, 8L)?.from)
+    }
+
+    @Test
+    fun missingSenderBecomesEmpty() {
+        assertEquals("", ImapClient.parse(mailWith(null, "Your code is 482913"), 9L)?.from)
+    }
+
     private fun mailWith(dateHeader: String?, text: String): String {
         val head = buildString {
             append("Subject: test\r\n")
