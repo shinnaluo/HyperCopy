@@ -46,12 +46,15 @@ object SmsCodeExtractor {
     )
 
     /**
-     * 中文短信用的形状：4-8 位字母数字，前后都不能紧挨着字母数字。
+     * 中文短信用的形状：4-12 位字母数字，前后都不能紧挨着字母数字。
      *
      * 边界断言是关键。没有它，`202312345678` 会被截出前 8 位，`123456.231` 会把小数点前面那段
      * 当验证码——这类误判在账单、物流短信里非常常见。
+     *
+     * 上限从 8 位放到 12 位是为了 hex / base32 形态的长 token；纯数字的分级候选没有跟着放宽
+     * （仍走 [DIGIT_PATTERN] 的 8 位），否则订单号会全被放进来。
      */
-    private val ALNUM_PATTERN = Regex("""(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,8}(?![a-zA-Z0-9])(?!\.[0-9])""")
+    private val ALNUM_PATTERN = Regex("""(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,12}(?![a-zA-Z0-9])(?!\.[0-9])""")
 
     /**
      * 英文短信用的形状：4-8 位纯数字，前后不挨数字，后面还不能接「.数字」。
@@ -62,12 +65,12 @@ object SmsCodeExtractor {
     private val DIGIT_PATTERN = Regex("""(?<![0-9])[0-9]{4,8}(?![0-9])(?!\.[0-9])""")
 
     /**
-     * 「紧跟关键词」用的形状：4-10 位纯数字。
+     * 「紧跟关键词」用的形状：4-16 位纯数字。
      *
-     * 比 [DIGIT_PATTERN] 多放宽两档，因为这里的候选必须紧贴着关键词（中间只隔分隔符），
-     * 基本不可能是订单号；放宽的收益是 10 位 token 类的码也能取到。
+     * 比 [DIGIT_PATTERN] 放宽得多，因为这里的候选必须紧贴着关键词（中间只隔分隔符），
+     * 基本不可能是订单号。放宽到 16 位是为了企业 SSO / Cloudflare 那类长 token。
      */
-    private val ADJACENT_PATTERN = Regex("""(?<![0-9])[0-9]{4,10}(?![0-9])(?!\.[0-9])""")
+    private val ADJACENT_PATTERN = Regex("""(?<![0-9])[0-9]{4,16}(?![0-9])(?!\.[0-9])""")
 
     /**
      * 关键词和码之间允许出现的「连接词」。
@@ -83,11 +86,28 @@ object SmsCodeExtractor {
     private const val NEAR_WINDOW = 30
 
     private const val LEVEL_DATE = -1
+    private const val LEVEL_SKIP = -2
     private const val LEVEL_LETTERS = 0
     private const val LEVEL_ALNUM = 1
     private const val LEVEL_DIGITS = 2
     private const val LEVEL_DIGITS_4 = 3
     private const val LEVEL_DIGITS_6 = 4
+
+    /** 候选周围这么大范围内出现促销词，就不信低等级的候选（纯字母、字母数字）。 */
+    private const val PROMO_WINDOW = 40
+
+    /**
+     * 促销语境的标志词。
+     *
+     * 优惠码和验证码长得一样（`SAVE20`、`ABC123`），区别只在上下文：促销邮件一定会出现
+     * 「off / % / coupon / 优惠 / 折扣」这类词。命中这些词时跳过纯字母和字母数字候选，
+     * 但**纯数字候选照旧**——数字验证码邮件也常带营销尾巴（「新用户立减 20 元」），
+     * 一起压掉就变成漏报了。
+     */
+    private val PROMO_WORDS = listOf(
+        "off", "%", "discount", "coupon", "promo", "voucher",
+        "优惠", "折扣", "满减", "返现", "立减", "特价", "券",
+    )
 
     /**
      * 把设置里存的那串文本拆成关键词：逗号、顿号、分号、换行都当分隔符。
@@ -268,6 +288,8 @@ object SmsCodeExtractor {
             // 日期形状只用来排除，不参与兜底：以前整条短信只有日期时
             // （「验证码将在 20241210 前有效」），会把日期原样当验证码返回
             if (level < LEVEL_LETTERS) continue
+            // 促销语境里的字母数字串多半是优惠码，宁可不给
+            if (level <= LEVEL_ALNUM && inPromoContext(text, index)) continue
             val dist = minDistance(index)
             val after = isAfter(index)
             val better = level > bestLevel ||
@@ -298,6 +320,14 @@ object SmsCodeExtractor {
 
     private fun distance(a: Int, b: Int): Int = if (a >= b) a - b else b - a
 
+    /** 候选附近有没有促销词。有就说明这更像优惠码活动，不是登录验证码。 */
+    private fun inPromoContext(text: String, index: Int): Boolean {
+        val start = (index - PROMO_WINDOW).coerceAtLeast(0)
+        val end = (index + PROMO_WINDOW).coerceAtMost(text.length)
+        val window = text.substring(start, end).lowercase()
+        return PROMO_WORDS.any { window.contains(it) }
+    }
+
     private fun matchLevel(code: String): Int {
         if (code.all { it.isDigit() }) {
             // 年月日形状的数字多半是日期，排在所有验证码后面，宁可不选也别选错
@@ -308,7 +338,16 @@ object SmsCodeExtractor {
                 else -> LEVEL_DIGITS
             }
         }
-        if (code.all { it.isLetter() }) return LEVEL_LETTERS
+        /**
+         * 纯字母只有在**全大写**时才算候选。
+         *
+         * 纯字母码真实存在（`ABCDEF`），但英文邮件里的普通单词也是纯字母：
+         * `Your verification code has expired` 曾经会把 `Your` 当成验证码返回。
+         * 全大写这条要求刚好把两者分开，代价是小写形态的字母码会漏——那种极罕见。
+         */
+        if (code.all { it.isLetter() }) {
+            return if (code.all { it.isUpperCase() }) LEVEL_LETTERS else LEVEL_SKIP
+        }
         return LEVEL_ALNUM
     }
 

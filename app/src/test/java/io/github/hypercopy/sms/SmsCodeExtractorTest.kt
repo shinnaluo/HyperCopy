@@ -131,4 +131,35 @@ class SmsCodeExtractorTest {
         assertEquals("482913", SmsCodeExtractor.extract("Your one-time password is 482913"))
         assertEquals("482913", SmsCodeExtractor.extract("Verification number 482913"))
     }
+
+    @Test
+    fun acceptsLongTokenWhenAdjacent() {
+        // 企业 SSO / Cloudflare 那种 12-16 位数字 token
+        assertEquals("12345678901234", SmsCodeExtractor.extract("验证码 12345678901234"))
+        assertEquals("123456789012", SmsCodeExtractor.extract("验证码：123456789012"))
+    }
+
+    @Test
+    fun doesNotTreatLongOrderNumberAsToken() {
+        assertEquals("654321", SmsCodeExtractor.extract("订单号 2023121012345678，验证码 654321"))
+    }
+
+    @Test
+    fun ignoresCouponCodeInPromoContext() {
+        // 优惠码和验证码长得一样，靠上下文区分
+        assertNull(SmsCodeExtractor.extract("Use code SAVE20 for 20% off your next order"))
+        assertNull(SmsCodeExtractor.extract("Apply code WELCOME10 at checkout, 15% off"))
+    }
+
+    @Test
+    fun keepsNumericCodeEvenWithPromoTail() {
+        // 数字码不受促销语境影响：验证码邮件里带营销尾巴很常见
+        assertEquals("123456", SmsCodeExtractor.extract("【示例】验证码 123456，新用户立减 20 元"))
+    }
+
+    @Test
+    fun ignoresPlainWordAsCode() {
+        // 纯字母只有全大写才算候选，否则 `Your` 这种词会被当成验证码
+        assertNull(SmsCodeExtractor.extract("Your verification code has expired"))
+    }
 }
