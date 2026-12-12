@@ -25,6 +25,12 @@ android {
         versionName = "v1.86"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // 只打手机上的两个 ABI。OCR 的 libmlkit_google_ocr_pipeline.so 一个 ABI 就 11MB，
+        // 带 x86/x86_64 等于白塞 23MB 进去——模块只在真机上跑，模拟器不需要。
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
