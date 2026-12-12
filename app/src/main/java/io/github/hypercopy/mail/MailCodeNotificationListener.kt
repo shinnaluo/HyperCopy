@@ -2,6 +2,7 @@ package io.github.hypercopy.mail
 
 import android.app.Notification
 import android.content.BroadcastReceiver
+import android.graphics.Bitmap
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -11,6 +12,7 @@ import android.service.notification.StatusBarNotification
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.SmsCodeDispatcher
+import io.github.hypercopy.sms.SmsCodeExtractor
 
 /**
  * 从邮箱 App 的通知里捡验证码。
@@ -28,6 +30,11 @@ import io.github.hypercopy.sms.SmsCodeDispatcher
 class MailCodeNotificationListener : NotificationListenerService() {
     private var screenReceiver: BroadcastReceiver? = null
 
+    /** 通知图片的 OCR 专用线程：识别要几百毫秒以上，不能占着通知回调的主线程。 */
+    private val ocrExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "HyperCopy-MailNotificationOcr").apply { isDaemon = true }
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         // 开机后系统会把这个服务绑起来，闹钟跟着重排；用户关掉通知使用权就只剩 App 自己启动时再排
@@ -42,6 +49,7 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
     override fun onDestroy() {
         unregisterScreenReceiver()
+        runCatching { ocrExecutor.shutdownNow() }
         super.onDestroy()
     }
 
@@ -62,16 +70,57 @@ class MailCodeNotificationListener : NotificationListenerService() {
             extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it.toString()) }
         }
         val body = pieces.joinToString(" ").trim()
-        // 通知里没有数字，两种可能：不是验证码邮件，或者码在正文图片里（Apple、部分银行）。
-        // 后者通知通常只写「请查看邮件」，靠通知永远拿不到——这里顺手催一次 IMAP，
-        // 比干等 15 分钟的定时轮询强。requestPoll 自己有「亮屏 + 1 分钟内不重复」的限制
+        // 通知里没有数字，三种可能：不是验证码邮件、码在正文图片里（Apple、部分银行）、
+        // 通知只写了「请查看邮件」。先看通知自带的大图能不能认出码（省一次收信），
+        // 认不出来再催一次 IMAP——比干等 15 分钟的定时轮询强。
         if (body.isEmpty() || body.none { it.isDigit() }) {
-            MailCodePoller.requestPoll(this)
+            if (!tryImageThenPoll(posted, label)) {
+                MailCodePoller.requestPoll(this)
+            }
             return
         }
 
         HyperLog.d(TAG, "mail notification from $label, len=${body.length}")
         SmsCodeDispatcher.dispatchMail(this, body, label)
+    }
+
+    /**
+     * 通知只带图（或只写「请查看邮件」）时，先试着认通知里那张大图。
+     *
+     * OCR 要几百毫秒到几秒，绝不能挂在通知回调的主线程上，所以丢给单线程池；
+     * 认到纯数字码就直接派发（不再等 IMAP），认不到再催轮询。
+     *
+     * @return true 表示已经接手处理（调用方不要再催轮询）
+     */
+    private fun tryImageThenPoll(sbn: StatusBarNotification, label: String): Boolean {
+        val settings = SettingsRepository(this)
+        if (!settings.readMailOcrEnabled()) return false
+        val bitmap = readPicture(sbn.notification) ?: return false
+        ocrExecutor.execute {
+            val text = runCatching { MailImageOcr.recognize(bitmap) }.getOrNull()
+            // 只认纯数字：图上的字母最容易认错，认错一个就是一条错码
+            val code = text?.let { SmsCodeExtractor.extract(it, digitsOnly = true) }
+            if (code != null) {
+                HyperLog.d(TAG, "notification image produced code len=${code.length}")
+                runCatching { SmsCodeDispatcher.dispatchMail(this, "验证码 $code", label) }
+            } else {
+                runCatching { MailCodePoller.requestPoll(this) }
+            }
+        }
+        return true
+    }
+
+    /** 通知里的大图：优先 `EXTRA_PICTURE`，回落到 BigPictureStyle 用的那张。 */
+    private fun readPicture(notification: Notification?): Bitmap? {
+        val extras = notification?.extras ?: return null
+        val keys = listOf(Notification.EXTRA_PICTURE, "android.bigPicture")
+        keys.forEach { key ->
+            val bitmap = runCatching {
+                extras.getParcelable(key, Bitmap::class.java)
+            }.getOrNull()
+            if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) return bitmap
+        }
+        return null
     }
 
     /**

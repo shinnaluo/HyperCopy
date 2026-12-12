@@ -229,6 +229,9 @@ object Config {
     const val MAIL_RECENT_DAYS = 7
     const val MAIL_RECENT_MAX = 10
 
+    /** 只给「够新」的邮件提码：收件箱里几天前的验证码写进剪贴板只会让人填错。 */
+    const val MAIL_FRESH_MINUTES = 30L
+
     const val MAIL_QQ_IMAP_HOST = "imap.qq.com"
     const val MAIL_QQ_IMAP_PORT = 993
 

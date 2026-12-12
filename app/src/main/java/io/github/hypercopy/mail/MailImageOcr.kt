@@ -46,6 +46,42 @@ object MailImageOcr {
         return builder.toString().trim().ifBlank { null }
     }
 
+    /**
+     * 直接识别一张已经解好的图（通知里的大图就是这种形态）。
+     *
+     * 不在这里 recycle：位图属于通知对象，别的地方可能还在用；识别期间它一直被引用着，结束后交给 GC。
+     * 宽度超过 [MAX_WIDTH] 先缩一次——通知大图常常是整屏截图，原尺寸处理既慢又没必要。
+     */
+    fun recognize(bitmap: Bitmap): String? {
+        if (bitmap.width <= 0 || bitmap.height <= 0) return null
+        val scaled = if (bitmap.width > MAX_WIDTH) {
+            val ratio = MAX_WIDTH.toFloat() / bitmap.width
+            runCatching {
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    MAX_WIDTH,
+                    (bitmap.height * ratio).toInt().coerceAtLeast(1),
+                    true,
+                )
+            }.getOrNull() ?: bitmap
+        } else {
+            bitmap
+        }
+        return try {
+            val task = recognizer.process(InputImage.fromBitmap(scaled, 0))
+            val result = Tasks.await(task, Config.MAIL_OCR_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            result.text
+        } catch (error: Throwable) {
+            HyperLog.d(TAG, "notification image ocr failed", error)
+            null
+        } finally {
+            if (scaled !== bitmap) runCatching { scaled.recycle() }
+        }
+    }
+
+    /** 缩图上限：再大对认字没帮助，只会把识别时间拖长。 */
+    private const val MAX_WIDTH = 1600
+
     private fun recognize(bytes: ByteArray): String? {
         if (bytes.size < Config.MAIL_OCR_MIN_IMAGE_BYTES) return null
         if (bytes.size > Config.MAIL_OCR_MAX_IMAGE_BYTES) return null

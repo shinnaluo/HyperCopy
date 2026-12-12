@@ -63,7 +63,7 @@ object SmsCodeDispatcher {
             return
         }
         val now = System.currentTimeMillis()
-        if (!SmsCodeDeduplicator.accept(body, sender, code, now)) {
+        if (!SmsCodeDeduplicator.accept(body, sender, code, now, fromMail)) {
             HyperLog.d(TAG, "duplicated code, skip")
             return
         }

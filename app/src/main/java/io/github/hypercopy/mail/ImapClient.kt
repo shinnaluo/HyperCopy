@@ -53,6 +53,8 @@ object ImapClient {
         val subject: String,
         val body: String,
         val images: List<ByteArray> = emptyList(),
+        /** 邮件发出时间（epoch 毫秒）。头里没有 `Date:` 或格式不认识时为 0，表示「不知道」。 */
+        val sentAt: Long = 0L,
     )
 
     /**
@@ -272,8 +274,37 @@ object ImapClient {
             subject = subject.take(200),
             body = body.take(8000),
             images = images,
+            sentAt = parseDate(headers["date"]),
         )
     }
+
+    /**
+     * 解析 `Date:` 头。
+     *
+     * 收件箱里翻出来的旧验证码不能当新码用，所以要知道邮件是什么时候发的。
+     * 邮件客户端的日期格式五花八门（有没有星期、有没有秒、时区写成 `+0800` 还是 `GMT`），
+     * 这里只试最常见的几种；都认不出来就返回 0，让上层按「不知道」处理，不硬猜。
+     */
+    private fun parseDate(raw: String?): Long {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return 0L
+        DATE_FORMATS.forEach { pattern ->
+            val parsed = runCatching {
+                SimpleDateFormat(pattern, Locale.ENGLISH).apply { isLenient = true }.parse(value)
+            }.getOrNull()
+            if (parsed != null) return parsed.time
+        }
+        return 0L
+    }
+
+    private val DATE_FORMATS = listOf(
+        "EEE, d MMM yyyy HH:mm:ss Z",
+        "d MMM yyyy HH:mm:ss Z",
+        "EEE, d MMM yyyy HH:mm Z",
+        "d MMM yyyy HH:mm Z",
+        "yyyy-MM-dd'T'HH:mm:ssZ",
+        "yyyy-MM-dd HH:mm:ss",
+    )
 
     /** 头/体分界：标准是空行，个别客户端发的是裸 LF。 */
     private fun splitHeaders(raw: String): Pair<String, String>? {

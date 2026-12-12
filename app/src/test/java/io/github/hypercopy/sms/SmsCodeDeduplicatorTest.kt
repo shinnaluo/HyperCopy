@@ -45,6 +45,26 @@ class SmsCodeDeduplicatorTest {
     }
 
     @Test
+    fun mailCodeAlreadySeenFromSmsIsDropped() {
+        // 同一站点登录时短信和邮件各来一条，码是同一个：剪贴板只该被写一次
+        assertTrue(SmsCodeDeduplicator.accept("【甲】验证码 123456", "106900", "123456", 1_000))
+        assertFalse(SmsCodeDeduplicator.accept("验证码 123456", "QQ邮箱", "123456", 20_000, fromMail = true))
+    }
+
+    @Test
+    fun smsCodeAlreadySeenFromMailIsDropped() {
+        assertTrue(SmsCodeDeduplicator.accept("验证码 654321", "QQ邮箱", "654321", 1_000, fromMail = true))
+        assertFalse(SmsCodeDeduplicator.accept("【甲】验证码 654321", "106900", "654321", 30_000))
+    }
+
+    @Test
+    fun crossChannelWindowExpires() {
+        // 超过 60 秒就不再算同一条：用户可能是重新走了一遍登录
+        assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "106900", "123456", 1_000))
+        assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "QQ邮箱", "123456", 1_000 + 61_000L, fromMail = true))
+    }
+
+    @Test
     fun unrecognizedRecordIsThrottledPerSender() {
         assertTrue(SmsCodeDeduplicator.acceptMiss("106900", 1_000))
         // 同一家号码连着发营销短信，只留第一条，别把活动记录刷满

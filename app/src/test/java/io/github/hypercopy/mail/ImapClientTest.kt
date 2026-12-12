@@ -41,4 +41,35 @@ class ImapClientTest {
         val message = ImapClient.parse(htmlMail("<p>Your code is</p><p>482913</p>"), 4L)
         assertEquals("Your code is 482913", message?.body)
     }
+
+    @Test
+    fun readsSentDateFromHeader() {
+        // 2026-12-12 09:30 +0800 = 01:30Z。时区必须按头里的 +0800 算，
+        // 否则新鲜度判断会整体偏 8 小时，把刚到的邮件误判成旧邮件
+        val raw = mailWith(
+            "Date: Sat, 12 Dec 2026 09:30:00 +0800",
+            "Your verification code is 482913",
+        )
+        val message = ImapClient.parse(raw, 5L)
+        assertEquals(1_797_039_000_000L, message?.sentAt)
+    }
+
+    @Test
+    fun toleratesMissingOrUnknownDate() {
+        val noDate = ImapClient.parse(mailWith(null, "Your code is 482913"), 6L)
+        assertEquals(0L, noDate?.sentAt)
+        val weird = ImapClient.parse(mailWith("Date: 昨天下午", "Your code is 482913"), 7L)
+        assertEquals(0L, weird?.sentAt)
+    }
+
+    private fun mailWith(dateHeader: String?, text: String): String {
+        val head = buildString {
+            append("Subject: test\r\n")
+            if (dateHeader != null) append(dateHeader).append("\r\n")
+            append("Content-Type: text/plain; charset=utf-8\r\n")
+            append("Content-Transfer-Encoding: 8bit\r\n")
+            append("\r\n")
+        }
+        return head + text
+    }
 }

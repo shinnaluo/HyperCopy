@@ -15,6 +15,16 @@ object SmsCodeDeduplicator {
 
     private const val WINDOW_MILLIS = 30_000L
 
+    /**
+     * 跨通道判重窗口。
+     *
+     * 很多站点登录时短信和邮件各发一条，码是同一个。两条都处理的结果是：剪贴板被同一个码写两遍，
+     * 通知叠两条。所以同一个码在 [CROSS_CHANNEL_WINDOW_MILLIS] 内只要已经从另一条通道来过，
+     * 后来的这条就丢掉。短信和短信之间仍按各自的规则办——同一家连发两次给同一个码，
+     * 那是用户重按了「获取验证码」，得让过去。
+     */
+    private const val CROSS_CHANNEL_WINDOW_MILLIS = 60_000L
+
     /** 「命中了关键词却没认出码」这种记录按发送方限流：同一家号码 10 分钟只记一条。 */
     private const val MISS_WINDOW_MILLIS = 10 * 60_000L
 
@@ -25,18 +35,36 @@ object SmsCodeDeduplicator {
     private var lastBody = ""
     private var lastAt = 0L
 
+    /** 两条通道各自最近一次的码，用来挡「同一封验证码既走短信又走邮件」。 */
+    private var lastSmsCode = ""
+    private var lastSmsAt = 0L
+    private var lastMailCode = ""
+    private var lastMailAt = 0L
+
     private val missedAt = HashMap<String, Long>()
 
     /** @return true 表示这条该处理；false 表示窗口内已经处理过同一条。 */
     @Synchronized
-    fun accept(body: String, sender: String, code: String, now: Long): Boolean {
+    fun accept(body: String, sender: String, code: String, now: Long, fromMail: Boolean = false): Boolean {
         val duplicated = now - lastAt < WINDOW_MILLIS &&
             ((sender == lastSender && code == lastCode) || body == lastBody)
         if (duplicated) return false
+        // 跨通道：同一个码刚从另一边来过，就没必要再来一遍
+        val otherCode = if (fromMail) lastSmsCode else lastMailCode
+        val otherAt = if (fromMail) lastSmsAt else lastMailAt
+        if (code.isNotEmpty() && code == otherCode && now - otherAt < CROSS_CHANNEL_WINDOW_MILLIS) return false
+
         lastCode = code
         lastSender = sender
         lastBody = body
         lastAt = now
+        if (fromMail) {
+            lastMailCode = code
+            lastMailAt = now
+        } else {
+            lastSmsCode = code
+            lastSmsAt = now
+        }
         return true
     }
 
@@ -64,6 +92,10 @@ object SmsCodeDeduplicator {
         lastSender = ""
         lastBody = ""
         lastAt = 0L
+        lastSmsCode = ""
+        lastSmsAt = 0L
+        lastMailCode = ""
+        lastMailAt = 0L
         missedAt.clear()
     }
 }

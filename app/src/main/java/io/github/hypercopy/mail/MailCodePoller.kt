@@ -123,20 +123,40 @@ object MailCodePoller {
 
                 is ImapClient.Outcome.Messages -> {
                     val list = outcome.list
-                    var maxUid = settings.readMailLastUid()
+                    val previousUid = settings.readMailLastUid()
+                    var maxUid = previousUid
                     val ocrEnabled = settings.readMailOcrEnabled()
-                    list.forEach { message ->
-                        SmsCodeDispatcher.dispatchMail(
-                            app,
-                            composeText(message, ocrEnabled),
-                            MAIL_LABEL,
-                        )
-                        if (message.uid > maxUid) maxUid = message.uid
+                    // 第一次跑只记账不派发：收件箱里躺着的旧验证码一旦被写进剪贴板，
+                    // 用户会拿着过期码反复填错，而这批邮件本来就没有一条是「刚收到的」
+                    val warmStart = previousUid <= 0L
+                    var dispatched = 0
+                    var skippedStale = 0
+                    if (!warmStart) {
+                        val now = System.currentTimeMillis()
+                        list.forEach { message ->
+                            if (message.uid > maxUid) maxUid = message.uid
+                            if (!MailRecency.isFresh(message.sentAt, now, Config.MAIL_FRESH_MINUTES)) {
+                                skippedStale++
+                                return@forEach
+                            }
+                            SmsCodeDispatcher.dispatchMail(
+                                app,
+                                composeText(message, ocrEnabled),
+                                MAIL_LABEL,
+                            )
+                            dispatched++
+                        }
+                    } else {
+                        list.forEach { if (it.uid > maxUid) maxUid = it.uid }
                     }
                     // 游标要往前走，哪怕这批邮件里没一条是验证码：否则同一批会被每 15 分钟翻一遍
                     if (maxUid > settings.readMailLastUid()) settings.persistMailLastUid(maxUid)
                     settings.persistMailStatus(Config.MAIL_STATUS_OK)
-                    HyperLog.d(TAG, "mail poll fetched ${list.size}, cursor=$maxUid")
+                    HyperLog.d(
+                        TAG,
+                        "mail poll fetched ${list.size}, dispatched=$dispatched, stale=$skippedStale, " +
+                            "warmStart=$warmStart, cursor=$maxUid",
+                    )
                 }
             }
         } finally {
