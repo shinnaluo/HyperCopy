@@ -24,6 +24,11 @@ object HyperLog {
     /** 只保留最近这么多行，够看清一次复现的过程，又不会把内存吃掉。 */
     private const val MAX_LINES = 500
 
+    /** 崩溃栈只留最后这么多字符，够放三五次完整的栈。 */
+    private const val MAX_CRASH_CHARS = 24_000
+
+    private const val CRASH_FILE = "hypercopy_crash.txt"
+
     private val buffer = ArrayDeque<String>(MAX_LINES)
     private val bufferLock = Any()
 
@@ -86,8 +91,48 @@ object HyperLog {
         return buildString {
             appendLine("# HyperCopy log")
             appendLine("# level=${cachedLevel} lines=${lines.size}")
+            // 闪退后内存缓冲跟着进程一起没了，落盘的崩溃栈必须接在后面，否则导出的日志永远缺最关键那段
+            readCrashLog()?.let {
+                appendLine()
+                appendLine("# crash")
+                appendLine(it)
+            }
             lines.forEach { appendLine(it) }
         }
+    }
+
+    /**
+     * 记一条崩溃栈到磁盘。
+     *
+     * 闪退发生在内存缓冲里写什么都没用——进程立刻没了，用户回来只能看到「闪退」两个字。
+     * 这里落一个文件，导出日志时接在正文后面，下一次一眼就能看到崩在哪一行。
+     */
+    fun recordCrash(thread: Thread, throwable: Throwable) {
+        val appContext = context ?: return
+        runCatching {
+            val file = java.io.File(appContext.filesDir, CRASH_FILE)
+            val stamp = FileStamp.logTimestamp()
+            val body = buildString {
+                appendLine("==== $stamp thread=${thread.name} ====")
+                appendLine(throwable.stackTraceToString())
+            }
+            // 只留最近几段：反复闪退也不该把应用私有目录撑爆
+            val kept = (readCrashLog().orEmpty() + body)
+            val trimmed = if (kept.length > MAX_CRASH_CHARS) {
+                kept.takeLast(MAX_CRASH_CHARS)
+            } else {
+                kept
+            }
+            file.writeText(trimmed)
+        }
+    }
+
+    fun readCrashLog(): String? {
+        val appContext = context ?: return null
+        return runCatching {
+            val file = java.io.File(appContext.filesDir, CRASH_FILE)
+            if (file.exists()) file.readText().takeIf { it.isNotBlank() } else null
+        }.getOrNull()
     }
 
     private fun record(level: String, tag: String, message: String) {

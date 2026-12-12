@@ -31,6 +31,8 @@ import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.FileStamp
+import io.github.hypercopy.data.rules.RuleImportPlan
+import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.FullBackup
@@ -52,6 +54,7 @@ import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.toastLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -154,6 +157,8 @@ fun SettingsPage(
     // 备份导入先过一道预检：文本和账都存在这里，用户点确认才真写
     var showImportConfirm by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<Pair<String, FullBackup.Preview>?>(null) }
+    // 同一个入口也可能喂进「只含规则」的规则包：这时走增量合并，账用规则页那套三计数
+    var pendingRulePack by remember { mutableStateOf<Pair<RuleImportPlan, RuleImportResult>?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),
@@ -227,10 +232,36 @@ fun SettingsPage(
                 return@launch
             }
             val preview = withContext(Dispatchers.IO) { FullBackup.preview(context, text) }
+            // 先认文件再决定走哪条导入路径：整包备份按快照恢复，只含 rules 的规则包按条数增量合并
+            val kind = withContext(Dispatchers.IO) { FullBackup.detect(text) }
             when {
+                kind == FullBackup.ImportKind.RULES -> {
+                    val packed = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val plan = RuleTransfer.planImport(text)
+                            plan to RuleTransfer.countImport(plan, RuleRepository(context.applicationContext).readRules())
+                        }.getOrNull()
+                    }
+                    val plan = packed?.first
+                    val counts = packed?.second
+                    when {
+                        plan == null || plan.rules.isEmpty() ->
+                            context.toast(R.string.rule_import_empty)
+
+                        // 一条都不用改就不再弹确认，省一次点击
+                        counts != null && counts.added == 0 && counts.updated == 0 ->
+                            context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
+
+                        counts == null -> context.toast(R.string.settings_backup_not_ours)
+
+                        else -> pendingRulePack = plan to counts
+                    }
+                }
+
                 // 认不出来就直接说明白：以前任何 JSON 都会被当成备份、导进去还报「已恢复 0 项」
-                preview == null || preview.verdict == FullBackup.Verdict.NOT_BACKUP ->
-                    context.toast(R.string.settings_backup_not_ours)
+                kind == FullBackup.ImportKind.UNKNOWN || preview == null ||
+                    preview.verdict == FullBackup.Verdict.NOT_BACKUP ->
+                    context.toast(R.string.settings_import_unknown)
 
                 preview.verdict == FullBackup.Verdict.TOO_NEW ->
                     context.toast(R.string.settings_backup_too_new)
@@ -734,6 +765,76 @@ fun SettingsPage(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
             )
+        }
+    }
+
+    // 规则包是增量合并，和整机备份的全量覆盖不是一回事，确认框分开放
+    val rulePack = pendingRulePack
+    if (rulePack != null) {
+        WindowDialog(
+            title = stringResource(R.string.rule_import_confirm_title),
+            summary = stringResource(
+                R.string.rule_import_confirm_summary,
+                rulePack.second.updated,
+                rulePack.second.added,
+                rulePack.second.unchanged,
+            ),
+            show = true,
+            onDismissRequest = { pendingRulePack = null },
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
+                Text(
+                    text = stringResource(R.string.rule_import_confirm_note),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = { pendingRulePack = null },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = stringResource(R.string.rule_import_confirm_action),
+                        onClick = {
+                            val plan = rulePack.first
+                            val skipped = plan.skipped.size
+                            pendingRulePack = null
+                            coroutineScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        RuleRepository(context.applicationContext).importRules(plan.rules)
+                                    }.getOrNull()
+                                }
+                                if (result == null) {
+                                    context.toast(R.string.settings_backup_failed)
+                                } else {
+                                    context.toastLong(
+                                        if (skipped == 0) {
+                                            context.getString(
+                                                R.string.rule_toast_import_summary,
+                                                result.added,
+                                                result.updated,
+                                                result.unchanged,
+                                            )
+                                        } else {
+                                            context.getString(
+                                                R.string.rule_toast_import_summary_skipped,
+                                                result.added,
+                                                result.updated,
+                                                result.unchanged,
+                                                skipped,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
         }
     }
 

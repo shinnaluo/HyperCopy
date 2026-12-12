@@ -12,10 +12,24 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
     override fun onCreate() {
         super.onCreate()
         HyperLog.init(this)
+        installCrashLogger()
         XposedServiceHelper.registerListener(this)
         ClipboardMonitorController.startForCurrentMode(this)
         // 启动时把触发索引同步给 hook（重启后 hook 内存为空，靠这一次补回，避免退化成全量转发）
         Thread({ TriggerIndexSync.sync(this) }, "HyperCopy-TriggerSync").start()
+    }
+
+    /**
+     * 未捕获异常先落一份栈再交给系统。
+     *
+     * 只记录、不吞：原来的处理链照旧执行，用户看到的还是正常闪退，但「导出日志」里能带上崩在哪。
+     */
+    private fun installCrashLogger() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching { HyperLog.recordCrash(thread, throwable) }
+            previous?.uncaughtException(thread, throwable)
+        }
     }
 
     override fun onServiceBind(service: XposedService) {

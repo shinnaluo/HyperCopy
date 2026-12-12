@@ -21,6 +21,7 @@ import io.github.hypercopy.data.rules.findRule
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
+import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.RulePageCategory
@@ -58,17 +59,24 @@ internal fun RuleTestSection(
     var systemResult by remember { mutableStateOf("") }
 
     fun judge(category: RulePageCategory, value: String): String {
-        val rules = repository.readRules().filter { it.category in category.ruleCategories() }
-        if (rules.isEmpty()) return context.getString(R.string.rule_test_no_rules)
-        val rule = findRule(value, rules, context.packageManager)
-            ?: return context.getString(R.string.rule_test_no_hit)
-        val hit = context.getString(R.string.rule_test_hit, rule.name)
-        // 命中不等于跳得动：目标 App 可能只认剪贴板、不注册这类链接的入口。
-        // 这里顺手把「受理不受理」一起判出来，用户不用去看日志就知道卡在哪一环。
-        if (rule.actionMode != RuleActionMode.DirectOpen) return hit
-        val intent = rule.directIntent(value, context.packageManager)
-        if (ActivityLaunchStrategy.canHandle(context, intent)) return hit
-        return context.getString(R.string.rule_test_target_reject, hit)
+        // 规则库里的正则、包名都是用户手填的：任何一条判崩了都只该让这一栏显示失败，
+        // 而不是把整个诊断页带走
+        return runCatching {
+            val rules = repository.readRules().filter { it.category in category.ruleCategories() }
+            if (rules.isEmpty()) return context.getString(R.string.rule_test_no_rules)
+            val rule = findRule(value, rules, context.packageManager)
+                ?: return context.getString(R.string.rule_test_no_hit)
+            val hit = context.getString(R.string.rule_test_hit, rule.name)
+            // 命中不等于跳得动：目标 App 可能只认剪贴板、不注册这类链接的入口。
+            // 这里顺手把「受理不受理」一起判出来，用户不用去看日志就知道卡在哪一环。
+            if (rule.actionMode != RuleActionMode.DirectOpen) return hit
+            val intent = rule.directIntent(value, context.packageManager)
+            if (ActivityLaunchStrategy.canHandle(context, intent)) return hit
+            return context.getString(R.string.rule_test_target_reject, hit)
+        }.getOrElse {
+            HyperLog.e("HyperCopy", "rule test failed", it)
+            context.getString(R.string.rule_test_failed, it.message ?: it.javaClass.simpleName)
+        }
     }
 
     fun runTest() {
@@ -92,7 +100,9 @@ internal fun RuleTestSection(
             return
         }
         thread(name = "HyperCopySystemLinkTest") {
-            val success = systemLinkRepository.openLink(userId, value)
+            val success = runCatching { systemLinkRepository.openLink(userId, value) }
+                .onFailure { HyperLog.e("HyperCopy", "system link test failed", it) }
+                .getOrDefault(false)
             (context as? android.app.Activity)?.runOnUiThread {
                 systemResult = context.getString(
                     if (success) R.string.rule_system_test_started else R.string.rule_result_launch_failed,

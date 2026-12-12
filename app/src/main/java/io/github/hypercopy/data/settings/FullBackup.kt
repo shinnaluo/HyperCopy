@@ -44,6 +44,25 @@ object FullBackup {
      */
     enum class Verdict { OK, NOT_BACKUP, TOO_NEW }
 
+    /** 一个文件可能是整包备份，也可能只是规则包；导入入口不再让用户先选类型。 */
+    enum class ImportKind { BACKUP, RULES, UNKNOWN }
+
+    /**
+     * 认文件类型：先按整包备份判一次，认不出来再看里面有没有 rules 数组。
+     *
+     * 规则包是「只含 rules」的 JSON（导出中心那一份），它没有 app/format，走原来的备份判定
+     * 只会得到「这不是 HyperCopy 的备份文件」——用户手上两三种文件长得一样，不该让他自己分。
+     */
+    fun detect(text: String): ImportKind {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return ImportKind.UNKNOWN
+        val root = runCatching { JSONObject(trimmed) }.getOrNull()
+        if (root != null && verdictOf(root) != Verdict.NOT_BACKUP) return ImportKind.BACKUP
+        val rulesInFile = root?.optJSONArray("rules")?.length()
+            ?: runCatching { JSONArray(trimmed).length() }.getOrDefault(0)
+        return if (rulesInFile > 0) ImportKind.RULES else ImportKind.UNKNOWN
+    }
+
     /**
      * @param groupsRestored 分组配置有没有一起恢复。v3 之前的备份没有这一段，
      *   规则里的 `groupKey` 会指向不存在的组，得让用户知道需要重新分组。

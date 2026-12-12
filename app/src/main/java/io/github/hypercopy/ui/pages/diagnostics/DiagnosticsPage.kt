@@ -94,9 +94,11 @@ fun DiagnosticsPage(
     // 一页到底，不再用「诊断 / 测试」两枚胶囊分区：两个分区都得先点一下才看得到东西，
     // 而这里本来就是「出问题才进来」，多用一次点击都是浪费。往下滑就能把所有功能试一遍。
     var showSmsTest by remember { mutableStateOf(false) }
-    val smsKeywords = remember { settingsRepository.readSmsCodeKeywords() }
-    val smsPattern = remember { settingsRepository.readSmsCodePattern() }
-    val systemLinkUserId = remember { settingsRepository.readClonedAppUserId() }
+    // 这几项都是「读错了也只是这一栏难看」的配置：以前任何一个字段读崩，整页直接闪退，
+    // 用户连诊断都进不去。现在各自兜底，坏配置当默认值用。
+    val smsKeywords = remember { runCatching { settingsRepository.readSmsCodeKeywords() }.getOrDefault("") }
+    val smsPattern = remember { runCatching { settingsRepository.readSmsCodePattern() }.getOrDefault("") }
+    val systemLinkUserId = remember { runCatching { settingsRepository.readClonedAppUserId() }.getOrDefault(0) }
 
     // 规则库体检：重复项能直接清，命中次数能清零——都不需要再回规则页翻一遍
     var ruleCount by remember { mutableStateOf(0) }
@@ -105,17 +107,20 @@ fun DiagnosticsPage(
     // 静态体检：不依赖某段文本，正则写错、两条规则抢同一个链接、目标应用卸了都能提前查出来
     var auditIssues by remember { mutableStateOf(emptyList<RuleAuditIssue>()) }
     fun refreshRuleStats() {
-        val all = repository.readRules()
-        ruleCount = all.size
-        duplicateExtras = RuleDuplicates.extras(all)
-        usageTotal = RuleUsageStore.counts(context).values.sum()
-        val packageManager = context.packageManager
-        auditIssues = auditRules(
-            rules = all,
-            installed = all.mapNotNull { it.target.packageName.takeIf { name -> name.isNotBlank() } }
-                .filter { name -> runCatching { packageManager.getApplicationInfo(name, 0) }.isSuccess }
-                .toSet(),
-        ).filter { it.kind != RuleAuditKind.Shadowed || it.ruleId !in duplicateExtras }
+        // 规则库里一条坏正则不该让整个诊断页打不开：算不出来的部分留空，页面照常显示
+        runCatching {
+            val all = repository.readRules()
+            ruleCount = all.size
+            duplicateExtras = RuleDuplicates.extras(all)
+            usageTotal = RuleUsageStore.counts(context).values.sum()
+            val packageManager = context.packageManager
+            auditIssues = auditRules(
+                rules = all,
+                installed = all.mapNotNull { it.target.packageName.takeIf { name -> name.isNotBlank() } }
+                    .filter { name -> runCatching { packageManager.getApplicationInfo(name, 0) }.isSuccess }
+                    .toSet(),
+            ).filter { it.kind != RuleAuditKind.Shadowed || it.ruleId !in duplicateExtras }
+        }.onFailure { HyperLog.e("HyperCopy", "refreshRuleStats failed", it) }
     }
     LaunchedEffect(Unit) { refreshRuleStats() }
 
@@ -130,16 +135,18 @@ fun DiagnosticsPage(
         // 边输入边跑正则是浪费，停手 300ms 再算一次
         delay(300)
         report = withContext(Dispatchers.IO) {
-            val rules = repository.readRules()
-            val usage = RuleUsageStore.counts(context)
-            val packageManager = context.packageManager
-            diagnoseRules(
-                text = input,
-                rules = rules,
-                installed = { packageName -> runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess },
-                usage = usage,
-                orderByUsage = usageOrdering,
-            )
+            runCatching {
+                val rules = repository.readRules()
+                val usage = RuleUsageStore.counts(context)
+                val packageManager = context.packageManager
+                diagnoseRules(
+                    text = input,
+                    rules = rules,
+                    installed = { packageName -> runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess },
+                    usage = usage,
+                    orderByUsage = usageOrdering,
+                )
+            }.onFailure { HyperLog.e("HyperCopy", "diagnoseRules failed", it) }.getOrNull()
         }
     }
 

@@ -129,6 +129,7 @@
     <string name="rule_test_no_rules">No rules in this group yet</string>
     <string name="rule_test_no_hit">No match</string>
     <string name="rule_test_hit">Matched: %1$s</string>
+    <string name="rule_test_failed">Test failed: %1$s</string>
     <string name="rule_test_target_reject">%1$s (target app does not accept such links; jump will open the app instead)</string>
     <string name="rule_test_input_required">Paste something first</string>
     <string name="rule_test_system_ready">Ready to hand to user %1$d</string>
@@ -493,8 +494,9 @@
     <string name="settings_section_maintenance">Maintenance</string>
 
     <!-- Settings backup -->
-    <string name="settings_backup_import">Import backup</string>
-    <string name="settings_backup_import_summary">Restore from a JSON file; rules follow the backup, newer local ones are removed</string>
+    <string name="settings_backup_import">Import backup or rules</string>
+    <string name="settings_backup_import_summary">One entry, auto-detected: a full backup restores the snapshot, a rules pack only merges rules</string>
+    <string name="settings_import_unknown">Unrecognized file: neither a full backup nor a rules pack</string>
     <string name="settings_export_center">Export</string>
     <string name="settings_export_center_summary">Full backup, rule pack and logs in one place</string>
     <string name="export_center_summary">Pick one to save: full backup covers settings, rules and groups; rule pack has rules and groups only; the log is the recent runtime trace</string>

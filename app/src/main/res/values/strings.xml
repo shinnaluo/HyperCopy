@@ -142,6 +142,7 @@
     <string name="rule_test_no_rules">这一类还没有规则</string>
     <string name="rule_test_no_hit">没有命中</string>
     <string name="rule_test_hit">命中：%1$s</string>
+    <string name="rule_test_failed">测试出错：%1$s</string>
     <string name="rule_test_target_reject">%1$s（目标应用不接这类链接，跳转会改为打开应用）</string>
     <string name="rule_test_input_required">先贴一段内容</string>
     <string name="rule_test_system_ready">可以交给 user %1$d 打开</string>
@@ -511,8 +512,9 @@
     <string name="settings_section_maintenance">维护与诊断</string>
 
     <!-- 设置备份 -->
-    <string name="settings_backup_import">导入备份</string>
-    <string name="settings_backup_import_summary">从 JSON 文件恢复；规则以备份为准，备份之后新建的会被清理</string>
+    <string name="settings_backup_import">导入备份或规则包</string>
+    <string name="settings_backup_import_summary">同一个入口，自动认文件：整机备份按快照恢复，规则包只做增量合并</string>
+    <string name="settings_import_unknown">认不出这个文件：既不是整机备份，也不是规则包</string>
     <string name="settings_export_center">导出</string>
     <string name="settings_export_center_summary">整机备份、规则包、诊断日志都在这里</string>
     <string name="export_center_summary">选一样存成文件：整机备份含设置、规则和分组；规则包只含规则和分组；日志是最近的运行记录</string>
