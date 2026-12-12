@@ -265,6 +265,9 @@ object Config {
     /** 单次识别的超时，超了就放弃这封，下一轮再说。 */
     const val MAIL_OCR_TIMEOUT_MS = 8000L
 
+    /** 放大重试的时限：只多给一半时间，认不出就认不出，不能把一轮轮询拖长。 */
+    const val MAIL_OCR_RETRY_TIMEOUT_MS = 4000L
+
     /** 普通文本复制的标签；同一份文本不再到处写 `"HyperCopy"` / 空串。 */
     const val CLIP_LABEL_TEXT = "HyperCopy"
 
