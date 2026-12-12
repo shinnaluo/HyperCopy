@@ -91,4 +91,44 @@ class SmsCodeExtractorTest {
         assertEquals("Taobao Taobao", SmsCodeExtractor.parseCompany("[Taobao] code 8888 [Taobao]"))
         assertEquals("", SmsCodeExtractor.parseCompany("验证码 123456"))
     }
+
+    @Test
+    fun prefersCodeRightAfterKeywordOverLongerOrderNumber() {
+        // 4 位验证码紧跟关键词，6 位订单号在后面：以前按位数优先会给错码
+        assertEquals("4821", SmsCodeExtractor.extract("验证码 4821，订单号 903412"))
+    }
+
+    @Test
+    fun stillUsesDigitCountWhenNothingIsAdjacent() {
+        // 关键词后面跟的是「发送至尾号」，紧邻规则不该触发，交给分级选 6 位的
+        assertEquals(
+            "123456",
+            SmsCodeExtractor.extract("验证码发送至尾号 8888 的手机，本次验证码 123456"),
+        )
+    }
+
+    @Test
+    fun acceptsTenDigitCodeWhenAdjacent() {
+        assertEquals("1234567890", SmsCodeExtractor.extract("验证码 1234567890"))
+    }
+
+    @Test
+    fun findsKeywordSplitBySpaces() {
+        // HTML 去标签曾把「验证码」拆成「验 证 码」，整封邮件因此判成没有关键词
+        assertEquals("123456", SmsCodeExtractor.extract("您的验 证 码 123456，请勿泄露"))
+        assertEquals(true, SmsCodeExtractor.hasKeyword("您的验 证 码 123456"))
+    }
+
+    @Test
+    fun ignoresZeroWidthInsideCode() {
+        assertEquals("482913", SmsCodeExtractor.extract("验证码 48\u200b2913"))
+    }
+
+    @Test
+    fun handlesEnglishKeywordInAnyCase() {
+        assertEquals("482913", SmsCodeExtractor.extract("Your OTP is 482913"))
+        assertEquals("482913", SmsCodeExtractor.extract("VERIFICATION CODE: 482913"))
+        assertEquals("482913", SmsCodeExtractor.extract("Your one-time password is 482913"))
+        assertEquals("482913", SmsCodeExtractor.extract("Verification number 482913"))
+    }
 }

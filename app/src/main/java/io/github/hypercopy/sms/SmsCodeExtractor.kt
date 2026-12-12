@@ -6,12 +6,18 @@ package io.github.hypercopy.sms
  * 关键词定位 + 邻近匹配的思路来自 ShortX 的「验证码提取综合」，具体的候选筛选与打分照
  * XposedSmsCode 的 `SmsCodeUtils` 移植，比早先「谁离关键词近就取谁」稳得多：
  *
- * 1. 中英文分流——中文短信按「字母数字码」找，英文短信按「纯数字码」找，英文里找不到再退回字母数字；
- * 2. 前后加边界断言——`123456.231` 这种小数、12 位订单号不会被截出一段当验证码；
- * 3. 去空白重试——`7 9 4 7 0 6` 被空格拆开的短信，先去掉所有空白再匹配一遍；
- * 4. 30 字符邻近窗口——离关键词太远的候选先排除，一个都没有时才退回全部候选，而不是直接判失败；
- * 5. 匹配度分级——6 位纯数字最高，4 位纯数字次之，其他纯数字、字母数字混合、纯字母依次降低，
+ * 1. 紧跟优先——关键词后面只隔了「空格 / 冒号 / 等号 / 为 / 是」的数字，直接认它。
+ *    这条比下面的分级更符合人眼读法，也修掉了「验证码 4821，订单号 903412」被 6 位订单号顶掉的错；
+ * 2. 中英文分流——中文按「字母数字码」找，英文按「纯数字码」找，英文里找不到再退回字母数字；
+ * 3. 前后加边界断言——`123456.231` 这种小数、12 位订单号不会被截出一段当验证码；
+ * 4. 去空白重试——`7 9 4 7 0 6` 被空格拆开的短信，先去掉所有空白再匹配一遍；
+ * 5. 30 字符邻近窗口——离关键词太远的候选先排除，一个都没有时才退回全部候选，而不是直接判失败；
+ * 6. 匹配度分级——6 位纯数字最高，4 位纯数字次之，其他纯数字、字母数字混合、纯字母依次降低，
  *    同级再比距离，距离相同取关键词**后面**那个；日期形状（4 位年份、8 位日期）直接排除。
+ *
+ * 关键词定位跑两个视图：原文，以及去掉所有空白的原文。HTML 邮件去标签后会留下空格
+ * （`验<b>证</b>码` → `验 证 码`），只认原文的话整封邮件会被判成「没有验证码」。
+ * 英文关键词一律忽略大小写，`Code` / `CODE` / `code` 不用在表里各写一遍。
  *
  * 用户可以在设置里追加关键词、换掉验证码正则——内置表再全也总有漏的公司写法。
  *
@@ -19,7 +25,16 @@ package io.github.hypercopy.sms
  */
 object SmsCodeExtractor {
 
-    /** 关键词按长度从长到短排，避免「验证代码」被「验证」这类短词抢先定位。 */
+    /**
+     * 关键词表。
+     *
+     * 只用来定位，最终取「出现位置最靠前」的那个词——不按表里的顺序，也不按长度。
+     * 英文一律忽略大小写，所以 `Code` / `CODE` / `code` 不再各写一条（旧注释说按长度排序
+     * 防止短词抢先，那是错的：`scanFirstKeyword` 比的是 index，不是列表下标）。
+     *
+     * 英文补的是「码」不等于 code 的几种常见写法：`OTP`、`verification number`、`one-time password`。
+     * `pin` 故意不加——`pinned`、`spin` 这类词太容易误命中，宁可让用户自己去设置里补。
+     */
     private val KEYWORDS: List<String> = listOf(
         "验证代码", "校验代码", "检验代码", "激活代码", "确认代码", "动态代码", "安全代码",
         "驗證代碼", "校驗代碼", "檢驗代碼", "確認代碼", "激活代碼", "動態代碼",
@@ -27,7 +42,7 @@ object SmsCodeExtractor {
         "登入码", "认证码", "识别码", "短信口令", "动态密码", "交易码", "上网密码", "随机码", "动态口令",
         "驗證碼", "校驗碼", "檢驗碼", "確認碼", "激活碼", "動態碼",
         "登入碼", "認證碼", "識別碼",
-        "Code", "code", "CODE",
+        "code", "otp", "verification", "one-time", "one time",
     )
 
     /**
@@ -45,6 +60,22 @@ object SmsCodeExtractor {
      * 而 `code is 8888.` 这种句号结尾仍然能过。
      */
     private val DIGIT_PATTERN = Regex("""(?<![0-9])[0-9]{4,8}(?![0-9])(?!\.[0-9])""")
+
+    /**
+     * 「紧跟关键词」用的形状：4-10 位纯数字。
+     *
+     * 比 [DIGIT_PATTERN] 多放宽两档，因为这里的候选必须紧贴着关键词（中间只隔分隔符），
+     * 基本不可能是订单号；放宽的收益是 10 位 token 类的码也能取到。
+     */
+    private val ADJACENT_PATTERN = Regex("""(?<![0-9])[0-9]{4,10}(?![0-9])(?!\.[0-9])""")
+
+    /**
+     * 关键词和码之间允许出现的「连接词」。
+     *
+     * 只有这些才算紧挨着：`验证码：123456`、`验证码是123456`、`code is 123456`。
+     * 一旦出现「将在」「发送至」这类词，就说明后面那个数字未必是码，交给分级去判。
+     */
+    private val GAP_WORDS = setOf("", ":", "：", "=", "＝", "-", "–", "—", "为", "是", "is", "are", "was")
 
     private val HAS_CHINESE = Regex("""[\u4e00-\u9fa5]""")
 
@@ -93,23 +124,67 @@ object SmsCodeExtractor {
         } else {
             extraKeywords.sortedByDescending { it.length } + KEYWORDS
         }
-        val keyword = scanFirstKeyword(text, keywords) ?: return null
+        // 两个视图：原文，以及去掉全部空白的版本。后者专治 HTML 去标签留下的空格
+        // （`验<b>证</b>码` → `验 证 码`），关键词被切散时只有它能认出来
+        for (view in listOf(text, stripSpaces(text)).distinct()) {
+            val keyword = scanFirstKeyword(view, keywords) ?: continue
+            extractIn(view, keyword, customPattern)?.let { return it }
+        }
+        return null
+    }
+
+    /** 在一个视图里，关键词已经定位好了，剩下的只是挑哪个候选。 */
+    private fun extractIn(text: String, keyword: String, customPattern: Regex?): String? {
         if (customPattern != null) {
-            // 自定义正则不区分中英文，原文本、去空白各试一次
+            // 自定义正则不区分中英文，原文本、去空白各试一次；紧邻规则不掺和——
+            // 用户既然自己写了正则，就按他的意思取第一个能匹上的
             pick(text, keyword, customPattern)?.let { return it }
             return pick(stripSpaces(text), keyword, customPattern)
         }
+        val compact = stripSpaces(text)
         val chinese = HAS_CHINESE.containsMatchIn(text)
         return if (chinese) {
-            // 中文短信里空格常常是排版噪声，先去空白试
-            pick(stripSpaces(text), keyword, ALNUM_PATTERN)
+            // 中文里空格几乎都是排版噪声（包括「7 9 4 7 0 6」这种拆开的码），先去空白找
+            pickAdjacent(compact, keyword)
+                ?: pick(compact, keyword, ALNUM_PATTERN)
                 ?: pick(text, keyword, ALNUM_PATTERN)
         } else {
-            // 英文短信原始文本优先（去空白会把相邻单词黏成一个长串），失败再退
-            pick(text, keyword, DIGIT_PATTERN)
-                ?: pick(stripSpaces(text), keyword, DIGIT_PATTERN)
+            // 英文原始文本优先（去空白会把相邻单词黏成一个长串），失败再退
+            pickAdjacent(text, keyword)
+                ?: pick(text, keyword, DIGIT_PATTERN)
+                ?: pick(compact, keyword, DIGIT_PATTERN)
                 ?: pick(text, keyword, ALNUM_PATTERN)
         }
+    }
+
+    /**
+     * 紧跟关键词的那个数字，最符合「验证码：123456」的读法。
+     *
+     * 放在分级之前，是为了修一类会**给错码**的情况：`验证码 4821，订单号 903412`。
+     * 纯分级时 6 位订单号稳压 4 位验证码，用户拿到一个能提交但永远不对的数字，
+     * 比什么都没取到更糟。
+     *
+     * 日期形状（`验证码将在 20241210 前有效`）在这里也要挡掉，否则紧邻反而更容易误判。
+     */
+    private fun pickAdjacent(text: String, keyword: String): String? {
+        val indices = allIndices(text, keyword)
+        if (indices.isEmpty()) return null
+        for (start in indices) {
+            val end = start + keyword.length
+            val match = ADJACENT_PATTERN.find(text, end) ?: continue
+            val gap = text.substring(end, match.range.first)
+            if (!isGap(gap)) continue
+            if (matchLevel(match.value) < 0) continue
+            return match.value
+        }
+        return null
+    }
+
+    /** 关键词与码之间只允许分隔符和「为 / 是 / is」这类连接词。 */
+    private fun isGap(raw: String): Boolean {
+        if (raw.length > 8) return false
+        val compact = raw.filterNot { it.isWhitespace() }
+        return compact.lowercase() in GAP_WORDS
     }
 
     /** 设置页里那个「测试」用：带上用户当前的关键词和正则跑一遍。 */
@@ -130,7 +205,10 @@ object SmsCodeExtractor {
         } else {
             extraKeywords + KEYWORDS
         }
-        return scanFirstKeyword(text, keywords) != null
+        // 和 extract 同一个口径：原文认不出时，去空白版本也要认一次，
+        // 否则「验证码被标签切散」会被记成「未识别」，排查时看不出真因
+        return scanFirstKeyword(text, keywords) != null ||
+            scanFirstKeyword(stripSpaces(text), keywords) != null
     }
 
     /**
@@ -149,12 +227,12 @@ object SmsCodeExtractor {
 
     private val COMPANY_PATTERN = Regex("""(?<=【)[^】]{1,20}(?=】)|(?<=\[)[^\[\]]{1,20}(?=\])""")
 
-    /** 关键词列表已经拼好，直接扫。 */
+    /** 关键词列表已经拼好，直接扫。英文忽略大小写，中文不受影响。 */
     private fun scanFirstKeyword(text: String, keywords: List<String>): String? {
         var best: String? = null
         var bestIndex = Int.MAX_VALUE
         for (keyword in keywords) {
-            val index = text.indexOf(keyword)
+            val index = text.indexOf(keyword, 0, ignoreCase = true)
             if (index in 0 until bestIndex) {
                 bestIndex = index
                 best = keyword
@@ -208,10 +286,12 @@ object SmsCodeExtractor {
     private fun allIndices(text: String, keyword: String): List<Int> {
         if (keyword.isEmpty()) return emptyList()
         val indices = mutableListOf<Int>()
-        var index = text.indexOf(keyword)
+        // 必须和 scanFirstKeyword 一样忽略大小写，否则原文写的是 `CODE`、
+        // 这里拿小写 `code` 去找会找不到，定位就白做了
+        var index = text.indexOf(keyword, 0, ignoreCase = true)
         while (index >= 0) {
             indices.add(index)
-            index = text.indexOf(keyword, index + keyword.length)
+            index = text.indexOf(keyword, index + keyword.length, ignoreCase = true)
         }
         return indices
     }
@@ -247,5 +327,12 @@ object SmsCodeExtractor {
         return false
     }
 
-    private fun stripSpaces(text: String): String = text.replace(Regex("""\s+"""), "")
+    /**
+     * 去掉所有空白，顺便去掉零宽字符。
+     *
+     * 零宽字符（`&#8203;` 解码出来的那些）视觉上什么都不显示，却能把一串数字切成两段，
+     * 正则里的「连续数字」直接断掉。HTML 邮件防爬会插这东西。
+     */
+    private fun stripSpaces(text: String): String =
+        text.replace(Regex("[\\s\u200b\u200c\u200d\ufeff]+"), "")
 }

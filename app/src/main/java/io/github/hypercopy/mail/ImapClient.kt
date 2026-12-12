@@ -377,18 +377,31 @@ object ImapClient {
         return out.toByteArray()
     }
 
-    /** 去标签 + 解开常见实体 + 压空白：够提取器按「验证码 123456」这种形态匹配。 */
+    /**
+     * 去标签 + 解开常见实体 + 压空白：够提取器按「验证码 123456」这种形态匹配。
+     *
+     * 行内标签和块级标签要分开处理：`验<b>证</b>码` 如果按块级那样换成空格，
+     * 就变成「验 证 码」，关键词再也认不出来；`<b>12</b><b>3456</b>` 更惨，
+     * 一个验证码会被切成两半。行内标签直接删掉，块级标签才留空格。
+     *
+     * 顺带清掉零宽字符——有些邮件为了防爬，会在数字中间插 `&#8203;`。
+     */
     private fun stripHtml(html: String): String {
         return html
             .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
             .replace(Regex("(?i)<br\\s*/?>"), " ")
+            .replace(Regex("""(?i)</?(?:b|i|u|s|em|strong|span|font|a|small|big|mark|sub|sup|wbr|abbr|cite|code|label)(?:\s[^>]*)?/?>"""), "")
             .replace(Regex("(?s)<[^>]+>"), " ")
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&quot;", "\"")
-            .replace("&#39;", "'")
+            // 数字实体放在零宽字符清理之前：`&#8203;` 要先变回真正的零宽字符才清得掉
+            .replace(Regex("&#(\\d{1,6});")) { match ->
+                match.groupValues[1].toIntOrNull()?.toChar()?.toString().orEmpty()
+            }
+            .replace(Regex("[\u200b\u200c\u200d\ufeff]"), "")
             .replace(Regex("[ \\t\\u00a0]+"), " ")
             .replace(Regex("\\s*\\n\\s*"), "\n")
             .trim()
