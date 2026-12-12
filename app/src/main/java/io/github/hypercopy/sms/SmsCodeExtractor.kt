@@ -80,6 +80,9 @@ object SmsCodeExtractor {
      */
     private val GAP_WORDS = setOf("", ":", "：", "=", "＝", "-", "–", "—", "为", "是", "is", "are", "was")
 
+    /** 判断「关键词和码之间」时可以先忽略的纯分隔符。 */
+    private val GAP_SEPARATORS = setOf(':', '：', '=', '＝', '-', '–', '—', '.', '·')
+
     private val HAS_CHINESE = Regex("""[\u4e00-\u9fa5]""")
 
     /** 候选离关键词超过这么多字符就算「不挨着」。 */
@@ -103,10 +106,12 @@ object SmsCodeExtractor {
      * 「off / % / coupon / 优惠 / 折扣」这类词。命中这些词时跳过纯字母和字母数字候选，
      * 但**纯数字候选照旧**——数字验证码邮件也常带营销尾巴（「新用户立减 20 元」），
      * 一起压掉就变成漏报了。
+     *
+     * 英文必须按词边界匹配：`off` 做子串会把 `Office`、`offer`、`coffee` 全算成促销，
+     * 微软、Notion 这类邮件里的 `AB12CD` 就被白白丢掉了（v1.86 自查查到的一处漏取）。
      */
-    private val PROMO_WORDS = listOf(
-        "off", "%", "discount", "coupon", "promo", "voucher",
-        "优惠", "折扣", "满减", "返现", "立减", "特价", "券",
+    private val PROMO_PATTERN = Regex(
+        """(?i)(?:\boff\b|%|\bdiscount|\bcoupon|\bpromo|\bvoucher|优惠|折扣|满减|返现|立减|特价|券)""",
     )
 
     /**
@@ -138,6 +143,9 @@ object SmsCodeExtractor {
         customPattern: Regex? = null,
     ): String? {
         if (text.isBlank()) return null
+        // 全角数字（`１２３４５６`）先归一成半角：少数国产 App 的邮件模板就是这么写的，
+        // 不转的话所有数字正则都认不出来
+        val normalized = normalizeWidth(text)
         // 自定义关键词排前面：用户特意加的，命中优先于内置那些通用词
         val keywords = if (extraKeywords.isEmpty()) {
             KEYWORDS
@@ -146,15 +154,15 @@ object SmsCodeExtractor {
         }
         // 两个视图：原文，以及去掉全部空白的版本。后者专治 HTML 去标签留下的空格
         // （`验<b>证</b>码` → `验 证 码`），关键词被切散时只有它能认出来
-        for (view in listOf(text, stripSpaces(text)).distinct()) {
-            val keyword = scanFirstKeyword(view, keywords) ?: continue
-            extractIn(view, keyword, customPattern)?.let { return it }
+        for (view in listOf(normalized, stripSpaces(normalized)).distinct()) {
+            extractIn(view, keywords, customPattern)?.let { return it }
         }
         return null
     }
 
-    /** 在一个视图里，关键词已经定位好了，剩下的只是挑哪个候选。 */
-    private fun extractIn(text: String, keyword: String, customPattern: Regex?): String? {
+    /** 在一个视图里，剩下的只是挑哪个候选。 */
+    private fun extractIn(text: String, keywords: List<String>, customPattern: Regex?): String? {
+        val keyword = scanFirstKeyword(text, keywords) ?: return null
         if (customPattern != null) {
             // 自定义正则不区分中英文，原文本、去空白各试一次；紧邻规则不掺和——
             // 用户既然自己写了正则，就按他的意思取第一个能匹上的
@@ -165,12 +173,12 @@ object SmsCodeExtractor {
         val chinese = HAS_CHINESE.containsMatchIn(text)
         return if (chinese) {
             // 中文里空格几乎都是排版噪声（包括「7 9 4 7 0 6」这种拆开的码），先去空白找
-            pickAdjacent(compact, keyword)
+            pickAdjacent(compact, keywords)
                 ?: pick(compact, keyword, ALNUM_PATTERN)
                 ?: pick(text, keyword, ALNUM_PATTERN)
         } else {
             // 英文原始文本优先（去空白会把相邻单词黏成一个长串），失败再退
-            pickAdjacent(text, keyword)
+            pickAdjacent(text, keywords)
                 ?: pick(text, keyword, DIGIT_PATTERN)
                 ?: pick(compact, keyword, DIGIT_PATTERN)
                 ?: pick(text, keyword, ALNUM_PATTERN)
@@ -184,26 +192,38 @@ object SmsCodeExtractor {
      * 纯分级时 6 位订单号稳压 4 位验证码，用户拿到一个能提交但永远不对的数字，
      * 比什么都没取到更糟。
      *
+     * 扫的是**全部关键词的全部出现位置**，不是「最早出现的那个关键词」：
+     * `Your verification code is: 123456789012` 里最早命中 `verification`，
+     * 从它往后量 gap 要跨过 `code is:` 这一整串，长度一超就被判成「不挨着」——
+     * 而真正的读法是从最近的 `code` 往后量。多个都能判成紧邻时取 gap 最短的。
+     *
      * 日期形状（`验证码将在 20241210 前有效`）在这里也要挡掉，否则紧邻反而更容易误判。
      */
-    private fun pickAdjacent(text: String, keyword: String): String? {
-        val indices = allIndices(text, keyword)
-        if (indices.isEmpty()) return null
-        for (start in indices) {
-            val end = start + keyword.length
-            val match = ADJACENT_PATTERN.find(text, end) ?: continue
-            val gap = text.substring(end, match.range.first)
-            if (!isGap(gap)) continue
-            if (matchLevel(match.value) < 0) continue
-            return match.value
+    private fun pickAdjacent(text: String, keywords: List<String>): String? {
+        var best: String? = null
+        var bestGap = Int.MAX_VALUE
+        for (keyword in keywords) {
+            for (start in allIndices(text, keyword)) {
+                val end = start + keyword.length
+                if (end > text.length) continue
+                val match = ADJACENT_PATTERN.find(text, end) ?: continue
+                val gap = text.substring(end, match.range.first)
+                if (!isGap(gap)) continue
+                if (matchLevel(match.value) < 0) continue
+                if (gap.length >= bestGap) continue
+                best = match.value
+                bestGap = gap.length
+            }
         }
-        return null
+        return best
     }
 
     /** 关键词与码之间只允许分隔符和「为 / 是 / is」这类连接词。 */
     private fun isGap(raw: String): Boolean {
         if (raw.length > 8) return false
-        val compact = raw.filterNot { it.isWhitespace() }
+        // 分隔符可以先剥掉：`code is: 1234`、`验证码：为 1234` 都是「关键词 + 分隔符 + 连接词」，
+        // 早先要求整段恰好等于一个连接词，这类组合形态就被判成「不挨着」而漏取
+        val compact = raw.filterNot { it.isWhitespace() || it in GAP_SEPARATORS }
         return compact.lowercase() in GAP_WORDS
     }
 
@@ -228,7 +248,8 @@ object SmsCodeExtractor {
         // 和 extract 同一个口径：原文认不出时，去空白版本也要认一次，
         // 否则「验证码被标签切散」会被记成「未识别」，排查时看不出真因
         return scanFirstKeyword(text, keywords) != null ||
-            scanFirstKeyword(stripSpaces(text), keywords) != null
+            scanFirstKeyword(stripSpaces(text), keywords) != null ||
+            scanFirstKeyword(normalizeWidth(text), keywords) != null
     }
 
     /**
@@ -324,8 +345,7 @@ object SmsCodeExtractor {
     private fun inPromoContext(text: String, index: Int): Boolean {
         val start = (index - PROMO_WINDOW).coerceAtLeast(0)
         val end = (index + PROMO_WINDOW).coerceAtMost(text.length)
-        val window = text.substring(start, end).lowercase()
-        return PROMO_WORDS.any { window.contains(it) }
+        return PROMO_PATTERN.containsMatchIn(text.substring(start, end))
     }
 
     private fun matchLevel(code: String): Int {
@@ -373,5 +393,26 @@ object SmsCodeExtractor {
      * 正则里的「连续数字」直接断掉。HTML 邮件防爬会插这东西。
      */
     private fun stripSpaces(text: String): String =
-        text.replace(Regex("[\\s\u200b\u200c\u200d\ufeff]+"), "")
+        text.replace(Regex("[\\s\u3000\u200b\u200c\u200d\ufeff]+"), "")
+
+    /**
+     * 全角数字与字母归一成半角。
+     *
+     * 只动 `０-９`、`Ａ-Ｚ`、`ａ-ｚ` 这三段：全角标点（`：`、`，`）留着，用户在
+     * 习惯上就用它们，改了反而影响关键词与 gap 的判断。
+     */
+    private fun normalizeWidth(text: String): String {
+        var changed = false
+        val chars = CharArray(text.length)
+        for (i in text.indices) {
+            val c = text[i]
+            chars[i] = when {
+                c in '\uFF10'..'\uFF19' -> ((c - '\uFF10') + '0'.code).toChar().also { changed = true }
+                c in '\uFF21'..'\uFF3A' -> ((c - '\uFF21') + 'A'.code).toChar().also { changed = true }
+                c in '\uFF41'..'\uFF5A' -> ((c - '\uFF41') + 'a'.code).toChar().also { changed = true }
+                else -> c
+            }
+        }
+        return if (changed) String(chars) else text
+    }
 }

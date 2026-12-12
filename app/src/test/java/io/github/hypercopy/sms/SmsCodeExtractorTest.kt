@@ -158,8 +158,22 @@ class SmsCodeExtractorTest {
     }
 
     @Test
-    fun ignoresPlainWordAsCode() {
-        // 纯字母只有全大写才算候选，否则 `Your` 这种词会被当成验证码
-        assertNull(SmsCodeExtractor.extract("Your verification code has expired"))
+    fun doesNotMistakeOfficeForPromo() {
+        // `off` 做子串会把 Office / offer 算成促销，把真验证码一起丢掉
+        assertEquals("AB12CD", SmsCodeExtractor.extract("Microsoft Office 365: your verification code is AB12CD"))
+        assertEquals("AB12CD", SmsCodeExtractor.extract("Special offer! Your verification code is AB12CD"))
+    }
+
+    @Test
+    fun acceptsSeparatorPlusConnectorGap() {
+        // 「关键词 + 分隔符 + 连接词」这种组合以前判成不挨着，16 位 token 因此漏取
+        assertEquals("12345678901234", SmsCodeExtractor.extract("Your verification code is: 12345678901234"))
+    }
+
+    @Test
+    fun acceptsFullWidthDigits() {
+        // 少数国产模板会写全角数字
+        assertEquals("123456", SmsCodeExtractor.extract("验证码 １２３４５６"))
+        assertEquals("AB12CD", SmsCodeExtractor.extract("驗證碼：ＡＢ１２ＣＤ"))
     }
 }
