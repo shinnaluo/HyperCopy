@@ -530,8 +530,10 @@ object ImapClient {
             val charset = match.groupValues[1]
             val encoding = match.groupValues[2].uppercase()
             val data = match.groupValues[3]
+            // 用 java.util.Base64 而不是 android.util.Base64：解码是纯逻辑，
+            // 放在 JVM 单测里能跑，android.util 只能靠 Robolectric 或真机
             val bytes = if (encoding == "B") {
-                runCatching { android.util.Base64.decode(data, android.util.Base64.DEFAULT) }.getOrNull()
+                runCatching { java.util.Base64.getMimeDecoder().decode(data) }.getOrNull()
             } else {
                 quotedPrintable(data.replace('_', ' '))
             }
