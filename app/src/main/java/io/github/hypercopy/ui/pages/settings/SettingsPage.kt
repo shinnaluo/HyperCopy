@@ -3,6 +3,8 @@ package io.github.hypercopy.ui.pages.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.window.WindowDialog
 import io.github.hypercopy.ui.components.GroupHeader
