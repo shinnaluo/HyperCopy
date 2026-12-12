@@ -100,7 +100,7 @@
     <string name="jump_choice_header">这次复制命中的规则，按优先级排列</string>
     <string name="jump_choice_hint">点一条就跳过去。想固定用哪个，去规则里调优先级。</string>
     <string name="jump_choice_empty">这条链接的候选已经过期</string>
-    <string name="jump_choice_empty_summary">候选只保留 20 秒。重新复制一次链接，就能再次换目标。</string>
+    <string name="jump_choice_empty_summary">候选只保留 8 秒。重新复制一次链接，就能再次换目标。</string>
     <string name="action_jump_main_user">主用户</string>
     <string name="action_jump_cloned_user">分身</string>
     <string name="action_jump_user_format">%1$s（%2$d）</string>

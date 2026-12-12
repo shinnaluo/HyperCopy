@@ -90,7 +90,7 @@
     <string name="jump_choice_header">Rules matched by this copy, in priority order</string>
     <string name="jump_choice_hint">Tap one to jump. To always use a target, change the rule priority.</string>
     <string name="jump_choice_empty">The choices for this link have expired</string>
-    <string name="jump_choice_empty_summary">Choices only live for 20 seconds. Copy the link again to pick another target.</string>
+    <string name="jump_choice_empty_summary">Choices only live for 8 seconds. Copy the link again to pick another target.</string>
     <string name="action_jump_main_user">Main user</string>
     <string name="action_jump_cloned_user">Clone</string>
     <string name="action_jump_user_format">%1$s (%2$d)</string>

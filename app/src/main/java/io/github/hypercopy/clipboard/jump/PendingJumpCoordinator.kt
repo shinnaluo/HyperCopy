@@ -42,8 +42,8 @@ object PendingJumpCoordinator {
     private const val NOTIFICATION_ID = 2001
     private const val EXPIRE_MILLIS = 5_000L
 
-    /** 有候选可挑时窗口放宽到 20 秒：岛上是两个按钮，还要留出点开候选页的时间。 */
-    private const val CHOICE_EXPIRE_MILLIS = 20_000L
+    /** 有候选可挑时窗口放宽到 8 秒：够看清两个按钮，又不至于在状态栏赖着不走。 */
+    private const val CHOICE_EXPIRE_MILLIS = 8_000L
 
     /** 候选页最多列这么多条，和规则侧 resolveRuleCandidates 的上限保持一致。 */
     private const val MAX_CHOICES = 3
@@ -95,7 +95,7 @@ object PendingJumpCoordinator {
                 clearClipboardAfterJump,
             )
         }
-        // 有候选时窗口拉长到 20 秒：两个按钮要看清、候选页也要来得及点开。
+        // 有候选时窗口拉长到 8 秒：两个按钮要看清、候选页也要来得及点开。
         // 只有一个候选还是原来的 5 秒，不去打扰正常流程。
         val window = if (alternatives.isEmpty()) EXPIRE_MILLIS else CHOICE_EXPIRE_MILLIS
         handler.postDelayed(entry.expireRunnable, window)
@@ -210,7 +210,7 @@ object PendingJumpCoordinator {
         val content = entry.jump.title.ifBlank { context.getString(R.string.notification_jump_text) }
         val appIcon = AppIconCache.loadNow(context, entry.jump.packageName)
         // 通知自己的超时也要跟着窗口走：只放宽 handler 而不放宽 setTimeoutAfter，
-        // 5 秒后系统照样把通知撤掉，20 秒的候选页等于白等。
+        // 5 秒后系统照样把通知撤掉，延长后的候选窗口等于白等。
         val window = if (entry.choices.size > 1) CHOICE_EXPIRE_MILLIS else EXPIRE_MILLIS
         val builder = NotificationCompat.Builder(context, channelId(notificationMode))
             .setSmallIcon(android.R.drawable.ic_menu_upload)
