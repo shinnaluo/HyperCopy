@@ -122,7 +122,7 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appLabel(appContext, targetPackageName))
                     return
                 }
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, targetPackageName))
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, targetPackageName), ruleId = rule.id)
                 submitJump(
                     appContext,
                     PendingJump.IntentJump(
@@ -143,7 +143,7 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appLabel(appContext, targetPackageName))
                     return
                 }
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, targetPackageName))
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, targetPackageName), ruleId = rule.id)
                 submitJump(
                     appContext,
                     PendingJump.IntentJump(
@@ -157,7 +157,7 @@ object ClipboardTextHandler {
             }
             RuleActionMode.WebViewResolveAndOpen -> {
                 if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) return
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, rule.target.packageName))
+                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appLabel(appContext, rule.target.packageName), ruleId = rule.id)
                 startWebViewResolve(appContext, rule, input, settings.stripTrackingParams)
             }
         }
@@ -286,9 +286,15 @@ object ClipboardTextHandler {
     }
 
     /** 记一条活动记录；失败只影响可观测性，不影响跳转本身。 */
-    private fun record(context: Context, kind: EventKind, templateRes: Int, vararg args: String) {
+    private fun record(
+        context: Context,
+        kind: EventKind,
+        templateRes: Int,
+        vararg args: String,
+        ruleId: String? = null,
+    ) {
         runCatching {
-            EventLogRepository.record(context, kind, context.getString(templateRes, *args))
+            EventLogRepository.record(context, kind, context.getString(templateRes, *args), ruleId = ruleId)
         }
     }
 

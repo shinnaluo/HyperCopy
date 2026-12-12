@@ -733,15 +733,6 @@ internal fun RuleTocRow(
                 }
                 // 原来是目录页那种点线，列表一长满屏都是小圆点；直接把剩余宽度留成空白更干净
                 Spacer(modifier = Modifier.weight(1f))
-                if (hitCount > 0) {
-                    Text(
-                        text = stringResource(R.string.rule_hit_count, hitCount),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        modifier = Modifier.padding(end = SpacingMd),
-                    )
-                }
                 if (trailingLabel.isNotBlank()) {
                     Text(
                         text = trailingLabel,
@@ -761,6 +752,17 @@ internal fun RuleTocRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        // 命中次数跟开关同一条水平线：放在内层标题行里会顶到第一行文本的高度，
+        // 两行内容的行一眼就能看出它比开关高一截
+        if (!selectionMode && hitCount > 0) {
+            Text(
+                text = stringResource(R.string.rule_hit_count, hitCount),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                maxLines = 1,
+                modifier = Modifier.padding(start = SpacingSm),
+            )
         }
         if (selectionMode) {
             Checkbox(

@@ -50,6 +50,11 @@ data class EventEntry(
      * 再单独维护一张记录表就得把同一件事记两遍。
      */
     val code: String? = null,
+    /**
+     * 命中的是哪条规则。规则页的「命中 N 次」直接数这里，
+     * 和活动记录天生同源，不会再出现两套数字对不上的情况。
+     */
+    val ruleId: String? = null,
 )
 
 /**
@@ -73,11 +78,17 @@ object EventLogRepository {
     private var lastFlushAt = 0L
     private var dirty = false
 
-    fun record(context: Context, kind: EventKind, detail: String, code: String? = null) {
+    fun record(
+        context: Context,
+        kind: EventKind,
+        detail: String,
+        code: String? = null,
+        ruleId: String? = null,
+    ) {
         val appContext = context.applicationContext
         synchronized(lock) {
             val list = load(appContext)
-            list.add(0, EventEntry(System.currentTimeMillis(), kind, detail, code))
+            list.add(0, EventEntry(System.currentTimeMillis(), kind, detail, code, ruleId))
             trim(list)
             val now = System.currentTimeMillis()
             if (now - lastFlushAt >= FLUSH_INTERVAL_MILLIS) {
@@ -99,6 +110,20 @@ object EventLogRepository {
             return list.toList()
         }
     }
+
+    /**
+     * 每条规则在这份活动记录里命中了几次。
+     *
+     * 规则页只展示这个数，不再读 RuleUsageStore：那张表是累计值、还会给「被跳过」的命中记数，
+     * 和用户在活动记录里看到的条数天然不一致。这里按 Matched 事件数，两边永远对得上。
+     */
+    fun matchedCounts(context: Context): Map<String, Int> =
+        read(context)
+            .asSequence()
+            .filter { it.kind == EventKind.Matched }
+            .mapNotNull { it.ruleId }
+            .groupingBy { it }
+            .eachCount()
 
     fun clear(context: Context) {
         val appContext = context.applicationContext
@@ -148,6 +173,7 @@ object EventLogRepository {
                     kind = EventKind.fromName(item.optString("kind")),
                     detail = item.optString("detail"),
                     code = item.optString("code").takeIf { it.isNotEmpty() },
+                    ruleId = item.optString("rule").takeIf { it.isNotEmpty() },
                 ),
             )
         }
@@ -167,6 +193,7 @@ object EventLogRepository {
                     put("kind", entry.kind.name)
                     put("detail", entry.detail)
                     entry.code?.let { put("code", it) }
+                    entry.ruleId?.let { put("rule", it) }
                 },
             )
         }

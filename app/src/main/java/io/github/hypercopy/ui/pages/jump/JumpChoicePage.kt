@@ -63,9 +63,16 @@ fun JumpChoicePage(
             Card {
                 Column {
                     choices.forEach { choice ->
+                        val primary = choice.index == 0
                         SettingsRow(
+                            // 主标题留给应用名：一排包名和规则名并列时，先认出是谁家 App 才知道要不要它
                             title = choice.appLabel.ifBlank { choice.packageName },
-                            summary = choice.title,
+                            // 副标题写规则名 + 包名：同名规则（比如网盘和网盘里的「云取」）只有这一行能区分开
+                            summary = buildString {
+                                if (choice.title.isNotBlank()) append(choice.title).append(" · ")
+                                append(choice.packageName)
+                                if (primary) append(" · ").append(stringResource(R.string.rule_priority_current))
+                            },
                             leading = {
                                 PackageIcon(
                                     packageName = choice.packageName,

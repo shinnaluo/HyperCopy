@@ -59,7 +59,7 @@ internal fun priorityTierLabel(tier: Int): String {
     return stringResource(R.string.rule_priority_tier, ordinal)
 }
 
-/** 同一层里指向同一个 App 的多条规则（不同正则），界面上合并成一条显示。 */
+/** 同一个 App 的多条规则（不同正则、甚至分在不同优先级层），界面上合并成一条显示。 */
 internal data class RuleAppCell(
     val packageName: String,
     val label: String,
@@ -75,15 +75,18 @@ internal fun buildAppCells(
     val cells = LinkedHashMap<String, RuleAppCell>()
     rules.forEachIndexed { index, rule ->
         val tier = tiers[index]
-        val key = "$tier|${rule.target.packageName.ifBlank { rule.id }}"
+        // 只按 App 合并：以前 key 里还带层号，同一个 App 的正则落在两层（如淘宝、闲鱼）
+        // 就会被拆成两行单条，既看不到「几条规则」也展不开，层级信息交给 tier 取最小层保留
+        val key = rule.target.packageName.ifBlank { rule.id }
         val existing = cells[key]
         cells[key] = if (existing == null) {
             RuleAppCell(rule.target.packageName, label(rule), listOf(rule), tier)
         } else {
-            existing.copy(rules = existing.rules + rule)
+            existing.copy(rules = existing.rules + rule, tier = minOf(existing.tier, tier))
         }
     }
-    return cells.values.toList()
+    // 层号是靠合并后的最小层算的，排一下序才能和「第 N 优先级」小标题对得上
+    return cells.values.sortedBy { it.tier }
 }
 
 /** App 显示名：装了就用系统标签，没装退回规则名里的别名（「百度网盘（云取）」→「云取」）。 */

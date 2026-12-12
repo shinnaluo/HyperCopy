@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -34,6 +36,7 @@ import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.CloudRuleException
 import io.github.hypercopy.data.rules.CloudRulesRepository
 import io.github.hypercopy.data.rules.CloudVersionStore
+import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.SmsPack
 import io.github.hypercopy.data.rules.SmsPackStore
@@ -58,6 +61,8 @@ import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -96,6 +101,9 @@ fun CloudRulesPage(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var downloadedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 本地规则的「包名 + 名字主干」：从规则包导入的规则 id 不是 cloud_ 开头，
+    // 只比 id 会把它判成没装，下载一次就又存一份一模一样的
+    var installedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     // stableId -> 下载时的远端 hash；和列表里的 hash 不一致就是「远端改过了」
     var installedHashes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     // 短信关键词包是并进设置的，没有「已安装规则」可对，单独记一本账：加过哪些包、各加了哪些词
@@ -105,10 +113,16 @@ fun CloudRulesPage(
     val downloadingIds = remember { mutableStateMapOf<String, Boolean>() }
 
     fun refreshDownloadedIds() {
-        downloadedIds = localRepository.readRules().map { it.id }.toSet()
+        val localRules = localRepository.readRules()
+        downloadedIds = localRules.map { it.id }.toSet()
+        installedKeys = localRules.map { it.ruleNameKey() }.toSet()
         installedHashes = versionStore.read()
         smsPacks = packStore.read()
     }
+
+    /** 本地已经有同一条规则：要么 id 对得上，要么「包名 + 名字主干」对得上。 */
+    fun CloudRule.isInstalled(): Boolean =
+        stableId() in downloadedIds || ruleNameKey() in installedKeys
 
     /** 远端 hash 和本地记的不一致 = 这条规则仓库里改过了 */
     fun CloudRule.isOutdated(): Boolean =
@@ -147,7 +161,7 @@ fun CloudRulesPage(
             val installed = if (rule.folder == RulePageCategory.Sms.folderName()) {
                 rule.stableId() in smsPacks
             } else {
-                rule.stableId() in downloadedIds
+                rule.isInstalled()
             }
             // 远端改过的那几条也要一起补，不然「下载全部」永远只会补缺不补新
             (!installed || rule.isOutdated()) && downloadingIds[rule.fileName] != true
@@ -196,6 +210,15 @@ fun CloudRulesPage(
     }
 
     LaunchedEffect(selectedCategory) { loadRules(selectedCategory) }
+    // 规则页装完/导入完再回到这里，本地规则已经变了：不重读就会一直显示「安装」
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshDownloadedIds()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     LaunchedEffect(Unit) {
         installedPackageNames = withContext(Dispatchers.IO) {
             val packageManager = context.packageManager
@@ -338,7 +361,7 @@ fun CloudRulesPage(
                                 val installed = if (rule.folder == RulePageCategory.Sms.folderName()) {
                                     rule.stableId() in smsPacks
                                 } else {
-                                    rule.stableId() in downloadedIds
+                                    rule.isInstalled()
                                 }
                                 // 「有更新」也算待办，否则按钮会一直显示 0 却还有活没干
                                 !installed || rule.isOutdated()
@@ -387,7 +410,7 @@ fun CloudRulesPage(
                             } else {
                                 CloudRuleCard(
                                     rule = rule,
-                                    downloaded = rule.stableId() in downloadedIds,
+                                    downloaded = rule.isInstalled(),
                                     outdated = rule.isOutdated(),
                                     downloading = downloadingIds[rule.fileName] == true,
                                     onDownload = { handleDownload(rule) },
@@ -402,6 +425,19 @@ fun CloudRulesPage(
 }
 
 private fun CloudRule.stableId(): String = "cloud_${folder}_${fileNameWithoutExt()}"
+
+/**
+ * 规则名的比对主干：包名 + 去掉「（云取）」「(云下载)」这类括号备注的名字。
+ *
+ * 云端规则名是「115分享链接」，本地从规则包导入的同一条叫「115分享链接（云取）」，
+ * 直接比名字必然对不上，用户就会看到「已装却提示安装」。
+ */
+private fun nameKeyOf(name: String, packageName: String): String =
+    packageName + "|" + name.substringBefore('（').substringBefore('(').trim().lowercase()
+
+private fun CloudRule.ruleNameKey(): String = nameKeyOf(name, packageName)
+
+private fun RuleConfig.ruleNameKey(): String = nameKeyOf(name, target.packageName)
 
 @Composable
 private fun CloudRulesHeader(

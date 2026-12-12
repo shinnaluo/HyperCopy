@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.Config
+import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.RuleCategory
@@ -56,7 +57,6 @@ import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
-import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -137,8 +137,8 @@ fun RulesPage(
     val settingsRepository = remember { SettingsRepository(context.applicationContext) }
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
     var rules by remember { mutableStateOf(repository.readRules()) }
-    // 命中次数只是展示用，读的是内存里的计数表，进页面取一次、回到前台再取一次就够
-    var usageCounts by remember { mutableStateOf(RuleUsageStore.counts(context.applicationContext)) }
+    // 命中次数和主页活动记录同源：数的是活动记录里的 Matched 事件，进页面取一次、回到前台再取一次就够
+    var hitCounts by remember { mutableStateOf(EventLogRepository.matchedCounts(context.applicationContext)) }
     var systemLinkHandling by remember { mutableStateOf(settingsRepository.readSystemLinkHandling()) }
     var systemLinkClearClipboardAfterJump by remember { mutableStateOf(settingsRepository.readSystemLinkClearClipboardAfterJump()) }
     var selectedCategory by remember { mutableStateOf(RulePageCategory.Detail) }
@@ -244,7 +244,7 @@ fun RulesPage(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 rules = repository.readRules()
-                usageCounts = RuleUsageStore.counts(context.applicationContext)
+                hitCounts = EventLogRepository.matchedCounts(context.applicationContext)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -673,7 +673,6 @@ fun RulesPage(
                         }
                     }
                     if (groupsHere.isNotEmpty()) {
-                        var ruleOrdinal = 0
                         if (!groupMenuMode) {
                             item(key = "cat_${category.id}") {
                                 RuleCategoryHeader(
@@ -699,9 +698,6 @@ fun RulesPage(
                                 if (firstTierCells.size > 2) append(" 等 ").append(firstTierCells.size).append(" 个")
                             }
                             val singleApp = tierCount == 1 && cells.size == 1
-                            // 编号在块外先算好：块内的组合发生在懒加载阶段，读同一个 var 会全读成最终值
-                            val ordinalStart = ruleOrdinal + 1
-                            ruleOrdinal += cells.size
                             item(key = "blk_${group.id}") {
                                 Column(
                                     modifier = Modifier
@@ -724,8 +720,13 @@ fun RulesPage(
                                                 )
                                             }
                                             var lastTier = -1
-                                            cells.forEachIndexed { index, cell ->
+                                            // 编号按「同层第几个候选」走：每进一个新优先级层就从 1 重新起，
+                                            // 否则备选里的第一条会是 2，用户看不出这一层才是这一层的首选
+                                            val tierOrdinals = mutableMapOf<Int, Int>()
+                                            cells.forEach { cell ->
                                                 val tier = cell.tier
+                                                val positionInTier = (tierOrdinals[tier] ?: 0) + 1
+                                                tierOrdinals[tier] = positionInTier
                                                 // 首选那层不再单独起标题：组标题已经写了「首选 云取」，
                                                 // 只需要在下面这批备选前面点一句，层级就够清楚
                                                 if (cells.size > 1 && tier != lastTier) {
@@ -743,10 +744,10 @@ fun RulesPage(
                                                     }
                                                 }
                                                 GroupCellRow(
-                                                    ordinal = ordinalStart + index,
+                                                    ordinal = positionInTier,
                                                     cell = cell,
                                                     tier = tier,
-                                                    hitCountOf = { target -> usageCounts[target.id] ?: 0 },
+                                                    hitCountOf = { target -> hitCounts[target.id] ?: 0 },
                                                     conflictLabel = if (cell.rules.any { it.id in conflictRuleIds }) {
                                                         stringResource(R.string.rule_conflict_badge)
                                                     } else {
@@ -781,7 +782,7 @@ fun RulesPage(
                         selected = rule.id in selectedRuleIds,
                         selectionMode = batchMode,
                         sortMode = sortMode,
-                        hitCount = usageCounts[rule.id] ?: 0,
+                        hitCount = hitCounts[rule.id] ?: 0,
                         badgeText = if (rule.id in conflictRuleIds) stringResource(R.string.rule_conflict_badge) else null,
                         dragging = draggingRuleId == rule.id,
                         dragOffsetY = if (draggingRuleId == rule.id) {
