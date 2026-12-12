@@ -104,6 +104,8 @@ object MailCodePoller {
                 address = settings.readMailQqAddress(),
                 authCode = settings.readMailQqAuthCode(),
                 sinceUid = settings.readMailLastUid(),
+                // OCR 关着就别解图片：base64 解码 + 内存里撂着几张图，白花
+                collectImages = settings.readMailOcrEnabled(),
             )
             when (outcome) {
                 ImapClient.Outcome.AuthFailed -> {
@@ -192,13 +194,22 @@ object MailCodePoller {
      * 主题里也常写「验证码：123456」，所以主题和正文一起拼。正文一个码都取不出来、邮件里又有
      * 图片时，才动 OCR——先把图片里认出来的字接到后面，仍交给同一套提取规则。
      * 正文已经能取到码的邮件绝不做 OCR，省电也避免把错字塞进剪贴板。
+     *
+     * OCR 只采信**纯数字**码：图上最容易认错的就是字母（`O`/`0`、`l`/`1`、`S`/`5`、`B`/`8`），
+     * 认错一个字母就是一条错码。所以认出数字后补一句「验证码 xxx」交给统一提取器，
+     * 让最终写到剪贴板的一定是那位数字，而不是识别出来的整段乱码。
      */
     private fun composeText(message: ImapClient.MailMessage, ocrEnabled: Boolean): String {
         val base = "${message.subject}\n${message.body}"
         if (!ocrEnabled || message.images.isEmpty()) return base
         if (SmsCodeExtractor.extract(base) != null) return base
         val recognized = MailImageOcr.recognizeAll(message.images) ?: return base
-        HyperLog.d(TAG, "mail ocr produced ${recognized.length} chars")
-        return "$base\n$recognized"
+        val code = SmsCodeExtractor.extract(recognized, digitsOnly = true)
+        if (code == null) {
+            HyperLog.d(TAG, "mail ocr found no digit code")
+            return base
+        }
+        HyperLog.d(TAG, "mail ocr produced code len=${code.length}")
+        return "$base\n验证码 $code"
     }
 }

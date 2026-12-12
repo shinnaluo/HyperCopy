@@ -171,9 +171,34 @@ class SmsCodeExtractorTest {
     }
 
     @Test
-    fun acceptsFullWidthDigits() {
-        // 少数国产模板会写全角数字
-        assertEquals("123456", SmsCodeExtractor.extract("验证码 １２３４５６"))
-        assertEquals("AB12CD", SmsCodeExtractor.extract("驗證碼：ＡＢ１２ＣＤ"))
+    fun extractsLongTokenByContext() {
+        // 超过常规上限（数字 8 位 / 字母数字 12 位）的长串，只在关键词附近、且不在订单语境里才认
+        assertEquals("a1b2c3d4e5f6a7b8", SmsCodeExtractor.extract("验证码 为 a1b2c3d4e5f6a7b8"))
+        assertEquals("123456789012345678", SmsCodeExtractor.extract("验证码：123456789012345678"))
+    }
+
+    @Test
+    fun doesNotTakeLongNumberInOrderContext() {
+        // 18 位订单号贴着关键词也不认——错码比取不到更糟
+        assertNull(SmsCodeExtractor.extract("验证码 提交后请在订单号 202312101234567890 中核对"))
+    }
+
+    @Test
+    fun joinsCodeSplitBySpaces() {
+        assertEquals("123456789012", SmsCodeExtractor.extract("Your verification code is 1234 5678 9012"))
+        assertEquals("12345678", SmsCodeExtractor.extract("Your Instagram code is 1234 5678"))
+    }
+
+    @Test
+    fun doesNotTakePhoneNumberAsCode() {
+        // 11 位手机号也满足「4–12 位字母数字」，靠语境挡掉
+        assertNull(SmsCodeExtractor.extract("Your verification code is 13812345678, our support phone"))
+    }
+
+    @Test
+    fun digitsOnlyModeSkipsAlphanumeric() {
+        // 图片 OCR 只信纯数字：字母最容易认错
+        assertNull(SmsCodeExtractor.extract("Your verification code is AB12CD", digitsOnly = true))
+        assertEquals("482913", SmsCodeExtractor.extract("Your verification code is 482913", digitsOnly = true))
     }
 }

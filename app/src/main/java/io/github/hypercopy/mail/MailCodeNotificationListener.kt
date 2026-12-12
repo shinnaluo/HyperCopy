@@ -62,8 +62,13 @@ class MailCodeNotificationListener : NotificationListenerService() {
             extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it.toString()) }
         }
         val body = pieces.joinToString(" ").trim()
-        // 没有任何数字就不用往下走了，验证码必然是数字
-        if (body.isEmpty() || body.none { it.isDigit() }) return
+        // 通知里没有数字，两种可能：不是验证码邮件，或者码在正文图片里（Apple、部分银行）。
+        // 后者通知通常只写「请查看邮件」，靠通知永远拿不到——这里顺手催一次 IMAP，
+        // 比干等 15 分钟的定时轮询强。requestPoll 自己有「亮屏 + 1 分钟内不重复」的限制
+        if (body.isEmpty() || body.none { it.isDigit() }) {
+            MailCodePoller.requestPoll(this)
+            return
+        }
 
         HyperLog.d(TAG, "mail notification from $label, len=${body.length}")
         SmsCodeDispatcher.dispatchMail(this, body, label)

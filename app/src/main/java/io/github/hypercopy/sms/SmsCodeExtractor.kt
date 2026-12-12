@@ -54,7 +54,7 @@ object SmsCodeExtractor {
      * 上限从 8 位放到 12 位是为了 hex / base32 形态的长 token；纯数字的分级候选没有跟着放宽
      * （仍走 [DIGIT_PATTERN] 的 8 位），否则订单号会全被放进来。
      */
-    private val ALNUM_PATTERN = Regex("""(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,12}(?![a-zA-Z0-9])(?!\.[0-9])""")
+    private val ALNUM_PATTERN = Regex("""(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,$MAX_ALNUM}(?![a-zA-Z0-9])(?!\.[0-9])""")
 
     /**
      * 英文短信用的形状：4-8 位纯数字，前后不挨数字，后面还不能接「.数字」。
@@ -87,6 +87,26 @@ object SmsCodeExtractor {
 
     /** 候选离关键词超过这么多字符就算「不挨着」。 */
     private const val NEAR_WINDOW = 30
+
+    /** 常规字母数字候选的上限；超过的交给 [pickLongToken] 单独判，不带上下文不敢认。 */
+    private const val MAX_ALNUM = 12
+
+    /** 长串兜底形状：9–24 位字母数字（含 9–18 位纯数字）。 */
+    private val LONG_TOKEN_PATTERN = Regex("""(?<![a-zA-Z0-9])[a-zA-Z0-9]{9,24}(?![a-zA-Z0-9])(?!\.[0-9])""")
+
+    /** 空格拆开的长码最多拼到这么多位，再多基本不是验证码。 */
+    private const val MAX_JOINED = 18
+
+    /**
+     * 长串附近的「这不是验证码」信号：订单号、快递单、发票、金额、手机号、客服电话。
+     *
+     * 只用来否掉 [pickLongToken] 的候选——常规形状的 4–8 位数字不受影响，
+     * 否则「本次验证码 123456，订单号 903412」这类正文会整条失效。
+     */
+    private val STOP_PATTERN = Regex(
+        """(?i)(订单|单号|运单|快递|物流|流水|交易号|发票|退款|金额|实付|价格|客服|电话|手机|联系|""" +
+            """\border\b|\bref\b|reference|invoice|tracking|receipt|amount|total|phone|\btel\b|support|price)""",
+    )
 
     private const val LEVEL_DATE = -1
     private const val LEVEL_SKIP = -2
@@ -141,6 +161,7 @@ object SmsCodeExtractor {
         text: String,
         extraKeywords: List<String> = emptyList(),
         customPattern: Regex? = null,
+        digitsOnly: Boolean = false,
     ): String? {
         if (text.isBlank()) return null
         // 全角数字（`１２３４５６`）先归一成半角：少数国产 App 的邮件模板就是这么写的，
@@ -155,33 +176,43 @@ object SmsCodeExtractor {
         // 两个视图：原文，以及去掉全部空白的版本。后者专治 HTML 去标签留下的空格
         // （`验<b>证</b>码` → `验 证 码`），关键词被切散时只有它能认出来
         for (view in listOf(normalized, stripSpaces(normalized)).distinct()) {
-            extractIn(view, keywords, customPattern)?.let { return it }
+            extractIn(view, keywords, customPattern, digitsOnly)?.let { return it }
         }
         return null
     }
 
     /** 在一个视图里，剩下的只是挑哪个候选。 */
-    private fun extractIn(text: String, keywords: List<String>, customPattern: Regex?): String? {
+    private fun extractIn(
+        text: String,
+        keywords: List<String>,
+        customPattern: Regex?,
+        digitsOnly: Boolean,
+    ): String? {
         val keyword = scanFirstKeyword(text, keywords) ?: return null
         if (customPattern != null) {
             // 自定义正则不区分中英文，原文本、去空白各试一次；紧邻规则不掺和——
             // 用户既然自己写了正则，就按他的意思取第一个能匹上的
-            pick(text, keyword, customPattern)?.let { return it }
-            return pick(stripSpaces(text), keyword, customPattern)
+            pick(text, keyword, customPattern, digitsOnly)?.let { return it }
+            return pick(stripSpaces(text), keyword, customPattern, digitsOnly)
         }
         val compact = stripSpaces(text)
         val chinese = HAS_CHINESE.containsMatchIn(text)
         return if (chinese) {
             // 中文里空格几乎都是排版噪声（包括「7 9 4 7 0 6」这种拆开的码），先去空白找
             pickAdjacent(compact, keywords)
-                ?: pick(compact, keyword, ALNUM_PATTERN)
-                ?: pick(text, keyword, ALNUM_PATTERN)
+                ?: pick(compact, keyword, ALNUM_PATTERN, digitsOnly)
+                ?: pick(text, keyword, ALNUM_PATTERN, digitsOnly)
+                ?: pickLongToken(text, keywords, digitsOnly)
         } else {
-            // 英文原始文本优先（去空白会把相邻单词黏成一个长串），失败再退
+            // 英文原始文本优先（去空白会把相邻单词黏成一个长串），失败再退。
+            // 去空白视图的紧邻检查排在后半段：专治 `code 1234 5678 9012` 这种被空格拆开的长码，
+            // 但不能抢在普通 4-8 位判断前面
             pickAdjacent(text, keywords)
-                ?: pick(text, keyword, DIGIT_PATTERN)
-                ?: pick(compact, keyword, DIGIT_PATTERN)
-                ?: pick(text, keyword, ALNUM_PATTERN)
+                ?: pick(text, keyword, DIGIT_PATTERN, digitsOnly)
+                ?: pick(compact, keyword, DIGIT_PATTERN, digitsOnly)
+                ?: pickAdjacent(compact, keywords)
+                ?: pick(text, keyword, ALNUM_PATTERN, digitsOnly)
+                ?: pickLongToken(text, keywords, digitsOnly)
         }
     }
 
@@ -211,11 +242,39 @@ object SmsCodeExtractor {
                 if (!isGap(gap)) continue
                 if (matchLevel(match.value) < 0) continue
                 if (gap.length >= bestGap) continue
-                best = match.value
+                val joined = joinSplitCode(text, match.value, match.range.last + 1)
+                // 9 位以上的长串才看语境：手机号、订单号都长这样，
+                // 而 4–8 位的常规码即使旁边写着「客服电话」也照认
+                if (joined.length >= 9 && inStopContext(text, match.range.first)) continue
+                best = joined
                 bestGap = gap.length
             }
         }
         return best
+    }
+
+    /**
+     * 把被空格拆成几段的长码拼回去：`1234 5678 9012` 单看每段都是 4 位，
+     * 拼起来才是真正的 12 位码。
+     *
+     * 只认「空白 + 至少 3 位数字」连着的下一段，最多拼到 18 位。中间一旦冒出别的字符
+     * （中文、逗号、句号）就停——`验证码 4821，订单号 903412` 里那个逗号正是分界线。
+     */
+    private fun joinSplitCode(text: String, first: String, from: Int): String {
+        var value = first
+        var cursor = from
+        while (value.length < MAX_JOINED) {
+            var i = cursor
+            while (i < text.length && text[i].isWhitespace()) i++
+            if (i == cursor) break
+            val next = ADJACENT_PATTERN.find(text, i) ?: break
+            if (next.range.first != i) break
+            if (next.value.length < 3) break
+            if (value.length + next.value.length > MAX_JOINED) break
+            value += next.value
+            cursor = next.range.last + 1
+        }
+        return value
     }
 
     /** 关键词与码之间只允许分隔符和「为 / 是 / is」这类连接词。 */
@@ -284,7 +343,7 @@ object SmsCodeExtractor {
     }
 
     /** 在给定文本里挑一个候选：先按邻近窗口过滤，再按匹配度、距离、前后顺序排名。 */
-    private fun pick(text: String, keyword: String, pattern: Regex): String? {
+    private fun pick(text: String, keyword: String, pattern: Regex, digitsOnly: Boolean = false): String? {
         val keywordIndices = allIndices(text, keyword)
         if (keywordIndices.isEmpty()) return null
         val candidates = pattern.findAll(text)
@@ -305,6 +364,10 @@ object SmsCodeExtractor {
         var bestDistance = Int.MAX_VALUE
         var bestAfter = false
         for ((code, index) in pool) {
+            if (digitsOnly && !code.all { it.isDigit() }) continue
+            // 9 位以上的串落在订单/电话/金额语境里就当它不是验证码：
+            // 手机号（11 位）也满足「4–12 位字母数字」，不挡就会把客服电话写进剪贴板
+            if (code.length >= 9 && inStopContext(text, index)) continue
             val level = matchLevel(code)
             // 日期形状只用来排除，不参与兜底：以前整条短信只有日期时
             // （「验证码将在 20241210 前有效」），会把日期原样当验证码返回
@@ -324,6 +387,46 @@ object SmsCodeExtractor {
             }
         }
         return best
+    }
+
+    /**
+     * 最后一道兜底：常规形状都取不到时，认一个「贴着关键词的长串」。
+     *
+     * 常规候选故意卡在「数字 8 位 / 字母数字 12 位」，因为再放宽就会把订单号、手机号全收进来。
+     * 可确实存在 13–24 位的 token（部分 SSO、Cloudflare、自建系统）。折中办法是：
+     * 只在词窗内、且**没落在订单/电话/金额语境里**时才认它——错码比取不到更糟。
+     */
+    private fun pickLongToken(text: String, keywords: List<String>, digitsOnly: Boolean): String? {
+        val keywordIndices = keywords.flatMap { allIndices(text, it) }
+        if (keywordIndices.isEmpty()) return null
+        var best: String? = null
+        var bestDistance = Int.MAX_VALUE
+        LONG_TOKEN_PATTERN.findAll(text).forEach { match ->
+            val code = match.value
+            if (code.length <= MAX_ALNUM) return@forEach
+            // 必须带数字：没有数字的长串多半是英文单词（`authentication`），不是码
+            if (code.none { it.isDigit() }) return@forEach
+            if (digitsOnly && !code.all { it.isDigit() }) return@forEach
+            if (isDateLike(code)) return@forEach
+            val index = match.range.first
+            val dist = keywordIndices.minOf { distance(it, index) }
+            if (dist > NEAR_WINDOW) return@forEach
+            if (inStopContext(text, index)) return@forEach
+            // 长串同样要过促销判断：去空白视图里 `UsecodeSAVE20for20` 会被拼成一个长串
+            if (inPromoContext(text, index)) return@forEach
+            if (dist < bestDistance) {
+                best = code
+                bestDistance = dist
+            }
+        }
+        return best
+    }
+
+    /** 长串附近出现这些词，说明它更可能是订单号 / 手机号 / 金额，不是验证码。 */
+    private fun inStopContext(text: String, index: Int): Boolean {
+        val start = (index - PROMO_WINDOW).coerceAtLeast(0)
+        val end = (index + PROMO_WINDOW).coerceAtMost(text.length)
+        return STOP_PATTERN.containsMatchIn(text.substring(start, end))
     }
 
     private fun allIndices(text: String, keyword: String): List<Int> {

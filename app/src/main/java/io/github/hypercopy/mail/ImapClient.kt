@@ -62,7 +62,12 @@ object ImapClient {
      *   圈定范围再取最后 [Config.MAIL_RECENT_MAX] 封，避免把整个收件箱拉下来。
      * @return 结果里的列表按 UID 升序，调用方处理完把最大 UID 存回去即可。
      */
-    fun fetchRecent(address: String, authCode: String, sinceUid: Long): Outcome {
+    fun fetchRecent(
+        address: String,
+        authCode: String,
+        sinceUid: Long,
+        collectImages: Boolean = true,
+    ): Outcome {
         val socket = openSocket() ?: return Outcome.NetworkFailed
         return try {
             socket.use { ssl ->
@@ -88,7 +93,7 @@ object ImapClient {
                         val messages = mutableListOf<MailMessage>()
                         uids.forEach { uid ->
                             val raw = session.fetchRaw(uid) ?: return@forEach
-                            parse(raw, uid)?.let { messages += it }
+                            parse(raw, uid, collectImages)?.let { messages += it }
                         }
                         session.logout()
                         Outcome.Messages(messages)
@@ -250,12 +255,16 @@ object ImapClient {
      *
      * 正文没数字且没有图片时直接返回 null，不必交给后面的链路。
      */
-    internal fun parse(raw: String, uid: Long): MailMessage? {
+    internal fun parse(raw: String, uid: Long, collectImages: Boolean = true): MailMessage? {
         val split = splitHeaders(raw) ?: return null
         val headers = parseHeaders(split.first)
         val subject = decodeHeader(headers["subject"].orEmpty())
         val images = mutableListOf<ByteArray>()
-        val body = extractText(headers, split.second, images = images)
+        val body = if (collectImages) {
+            extractText(headers, split.second, images = images)
+        } else {
+            extractText(headers, split.second)
+        }
         if (body.isBlank() && images.isEmpty()) return null
         if (body.none { it.isDigit() } && subject.none { it.isDigit() } && images.isEmpty()) return null
         return MailMessage(
