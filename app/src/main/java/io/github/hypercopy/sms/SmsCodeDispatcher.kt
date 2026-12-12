@@ -115,6 +115,27 @@ object SmsCodeDispatcher {
         }
     }
 
+    /**
+     * 记一条「图片里有码但没认出来」。
+     *
+     * 邮箱正文只有一张图时，提取器自然什么都拿不到——用户看到的现象是「验证码没来」，
+     * 而 App 里一点痕迹都没有，光看日志根本不知道错过了哪封。所以这里补一条活动记录，
+     * 让「图片码」从沉默失败变成可见事件。
+     *
+     * 限流和普通「未识别」分开记（key 前缀 `ocr:`）：两者本来就可能是同一封邮件的两次尝试，
+     * 但用户更需要看到「这封是图码」，别被普通的未识别记录挤掉。
+     */
+    fun recordImageMiss(context: Context, sender: String) {
+        val settings = SettingsRepository(context)
+        if (!settings.readMailCodeEnabled()) return
+        if (!SmsCodeDeduplicator.acceptMiss("ocr:$sender", System.currentTimeMillis())) return
+        EventLogRepository.record(
+            context,
+            EventKind.SmsCode,
+            "图片码未识别 · ${sourceName(sender, true)}",
+        )
+    }
+
     /** 发送方尾号：号码留后四位，106 这类长号也够定位，同时不至于把整个号码写进记录。 */
     private fun senderTail(sender: String): String {
         val digits = sender.filter { it.isDigit() }

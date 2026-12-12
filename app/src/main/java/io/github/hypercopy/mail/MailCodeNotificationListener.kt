@@ -104,6 +104,8 @@ class MailCodeNotificationListener : NotificationListenerService() {
                 HyperLog.d(TAG, "notification image produced code len=${code.length}")
                 runCatching { SmsCodeDispatcher.dispatchMail(this, "验证码 $code", label) }
             } else {
+                // 通知里确实有图却没认出码：记一条再催轮询，别让用户以为邮件根本没到
+                runCatching { SmsCodeDispatcher.recordImageMiss(this, label) }
                 runCatching { MailCodePoller.requestPoll(this) }
             }
         }

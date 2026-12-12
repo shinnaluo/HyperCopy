@@ -141,7 +141,7 @@ object MailCodePoller {
                             }
                             SmsCodeDispatcher.dispatchMail(
                                 app,
-                                composeText(message, ocrEnabled),
+                                composeText(app, message, ocrEnabled),
                                 MAIL_LABEL,
                             )
                             dispatched++
@@ -219,7 +219,7 @@ object MailCodePoller {
      * 认错一个字母就是一条错码。所以认出数字后补一句「验证码 xxx」交给统一提取器，
      * 让最终写到剪贴板的一定是那位数字，而不是识别出来的整段乱码。
      */
-    private fun composeText(message: ImapClient.MailMessage, ocrEnabled: Boolean): String {
+    private fun composeText(context: Context, message: ImapClient.MailMessage, ocrEnabled: Boolean): String {
         val base = "${message.subject}\n${message.body}"
         if (!ocrEnabled || message.images.isEmpty()) return base
         if (SmsCodeExtractor.extract(base) != null) return base
@@ -227,6 +227,8 @@ object MailCodePoller {
         val code = SmsCodeExtractor.extract(recognized, digitsOnly = true)
         if (code == null) {
             HyperLog.d(TAG, "mail ocr found no digit code")
+            // 纯图片邮件认不出码时不要静默：活动记录里留一条，用户才知道「这封是图码，我错过了」
+            SmsCodeDispatcher.recordImageMiss(context, MAIL_LABEL)
             return base
         }
         HyperLog.d(TAG, "mail ocr produced code len=${code.length}")

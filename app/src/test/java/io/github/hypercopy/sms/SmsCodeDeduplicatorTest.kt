@@ -80,4 +80,13 @@ class SmsCodeDeduplicatorTest {
         assertTrue(SmsCodeDeduplicator.acceptMiss("", 1_000))
         assertFalse(SmsCodeDeduplicator.acceptMiss("", 2_000))
     }
+
+    @Test
+    fun imageMissHasItsOwnBucket() {
+        // 「图片码未识别」和普通「未识别」分开限流：
+        // 同一封图码邮件会先记图片那条，不该把同一来源的普通未识别也一起吃掉
+        assertTrue(SmsCodeDeduplicator.acceptMiss("QQ邮箱", 1_000))
+        assertTrue(SmsCodeDeduplicator.acceptMiss("ocr:QQ邮箱", 1_001))
+        assertFalse(SmsCodeDeduplicator.acceptMiss("ocr:QQ邮箱", 2_000))
+    }
 }
