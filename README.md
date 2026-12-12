@@ -269,6 +269,10 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 
 **某个页面闪退了？** 到「设置 → 导出 → 诊断日志」导出，文件里如果有 `# crash` 段，就是这次的堆栈，贴到 Issue 里即可定位。
 
+**用 Foxmail 或系统自带邮件，验证码不弹？** 通知通道目前只认 QQ 邮箱、网易邮箱、Gmail、Outlook 四个客户端；其它客户端要靠 IMAP 轮询兜底（当前只接了 QQ）。包名扩容排在[路线图](docs/ROADMAP.md)第 2 项。
+
+**验证码在图片里？** 暂不支持识别，会留一条「命中关键词但没认出码」的记录；图片 OCR 排在[路线图](docs/ROADMAP.md)第 4 项。
+
 ---
 
 ## 构建
@@ -306,6 +310,7 @@ gradle assembleRelease
 ## 文档
 
 - [更新记录](docs/CHANGELOG.md)：逐版说明。
+- [路线图](docs/ROADMAP.md)：验证码提取还没做完的四件事（超长 token、通知通道覆盖、误报抑制、图片 OCR），含方案取舍与验收标准。
 - [规则编写指南](docs/rules-writing-guide.md)：字段、正则、模板变量、示例。
 - [规则架构](docs/rules-architecture.md)：从剪贴板到跳转的完整链路。
 
