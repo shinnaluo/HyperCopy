@@ -1,123 +1,116 @@
 # 规则编写指南
 
-## 规则结构
+面向要手写或改规则的人。字段含义以 `RuleConfig.kt` 为准，这里给的是写规则时真正需要关心的部分。
 
-每条规则包含以下核心字段：
+## 一条规则的完整字段
 
 ```json
 {
   "id": "uuid",
   "name": "规则名称",
-  "category": "link|address|express",
+  "category": "link",
   "enabled": true,
-  "actionMode": "parse_and_open|direct_open|webview_resolve_and_open",
+  "actionMode": "parse_and_open",
   "matchRegex": "匹配正则",
   "parameterRegex": "参数提取正则",
   "triggerRegexes": ["触发正则数组"],
   "extractionRegexes": ["提取正则数组"],
   "parseAfterRedirect": false,
+  "priority": 0,
+  "groupKey": "netdisk.baidu",
+  "clearClipboardAfterJump": false,
   "target": {
-    "type": "url|intent",
+    "type": "url",
     "template": "目标模板",
     "packageName": "目标包名",
-    "action": "android.intent.action.VIEW"
+    "action": "android.intent.action.VIEW",
+    "component": ""
   },
-  "clearClipboardAfterJump": false,
-  "createdAt": 1710000000000
+  "createdAt": 1710000000000,
+  "updatedAt": 1796500000000
 }
 ```
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `name` | 是 | 规则名。分组推断会读它（例如带「云取」「夸克」「磁力」），命名时把平台名写进去更省事。 |
+| `category` | 是 | `link` / `text` / `address` / `express`。决定它出现在规则页哪个分类下、以及通用测试跑哪一组。 |
+| `actionMode` | 是 | `parse_and_open` / `direct_open` / `webview_resolve_and_open`，见下节。 |
+| `matchRegex` | 是 | 触发正则，为空表示「任何文本都触发」（只在配合提取正则时才有意义）。 |
+| `parameterRegex` | 否 | 提取参数用，捕获组按顺序进 `${p1}`、`${p2}`。 |
+| `triggerRegexes` | 否 | 多条触发条件，任一命中即算命中；填了它就以它为准，`matchRegex` 不再参与。 |
+| `extractionRegexes` | 否 | 多条提取规则，捕获组进 `${r1}`、`${r1_1}`；同时兼容老的 `${p1}` 顺序编号。 |
+| `parseAfterRedirect` | 否 | 跳转后再拿重定向地址继续解析，短链场景用。 |
+| `priority` | 否 | 层号，越小越靠前。留 `0` 由 `groupKey` 自动推层，一般不用手填。 |
+| `groupKey` | 否 | 归属的优先级链。留空按规则名与包名自动归组。 |
+| `clearClipboardAfterJump` | 否 | 跳成功后清空剪贴板。 |
+| `target.type` | 是 | `url` 或 `intent`。 |
+| `target.template` | 是 | 目标地址模板，可用下面的模板变量。 |
+| `target.packageName` | 否 | 只在这个包里打开，避免落到别的 App；也是「目标未安装」判定的依据。 |
+| `target.component` | 否 | 直达具体界面，`包名/类名`。只想落首页就留空。 |
+| `updatedAt` | 否 | 合并规则包时判新旧：同 `id` 取更新的那条。 |
 
 ## 执行模式
 
-1. **parse_and_open**：从复制内容中提取参数，替换模板后打开
-2. **direct_open**：直接用复制内容打开目标
-3. **webview_resolve_and_open**：用隐藏WebView解析短链接后打开
+1. **parse_and_open**：从复制内容里提取参数，替换模板后打开。适合内容本身带 ID 的场景（`BV1...`、视频 ID）。
+2. **direct_open**：不解析，直接把复制内容交给目标 App。适合目标 App 自己能认链接的情况，例如 `115://` 分享链接。
+3. **webview_resolve_and_open**：用隐藏 WebView 打开短链，拦到非 `http/https` 跳转后再启动目标 App。适合必须过一遍网页 JS 或 meta refresh 才能拿到 deep link 的情况。
 
-## 正则编写规则
+## 正则怎么写
 
-### matchRegex
-- 用于判断文本是否匹配规则
-- 示例：`.*BV1\w+.*` 匹配包含BV号的内容
+### 匹配语义是「包含」，不是「整段」
 
-### parameterRegex
-- 用于提取参数，捕获组按顺序命名为 `${p1}`, `${p2}`
-- 示例：`.*(BV1\w+).*` 提取BV号到 `${p1}`
+`matchRegex` 走的是 `containsMatchIn`：只要文本里任意位置能匹配上就算命中。所以：
 
-### triggerRegexes（可选）
-- 替代matchRegex的触发条件数组
-- 任一匹配即触发
+- **不要**写 `.*xxx.*`，首尾通配是多余的（引擎会自动裁掉，但写了只会让人误以为必须整段匹配）；
+- **不要**随手加 `^`，`^` 会把匹配钉在整段剪贴板文本的开头。分享文案常常前面还有「【标题】」这类前缀，加了 `^` 就再也不命中；
+- 需要排除某些情况时用负向前瞻，例如「有链接、但没有提取码」可以写 `115\.com/s/[A-Za-z0-9]+` 配上提取正则，而不是用 `^(?!...)` 去卡整段开头。
 
-### extractionRegexes（可选）
-- 替代parameterRegex的提取规则数组
-- 支持多模式提取
+### 提取正则
+
+```json
+"parameterRegex": ".*(BV1\\w+).*"
+```
+
+捕获组按顺序映射到 `${p1}`、`${p2}`；用 `extractionRegexes` 时是 `${r1}`、`${r1_1}`（第 1 条提取正则的第 1 个组）。同一个捕获组会同时写成 `r1` 与老的 `p1`，老规则不用改。
 
 ## 模板变量
 
-- `${p1}`, `${p2}` - 按顺序的捕获组参数
-- `${r1}` - 第一个提取规则的第一个捕获组
-- `${r1_1}` - 第一个提取规则的第一个捕获组（精确索引）
-- `${input}` - 原始输入文本
-- `${redirectUrl}` - WebView解析后的重定向URL
-- `${url:input}` - 从输入里取第一个 URL，不做编码
-- `${urlenc:变量名}` - 先取该变量里的第一个 URL 再编码；把链接塞进另一个链接的 query 时必须用它，否则原链的 `&` 会截断外层参数
-- `${raw:变量名}` - 不进行URI编码的原始值
-- `${code}` - 自动识别的提取码（`提取码：ab12`、`?pwd=ab12`、115 链接 `#` 后四位）
-- 模板变量未提取到值时会替换为空，例如 `?pwd=${r2}&` 会保留为 `?pwd=&`
+- `${p1}`、`${p2}`：按顺序的捕获组。
+- `${r1}`、`${r1_1}`：提取正则的捕获组（序号_组号）。
+- `${input}`：完整复制内容。
+- `${url:input}`：从复制内容里取第一个 URL，不编码。
+- `${urlenc:变量名}`：取该变量里的第一个 URL 再 URL 编码；把链接塞进另一个链接的 query 时必须用它，否则原链的 `&` 会截断外层参数。
+- `${raw:变量名}`：原样插入，不编码。
+- `${redirectUrl}`：WebView 解析后的重定向地址。
+- `${code}`：自动识别的提取码（`提取码：ab12`、`?pwd=ab12`、115 链接 `#` 后四位）。
+- 变量取不到值时替换为空串，`?pwd=${r2}&` 会保留成 `?pwd=&`；不想留空参数就把整段写进提取正则里。
 
-## 示例规则
+## 分组与优先级
 
-### Bilibili视频跳转
-```json
-{
-  "name": "Bilibili视频",
-  "category": "link",
-  "actionMode": "parse_and_open",
-  "matchRegex": ".*BV1\\w+.*",
-  "parameterRegex": ".*(BV1\\w+).*",
-  "target": {
-    "type": "url",
-    "template": "bilibili://video/${p1}",
-    "packageName": "tv.danmaku.bili"
-  }
-}
-```
+- 规则按 `groupKey` 归到一条优先级链，`priority` 决定层号，同层再按实际命中次数排。
+- 内置链：网盘类 = 聚合解析（云取）第 1 层 → 官方网盘第 2 层 → 浏览器第 3 层；B 站 = PiliPlus → 官方 → 国际版；抖音 = 抖音 → 极速版。
+- 层号不用手填。留 `priority: 0` 时由 `groupKey` + 包名自动推导，导入、重装后依然成立。
+- 想改「同一链接默认跳哪个 App」，改层号或把更精确的规则排到前面即可，规则页显示的顺序就是判定顺序。
 
-### 地址跳转
-```json
-{
-  "name": "高德地图地址",
-  "category": "address",
-  "actionMode": "webview_resolve_and_open",
-  "matchRegex": ".*amap\\.com.*",
-  "parameterRegex": "",
-  "target": {
-    "type": "url",
-    "template": "${redirectUrl}",
-    "packageName": "com.autonavi.minimap"
-  }
-}
-```
+## 该不该开「跳转后清空剪贴板」
 
-### 直接打开App
-```json
-{
-  "name": "打开微信",
-  "category": "link",
-  "actionMode": "direct_open",
-  "matchRegex": "",
-  "parameterRegex": "",
-  "target": {
-    "type": "url",
-    "template": "",
-    "packageName": "com.tencent.mm"
-  }
-}
-```
+经验规则：
 
-## 注意事项
+- **建议开**：一次性分享链接（淘宝淘口令、抖音分享、B 站视频、快递单号）——跳完就没用了，留在剪贴板反而会被别的 App 读到或重复触发。
+- **建议关**：网盘类聚合解析规则（云取等）。这类规则常在跳转后还要回原 App 继续用链接，或者用户会连续粘贴到多个目标，清掉就得回去重新复制。
+- 磁力/电驴链接同理：还要拿去离线下载，一般不清。
 
-1. 正则使用Kotlin/Java正则语法
-2. 特殊字符需转义（如 `\.` 匹配点号）
-3. 测试正则时使用在线工具验证
-4. 优先使用`triggerRegexes`和`extractionRegexes`提高灵活性
-5. WebView模式适用于需要网页解析的短链接
+## 写完怎么验
+
+1. 设置 →「诊断与测试」→ 规则诊断，粘一条真实分享文案，看命中的是不是你以为的那条、拼出来的地址对不对。
+2. 通用测试里会额外告诉你目标 App 是否受理这个 Intent——命中但不受理，说明模板或 `component` 写错了，而不是规则没生效。
+3. 规则页的静态体检会标出「目标未安装」「正则编译失败」「被同层更靠前的规则遮蔽」，导入别人规则包后先看一眼这里。
+
+## 常见错误
+
+1. 正则忘了转义（`\.` 匹配点号，`.` 匹配任意字符）。
+2. 触发正则写成整段锚定（`^...$`），分享文案一带前缀就失效。
+3. 目标写包名却没写 `component`，跳进去停在首页，看起来像「没跳对」。
+4. 提取正则没写捕获组，`${p1}` 永远是空。
+5. 同一条链接被多条规则命中，但顺序不对——去规则页调层号，而不是删规则。

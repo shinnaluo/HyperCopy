@@ -77,7 +77,37 @@ Nothing runs when you are not copying. The LSPosed mode adds no resident process
 <td width="50%">
 
 ### Rule Groups & Priority
-Rules for the same app are grouped together, ordered by a priority chain, with same-tier candidates sorted by how often they actually hit.
+Rules for the same app form one priority chain: aggregator → official app → browser fallback. Numbering restarts at 1 in every tier, and same-tier candidates are sorted by how often they actually hit.
+
+</td>
+</tr>
+
+<tr>
+<td width="50%">
+
+### Multiple Candidates
+When one copy matches several rules, the island offers a secondary candidate entry, and a candidate page lists them as "rule name · package", so you can switch targets without editing rules.
+
+</td>
+<td width="50%">
+
+### Backup & Migration
+The export center produces three kinds of files: full backup, rule pack, and diagnostics log. Import has a single entry that detects which one you picked; a rule pack is merged incrementally.
+
+</td>
+</tr>
+
+<tr>
+<td width="50%">
+
+### Clear Clipboard After Jump
+A per-rule switch: once the jump succeeds, the clipboard is cleared so the link is not left behind for other apps or a repeated trigger.
+
+</td>
+<td width="50%">
+
+### Staged Island
+An actionable large island for 8 seconds, then a small one for 5 more, which can be tapped to expand again — no blocked view, no lost entry point.
 
 </td>
 </tr>
@@ -98,9 +128,9 @@ Paste a link and every rule is evaluated in real runtime order, showing matches,
 
 1. Install HyperCopy.
 2. Choose a monitoring method based on your environment: `LSPosed` or `Shizuku`.
-3. Download common app rules from the Cloud Rules page, or manually add rules on the Rules page.
+3. Download common app rules from the Cloud Rules page, or manually add rules on the Rules page; your own rule packs can also be dropped into Settings → Import (no type selection needed).
 4. Copy a link, address, tracking number, or specified text.
-5. When a rule matches, HyperCopy will either jump directly or show a confirmation notification based on your settings.
+5. When a rule matches, HyperCopy jumps directly or shows a confirmation notification depending on your settings; if several rules match, tap "other" to pick another target.
 
 ---
 
@@ -131,6 +161,9 @@ Rules are stored in `rules.json` under the app's private directory. Core fields 
   "enabled": true,
   "actionMode": "direct_open",
   "matchRegex": ".*bilibili\\.com.*|.*b23\\.tv.*",
+  "priority": 0,
+  "groupKey": "media.bilibili",
+  "clearClipboardAfterJump": false,
   "target": {
     "type": "url",
     "template": "",
@@ -138,6 +171,22 @@ Rules are stored in `rules.json` under the app's private directory. Core fields 
   }
 }
 ```
+
+`category` is one of `link` / `text` / `address` / `express`; `actionMode` is one of `parse_and_open` / `direct_open` / `webview_resolve_and_open`.
+
+| Field | Purpose |
+| --- | --- |
+| `priority` | Tier number, lower comes first. `0` means derive the tier from `groupKey` (netdisk chain: aggregator 1 → official 2 → browser 3). |
+| `groupKey` | Which priority chain the rule belongs to; empty means infer from name and package. |
+| `clearClipboardAfterJump` | Clear the clipboard once the jump succeeds. |
+| `updatedAt` | Used when merging rule packs; the newer of two rules with the same `id` wins. |
+| `target.component` | Pin a specific screen as `package/class`; package only lets the target app decide. |
+
+### Groups & Priority
+
+Within a group, rules are ordered by tier, then hit count, then existing order — exactly the order shown on the rules page, with numbering restarting at 1 in each tier. Netdisk rules form one chain by default: aggregator (e.g. YunGet) first, official app second, browser third; groups with a fixed preference such as Bilibili and Douyin follow a package order table. You never fill the tier by hand: it is re-derived from `groupKey` after import or reinstall.
+
+### Template Variables
 
 Supported template variables:
 
@@ -149,6 +198,36 @@ Supported template variables:
 - `${redirectUrl}`: The redirected URL resolved after jumping.
 - `${raw:variableName}`: Inserts the parameter as-is without URL encoding.
 - `${code}`: Auto-detected sharing code (`code: ab12`, `?pwd=ab12`, or the 4 chars after `#` in a 115 link).
+
+### Rule Pack Format
+
+A rule pack carries `schemaVersion` (currently 2) at the top level and `updatedAt` on each rule, which is what incremental merging and single-rule rollback rely on. Older packs (only `version`, no `updatedAt`) still import fine.
+
+```json
+{
+  "schemaVersion": 2,
+  "rules": [
+    {
+      "id": "yunget_share",
+      "name": "YunGet",
+      "matchRegex": ".*yunget\\.com.*",
+      "updatedAt": 1796500000000
+    }
+  ]
+}
+```
+
+---
+
+## Diagnostics & Testing
+
+Settings → "Diagnostics & testing" is one entry for three jobs:
+
+- **Rule diagnostics**: paste a link and every rule is evaluated in real runtime order — match, regex miss, failed extraction, uninstalled target, disabled, plus the final URL; a same-tier candidate that lost to an earlier rule is flagged too.
+- **Generic test**: runs the link and text rules once, showing which rule matched and whether the target app accepts the Intent, without leaving the page.
+- **SMS test**: feed a sample SMS and see whether the keywords and pattern extract a code.
+
+The same entry holds "Export": full backup, rule pack, and diagnostics log. The log carries recent runtime records, and if the process ever crashed it appends a `# crash` section with the full stack — that is the file to attach when reporting a problem.
 
 ---
 
@@ -195,13 +274,25 @@ Upstream has been inactive for a long time, so this repository is maintained ind
 
 ---
 
+## Docs
+
+- [Changelog](docs/CHANGELOG.md): release-by-release notes.
+- [Rule writing guide](docs/rules-writing-guide.md): fields, regexes, template variables, examples.
+- [Rule architecture](docs/rules-architecture.md): the full chain from clipboard to launch.
+
+---
+
 ## Changelog
 
-- **v1.33**: Power optimizations split by monitoring mode — trigger-index fingerprint skips recompilation, no wake-ups while the screen is off, batched usage-count persistence, rule reads with a short TTL, cached ordering result; Shizuku path merges foreground-package lookup and activity launch into one shell call and waits with a blocking timeout.
-- **v1.32**: Wider horizontal padding inside rule cards.
-- **v1.31**: One card per group on the rules page, groups with priority chains first.
-- **v1.30**: Single-app groups collapse to one row without a duplicated group header.
-- **v1.29**: Wider indent step, JSON rule export.
+Recent releases (full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)):
+
+- **v1.83**: One import entry that auto-detects the file (full backup restores the snapshot, a rule pack merges incrementally); diagnostics and tests are fully guarded, and a crash stack is persisted so it ships with the diagnostics log.
+- **v1.82**: Hit counts now come from the activity log and sit level with the switch; tier numbering restarts at 1 per tier; cloud rules detect installation by "package + name stem" and refresh on resume; rules of one app across tiers collapse to one row; the candidate page shows "rule name · package".
+- **v1.81**: Staged island — large for 8s → small for 5s → gone, and the small one expands again on tap.
+- **v1.80**: The multi-candidate window drops from 20s to 8s.
+- **v1.79**: Multi-candidate jumps — a secondary candidate entry on the island plus a candidate page.
+- **v1.78**: Static rule audit (missing target, broken regex, shadowed by an earlier same-tier rule); tier number in the editor; jump results recorded.
+- **v1.33**: Power optimizations split by monitoring mode — trigger-index fingerprint skips recompilation, no wake-ups while the screen is off, batched usage-count persistence, rule reads with a short TTL, cached ordering result.
 - **v1.28**: Rule diagnostics page; `schemaVersion` 2 rule packs; same-tier candidates sorted by hit count; optional tracking-parameter stripping.
 
 ---
