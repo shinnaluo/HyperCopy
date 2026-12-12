@@ -23,9 +23,14 @@ import java.util.concurrent.TimeUnit
  * 识别结果原样拼进正文交给 [io.github.hypercopy.sms.SmsCodeExtractor]，由它按同一套规则挑码；
  * 认错字导致的乱码通常连关键词都匹配不上，会被自然地丢弃。
  *
- * 一次不成会放大再认一次：邮件里的码图常常只有几十像素高，直接喂给识别器时数字糊成一团，
- * 但把它放大两倍就清楚了。只在「认出了字、却没有一个数字」时才重试——什么都没认出来
- * 说明图里大概率根本没有文字（logo、横幅），放大也白花时间。
+ * 一次不成会重认一次，两条路按成本排队：
+ *
+ * 1. **灰度 + 对比度拉伸**（首选）。浅灰码印在白底上时识别器最缺的是对比度，拉伸一次往往就够了，
+ *    而且不像放大那样只是把糊掉的边缘放大。
+ * 2. **放大两倍**（兜底）。图本身没层次、或者系统拿不到像素缓冲区时退回老办法。
+ *
+ * 只在「认出了字、却没有一个数字」时才重试——什么都没认出来说明图里大概率没有文字
+ * （logo、横幅），重试也白花时间。
  */
 object MailImageOcr {
     private const val TAG = "HyperCopy"
@@ -61,7 +66,7 @@ object MailImageOcr {
     fun recognize(bitmap: Bitmap): String? = recognizeWithRetry(bitmap)
 
     /**
-     * 识别一张图，必要时放大重试一次。
+     * 识别一张图，必要时重认一次。
      *
      * 返回的是「有数字那次」的结果：两次都没数字就返回第一次的，交给上层按关键词挑码，
      * 至少日志和「未识别」记录里能看到识别到了什么。
@@ -70,19 +75,90 @@ object MailImageOcr {
         if (bitmap.width <= 0 || bitmap.height <= 0) return null
         val first = shrinkAndRead(bitmap) ?: return null
         if (first.any { it.isDigit() }) return first
-        // 一个字都没认出来，说明图里大概率没有文字（logo、横幅），放大只会白花时间
+        // 一个字都没认出来，说明图里大概率没有文字（logo、横幅），重试只会白花时间
         if (first.isBlank()) return first
         if (!allowRetry) return first
-        // 认出字了但没有数字：多半是码太小或糊了，放大一倍再来一次
-        val bigger = scaleTo(bitmap, RETRY_SCALE, RETRY_MAX_WIDTH) ?: return first
+        // 认出字了但没有数字：先拉对比度，拉不动（图本身没层次 / 拿不到像素）再放大兜底
+        val second = readEnhanced(bitmap) ?: readUpscaled(bitmap)
+        return if (second != null && second.any { it.isDigit() }) second else first
+    }
+
+    /**
+     * 增强后重认：转灰度 + 按 2%/98% 分位拉伸对比度。
+     *
+     * 码图最典型的失败形态是「浅灰字 + 白底 + 压缩噪点」，识别器看到一片灰就什么都不认。
+     * 线性拉伸把有效层次铺满 0–255，字和底的差距被拉开，比单纯放大有用得多——放大只是把
+     * 已经糊掉的边缘按比例放大，没有增加任何信息。
+     *
+     * @return 增强不可用（图太扁没有层次、内存拿不到）时返回 null，让调用方退回放大
+     */
+    private fun readEnhanced(bitmap: Bitmap): String? {
+        val base = if (bitmap.width > MAX_WIDTH) {
+            scaleTo(bitmap, null, MAX_WIDTH) ?: return null
+        } else {
+            bitmap
+        }
+        val ownsBase = base !== bitmap
+        try {
+            // copy 出来的是可写副本：原图可能来自通知对象，不能就地改
+            val canvas = runCatching { base.copy(Bitmap.Config.ARGB_8888, true) }
+                .getOrNull() ?: return null
+            try {
+                if (!stretchContrast(canvas)) return null
+                return read(canvas, Config.MAIL_OCR_RETRY_TIMEOUT_MS)
+            } finally {
+                runCatching { canvas.recycle() }
+            }
+        } finally {
+            if (ownsBase) runCatching { base.recycle() }
+        }
+    }
+
+    /** 放大两倍重认；放大后仍超过 [RETRY_MAX_WIDTH] 就不做，白花时间。 */
+    private fun readUpscaled(bitmap: Bitmap): String? {
+        val bigger = scaleTo(bitmap, RETRY_SCALE, RETRY_MAX_WIDTH) ?: return null
         val owned = bigger !== bitmap
         return try {
-            val second = read(bigger, Config.MAIL_OCR_RETRY_TIMEOUT_MS)
-            if (second != null && second.any { it.isDigit() }) second else first
+            read(bigger, Config.MAIL_OCR_RETRY_TIMEOUT_MS)
         } finally {
             if (owned) runCatching { bigger.recycle() }
         }
     }
+
+    /**
+     * 就地做灰度 + 对比度拉伸，逐行处理，内存只占一行。
+     *
+     * @return 图本身层次太少（拉伸只会放大噪点）时返回 false，调用方据此放弃这次增强
+     */
+    private fun stretchContrast(bitmap: Bitmap): Boolean {
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) return false
+        val row = IntArray(width)
+        val histogram = IntArray(256)
+        for (y in 0 until height) {
+            if (!readRow(bitmap, row, y)) return false
+            row.forEach { histogram[luminanceOf(it)]++ }
+        }
+        val window = contrastWindow(
+            histogram,
+            width * height,
+            CONTRAST_TRIM_PERCENT,
+            MIN_CONTRAST_SPAN,
+        ) ?: return false
+        for (y in 0 until height) {
+            if (!readRow(bitmap, row, y)) return false
+            for (x in 0 until width) {
+                val gray = stretchLuminance(luminanceOf(row[x]), window)
+                row[x] = (0xFF shl 24) or (gray shl 16) or (gray shl 8) or gray
+            }
+            runCatching { bitmap.setPixels(row, 0, width, 0, y, width, 1) }.getOrElse { return false }
+        }
+        return true
+    }
+
+    private fun readRow(bitmap: Bitmap, row: IntArray, y: Int): Boolean =
+        runCatching { bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1) }.isSuccess
 
     /** 太宽的图先缩到 [MAX_WIDTH]：整屏截图原尺寸处理又慢又没必要。 */
     private fun shrinkAndRead(bitmap: Bitmap): String? {
@@ -139,6 +215,12 @@ object MailImageOcr {
     private const val RETRY_SCALE = 2f
     private const val RETRY_MAX_WIDTH = 2400
 
+    /** 对比度拉伸两端各切掉这么多比例：掐掉纯白底和个别噪点，剩下的层次铺满 0–255。 */
+    private const val CONTRAST_TRIM_PERCENT = 2
+
+    /** 有效层次少于这么多级就不拉伸：本来就没对比度的图，拉完只会更糊。 */
+    private const val MIN_CONTRAST_SPAN = 24
+
     private fun recognize(bytes: ByteArray, allowRetry: Boolean): String? {
         if (bytes.size < Config.MAIL_OCR_MIN_IMAGE_BYTES) return null
         if (bytes.size > Config.MAIL_OCR_MAX_IMAGE_BYTES) return null
@@ -150,4 +232,50 @@ object MailImageOcr {
             runCatching { bitmap.recycle() }
         }
     }
+}
+
+/** 像素的感知亮度（0.299R + 0.587G + 0.114B，用整数算，够快也够准）。 */
+internal fun luminanceOf(pixel: Int): Int {
+    val r = (pixel shr 16) and 0xFF
+    val g = (pixel shr 8) and 0xFF
+    val b = pixel and 0xFF
+    return (r * 299 + g * 587 + b * 114) / 1000
+}
+
+/**
+ * 从亮度直方图里算出要保留的亮度区间。
+ *
+ * 两端各按 [trimPercent] 切掉尾巴：纯白底占了图的大半，不切的话拉伸等于没做；
+ * 切完剩的跨度小于 [minSpan] 就返回 null——图本身没有层次，硬拉只会把噪点放大成黑斑。
+ */
+internal fun contrastWindow(
+    histogram: IntArray,
+    total: Int,
+    trimPercent: Int = 2,
+    minSpan: Int = 24,
+): IntRange? {
+    if (total <= 0 || histogram.size != 256) return null
+    val trim = (total.toLong() * trimPercent / 100).toInt()
+    var low = 0
+    var acc = 0
+    while (low < 255 && acc + histogram[low] <= trim) {
+        acc += histogram[low]
+        low++
+    }
+    var high = 255
+    acc = 0
+    while (high > 0 && acc + histogram[high] <= trim) {
+        acc += histogram[high]
+        high--
+    }
+    if (high - low < minSpan) return null
+    return low..high
+}
+
+/** 把亮度按 [window] 线性铺到 0–255；超出区间的直接夹住。 */
+internal fun stretchLuminance(value: Int, window: IntRange): Int {
+    val span = window.last - window.first
+    if (span <= 0) return value.coerceIn(0, 255)
+    val mapped = (value - window.first) * 255 / span
+    return mapped.coerceIn(0, 255)
 }
