@@ -597,4 +597,14 @@
     <string name="diagnostics_reset_usage">重置使用频率</string>
     <string name="diagnostics_reset_usage_summary">已累计 %1$d 次命中，清零后重新按使用频率排</string>
     <string name="diagnostics_reset_usage_done">使用频率已清零</string>
-    <string name="events_retention_hint">只保留最近 3 天、最多 100 条，更早的记录会自动清理</string></resources>
+    <string name="events_retention_hint">只保留最近 3 天、最多 100 条，更早的记录会自动清理</string><string name="mail_code_ocr_title">识别图片验证码</string>
+    <string name="mail_code_ocr_summary">正文没有数字时，用离线 OCR 认邮件图片里的码；较慢，单封最多 3 张图，正文能取到码就不会走这里</string>
+    <string name="mail_clients_title">通知监听</string>
+    <string name="mail_extra_packages_title">追加监听的邮件应用</string>
+    <string name="mail_extra_packages_summary_empty">内置已覆盖常见客户端</string>
+    <string name="mail_extra_packages_summary_filled">已追加 %1$d 个包名</string>
+    <string name="mail_extra_packages_dialog_summary">填包名，逗号或换行分隔。真实包名在系统「应用信息」页能查到，例如 Foxmail 是 com.tencent.foxmail</string>
+    <string name="mail_extra_packages_hint">com.example.mail</string>
+    <string name="mail_clients_builtin_title">内置已支持</string>
+    <string name="mail_clients_builtin_summary">QQ邮箱、Foxmail、网易邮箱、Gmail、Outlook、系统邮件，以及三星 / 华为 / 荣耀 / vivo / OPPO 的邮件</string>
+</resources>

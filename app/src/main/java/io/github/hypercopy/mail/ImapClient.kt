@@ -34,14 +34,26 @@ object ImapClient {
     private const val TAG = "HyperCopy"
     private const val TIMEOUT_MS = 15_000
 
+    /** 单封邮件最多解析这么多个 part，防畸形邮件把一轮轮询拖住。 */
+    private const val MAX_PARTS = 40
+
     sealed interface Outcome {
         data class Messages(val list: List<MailMessage>) : Outcome
         data object AuthFailed : Outcome
         data object NetworkFailed : Outcome
     }
 
-    /** @param body 已解码成纯文本的正文（HTML 会去掉标签），交给验证码提取器直接吃。 */
-    data class MailMessage(val uid: Long, val subject: String, val body: String)
+    /**
+     * @param body 已解码成纯文本的正文（HTML 会去掉标签），交给验证码提取器直接吃。
+     * @param images 正文里的图片原始字节，只在正文取不到码时交给 OCR；最多几张由
+     *   [Config.MAIL_OCR_MAX_IMAGES] 控制。
+     */
+    data class MailMessage(
+        val uid: Long,
+        val subject: String,
+        val body: String,
+        val images: List<ByteArray> = emptyList(),
+    )
 
     /**
      * 取最近一批邮件。
@@ -230,19 +242,28 @@ object ImapClient {
     // ---- MIME 解析 ----
 
     /**
-     * 从原文里取出主题和纯文本正文。
+     * 从原文里取出主题、纯文本正文，以及（可选）图片。
      *
      * 递归处理 `multipart` 类型：优先 `text/plain`，没有再退回 `text/html` 去标签。
-     * 只要正文里没有数字就直接返回 null——验证码必然是数字，没必要交给后面的链路。
+     * 图片单独收出来给 OCR 用——验证码印在图里的邮件（Apple、部分银行）正文一个数字都没有，
+     * 只靠文本永远取不到。
+     *
+     * 正文没数字且没有图片时直接返回 null，不必交给后面的链路。
      */
     internal fun parse(raw: String, uid: Long): MailMessage? {
         val split = splitHeaders(raw) ?: return null
         val headers = parseHeaders(split.first)
         val subject = decodeHeader(headers["subject"].orEmpty())
-        val body = extractText(headers, split.second)
-        if (body.isBlank()) return null
-        if (body.none { it.isDigit() } && subject.none { it.isDigit() }) return null
-        return MailMessage(uid = uid, subject = subject.take(200), body = body.take(8000))
+        val images = mutableListOf<ByteArray>()
+        val body = extractText(headers, split.second, images = images)
+        if (body.isBlank() && images.isEmpty()) return null
+        if (body.none { it.isDigit() } && subject.none { it.isDigit() } && images.isEmpty()) return null
+        return MailMessage(
+            uid = uid,
+            subject = subject.take(200),
+            body = body.take(8000),
+            images = images,
+        )
     }
 
     /** 头/体分界：标准是空行，个别客户端发的是裸 LF。 */
@@ -274,36 +295,72 @@ object ImapClient {
         return result
     }
 
-    private fun extractText(headers: Map<String, String>, body: String, depth: Int = 0): String {
+    /**
+     * 递归取文本，顺手把 image part 收进 [images]。
+     *
+     * 以前这里对每个 part 都调用自己，图片 part 的 base64 会被当成正文返回——
+     * 一封只有图片的邮件因此会得到一坨 base64 字符串。现在非 text 的 part 不再进文本通道。
+     */
+    private fun extractText(
+        headers: Map<String, String>,
+        body: String,
+        depth: Int = 0,
+        images: MutableList<ByteArray> = mutableListOf(),
+    ): String {
         if (depth > 4) return ""
         val contentType = headers["content-type"].orEmpty()
-        val encoding = headers["content-transfer-encoding"].orEmpty().lowercase()
         val mime = contentType.substringBefore(';').trim().lowercase()
 
         if (mime.startsWith("multipart/")) {
             val boundary = parameter(contentType, "boundary") ?: return ""
-            val parts = splitParts(body, boundary)
-            // 纯文本优先：HTML 去标签之后常常只剩下一堆样式残渣，验证码反而更散
-            val decoded = parts.map { part ->
-                val split = splitHeaders(part) ?: return@map ""
-                extractText(parseHeaders(split.first), split.second, depth + 1)
+            // 一个畸形邮件能塞几百个 part，截断一下免得把一轮轮询拖长
+            val parts = splitParts(body, boundary).take(MAX_PARTS)
+            val texts = mutableListOf<String>()
+            parts.forEach { part ->
+                val split = splitHeaders(part) ?: return@forEach
+                val partHeaders = parseHeaders(split.first)
+                val partMime = partHeaders["content-type"].orEmpty().substringBefore(';').trim().lowercase()
+                if (partMime.startsWith("image/")) {
+                    collectImage(partHeaders, split.second, images)
+                } else if (partMime.startsWith("multipart/") || partMime.startsWith("text/")) {
+                    val text = extractText(partHeaders, split.second, depth + 1, images)
+                    if (text.isNotBlank()) texts.add(text)
+                }
             }
-            return decoded.firstOrNull { it.isNotBlank() && !it.contains('<') }
-                ?: decoded.firstOrNull { it.isNotBlank() }
+            // 纯文本优先：HTML 去标签之后常常只剩下一堆样式残渣，验证码反而更散
+            return texts.firstOrNull { !it.contains('<') }
+                ?: texts.firstOrNull()
                 ?: ""
         }
 
+        if (!mime.startsWith("text/")) return ""
         val charset = parameter(contentType, "charset")
-        val bytes = when {
+        val bytes = decodePart(headers, body)
+        if (bytes.isEmpty()) return ""
+        val text = decodeCharset(bytes, charset)
+        return if (mime == "text/html") stripHtml(text) else text
+    }
+
+    /** 图片只留大小合适的几张：图标、追踪像素没有识别价值，超大的基本是海报。 */
+    private fun collectImage(headers: Map<String, String>, body: String, images: MutableList<ByteArray>) {
+        if (images.size >= Config.MAIL_OCR_MAX_IMAGES) return
+        val bytes = decodePart(headers, body)
+        if (bytes.size < Config.MAIL_OCR_MIN_IMAGE_BYTES) return
+        if (bytes.size > Config.MAIL_OCR_MAX_IMAGE_BYTES) return
+        images.add(bytes)
+    }
+
+    /** 把一个 part 的正文解成字节：base64 / quoted-printable / 原样。 */
+    private fun decodePart(headers: Map<String, String>, body: String): ByteArray {
+        val encoding = headers["content-transfer-encoding"].orEmpty().lowercase()
+        return when {
             encoding.contains("base64") -> runCatching {
                 android.util.Base64.decode(body.filterNot { it.isWhitespace() }, android.util.Base64.DEFAULT)
-            }.getOrNull() ?: return ""
+            }.getOrDefault(ByteArray(0))
 
             encoding.contains("quoted-printable") -> quotedPrintable(body)
             else -> body.toByteArray(Charsets.ISO_8859_1)
         }
-        val text = decodeCharset(bytes, charset)
-        return if (mime == "text/html") stripHtml(text) else text
     }
 
     private fun splitParts(body: String, boundary: String): List<String> {

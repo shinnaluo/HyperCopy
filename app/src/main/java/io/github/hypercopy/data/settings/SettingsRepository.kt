@@ -350,6 +350,23 @@ class SettingsRepository(private val context: Context) {
     /** IMAP 账号齐不齐：地址和授权码都填了才算能轮询。 */
     fun hasMailImapAccount(): Boolean = readMailQqAddress().isNotBlank() && readMailQqAuthCode().isNotBlank()
 
+    /** 用户追加监听的邮件客户端包名，原文（逗号或换行分隔）。 */
+    fun readMailExtraPackages(): String {
+        return preferences().getString(Config.KEY_MAIL_EXTRA_PACKAGES, "").orEmpty()
+    }
+
+    fun persistMailExtraPackages(value: String) {
+        preferences().edit(commit = true) { putString(Config.KEY_MAIL_EXTRA_PACKAGES, value.trim()) }
+    }
+
+    fun readMailOcrEnabled(): Boolean {
+        return preferences().getBoolean(Config.KEY_MAIL_OCR_ENABLED, Config.DEFAULT_MAIL_OCR_ENABLED)
+    }
+
+    fun persistMailOcrEnabled(value: Boolean) {
+        preferences().edit(commit = true) { putBoolean(Config.KEY_MAIL_OCR_ENABLED, value) }
+    }
+
     fun readAppListWorkMode(): String {
         return preferences().getString(
             Config.KEY_APP_LIST_WORK_MODE,

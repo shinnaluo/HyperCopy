@@ -577,4 +577,14 @@
     <string name="diagnostics_reset_usage">Reset usage counts</string>
     <string name="diagnostics_reset_usage_summary">%1$d hits recorded; sorting restarts from zero</string>
     <string name="diagnostics_reset_usage_done">Usage counts cleared</string>
-    <string name="events_retention_hint">Only the last 3 days (max 100) are kept; older records are cleaned up automatically</string></resources>
+    <string name="events_retention_hint">Only the last 3 days (max 100) are kept; older records are cleaned up automatically</string><string name="mail_code_ocr_title">Recognize image codes</string>
+    <string name="mail_code_ocr_summary">When the body has no digits, run offline OCR on the email images. Slower; up to 3 images per mail, and skipped whenever the text already yields a code</string>
+    <string name="mail_clients_title">Notification listening</string>
+    <string name="mail_extra_packages_title">Extra mail apps to listen</string>
+    <string name="mail_extra_packages_summary_empty">Common clients are built in</string>
+    <string name="mail_extra_packages_summary_filled">%1$d package(s) added</string>
+    <string name="mail_extra_packages_dialog_summary">Enter package names separated by commas or newlines. The real one is shown on the app info page, e.g. Foxmail is com.tencent.foxmail</string>
+    <string name="mail_extra_packages_hint">com.example.mail</string>
+    <string name="mail_clients_builtin_title">Built-in support</string>
+    <string name="mail_clients_builtin_summary">QQ Mail, Foxmail, NetEase Mail, Gmail, Outlook, system mail, plus Samsung / Huawei / HONOR / vivo / OPPO mail</string>
+</resources>

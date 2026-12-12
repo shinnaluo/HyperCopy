@@ -26,11 +26,13 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.mail.MailCodeAccess
 import io.github.hypercopy.mail.MailCodePoller
+import io.github.hypercopy.mail.MailPackages
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
+import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -82,6 +84,10 @@ fun MailCodePage(
     var checking by remember { mutableStateOf(false) }
     var showAddressDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
+    var ocrEnabled by remember { mutableStateOf(settingsRepository.readMailOcrEnabled()) }
+    // 直接存原始字符串，解析交给 MailPackages，省得两处各写一遍规则
+    var extraPackages by remember { mutableStateOf(settingsRepository.readMailExtraPackages()) }
+    var showPackagesDialog by remember { mutableStateOf(false) }
 
     fun refresh() {
         notificationGranted = MailCodeAccess.isGranted(context)
@@ -91,6 +97,8 @@ fun MailCodePage(
         status = settingsRepository.readMailStatus()
         statusAt = settingsRepository.readMailStatusAt()
         lastPollAt = settingsRepository.readMailLastPollAt()
+        ocrEnabled = settingsRepository.readMailOcrEnabled()
+        extraPackages = settingsRepository.readMailExtraPackages()
     }
 
     // 从系统设置里回来（授权、开关通知）要立刻反映出来，和首页那几行权限提示同一个道理
@@ -168,6 +176,17 @@ fun MailCodePage(
                     },
                     onClick = { showAuthDialog = true },
                 )
+                // 图片码只走 IMAP 这条路：通知里没有图片可认
+                SwitchAction(
+                    icon = MiuixIcons.Theme,
+                    title = stringResource(R.string.mail_code_ocr_title),
+                    summary = stringResource(R.string.mail_code_ocr_summary),
+                    checked = ocrEnabled,
+                    onCheckedChange = {
+                        ocrEnabled = !ocrEnabled
+                        settingsRepository.persistMailOcrEnabled(ocrEnabled)
+                    },
+                )
             }
         }
         item { GroupHeader(stringResource(R.string.mail_code_progress_title)) }
@@ -237,6 +256,30 @@ fun MailCodePage(
                 }
             }
         }
+        // 内置名单兜不住小众客户端，留一个自己能加包的入口，省得等版本更新
+        item { GroupHeader(stringResource(R.string.mail_clients_title)) }
+        item {
+            Card {
+                SettingsActionWithArrow(
+                    icon = MiuixIcons.Community,
+                    title = stringResource(R.string.mail_extra_packages_title),
+                    summary = if (extraPackages.isBlank()) {
+                        stringResource(R.string.mail_extra_packages_summary_empty)
+                    } else {
+                        stringResource(
+                            R.string.mail_extra_packages_summary_filled,
+                            MailPackages.parse(extraPackages).size,
+                        )
+                    },
+                    onClick = { showPackagesDialog = true },
+                )
+                SettingsRow(
+                    icon = MiuixIcons.Forward,
+                    title = stringResource(R.string.mail_clients_builtin_title),
+                    summary = stringResource(R.string.mail_clients_builtin_summary),
+                )
+            }
+        }
         item {
             Text(
                 text = stringResource(R.string.mail_code_footnote),
@@ -279,6 +322,22 @@ fun MailCodePage(
             settingsRepository.persistMailQqAuthCode(authCode)
             settingsRepository.persistMailStatus(Config.MAIL_STATUS_NONE, 0L)
             MailCodePoller.schedule(context.applicationContext)
+        },
+    )
+
+    SmsCodeTextDialog(
+        show = showPackagesDialog,
+        title = stringResource(R.string.mail_extra_packages_title),
+        summary = stringResource(R.string.mail_extra_packages_dialog_summary),
+        initial = MailPackages.parse(extraPackages).joinToString("\n"),
+        placeholder = stringResource(R.string.mail_extra_packages_hint),
+        singleLine = false,
+        onDismissRequest = { showPackagesDialog = false },
+        onSave = { value ->
+            showPackagesDialog = false
+            // 解析交给 MailPackages：按逗号/换行切开、去重、去空白
+            extraPackages = MailPackages.parse(value).joinToString("\n")
+            settingsRepository.persistMailExtraPackages(extraPackages)
         },
     )
 }

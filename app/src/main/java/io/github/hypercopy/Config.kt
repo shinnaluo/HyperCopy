@@ -237,6 +237,31 @@ object Config {
 
     const val ACTION_MAIL_POLL = "io.github.hypercopy.action.MAIL_POLL"
 
+    /**
+     * 用户自己追加的邮件客户端包名（逗号或换行分隔）。
+     *
+     * 国产 ROM 自带的邮件 App 包名太杂，白名单穷举不完；留个口子让用户填一个就能用，
+     * 不必等发版。
+     */
+    const val KEY_MAIL_EXTRA_PACKAGES = "mail_extra_packages"
+
+    /** 图片验证码识别开关，默认开：开了才可能取到「码在图里」的邮件。 */
+    const val KEY_MAIL_OCR_ENABLED = "mail_ocr_enabled"
+
+    const val DEFAULT_MAIL_OCR_ENABLED = true
+
+    /** 单张图片超过这个大小就不识别：验证码图都是几百 KB 以内，大图基本是海报。 */
+    const val MAIL_OCR_MAX_IMAGE_BYTES = 2 * 1024 * 1024
+
+    /** 小于这个体积的图片多半是图标或追踪像素，识别也没意义。 */
+    const val MAIL_OCR_MIN_IMAGE_BYTES = 4 * 1024
+
+    /** 一封邮件最多识别几张图，防止营销邮件里一堆图片把一轮轮询拖长。 */
+    const val MAIL_OCR_MAX_IMAGES = 3
+
+    /** 单次识别的超时，超了就放弃这封，下一轮再说。 */
+    const val MAIL_OCR_TIMEOUT_MS = 8000L
+
     /** 普通文本复制的标签；同一份文本不再到处写 `"HyperCopy"` / 空串。 */
     const val CLIP_LABEL_TEXT = "HyperCopy"
 

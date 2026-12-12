@@ -47,7 +47,7 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val posted = sbn ?: return
-        val label = MAIL_PACKAGES[posted.packageName] ?: return
+        val label = MailPackages.labelFor(this, posted.packageName) ?: return
         // 功能总开关关着就尽早返回：下面每一步都要拼字符串，没必要白算
         if (!SettingsRepository(this).readMailCodeEnabled()) return
         val notification = posted.notification ?: return
@@ -105,13 +105,5 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
     private companion object {
         const val TAG = "HyperCopy"
-
-        /** 只监听会推送验证码的邮箱客户端，包名写死而不扫描全部应用，省电也省心。 */
-        val MAIL_PACKAGES = mapOf(
-            MailCodeAccess.QQ_MAIL_PACKAGE to "QQ邮箱",
-            "com.netease.mail" to "网易邮箱",
-            "com.google.android.gm" to "Gmail",
-            "com.microsoft.office.outlook" to "Outlook",
-        )
     }
 }

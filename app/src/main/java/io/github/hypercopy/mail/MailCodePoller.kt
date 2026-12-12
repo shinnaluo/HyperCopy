@@ -13,6 +13,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.sms.SmsCodeDispatcher
+import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.hypercopy.ui.framework.MainActivity
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -121,11 +122,11 @@ object MailCodePoller {
                 is ImapClient.Outcome.Messages -> {
                     val list = outcome.list
                     var maxUid = settings.readMailLastUid()
+                    val ocrEnabled = settings.readMailOcrEnabled()
                     list.forEach { message ->
-                        // 主题里也常写「验证码：123456」，一起交给提取器，正文认不出时还能靠它
                         SmsCodeDispatcher.dispatchMail(
                             app,
-                            "${message.subject}\n${message.body}",
+                            composeText(message, ocrEnabled),
                             MAIL_LABEL,
                         )
                         if (message.uid > maxUid) maxUid = message.uid
@@ -184,4 +185,20 @@ object MailCodePoller {
 
     /** 活动记录里显示的来源名，和短信的「尾号xxxx」区分开。 */
     private const val MAIL_LABEL = "QQ邮箱"
+
+    /**
+     * 拼出交给提取器的文本。
+     *
+     * 主题里也常写「验证码：123456」，所以主题和正文一起拼。正文一个码都取不出来、邮件里又有
+     * 图片时，才动 OCR——先把图片里认出来的字接到后面，仍交给同一套提取规则。
+     * 正文已经能取到码的邮件绝不做 OCR，省电也避免把错字塞进剪贴板。
+     */
+    private fun composeText(message: ImapClient.MailMessage, ocrEnabled: Boolean): String {
+        val base = "${message.subject}\n${message.body}"
+        if (!ocrEnabled || message.images.isEmpty()) return base
+        if (SmsCodeExtractor.extract(base) != null) return base
+        val recognized = MailImageOcr.recognizeAll(message.images) ?: return base
+        HyperLog.d(TAG, "mail ocr produced ${recognized.length} chars")
+        return "$base\n$recognized"
+    }
 }
