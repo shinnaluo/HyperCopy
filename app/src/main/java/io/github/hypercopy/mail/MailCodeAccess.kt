@@ -21,6 +21,9 @@ object MailCodeAccess {
     /** QQ 邮箱客户端包名。IMAP 只支持它，首页那条提醒也只针对它。 */
     const val QQ_MAIL_PACKAGE = "com.tencent.androidqqmail"
 
+    /** AppOps 里「能否发通知」这一项的 op 名；公开 SDK 没给常量，只能写字面量。 */
+    private const val OP_POST_NOTIFICATION = "android:post_notification"
+
     /** 系统设置里「通知使用权」是否已经给了本应用。 */
     fun isGranted(context: Context): Boolean {
         val expected = ComponentName(context, MailCodeNotificationListener::class.java)
@@ -49,8 +52,10 @@ object MailCodeAccess {
         }.getOrNull() ?: return null
         val appOps = context.getSystemService(AppOpsManager::class.java) ?: return null
         val mode = runCatching {
+            // 用字面量而不是 AppOpsManager.OPSTR_POST_NOTIFICATION：那个常量是系统 API，
+            // 公开 SDK 里没有，编译期解析不到
             appOps.unsafeCheckOpNoThrow(
-                AppOpsManager.OPSTR_POST_NOTIFICATION,
+                OP_POST_NOTIFICATION,
                 info.uid,
                 QQ_MAIL_PACKAGE,
             )
