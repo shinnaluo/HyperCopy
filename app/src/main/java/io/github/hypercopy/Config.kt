@@ -33,6 +33,9 @@ object Config {
     const val ACTION_HANDLE_CLIPBOARD_TEXT = "io.github.hypercopy.action.HANDLE_CLIPBOARD_TEXT"
     const val ACTION_CLEAR_CLIPBOARD = "io.github.hypercopy.action.CLEAR_CLIPBOARD"
     const val ACTION_CONFIRM_JUMP = "io.github.hypercopy.action.CONFIRM_JUMP"
+
+    /** 点小岛要求重新展开成大岛（带按钮）。 */
+    const val ACTION_EXPAND_JUMP = "io.github.hypercopy.action.EXPAND_JUMP"
     /** App 把「当前启用的触发正则」同步给 system_server 里的 hook，hook 先用它粗筛，命中才唤醒 App。 */
     const val ACTION_SYNC_TRIGGERS = "io.github.hypercopy.action.SYNC_TRIGGERS"
     const val PERMISSION_CLEAR_CLIPBOARD = "io.github.hypercopy.permission.CLEAR_CLIPBOARD"

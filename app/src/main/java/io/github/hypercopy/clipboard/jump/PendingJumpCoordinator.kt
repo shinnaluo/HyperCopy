@@ -45,6 +45,9 @@ object PendingJumpCoordinator {
     /** 有候选可挑时窗口放宽到 8 秒：够看清两个按钮，又不至于在状态栏赖着不走。 */
     private const val CHOICE_EXPIRE_MILLIS = 8_000L
 
+    /** 8 秒没动就收成小岛，小岛再留这么久；仍没点就彻底消失。 */
+    private const val SMALL_EXPIRE_MILLIS = 5_000L
+
     /** 候选页最多列这么多条，和规则侧 resolveRuleCandidates 的上限保持一致。 */
     private const val MAX_CHOICES = 3
     private const val TRIGGER_AUTO = "auto"
@@ -83,6 +86,7 @@ object PendingJumpCoordinator {
         val id = nextId.getAndIncrement()
         val entry = Entry(id, jump, clearClipboardAfterJump, alternatives = alternatives)
         entry.expireRunnable = Runnable { expire(appContext, id) }
+        entry.collapseRunnable = Runnable { collapseToSmallIsland(appContext, id) }
         pending?.cancel(appContext)
         pending = entry
         createChannel(appContext, notificationMode)
@@ -95,10 +99,53 @@ object PendingJumpCoordinator {
                 clearClipboardAfterJump,
             )
         }
-        // 有候选时窗口拉长到 8 秒：两个按钮要看清、候选页也要来得及点开。
-        // 只有一个候选还是原来的 5 秒，不去打扰正常流程。
-        val window = if (alternatives.isEmpty()) EXPIRE_MILLIS else CHOICE_EXPIRE_MILLIS
-        handler.postDelayed(entry.expireRunnable, window)
+        // 三段时限：
+        // 单候选 —— 5 秒，老样子。
+        // 多候选 + 超级岛 —— 大岛 8 秒（两个按钮），到点收成小岛，小岛再留 5 秒，没点就消失。
+        // 多候选 + 普通/实时通知 —— 没有「小岛」这回事，就按 8 秒结束。
+        if (alternatives.isEmpty()) {
+            handler.postDelayed(entry.expireRunnable, EXPIRE_MILLIS)
+        } else if (notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND) {
+            handler.postDelayed(entry.collapseRunnable, CHOICE_EXPIRE_MILLIS)
+            handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
+        } else {
+            handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS)
+        }
+    }
+
+    /**
+     * 大岛到点：撤掉两个按钮，只留图标和一行字收成小岛。
+     *
+     * 重新发一次同一个通知 ID，超时改成 [SMALL_EXPIRE_MILLIS]；点小岛会走
+     * [expand] 把大岛重新展开（[Config.ACTION_EXPAND_JUMP]）。
+     */
+    private fun collapseToSmallIsland(context: Context, id: Long) {
+        val appContext = context.applicationContext
+        val entry = pending ?: return
+        if (entry.id != id || entry.collapsed) return
+        entry.collapsed = true
+        HyperLog.d(TAG, "jump island collapse to small, keep ${SMALL_EXPIRE_MILLIS}ms")
+        val mode = SettingsRepository(appContext).readJumpNotificationMode()
+        notificationHandler.post { postNotification(appContext, entry, mode) }
+    }
+
+    /**
+     * 用户点了小岛：重新展开成大岛，并把两段计时重新走一遍。
+     *
+     * 只有还挂在 [pending] 上的那次跳转才能展开；已经过期的点了不该复活旧链接。
+     */
+    fun expand(context: Context, id: Long) {
+        val appContext = context.applicationContext
+        val entry = pending ?: return
+        if (entry.id != id || !entry.collapsed) return
+        entry.collapsed = false
+        HyperLog.d(TAG, "jump island expand on tap")
+        handler.removeCallbacks(entry.collapseRunnable)
+        handler.removeCallbacks(entry.expireRunnable)
+        handler.postDelayed(entry.collapseRunnable, CHOICE_EXPIRE_MILLIS)
+        handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
+        val mode = SettingsRepository(appContext).readJumpNotificationMode()
+        notificationHandler.post { postNotification(appContext, entry, mode) }
     }
 
     fun confirm(context: Context, id: Long, selectedUserId: Int? = null, choice: Int = 0) {
@@ -113,6 +160,7 @@ object PendingJumpCoordinator {
         if (entry.id != id) return
         pending = null
         NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID)
+        handler.removeCallbacks(entry.collapseRunnable)
         handler.removeCallbacks(entry.expireRunnable)
         // 选了次级候选就用那条候选的落点，规则名、包名、结果记录都跟着它走
         val jump = entry.jumpAt(choice)
@@ -203,15 +251,21 @@ object PendingJumpCoordinator {
 
     private fun postNotification(context: Context, entry: Entry, notificationMode: String) {
         if (pending?.id != entry.id) return
-        val actions = jumpActions(context, entry)
-        HyperLog.d(TAG, "jump notification actions target=${entry.jump.packageName} count=${actions.size} titles=${actions.joinToString { it.title }}")
+        val collapsed = entry.collapsed && entry.choices.size > 1
+        // 收成小岛时不再挂按钮：小岛上本来也没地方放，留着反而又撑成大岛
+        val actions = if (collapsed) emptyList() else jumpActions(context, entry)
+        HyperLog.d(TAG, "jump notification actions target=${entry.jump.packageName} count=${actions.size} collapsed=$collapsed titles=${actions.joinToString { it.title }}")
         if (pending?.id != entry.id) return
         val title = appLabel(context, entry.jump.packageName).ifBlank { context.getString(R.string.notification_jump_title) }
         val content = entry.jump.title.ifBlank { context.getString(R.string.notification_jump_text) }
         val appIcon = AppIconCache.loadNow(context, entry.jump.packageName)
-        // 通知自己的超时也要跟着窗口走：只放宽 handler 而不放宽 setTimeoutAfter，
-        // 5 秒后系统照样把通知撤掉，延长后的候选窗口等于白等。
-        val window = if (entry.choices.size > 1) CHOICE_EXPIRE_MILLIS else EXPIRE_MILLIS
+        // 通知自己的超时也要跟着阶段走：小岛只留 5 秒，大岛留 8 秒（单候选还是 5 秒）。
+        // 多留 1 秒余量：收成小岛/展开都是重新发同一条通知，别让系统抢在重发前把它撤掉闪一下。
+        val window = when {
+            collapsed -> SMALL_EXPIRE_MILLIS + 1_000L
+            entry.choices.size > 1 -> CHOICE_EXPIRE_MILLIS + 1_000L
+            else -> EXPIRE_MILLIS
+        }
         val builder = NotificationCompat.Builder(context, channelId(notificationMode))
             .setSmallIcon(android.R.drawable.ic_menu_upload)
             .setContentTitle(title)
@@ -232,25 +286,38 @@ object PendingJumpCoordinator {
         actions.forEach { action ->
             builder.addAction(android.R.drawable.ic_menu_view, action.title, action.pendingIntent)
         }
-        // 有候选时把正文点击接到候选页：以前岛体点了完全没反应，现在正好用来「换一个」
+        // 大岛时点正文 = 打开候选页「换一个」；小岛时点正文 = 重新展开大岛
         if (entry.choices.size > 1) {
-            builder.setContentIntent(choicePendingIntent(context, entry.id))
+            builder.setContentIntent(
+                if (collapsed) expandPendingIntent(context, entry.id) else choicePendingIntent(context, entry.id),
+            )
         }
         val notification = builder
             .build()
             .apply { flags = flags or Notification.FLAG_ONGOING_EVENT }
         // Xiaomi Super Island mode: add MIUI focus extras before notify().
         if (notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND) {
-            MiuiSuperIslandNotification.apply(
-                context = context,
-                notification = notification,
-                title = title,
-                content = content,
-                packageName = entry.jump.packageName,
-                jumpActions = actions,
-                ticker = context.getString(R.string.action_jump),
-                centerTitle = context.getString(R.string.action_jump),
-            )
+            if (collapsed) {
+                MiuiSuperIslandNotification.applySmall(
+                    context = context,
+                    notification = notification,
+                    title = title,
+                    content = content,
+                    packageName = entry.jump.packageName,
+                    ticker = context.getString(R.string.action_jump),
+                )
+            } else {
+                MiuiSuperIslandNotification.apply(
+                    context = context,
+                    notification = notification,
+                    title = title,
+                    content = content,
+                    packageName = entry.jump.packageName,
+                    jumpActions = actions,
+                    ticker = context.getString(R.string.action_jump),
+                    centerTitle = context.getString(R.string.action_jump),
+                )
+            }
         }
         // Normal notification mode reaches notify() below without live or MIUI extras.
         val notificationManager = NotificationManagerCompat.from(context)
@@ -391,6 +458,20 @@ object PendingJumpCoordinator {
         return PendingIntent.getBroadcast(
             context,
             requestCode,
+            actionIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /** 小岛的点击：走广播把大岛重新展开，而不是打开页面。 */
+    private fun expandPendingIntent(context: Context, id: Long): PendingIntent {
+        val actionIntent = Intent(context, JumpConfirmReceiver::class.java).apply {
+            action = Config.ACTION_EXPAND_JUMP
+            putExtra(Config.EXTRA_PENDING_JUMP_ID, id)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (id * 100 + 98).toInt(),
             actionIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -542,6 +623,9 @@ object PendingJumpCoordinator {
         val alternatives: List<PendingJump> = emptyList(),
         var preload: HeadlessWebViewResolver.Preload? = null,
         var expireRunnable: Runnable = Runnable {},
+        var collapseRunnable: Runnable = Runnable {},
+        /** 大岛 8 秒到点后收成小岛；点小岛可再展开，展开后清零。 */
+        var collapsed: Boolean = false,
     ) {
         /** 0 是命中的那条规则，1 起是候选；最多 MAX_CHOICES 条。 */
         val choices: List<PendingJump>
@@ -551,6 +635,7 @@ object PendingJumpCoordinator {
         fun jumpAt(index: Int): PendingJump = choices.getOrElse(index) { jump }
 
         fun cancel(context: Context) {
+            handler.removeCallbacks(collapseRunnable)
             handler.removeCallbacks(expireRunnable)
             preload?.cancel()
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)

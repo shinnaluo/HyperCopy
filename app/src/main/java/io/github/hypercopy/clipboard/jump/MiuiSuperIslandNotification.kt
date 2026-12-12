@@ -58,6 +58,40 @@ object MiuiSuperIslandNotification {
         MiuiIslandParam.attach(notification, actions, pics, param)
     }
 
+    /**
+     * 收成小岛的形态：只有图标和一行字，没有按钮、没有右侧箭头。
+     *
+     * 大岛 8 秒没人点就走这里，通知本身由协调器重新发一次（超时 5 秒）。
+     * 点小岛不会再开新页面，而是让大岛重新展开，按钮回到原位。
+     */
+    fun applySmall(
+        context: Context,
+        notification: Notification,
+        title: String,
+        content: String,
+        packageName: String,
+        ticker: String,
+    ) {
+        val pics = Bundle().apply {
+            putParcelable(MiuiIslandParam.PIC_APP_ICON, appIcon(context, packageName))
+        }
+        val param = MiuiIslandParam.build(
+            ticker = ticker,
+            bigTitle = title,
+            bigFrontTitle = title,
+            bigContent = content,
+            rightPic = MiuiIslandParam.PIC_APP_ICON,
+            iconTextTitle = title,
+            iconTextContent = content,
+            baseTitle = title,
+            baseContent = content,
+            shareTitle = title,
+            actions = emptyList(),
+            asTextButtons = false,
+        )
+        MiuiIslandParam.attach(notification, Bundle(), pics, param)
+    }
+
     private fun appIcon(context: Context, packageName: String): Icon {
         AppIconCache.loadNow(context, packageName)?.let { return Icon.createWithBitmap(it) }
         val moduleIcon = context.applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.ic_menu_upload

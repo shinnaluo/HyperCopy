@@ -36,7 +36,8 @@ object MiuiIslandParam {
     /** 把动作、图片和参数挂到通知上，两个岛共用这一段。 */
     fun attach(notification: Notification, actions: Bundle, pics: Bundle, param: String) {
         val extras = Bundle()
-        extras.putBundle(KEY_ACTIONS, actions)
+        // 收成小岛时没有动作，空 Bundle 不挂：系统把「有 actions 字段」当作可操作提示
+        if (!actions.isEmpty) extras.putBundle(KEY_ACTIONS, actions)
         extras.putBundle(KEY_PICS, pics)
         notification.extras.putAll(extras)
         notification.extras.putString(KEY_PARAM, param)
@@ -87,7 +88,7 @@ object MiuiIslandParam {
             .put("baseInfo", JSONObject().put("title", baseTitle).put("content", baseContent).put("type", 2))
         if (asTextButtons) {
             actionParams.put("textButton", actionArray)
-        } else {
+        } else if (actionArray.length() > 0) {
             actionParams.put("actions", actionArray)
         }
         return JSONObject()
