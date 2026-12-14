@@ -80,4 +80,31 @@ class CodeMissSummaryTest {
         val summary = summarizeMisses(entries)
         assertEquals(0, summary.total)
     }
+
+    @Test
+    fun isCodeMissMatchesWhatTheFilterUses() {
+        assertTrue(smsMiss("未识别 · 尾号1234").isCodeMiss())
+        assertTrue(smsMiss("${EventLogRepository.IMAGE_MISS_PREFIX} · QQ邮箱").isCodeMiss())
+        assertFalse(smsOk("淘宝", "123456").isCodeMiss())
+        assertFalse(EventEntry(at = 1L, kind = EventKind.NoMatch, detail = "未命中").isCodeMiss())
+    }
+
+    @Test
+    fun isImageMissOnlyForImagePrefix() {
+        assertTrue(smsMiss("${EventLogRepository.IMAGE_MISS_PREFIX} · QQ邮箱 · 招商银行").isImageMiss())
+        // 普通未识别不是图片码，虽然它也是「错过」
+        assertFalse(smsMiss("未识别 · 尾号1234").isImageMiss())
+        assertFalse(smsOk("淘宝", "123456").isImageMiss())
+    }
+
+    @Test
+    fun filterKeepsOnlyMissedEntries() {
+        val entries = listOf(
+            smsMiss("未识别 · 尾号1234"),
+            smsOk("淘宝", "888888"),
+            smsMiss("${EventLogRepository.IMAGE_MISS_PREFIX} · QQ邮箱"),
+            EventEntry(at = 1L, kind = EventKind.Matched, detail = "命中"),
+        )
+        assertEquals(listOf(0, 2), entries.withIndex().filter { it.value.isCodeMiss() }.map { it.index })
+    }
 }

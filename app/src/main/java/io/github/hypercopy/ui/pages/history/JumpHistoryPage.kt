@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.events.EventEntry
-import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.data.events.isCodeMiss
 import io.github.hypercopy.data.history.JumpHistoryEntry
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.R
@@ -83,8 +83,12 @@ fun JumpHistoryPage(
 
     var eventsExpanded by remember { mutableStateOf(false) }
     var entriesExpanded by remember { mutableStateOf(false) }
+    // 「只看未识别」：排查漏取时最常干的事，翻 100 条找那几条没提取出来的太费劲
+    var onlyMissed by remember { mutableStateOf(false) }
+    val missedEvents = remember(events) { events.filter { it.isCodeMiss() } }
+    val visibleEvents = if (onlyMissed) missedEvents else events
 
-    // 这一页就是「偶尔翻一眼」：不搜、不筛、不删、不导出，只往下看。
+    // 这一页就是「偶尔翻一眼」：不搜、不删、不导出，只往下看。
     // 记录本身 3 天自动过期，界面上留一句说明就够。
 
     // 长按复制：验证码、链接、说明都能直接拿走，省得进详情再长按。
@@ -114,8 +118,41 @@ fun JumpHistoryPage(
         if (events.isNotEmpty()) {
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_events)) }
             item {
+                Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm)) {
+                    CategoryChip(
+                        text = stringResource(R.string.events_filter_all),
+                        selected = !onlyMissed,
+                        onClick = {
+                            onlyMissed = false
+                            eventsExpanded = false
+                        },
+                    )
+                    CategoryChip(
+                        text = stringResource(R.string.events_filter_missed),
+                        selected = onlyMissed,
+                        onClick = {
+                            onlyMissed = true
+                            // 筛出来的多半只有几条，还留着「展开」的状态会让人以为列表被切了
+                            eventsExpanded = false
+                        },
+                    )
+                }
+            }
+            item {
                 Card {
-                    val visible = if (eventsExpanded) events else events.take(COLLAPSED_COUNT)
+                    if (visibleEvents.isEmpty()) {
+                        // 筛空了也要说一句：不然一块空白 Card 看起来像加载失败
+                        Text(
+                            text = stringResource(R.string.events_filter_missed_empty),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(
+                                horizontal = CardInnerPadding,
+                                vertical = ListRowVerticalPadding,
+                            ),
+                        )
+                    }
+                    val visible = if (eventsExpanded) visibleEvents else visibleEvents.take(COLLAPSED_COUNT)
                     visible.forEach { event ->
                         EventRow(
                             event = event,
@@ -125,14 +162,16 @@ fun JumpHistoryPage(
                         )
                     }
                     ExpandToggle(
-                        total = events.size,
+                        total = visibleEvents.size,
                         expanded = eventsExpanded,
                         onToggle = { eventsExpanded = !eventsExpanded },
                     )
                 }
             }
         }
-        if (entries.isNotEmpty()) {
+        // 只看未识别时把跳转明细整段收起来：那部分是「跳没跳成」，和漏取码无关，
+        // 留着只会把要看的几行挤到屏幕外面
+        if (!onlyMissed && entries.isNotEmpty()) {
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_jumps)) }
             item {
                 Card {

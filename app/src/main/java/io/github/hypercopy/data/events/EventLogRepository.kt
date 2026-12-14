@@ -231,6 +231,19 @@ internal fun retainWithinWindow(entries: List<EventEntry>, now: Long): List<Even
 }
 
 /**
+ * 这条记录是不是「验证码没提取出来」。
+ *
+ * 判据是「验证码事件且没有 code」，不匹配 detail 文案：成功提取的码一律带 code。
+ * 首页的「错过 N 条」和活动记录页的「未识别」筛选共用这一条界限，两处数字才不会打架。
+ */
+internal fun EventEntry.isCodeMiss(): Boolean =
+    kind == EventKind.SmsCode && code.isNullOrBlank()
+
+/** 是不是「图片码没认出来」——未识别的子集，处理方向完全不同（改识别 vs 扩关键词）。 */
+internal fun EventEntry.isImageMiss(): Boolean =
+    isCodeMiss() && detail.startsWith(EventLogRepository.IMAGE_MISS_PREFIX)
+
+/**
  * 数「验证码没提取出来」的条数，纯函数，方便直接单测。
  *
  * 只认验证码事件；带 code 的是提取成功的，不算错过。图片码单独数一份，
@@ -240,9 +253,9 @@ internal fun summarizeMisses(entries: List<EventEntry>): CodeMissSummary {
     var total = 0
     var imageMiss = 0
     entries.forEach { entry ->
-        if (entry.kind != EventKind.SmsCode || !entry.code.isNullOrBlank()) return@forEach
+        if (!entry.isCodeMiss()) return@forEach
         total++
-        if (entry.detail.startsWith(EventLogRepository.IMAGE_MISS_PREFIX)) imageMiss++
+        if (entry.isImageMiss()) imageMiss++
     }
     return CodeMissSummary(total, imageMiss)
 }
