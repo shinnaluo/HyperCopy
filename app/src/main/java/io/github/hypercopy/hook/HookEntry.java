@@ -888,18 +888,51 @@ public class HookEntry extends XposedModule {
         return !value.isEmpty() && value.contains(".") && !value.contains(" ");
     }
 
-    private static CharSequence extractPlainText(Context context, ClipData clipData) {
-        ClipDescription description = clipData.getDescription();
-        if (description == null) return null;
-        boolean textMime = description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
-            || description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML);
-        if (!textMime) return null;
+    /**
+     * 取这次复制里的文本。
+     *
+     * 以前只看第 0 个 item，而且「带 Uri 或带 Intent 就直接放弃」：淘宝这类 App 的分享复制
+     * 会把 Intent（tbopen://）或 Uri 一起塞进同一个 item，文案本身还在 getText() 里，
+     * 结果整条分享文案被静默丢掉——连活动记录都不会出现，看着就像「复制了但什么都没发生」。
+     * 现在逐条 item 找文本，只有纯 Uri / Intent 且里面也不是网页链接时才放弃。
+     */
+    private CharSequence extractPlainText(Context context, ClipData clipData) {
+        int count = clipData.getItemCount();
+        // 文本优先：同一个剪贴板里常常既有纯文本 item，也有带 Intent 的 item
+        for (int index = 0; index < count; index++) {
+            ClipData.Item item = clipData.getItemAt(index);
+            if (item == null) continue;
+            CharSequence text = item.getText();
+            if (text != null && text.length() > 0) return text;
+        }
+        // 富文本兜底：只有 HTML 的剪贴板至少还能从中抽出链接
+        for (int index = 0; index < count; index++) {
+            ClipData.Item item = clipData.getItemAt(index);
+            if (item == null) continue;
+            CharSequence html = item.getHtmlText();
+            if (html != null && html.length() > 0) return html;
+        }
+        // 最后一层：只有 Uri 或 Intent 的剪贴板，若里面是 http(s) 链接就当文本用
+        for (int index = 0; index < count; index++) {
+            ClipData.Item item = clipData.getItemAt(index);
+            if (item == null) continue;
+            android.net.Uri uri = item.getUri();
+            if (uri == null) {
+                Intent intent = item.getIntent();
+                uri = intent != null ? intent.getData() : null;
+            }
+            if (uri != null && isWebUri(uri)) {
+                logDebug("clip carried only a web uri, use it: " + uri);
+                return uri.toString();
+            }
+        }
+        logDebug("clip has no usable text, items=" + count);
+        return null;
+    }
 
-        ClipData.Item item = clipData.getItemAt(0);
-        if (item == null || item.getUri() != null || item.getIntent() != null) return null;
-        if (item.getText() != null) return item.getText();
-        if (item.getHtmlText() != null) return item.getHtmlText();
-        return item.coerceToText(context);
+    private static boolean isWebUri(android.net.Uri uri) {
+        String scheme = uri.getScheme();
+        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
     }
 
     private void logDebug(String message) {
