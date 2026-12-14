@@ -29,6 +29,7 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.notify.FocusIslandSlot
 import io.github.hypercopy.ui.activities.JumpChoiceActivity
 import io.github.hypercopy.ui.framework.toast
 import java.util.concurrent.CountDownLatch
@@ -63,13 +64,25 @@ object PendingJumpCoordinator {
     private val nextId = AtomicLong(1L)
     @Volatile
     private var pending: Entry? = null
+
+    /**
+     * 最近一次触发跳转的剪贴板原文。
+     *
+     * WebView 类跳转要等网页解析完才回头清剪贴板，那时候 [pending] 可能已经被清掉了，
+     * 所以留一份兜底：清空前拿它跟当前剪贴板比对，内容换了就不清。
+     */
+    @Volatile
+    private var lastTriggerText: String = ""
+
     fun submit(
         context: Context,
         jump: PendingJump,
         clearClipboardAfterJump: Boolean = false,
         alternatives: List<PendingJump> = emptyList(),
+        sourceText: String = "",
     ) {
         val appContext = context.applicationContext
+        if (sourceText.isNotBlank()) lastTriggerText = sourceText
         val notificationMode = SettingsRepository(appContext).readJumpNotificationMode()
         if (notificationMode == Config.JUMP_NOTIFICATION_MODE_NONE) {
             launch(appContext, jump, clearClipboardAfterJump)
@@ -82,7 +95,7 @@ object PendingJumpCoordinator {
         }
 
         val id = nextId.getAndIncrement()
-        val entry = Entry(id, jump, clearClipboardAfterJump, alternatives = alternatives)
+        val entry = Entry(id, jump, clearClipboardAfterJump, alternatives = alternatives, sourceText = sourceText)
         entry.expireRunnable = Runnable { expire(appContext, id) }
         entry.collapseRunnable = Runnable { collapseToSmallIsland(appContext, id) }
         pending?.cancel(appContext)
@@ -101,6 +114,10 @@ object PendingJumpCoordinator {
         // 单候选 —— 5 秒，老样子。
         // 多候选 + 超级岛 —— 大岛 8 秒（两个按钮），到点收成小岛，小岛再留 5 秒，没点就消失。
         // 多候选 + 普通/实时通知 —— 没有「小岛」这回事，就按 8 秒结束。
+        if (notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND) {
+            // 焦点位只有一个：先登记「跳转岛占着」，验证码岛会等我们走完再上（见 FocusIslandSlot）
+            FocusIslandSlot.holdJump(if (alternatives.isEmpty()) EXPIRE_MILLIS else CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
+        }
         if (alternatives.isEmpty()) {
             handler.postDelayed(entry.expireRunnable, EXPIRE_MILLIS)
         } else if (notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND) {
@@ -142,6 +159,7 @@ object PendingJumpCoordinator {
         handler.removeCallbacks(entry.expireRunnable)
         handler.postDelayed(entry.collapseRunnable, CHOICE_EXPIRE_MILLIS)
         handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
+        FocusIslandSlot.holdJump(CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         val mode = SettingsRepository(appContext).readJumpNotificationMode()
         notificationHandler.post { postNotification(appContext, entry, mode) }
     }
@@ -157,6 +175,7 @@ object PendingJumpCoordinator {
         }
         if (entry.id != id) return
         pending = null
+        FocusIslandSlot.releaseJump()
         NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID)
         handler.removeCallbacks(entry.collapseRunnable)
         handler.removeCallbacks(entry.expireRunnable)
@@ -166,7 +185,7 @@ object PendingJumpCoordinator {
         when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(appContext, jump.intent)) {
                 var launched = false
-                launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
+                launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump, entry.sourceText) {
                     launched = ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId)
                 }
                 recordJump(appContext, jump, TRIGGER_CONFIRMED, launched)
@@ -182,7 +201,7 @@ object PendingJumpCoordinator {
             }
             is PendingJump.SystemLinkJump -> {
                 var opened = false
-                launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump) {
+                launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump, entry.sourceText) {
                     opened = SystemLinkRepository(appContext).openLink(selectedUserId ?: jump.userId, jump.url)
                 }
                 recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = opened)
@@ -206,6 +225,7 @@ object PendingJumpCoordinator {
         val entry = pending ?: return
         if (entry.id != id) return
         pending = null
+        FocusIslandSlot.releaseJump()
         entry.cancel(context)
         HyperLog.d(TAG, "jump notification expired")
     }
@@ -255,7 +275,12 @@ object PendingJumpCoordinator {
         HyperLog.d(TAG, "jump notification actions target=${entry.jump.packageName} count=${actions.size} collapsed=$collapsed titles=${actions.joinToString { it.title }}")
         if (pending?.id != entry.id) return
         val title = context.packageLabel(entry.jump.packageName).ifBlank { context.getString(R.string.notification_jump_title) }
-        val content = entry.jump.title.ifBlank { context.getString(R.string.notification_jump_text) }
+        // 有候选时把条数点出来：岛上两个按钮可能被「主用户 / 分身」占满（见 jumpActions），
+        // 不写这一句，用户根本不知道还能换目标
+        val content = buildString {
+            append(entry.jump.title.ifBlank { context.getString(R.string.notification_jump_text) })
+            if (entry.choices.size > 1) append(context.getString(R.string.notification_jump_more, entry.choices.size))
+        }
         val appIcon = AppIconCache.loadNow(context, entry.jump.packageName)
         // 通知自己的超时也要跟着阶段走：小岛只留 5 秒，大岛留 8 秒（单候选还是 5 秒）。
         // 多留 1 秒余量：收成小岛/展开都是重新发同一条通知，别让系统抢在重发前把它撤掉闪一下。
@@ -485,7 +510,7 @@ object PendingJumpCoordinator {
     internal fun peekChoices(context: Context): List<JumpChoiceInfo> {
         val entry = pending ?: return emptyList()
         val appContext = context.applicationContext
-        return entry.choices.mapIndexed { index, jump ->
+        val choices = entry.choices.mapIndexed { index, jump ->
             JumpChoiceInfo(
                 index = index,
                 title = jump.title,
@@ -493,37 +518,87 @@ object PendingJumpCoordinator {
                 packageName = jump.packageName,
             )
         }
+        return choices + cloneChoices(appContext, entry)
+    }
+
+    /**
+     * 主用户 / 分身。
+     *
+     * 岛上一共两个按钮的位置，检测到分身时会被「主用户」「分身」占满，候选就没地方站了。
+     * 与其把候选藏进「只能靠点岛体才想得起来」的角落，不如在这一页补出分身那几行：
+     * 用户点哪一行，就用哪个用户 + 哪条候选，两件事一次选完。
+     */
+    private fun cloneChoices(context: Context, entry: Entry): List<JumpChoiceInfo> {
+        val jump = entry.jump
+        if (jump.packageName.isBlank()) return emptyList()
+        val settingsRepository = SettingsRepository(context)
+        if (!settingsRepository.readDetectClonedApp()) return emptyList()
+        val repository = SystemLinkRepository(context)
+        val users = repository.readUsers()
+        val configuredUserId = settingsRepository.readClonedAppUserId()
+        val candidateUsers = if (configuredUserId == Config.CLONED_APP_USER_AUTO) {
+            users
+        } else {
+            users.filter { it.id == 0 || it.id == configuredUserId }
+        }
+        val availableUsers = candidateUsers.filter { repository.isPackageInstalledForUser(it.id, jump.packageName) }
+        // 只有真正的分身歧义才补行：单个用户时岛上的按钮本来就能正常跳
+        if (availableUsers.size <= 1) return emptyList()
+        return availableUsers.map { user ->
+            JumpChoiceInfo(
+                index = 0,
+                title = userActionTitle(context, user.id, users),
+                appLabel = context.packageLabel(jump.packageName),
+                packageName = jump.packageName,
+                userId = user.id,
+            )
+        }
     }
 
     /** 候选页里选了一条：按序号走同一条确认路径，剪贴板清理、结果记录都不另写一份。 */
-    internal fun choose(context: Context, id: Long, index: Int) {
-        confirm(context.applicationContext, id, null, index)
+    internal fun choose(context: Context, id: Long, index: Int, userId: Int? = null) {
+        confirm(context.applicationContext, id, userId, index)
     }
 
     /** 上一次跳转的 id，候选页在内存里对不上时用它兜底。 */
     internal fun peekPendingId(): Long = pending?.id ?: 0L
 
-    internal fun clearClipboardIfNeeded(context: Context, clearClipboardAfterJump: Boolean) {
+    /**
+     * 清空剪贴板，但只在它还是「这次触发跳转的那段文本」时清。
+     *
+     * 原来是无条件清空：复制链接后 8 秒内岛才被点，中间要是来了一条验证码、
+     * 或者用户自己又复制了别的东西，那一份就被顺手抹掉了。跳转该跳，别人的剪贴板不该动。
+     */
+    internal fun clearClipboardIfNeeded(
+        context: Context,
+        clearClipboardAfterJump: Boolean,
+        expectedText: String = lastTriggerText,
+    ) {
         if (!clearClipboardAfterJump) return
-        if (clearClipboardByLsposed(context)) return
-        writeEmptyClipboardByApp(context)
+        if (clearClipboardByLsposed(context, expectedText)) return
+        writeEmptyClipboardByApp(context, expectedText)
     }
 
-    internal fun launchAfterClipboardClear(context: Context, clearClipboardAfterJump: Boolean, launch: () -> Unit) {
+    internal fun launchAfterClipboardClear(
+        context: Context,
+        clearClipboardAfterJump: Boolean,
+        expectedText: String = lastTriggerText,
+        launch: () -> Unit,
+    ) {
         if (!clearClipboardAfterJump) {
             launch()
             return
         }
-        if (clearClipboardByLsposed(context)) {
+        if (clearClipboardByLsposed(context, expectedText)) {
             launch()
             return
         }
-        if (launchAfterShizukuForegroundClear(context, launch)) return
-        clearClipboardIfNeeded(context, clearClipboardAfterJump)
+        if (launchAfterShizukuForegroundClear(context, expectedText, launch)) return
+        clearClipboardIfNeeded(context, clearClipboardAfterJump, expectedText)
         launch()
     }
 
-    private fun clearClipboardByLsposed(context: Context): Boolean {
+    private fun clearClipboardByLsposed(context: Context, expectedText: String): Boolean {
         if (SettingsRepository(context.applicationContext).readClipboardMonitorMode() != Config.CLIPBOARD_MONITOR_MODE_LSPOSED) return false
         val latch = CountDownLatch(1)
         var cleared = false
@@ -537,6 +612,9 @@ object PendingJumpCoordinator {
             context.applicationContext.sendOrderedBroadcast(
                 Intent(Config.ACTION_CLEAR_CLIPBOARD)
                     .setPackage("android")
+                    // 比对在 system_server 里做：那边读剪贴板不需要任何额外权限，
+                    // App 在后台连内容都读不到，没法自己判断该不该清
+                    .putExtra(Config.EXTRA_CLIPBOARD_EXPECTED_TEXT, expectedText)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 Config.PERMISSION_CLEAR_CLIPBOARD,
                 receiver,
@@ -554,16 +632,20 @@ object PendingJumpCoordinator {
         }
     }
 
-    private fun launchAfterShizukuForegroundClear(context: Context, launch: () -> Unit): Boolean {
+    private fun launchAfterShizukuForegroundClear(
+        context: Context,
+        expectedText: String,
+        launch: () -> Unit,
+    ): Boolean {
         if (!SettingsRepository(context.applicationContext).isShizukuMode()) return false
         var completed = false
-        val token = ClipboardFocusRequester.requestClear(context.applicationContext) { success ->
+        val token = ClipboardFocusRequester.requestClear(context.applicationContext, expectedText) { success ->
             if (completed) return@requestClear
             completed = true
             if (success) {
                 HyperLog.d(TAG, "clipboard replaced with empty text by Shizuku foreground")
             } else {
-                writeEmptyClipboardByApp(context)
+                writeEmptyClipboardByApp(context, expectedText)
             }
             launch()
         } ?: return false
@@ -572,13 +654,24 @@ object PendingJumpCoordinator {
             completed = true
             ClipboardFocusRequester.cancelClearToken(token)
             HyperLog.d(TAG, "Shizuku foreground clipboard clear timed out")
-            writeEmptyClipboardByApp(context)
+            writeEmptyClipboardByApp(context, expectedText)
             launch()
         }, SHIZUKU_FOREGROUND_CLEAR_TIMEOUT_MILLIS)
         return true
     }
 
-    private fun writeEmptyClipboardByApp(context: Context) {
+    /**
+     * App 自己清剪贴板是最后一条路（前两条都不通时）。
+     *
+     * 后台读剪贴板会被系统拒掉，[AppClipboard.read] 这时返回 null——读不到就没有比对依据，
+     * 只能按老行为清掉；能读到内容而内容已经换了，就不清。
+     */
+    private fun writeEmptyClipboardByApp(context: Context, expectedText: String) {
+        val current = runCatching { AppClipboard.read(context) }.getOrNull()
+        if (current != null && expectedText.isNotBlank() && current.trim() != expectedText.trim()) {
+            HyperLog.d(TAG, "clipboard changed since jump, skip app-side clear")
+            return
+        }
         AppClipboard.clear(context)
         HyperLog.d(TAG, "clipboard replaced with empty text by app")
     }
@@ -611,6 +704,8 @@ object PendingJumpCoordinator {
         val clearClipboardAfterJump: Boolean,
         /** 同一条链接的退让候选，按规则顺序排列；空表示只有一条路。 */
         val alternatives: List<PendingJump> = emptyList(),
+        /** 触发这次跳转的剪贴板原文：清空剪贴板前拿它比对，内容换了就不清。 */
+        val sourceText: String = "",
         var preload: HeadlessWebViewResolver.Preload? = null,
         var expireRunnable: Runnable = Runnable {},
         var collapseRunnable: Runnable = Runnable {},
@@ -628,6 +723,8 @@ object PendingJumpCoordinator {
             handler.removeCallbacks(collapseRunnable)
             handler.removeCallbacks(expireRunnable)
             preload?.cancel()
+            // 被新一条顶掉时这里也会走：先让出焦点位，新的那条随即重新占上
+            FocusIslandSlot.releaseJump()
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         }
     }
@@ -640,10 +737,12 @@ object PendingJumpCoordinator {
     /** 候选页展示用的一条；不直接暴露 PendingJump，省得 UI 层碰到 Intent。 */
     data class JumpChoiceInfo(
         val index: Int,
-        /** 命中的规则名，副标题用。 */
+        /** 命中的规则名；分身行里是「主用户」「分身名（user 5）」。 */
         val title: String,
         /** 目标应用名，主标题用。 */
         val appLabel: String,
         val packageName: String,
+        /** 分身行才有：用哪个系统用户启动。 */
+        val userId: Int? = null,
     )
 }

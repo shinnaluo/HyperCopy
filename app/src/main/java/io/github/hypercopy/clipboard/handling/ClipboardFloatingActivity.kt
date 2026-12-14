@@ -67,12 +67,20 @@ class ClipboardFloatingActivity : Activity() {
     private fun clearClipboardAndFinish() {
         if (handled) return
         handled = true
-        val cleared = runCatching {
-            AppClipboard.clear(this)
-        }.isSuccess
+        // 只有剪贴板还是「触发跳转的那段」才清：中间来了一条验证码，那份不该被我们抹掉。
+        // 这个 Activity 此刻在前台，读剪贴板是允许的。
+        val expected = ClipboardFocusRequester.pendingClearExpectedText()
+        val current = runCatching { readPrimaryText() }.getOrNull()
+        val changed = expected.isNotBlank() && current != null && current.trim() != expected.trim()
+        val cleared = if (changed) {
+            false
+        } else {
+            runCatching { AppClipboard.clear(this) }.isSuccess
+        }
         ClipboardFocusRequester.consumeClearToken(
             intent.getStringExtra(ClipboardFocusRequester.EXTRA_START_TOKEN),
-            cleared,
+            // 内容已经换了也算「处理完了」：调用方据此直接去跳转，不要再退回去无条件清一遍
+            cleared || changed,
         )
         finishWithoutAnimation()
     }

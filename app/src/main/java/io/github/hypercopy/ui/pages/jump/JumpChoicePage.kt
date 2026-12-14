@@ -34,7 +34,7 @@ import top.yukonga.miuix.kmp.basic.Card
 @Composable
 fun JumpChoicePage(
     choices: List<PendingJumpCoordinator.JumpChoiceInfo>,
-    onChoice: (Int) -> Unit,
+    onChoice: (PendingJumpCoordinator.JumpChoiceInfo) -> Unit,
     modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
@@ -63,11 +63,12 @@ fun JumpChoicePage(
             Card {
                 Column {
                     choices.forEach { choice ->
-                        val primary = choice.index == 0
+                        val primary = choice.userId == null && choice.index == 0
                         SettingsRow(
                             // 主标题留给应用名：一排包名和规则名并列时，先认出是谁家 App 才知道要不要它
                             title = choice.appLabel.ifBlank { choice.packageName },
-                            // 副标题写规则名 + 包名：同名规则（比如网盘和网盘里的「云取」）只有这一行能区分开
+                            // 副标题写规则名 + 包名：同名规则（比如网盘和网盘里的「云取」）只有这一行能区分开；
+                            // 分身行的规则名位置换成了「主用户 / 分身名」，一眼能看出这一行是切用户不是切目标
                             summary = buildString {
                                 if (choice.title.isNotBlank()) append(choice.title).append(" · ")
                                 append(choice.packageName)
@@ -79,7 +80,7 @@ fun JumpChoicePage(
                                     modifier = Modifier.padding(end = SpacingMd).size(AppIconSize),
                                 )
                             },
-                            onClick = { onChoice(choice.index) },
+                            onClick = { onChoice(choice) },
                             trailing = { SettingsArrow() },
                         )
                     }

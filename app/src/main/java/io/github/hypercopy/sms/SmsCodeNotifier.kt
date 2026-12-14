@@ -3,6 +3,8 @@ package io.github.hypercopy.sms
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.HandlerThread
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.hypercopy.Config
@@ -11,6 +13,8 @@ import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.notify.FocusIslandSlot
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 没填进去时弹一条通知：验证码放在标题里，动作是「填入」。
@@ -43,6 +47,19 @@ object SmsCodeNotifier {
     private val probeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "HyperCopyIslandProbe").apply { isDaemon = true }
     }
+
+    /** 等你让位用的延时线程：跳转岛还在的时候，验证码岛先排队。 */
+    private val deferThread by lazy {
+        Handler(HandlerThread("HyperCopyIslandQueue").apply { start() }.looper)
+    }
+
+    /** 每条验证码一个序号：排队期间又来了一条新的，旧的那条就别再冒头。 */
+    private val showSeq = AtomicLong(0L)
+
+    /** 最多等这么久：跳转岛最长 13 秒（大岛 8 + 小岛 5），再久就该先让用户看到码了。 */
+    private const val MAX_ISLAND_DEFER_MILLIS = 13_000L
+
+    private const val ISLAND_DEFER_GUARD_MILLIS = 250L
 
     /**
      * @param company 短信签名（`【淘宝】` 里的「淘宝」），有就优先显示它，比 1069 开头的号码好认。
@@ -108,19 +125,45 @@ object SmsCodeNotifier {
             )
         runCatching {
             val notification = builder.build()
-            if (island) {
+            if (!island) {
+                post(context, notification, false)
+                return@runCatching
+            }
+            val seq = showSeq.incrementAndGet()
+            val sourceLabel = source.ifBlank { context.getString(R.string.sms_code_island_source) }
+            val applyIslandAndPost = {
                 SmsCodeIslandNotification.apply(
                     context = context,
                     notification = notification,
                     code = code,
-                    source = source.ifBlank { context.getString(R.string.sms_code_island_source) },
+                    source = sourceLabel,
                     hint = context.getString(R.string.sms_code_island_hint),
                     copyActionTitle = context.getString(R.string.sms_code_action_copy),
                     ticker = context.getString(R.string.sms_code_island_ticker),
                     copyPendingIntent = copyPendingIntent,
                 )
+                post(context, notification, true)
             }
-            post(context, notification, island)
+            // 超级岛只有一格：跳转岛还在等人点就先排队，别把两个按钮挤掉
+            val waiting = FocusIslandSlot.jumpRemainingMillis()
+            if (waiting <= 0L) {
+                applyIslandAndPost()
+                return@runCatching
+            }
+            HyperLog.d(TAG, "island slot busy with jump, defer ${waiting}ms")
+            deferThread.postDelayed({
+                // 排队期间又来了新的一条：旧的这条已经不新鲜了，交给新的去弹
+                if (seq != showSeq.get()) return@postDelayed
+                runCatching {
+                    if (FocusIslandSlot.jumpRemainingMillis() > 0L) {
+                        // 等不到空位就退化成普通通知：内容不能丢，只是不抢焦点
+                        HyperLog.d(TAG, "island slot still busy, post as normal notification")
+                        post(context, notification, false)
+                    } else {
+                        applyIslandAndPost()
+                    }
+                }
+            }, (waiting + ISLAND_DEFER_GUARD_MILLIS).coerceAtMost(MAX_ISLAND_DEFER_MILLIS))
         }.onFailure { HyperLog.d(TAG, "post sms code notification failed", it) }
     }
 

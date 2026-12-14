@@ -92,19 +92,26 @@ object ClipboardTextHandler {
             return
         }
 
-        if (settings.systemLinkHandling) {
-            val systemJump = SystemLinkHandler.createJump(appContext, input)
-            if (systemJump != null && !shouldIgnoreJump(source, systemJump.packageName, settings.ignoreJumpApp)) {
-                record(appContext, EventKind.Matched, R.string.event_detail_system_link, appContext.packageLabel(systemJump.packageName))
-                submitJump(appContext, systemJump, settings.systemLinkClearClipboardAfterJump)
+        val rules = rulesFor(appContext, settings)
+        val candidates = resolveRuleCandidates(input, rules, appContext.packageManager, MAX_JUMP_CHOICES)
+        val resolved = candidates.firstOrNull()
+
+        // 规则和系统链接谁先走：规则落到具体 App 就听规则的；规则只落到通用浏览器
+        // （规则包里常见 `https?://` 兜底），而这条链接有专属 App 能处理，才交回系统链接。
+        // 早先是系统链接无条件优先，官方 App 能接走的链接直接绕过规则——不记命中，
+        // 规则里配的清空剪贴板也不生效。
+        if (resolved != null && settings.systemLinkHandling) {
+            val ruleTarget = primaryTargetPackage(appContext, resolved, input)
+            if (SystemLinkHandler.prefersSystemLink(appContext, input, ruleTarget) &&
+                submitSystemLink(appContext, input, settings, source)
+            ) {
                 return
             }
         }
 
-        val rules = rulesFor(appContext, settings)
-        val candidates = resolveRuleCandidates(input, rules, appContext.packageManager, MAX_JUMP_CHOICES)
-        val resolved = candidates.firstOrNull()
         if (resolved == null) {
+            // 规则没命中才轮到系统链接兜底
+            if (submitSystemLink(appContext, input, settings, source)) return
             // 普通文字也算「未命中」会把记录刷满，只看像链接的输入
             if (looksLikeUrl(input)) {
                 record(appContext, EventKind.NoMatch, R.string.event_detail_no_match, source.ifBlank { preview(input) })
@@ -133,6 +140,7 @@ object ClipboardTextHandler {
                     ),
                     rule.clearClipboardAfterJump,
                     alternatives = buildAlternatives(appContext, input, candidates.drop(1), settings, source, targetPackageName),
+                    sourceText = input,
                 )
             }
             RuleActionMode.DirectOpen -> {
@@ -154,6 +162,7 @@ object ClipboardTextHandler {
                     ),
                     rule.clearClipboardAfterJump,
                     alternatives = buildAlternatives(appContext, input, candidates.drop(1), settings, source, targetPackageName),
+                    sourceText = input,
                 )
             }
             RuleActionMode.WebViewResolveAndOpen -> {
@@ -193,6 +202,7 @@ object ClipboardTextHandler {
                         packageName = targetPackageName,
                     ),
                     rule.clearClipboardAfterJump,
+                    sourceText = input,
                 )
             }
             return
@@ -205,6 +215,7 @@ object ClipboardTextHandler {
                 packageName = rule.target.packageName,
             ),
             rule.clearClipboardAfterJump,
+            sourceText = input,
         )
     }
 
@@ -213,9 +224,41 @@ object ClipboardTextHandler {
         jump: PendingJump,
         clearClipboardAfterJump: Boolean,
         alternatives: List<PendingJump> = emptyList(),
+        sourceText: String = "",
     ) {
         HyperLog.d(TAG, "submit jump notification: target=${jump.packageName} alternatives=${alternatives.size}")
-        PendingJumpCoordinator.submit(context, jump, clearClipboardAfterJump, alternatives)
+        PendingJumpCoordinator.submit(context, jump, clearClipboardAfterJump, alternatives, sourceText)
+    }
+
+    /** 这次命中的规则最终要落到哪个包——用来判断该听规则的还是该交系统链接。 */
+    private fun primaryTargetPackage(context: Context, resolved: ResolvedRule, input: String): String {
+        val rule = resolved.rule
+        return when (rule.actionMode) {
+            RuleActionMode.ParseAndOpen ->
+                resolved.match?.let { jumpPackageName(context, rule.target.packageName, it.intent) }
+            RuleActionMode.DirectOpen ->
+                jumpPackageName(context, rule.target.packageName, rule.directIntent(input, context.packageManager))
+            RuleActionMode.WebViewResolveAndOpen -> rule.target.packageName
+        }.orEmpty()
+    }
+
+    /**
+     * 交给系统链接处理。
+     *
+     * @return true 表示这次已经有人接手（调用方直接 return），false 表示这条不走系统链接
+     */
+    private fun submitSystemLink(
+        context: Context,
+        input: String,
+        settings: SettingsRepository.ClipboardSettings,
+        source: String,
+    ): Boolean {
+        if (!settings.systemLinkHandling) return false
+        val systemJump = SystemLinkHandler.createJump(context, input) ?: return false
+        if (shouldIgnoreJump(source, systemJump.packageName, settings.ignoreJumpApp)) return false
+        record(context, EventKind.Matched, R.string.event_detail_system_link, context.packageLabel(systemJump.packageName))
+        submitJump(context, systemJump, settings.systemLinkClearClipboardAfterJump, sourceText = input)
+        return true
     }
 
     /**

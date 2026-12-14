@@ -39,6 +39,15 @@ object Config {
     /** App 把「当前启用的触发正则」同步给 system_server 里的 hook，hook 先用它粗筛，命中才唤醒 App。 */
     const val ACTION_SYNC_TRIGGERS = "io.github.hypercopy.action.SYNC_TRIGGERS"
     const val PERMISSION_CLEAR_CLIPBOARD = "io.github.hypercopy.permission.CLEAR_CLIPBOARD"
+
+    /**
+     * 清空剪贴板时带上「这次触发跳转的那段文本」。
+     *
+     * hook 跑在 system_server 里，能直接读到剪贴板：读出来的内容已经不是这段文本
+     * （多半是刚到的验证码，或者用户又复制了别的东西），就不清——跳转照跳，
+     * 但别人的剪贴板不该被我们顺手清掉。
+     */
+    const val EXTRA_CLIPBOARD_EXPECTED_TEXT = "io.github.hypercopy.extra.CLIPBOARD_EXPECTED_TEXT"
     const val PERMISSION_SYNC_TRIGGERS = "io.github.hypercopy.permission.SYNC_TRIGGERS"
     const val EXTRA_CLIPBOARD_TEXT = "io.github.hypercopy.extra.CLIPBOARD_TEXT"
     const val EXTRA_CLIPBOARD_SOURCE = "io.github.hypercopy.extra.CLIPBOARD_SOURCE"

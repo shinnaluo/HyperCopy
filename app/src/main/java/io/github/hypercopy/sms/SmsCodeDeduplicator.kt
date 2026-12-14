@@ -28,6 +28,19 @@ object SmsCodeDeduplicator {
     /** 「命中了关键词却没认出码」这种记录按发送方限流：同一家号码 10 分钟只记一条。 */
     private const val MISS_WINDOW_MILLIS = 10 * 60_000L
 
+    /**
+     * 邮件通道自己的重复窗口。
+     *
+     * 同一封验证码邮件会走两条路：邮件 App 弹通知时通知监听抓一次，IMAP 轮询过一会儿
+     * 又从头翻到同一封（轮询只认 UID 游标，够不到通知监听那一侧）。上面那 30 秒的窗口
+     * 挡不住 15 分钟后的第二次派发，结果是同一个码被写两遍剪贴板、弹两次通知。
+     *
+     * 按「同一个码」判定，窗口给足 15 分钟——验证码本身的有效期就是十分钟上下，
+     * 过了这个点同一个码再来一次也已经没用了。代价写在这里：同一站点 15 分钟内
+     * 重发了一模一样的码，第二次会被吞掉。短信不走这条规则，重按「获取验证码」照旧放行。
+     */
+    private const val MAIL_REPEAT_WINDOW_MILLIS = 15 * 60_000L
+
     private const val MISS_MAX_SENDERS = 32
 
     private var lastCode = ""
@@ -49,6 +62,10 @@ object SmsCodeDeduplicator {
         val duplicated = now - lastAt < WINDOW_MILLIS &&
             ((sender == lastSender && code == lastCode) || body == lastBody)
         if (duplicated) return false
+        // 邮件：通知监听和 IMAP 轮询会各处理同一封，窗口必须比 30 秒长得多
+        if (fromMail && code.isNotEmpty() && code == lastMailCode && now - lastMailAt < MAIL_REPEAT_WINDOW_MILLIS) {
+            return false
+        }
         // 跨通道：同一个码刚从另一边来过，就没必要再来一遍
         val otherCode = if (fromMail) lastSmsCode else lastMailCode
         val otherAt = if (fromMail) lastSmsAt else lastMailAt

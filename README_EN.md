@@ -319,6 +319,7 @@ Upstream has been inactive for a long time, so this repository is maintained ind
 
 Recent releases (full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)):
 
+- **v1.100**: Conflict sweep — rules now win over system link handling unless they only land on a generic browser; a mail code is dispatched once per 15 minutes; clone ambiguity no longer hides jump alternatives (the choice page lists main user and clone rows); the clipboard is only cleared while it still holds the triggering text; the jump island and code island stop evicting each other.
 - **v1.98**: Share-style clipboard copies now reach the pipeline — a clip item carrying an Intent or Uri is no longer treated as "no text"; text, HTML and http(s) links are picked item by item, with a log line when nothing usable is found.
 - **v1.97**: Background power work — polling backs off adaptively (15 min by day, hourly at night, doubling after empty rounds), screen-on checks cool down from 2 to 15 minutes, mail notifications pass an intent gate before OCR or an instant fetch, and image OCR is rate-limited per mail app.
 - **v1.96**: Stale skipped mail is no longer silent — recorded as "N stale (oldest X ago)" and surfaced under the Unrecognized filter.

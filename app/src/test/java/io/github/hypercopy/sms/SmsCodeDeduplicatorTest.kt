@@ -89,4 +89,42 @@ class SmsCodeDeduplicatorTest {
         assertTrue(SmsCodeDeduplicator.acceptMiss("ocr:QQ邮箱", 1_001))
         assertFalse(SmsCodeDeduplicator.acceptMiss("ocr:QQ邮箱", 2_000))
     }
+
+    @Test
+    fun sameMailCodeIsDroppedWhenPollRereadsItMinutesLater() {
+        // 通知监听抓到了这一封，15 分钟后 IMAP 轮询又从头翻到同一封：
+        // 正文不同（通知只有摘要）、发件人同名，只有「码相同」这一条能挡住
+        assertTrue(SmsCodeDeduplicator.accept("【某站】验证码 123456", "QQ邮箱", "123456", 1_000, fromMail = true))
+        assertFalse(
+            SmsCodeDeduplicator.accept(
+                "登录验证码：123456（10 分钟内有效）\n某站",
+                "QQ邮箱",
+                "123456",
+                1_000 + 6 * 60_000L,
+                fromMail = true,
+            ),
+        )
+    }
+
+    @Test
+    fun mailRepeatWindowExpires() {
+        assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "QQ邮箱", "123456", 1_000, fromMail = true))
+        // 超过 15 分钟：这已经是用户重新走了一遍登录，得放过去
+        assertTrue(
+            SmsCodeDeduplicator.accept(
+                "验证码 123456",
+                "QQ邮箱",
+                "123456",
+                1_000 + 16 * 60_000L,
+                fromMail = true,
+            ),
+        )
+    }
+
+    @Test
+    fun mailWindowDoesNotSwallowSmsResend() {
+        // 邮件那条的长窗口只作用于邮件：短信重发同一个码仍然照常处理
+        assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "QQ邮箱", "123456", 1_000, fromMail = true))
+        assertTrue(SmsCodeDeduplicator.accept("【甲】验证码 123456", "106900", "123456", 1_000 + 5 * 60_000L))
+    }
 }

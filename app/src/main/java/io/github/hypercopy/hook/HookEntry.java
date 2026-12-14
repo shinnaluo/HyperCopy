@@ -257,6 +257,23 @@ public class HookEntry extends XposedModule {
         return null;
     }
 
+    /**
+     * 读当前主剪贴板的纯文本。
+     *
+     * 跑在 system_server 里，读剪贴板不需要任何权限；剪贴板为空、或者只有图片/URI
+     * 这类没法直接比对的项，返回 null——调用方把 null 当成「没有比对依据」。
+     */
+    private static String readClipboardText(ClipboardManager clipboard, Context context) {
+        try {
+            ClipData clip = clipboard.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return null;
+            CharSequence text = clip.getItemAt(0).coerceToText(context);
+            return text == null ? null : text.toString();
+        } catch (Throwable throwable) {
+            return null;
+        }
+    }
+
     private void registerClearReceiverWithRetry(int attempt) {
         if (clearReceiverRegistered) return;
         if (registerClearReceiver(findSystemContext(), attempt)) return;
@@ -281,6 +298,17 @@ public class HookEntry extends XposedModule {
                     if (!Config.ACTION_CLEAR_CLIPBOARD.equals(intent.getAction())) return;
                     try {
                         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                        // 只在剪贴板还是「触发跳转的那段文本」时才清。中间来了一条验证码、
+                        // 或用户又复制了别的东西，那一份不归我们管——跳转照跳，别顺手抹掉。
+                        String expected = intent.getStringExtra(Config.EXTRA_CLIPBOARD_EXPECTED_TEXT);
+                        if (expected != null && !expected.trim().isEmpty()) {
+                            String current = readClipboardText(clipboard, context);
+                            if (current != null && !current.trim().equals(expected.trim())) {
+                                setResultCode(Activity.RESULT_OK);
+                                logDebug("clipboard changed since jump, keep it");
+                                return;
+                            }
+                        }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                             clipboard.clearPrimaryClip();
                         } else {

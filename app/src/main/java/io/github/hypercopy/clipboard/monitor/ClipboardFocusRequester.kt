@@ -48,11 +48,22 @@ object ClipboardFocusRequester {
         return true
     }
 
-    fun requestClear(context: Context, onComplete: (Boolean) -> Unit): String? {
+    @Volatile
+    private var pendingClearExpectedText = ""
+
+    /**
+     * 让前台 Activity 清剪贴板。
+     *
+     * [expectedText] 是这次触发跳转的原文：Activity 在前台能读到当前剪贴板，内容对不上
+     * （中间来了一条验证码）就不清。走静态字段而不是 Intent 附加项，是因为这段文本可能
+     * 带引号换行，塞进 `am start --es` 的 shell 命令里迟早被转义弄坏。
+     */
+    fun requestClear(context: Context, expectedText: String = "", onComplete: (Boolean) -> Unit): String? {
         if (!ShizukuPermission.isGranted()) return null
         val token = UUID.randomUUID().toString()
         pendingClearToken = token
         pendingClearCallback = onComplete
+        pendingClearExpectedText = expectedText
         return if (startByShizuku(context, token, ACTION_CLEAR_CLIPBOARD, needSource = false)) {
             token
         } else {
@@ -61,10 +72,14 @@ object ClipboardFocusRequester {
         }
     }
 
+    /** 这次清空要比对的原文；Activity 拿它和当前剪贴板比。 */
+    fun pendingClearExpectedText(): String = pendingClearExpectedText
+
     fun consumeClearToken(token: String?, cleared: Boolean): Boolean {
         val expected = pendingClearToken ?: return false
         if (token != expected) return false
         pendingClearToken = null
+        pendingClearExpectedText = ""
         pendingClearCallback?.invoke(cleared)
         pendingClearCallback = null
         return true
@@ -73,6 +88,7 @@ object ClipboardFocusRequester {
     fun cancelClearToken(token: String?) {
         if (token == null || token != pendingClearToken) return
         pendingClearToken = null
+        pendingClearExpectedText = ""
         pendingClearCallback = null
     }
 

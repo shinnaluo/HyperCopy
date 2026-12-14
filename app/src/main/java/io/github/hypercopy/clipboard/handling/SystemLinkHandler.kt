@@ -54,6 +54,22 @@ object SystemLinkHandler {
         )
     }
 
+    /**
+     * 规则和系统链接谁先走。
+     *
+     * 老版本是系统链接无条件优先，于是「官方 App 能接走的链接」全被系统接走：规则不参与、
+     * 命中次数不计、规则里配的清空剪贴板也不生效。可反过来让规则无条件优先会踩另一个坑——
+     * 规则包里普遍有一条 `https?://` 的浏览器兜底，淘宝 / 夸克 / 115 这类链接会全被浏览器抢走。
+     *
+     * 所以按落点分：规则已经指向一个具体 App（不是通用浏览器）就听规则的；规则命中却只落到
+     * 浏览器，而这条链接有专属 App 能处理，才交回系统链接。
+     */
+    fun prefersSystemLink(context: Context, input: String, rulePackageName: String): Boolean {
+        if (rulePackageName.isBlank()) return true
+        if (rulePackageName !in genericWebPackages(context.packageManager)) return false
+        return createJump(context, input) != null
+    }
+
     private fun systemViewIntent(uri: Uri): Intent {
         return Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)

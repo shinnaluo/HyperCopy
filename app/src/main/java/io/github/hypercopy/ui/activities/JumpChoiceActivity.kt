@@ -34,9 +34,10 @@ class JumpChoiceActivity : ComponentActivity() {
                 ) { paddingValues, scrollModifier ->
                     JumpChoicePage(
                         choices = choices,
-                        onChoice = { index ->
+                        onChoice = { choice ->
                             val id = intentId.takeIf { it != 0L } ?: PendingJumpCoordinator.peekPendingId()
-                            PendingJumpCoordinator.choose(applicationContext, id, index)
+                            // 分身行自带用户号：一次点选同时定下「用哪个用户」和「哪条候选」
+                            PendingJumpCoordinator.choose(applicationContext, id, choice.index, choice.userId)
                             finish()
                         },
                         modifier = scrollModifier,
