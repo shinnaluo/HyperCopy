@@ -258,11 +258,27 @@ The same entry holds "Export": full backup, rule pack, and diagnostics log. The 
 
 ## Build
 
-Make sure Android Studio, JDK 17, and Android SDK are installed, then run:
+Requires JDK 17 and the Android SDK (`compileSdk 37` / `minSdk 33` / `targetSdk 36`):
 
 ```bash
-gradle assembleRelease
+gradle testDebugUnitTest   # 93 JVM unit tests
+gradle assembleRelease     # minify + shrinkResources, arm64-v8a / armeabi-v7a only
 ```
+
+CI lives in `.github/workflows/android-build.yml` and is manual-dispatch only (unit tests first, then the release build); the artifact is `hypercopy-release-apk`.
+
+---
+
+## Skill for agents
+
+The repo ships a ready-to-use skill at `skills/hypercopy/`:
+
+- `SKILL.md`: the three core pipelines, stable conventions, known pitfalls, build/release summary.
+- `references/code-map.md`: feature → file map.
+- `references/verification.md`: keywords, regex thresholds, decision order, and when the extractor deliberately refuses to return a code.
+- `references/release.md`: CI dispatch, signature verification, and the right way to publish a Release and upload assets.
+
+To use it, drop the whole `skills/hypercopy` directory into your agent's skills folder (e.g. `~/.agents/skills/`), or just have the agent read `skills/hypercopy/SKILL.md`. It documents conventions and traps rather than APIs — reading it before touching the code saves a few known mistakes.
 
 ---
 
@@ -292,8 +308,10 @@ Upstream has been inactive for a long time, so this repository is maintained ind
 ## Docs
 
 - [Changelog](docs/CHANGELOG.md): release-by-release notes.
+- [Roadmap](docs/ROADMAP.md): what is done and what is left on the code-extraction line, with trade-offs and acceptance criteria.
 - [Rule writing guide](docs/rules-writing-guide.md): fields, regexes, template variables, examples.
 - [Rule architecture](docs/rules-architecture.md): the full chain from clipboard to launch.
+- [Agent skill](skills/hypercopy/SKILL.md): entry point for the bundled skill.
 
 ---
 
@@ -301,12 +319,17 @@ Upstream has been inactive for a long time, so this repository is maintained ind
 
 Recent releases (full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)):
 
+- **v1.96**: Stale skipped mail is no longer silent — recorded as "N stale (oldest X ago)" and surfaced under the Unrecognized filter.
+- **v1.95**: All / Unrecognized filter on the activity page, sharing the `isCodeMiss` predicate with the home counter.
+- **v1.94**: Second attempt at image codes switches to grayscale + contrast stretch, with upscaling as fallback.
+- **v1.93**: The activity row shows "missed N (images M)".
+- **v1.92**: Upscale retry for image codes (only when text exists but no digits, 4s cap, first image only).
+- **v1.91 / v1.90 / v1.89**: Sender on image-miss records, failures no longer silent, mail freshness by `Date`, first run only advances the cursor, SMS/mail duplicate suppression, OCR of notification images.
+- **v1.88 / v1.87**: Long-token fallback, split-code joining, `off` word boundary, full-width digit folding, order/phone context check for 9+ digit runs.
+- **v1.86**: Very long tokens, 11 built-in mail packages for the notification channel, promo false-positive suppression, bundled offline image OCR (APK 47.9MB → 24.7MB).
 - **v1.83**: One import entry that auto-detects the file (full backup restores the snapshot, a rule pack merges incrementally); diagnostics and tests are fully guarded, and a crash stack is persisted so it ships with the diagnostics log.
 - **v1.82**: Hit counts now come from the activity log and sit level with the switch; tier numbering restarts at 1 per tier; cloud rules detect installation by "package + name stem" and refresh on resume; rules of one app across tiers collapse to one row; the candidate page shows "rule name · package".
 - **v1.81**: Staged island — large for 8s → small for 5s → gone, and the small one expands again on tap.
-- **v1.80**: The multi-candidate window drops from 20s to 8s.
-- **v1.79**: Multi-candidate jumps — a secondary candidate entry on the island plus a candidate page.
-- **v1.78**: Static rule audit (missing target, broken regex, shadowed by an earlier same-tier rule); tier number in the editor; jump results recorded.
 - **v1.33**: Power optimizations split by monitoring mode — trigger-index fingerprint skips recompilation, no wake-ups while the screen is off, batched usage-count persistence, rule reads with a short TTL, cached ordering result.
 - **v1.28**: Rule diagnostics page; `schemaVersion` 2 rule packs; same-tier candidates sorted by hit count; optional tracking-parameter stripping.
 

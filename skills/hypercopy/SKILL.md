@@ -1,0 +1,62 @@
+---
+name: hypercopy
+description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发上手包：复制直达、规则引擎、短信/QQ 邮箱验证码提取与图片 OCR。需要读这个仓库的代码、改规则、修验证码提取、跑构建发布时使用。
+---
+
+# HyperCopy 开发上手
+
+复制内容后直达目标 App 的 Android 模块（LSPosed / Shizuku 两种监听方案），外加一条验证码提取链路（短信 → QQ 邮箱 → 图片 OCR）。
+
+- 仓库：`shinnaluo/HyperCopy`（fork 自 `1812z/HyperCopy`，独立维护）
+- 包名：`io.github.hypercopy`；`minSdk 33` / `targetSdk 36` / `compileSdk 37`；Kotlin + Compose（miuix 组件）
+- 当前版本：v1.96（`versionCode 97`），JVM 单测 93 条
+
+## 什么时候读哪份
+
+| 要做的事 | 先读 |
+| --- | --- |
+| 改验证码提取（正则、关键词、误判） | [references/verification.md](references/verification.md) |
+| 找某个功能在哪个文件 | [references/code-map.md](references/code-map.md) |
+| 出包、发 Release、核验签名 | [references/release.md](references/release.md) |
+| 想知道最近改了什么、为什么这么改 | `docs/CHANGELOG.md`（按版本倒序）、`docs/ROADMAP.md`（带验收标准） |
+
+## 三条主链路
+
+1. **复制直达**：剪贴板变化 → `ClipboardTextHandler` → `RuleEngine` 按 `matchRegex` 粗筛 → 分组内按「层号 → 命中次数 → 现有顺序」排序 → 拼模板地址 → 启动目标（`PendingJumpCoordinator`）→ 记活动记录。
+   - LSPosed 方案钩 `system_server` 的 `ClipboardService`，未命中在系统进程内就丢掉；Shizuku 方案靠前台服务 + `logcat` 子进程。
+2. **短信验证码**：`SmsCodeReceiver` → `SmsCodeExtractor.extract` → `SmsCodeDeduplicator.accept` → `SmsCodeDispatcher`（写剪贴板 / 注入填入 / 弹岛或通知）→ 活动记录留码。
+3. **邮箱验证码**：通知监听（`MailCodeNotificationListener`，主通道）→ 取不到才 `MailCodePoller` 走 IMAP 兜底（15 分钟一轮 + 亮屏补查，只读 `INBOX`）→ 正文无码且带图时 `MailImageOcr`（含放大与对比度拉伸重试）。
+
+## 稳定约定（改代码前先认这些）
+
+- **活动记录是唯一历史**：验证码、规则命中次数、错过的码都从 `EventLogRepository` 读，不另建表。新功能要展示历史，就加字段或加判据函数，别再存一份。
+- **判据只用函数，不匹配文案**：`EventEntry.isCodeMiss()` / `isImageMiss()` 是「错过」的唯一口径，首页计数与活动记录筛选共用。
+- **文案前缀走常量**：图片码用 `EventLogRepository.IMAGE_MISS_PREFIX`，写和数一起改。
+- **主线程禁忌**：`Tasks.await`（ML Kit）绝不能上主线程；`ImapClient` 阻塞调用必须在后台线程。
+- **单测环境**：纯 JVM，没有 Android 运行时。纯逻辑用 `java.util.Base64`（`android.util.Base64` 在单测里返回 null）；位图相关只能测抽出来的纯函数。
+- **位图归属**：传入的位图不 recycle（可能属于通知对象），自己 `createScaledBitmap` / `copy` 出来的必须回收。
+- **精简优先**：能合并成一行摘要的，不再加一行；能一个入口的，不开第二个入口。
+
+## 构建与发布（摘要）
+
+```bash
+# 本地：JDK 17 + Android SDK，release 走 minify + shrinkResources
+gradle assembleRelease
+```
+
+发布走 GitHub Actions（`.github/workflows/android-build.yml`，只能手动 dispatch）：`testDebugUnitTest` → 编译 Release → 上传 `hypercopy-release-apk` 产物。详细步骤、签名核验、版本串检查见 [references/release.md](references/release.md)。
+
+## 已知坑
+
+- Kotlin 块注释**可嵌套**：注释里出现 `/*` 会吞掉后面的代码。
+- 单测函数重名会报 `Conflicting overloads`——加用例前先搜同名。
+- dispatch 的请求体必须是**无 BOM** 的 `{"ref":"main"}`，带 BOM 会 400。
+- 资产上传（`uploads.github.com`）在弱网下经常 `UND_ERR_SOCKET` / `Connection was aborted`，改用 `curl --http1.1 -H "Expect:"` 通常第二次就过。
+- 中文**不要经 PowerShell 环境变量传给 node**（会变乱码），写成 UTF-8 文件再传路径。
+- 版本串核验：解 `AndroidManifest.xml` 后按 **UTF-16** 搜 `v1.9x`。
+
+## 当前状态
+
+- 验证码这条线的可见性已经完整：首页「错过 N 条（图 M）」、3 天活动记录、「全部 / 未识别」筛选、过期跳过记账。
+- 还没做的（见 `docs/ROADMAP.md` 第 5 节）：网易 / Gmail / Outlook 的 IMAP 接入、QQ 广告邮件目录扫描（做成开关、默认关）。
+- 想提升提取率，最有效的是拿真实漏取的邮件原文补规则，而不是继续猜形态。
