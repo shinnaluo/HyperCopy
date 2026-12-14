@@ -116,7 +116,6 @@ fun RuleEditorPage(
                         val copied = AppClipboard.copyVerified(
                             context = context,
                             text = editingRule.toJson().toString(2),
-                            label = context.getString(R.string.action_export_rule),
                         )
                         context.toast(if (copied) R.string.rule_toast_exported else R.string.clipboard_copy_failed)
                     },
@@ -465,7 +464,8 @@ private fun PlaceholderHelpCard() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            AppClipboard.copyVerified(context, item.placeholder, item.placeholder)
+                            // 不传 label：走默认的自家前缀，hook 才不会把这次复制当成用户复制再弹一次岛
+                            AppClipboard.copyVerified(context, item.placeholder)
                             context.toast(context.getString(R.string.editor_placeholder_copied, item.placeholder))
                         }
                         .padding(vertical = SpacingXs),

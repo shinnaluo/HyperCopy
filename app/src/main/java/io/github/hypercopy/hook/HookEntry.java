@@ -188,12 +188,19 @@ public class HookEntry extends XposedModule {
     }
 
     /** 是不是本模块自己写进去的验证码（靠 ClipData 的 label 认）。 */
-    private static boolean isSmsCodeClip(ClipData clipData) {
+    /**
+     * 这次复制是不是本模块自己写进去的（验证码、历史里的链接、诊断报告、占位符）。
+     *
+     * 按 label 前缀判断，而不是只认验证码那一个标签：任何自家写入都不该再回流成一次
+     * 「用户复制」——否则在历史页复制一条链接会立刻命中同一条规则，又弹一次岛，
+     * 规则命中次数也被自己刷高。
+     */
+    private static boolean isSelfOriginatedClip(ClipData clipData) {
         try {
             ClipDescription description = clipData.getDescription();
             if (description == null) return false;
             CharSequence label = description.getLabel();
-            return label != null && Config.CLIP_LABEL_SMS_CODE.contentEquals(label);
+            return label != null && label.toString().startsWith(Config.CLIP_LABEL_SELF_PREFIX);
         } catch (Throwable ignored) {
             return false;
         }
@@ -805,8 +812,8 @@ public class HookEntry extends XposedModule {
 
     private void sendTextIfNeeded(Context context, ClipData clipData, Object[] args, int callingUid) {
         if (context == null || clipData == null || clipData.getItemCount() == 0) return;
-        // 我们自己写进去的验证码不回流：否则每提一个码就多一条「未命中规则」记录
-        if (isSmsCodeClip(clipData)) return;
+        // 自家写入不回流：验证码、历史里的链接、诊断报告、规则占位符都不算「用户复制」
+        if (isSelfOriginatedClip(clipData)) return;
         CharSequence text = extractPlainText(context, clipData);
         if (text == null) return;
 

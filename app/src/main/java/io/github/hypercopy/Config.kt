@@ -268,8 +268,17 @@ object Config {
     /** 放大重试的时限：只多给一半时间，认不出就认不出，不能把一轮轮询拖长。 */
     const val MAIL_OCR_RETRY_TIMEOUT_MS = 4000L
 
+    /**
+     * 本模块自己往剪贴板里写的文本标签前缀。
+     *
+     * hook 只认这个前缀：自家写入（复制历史里的链接、诊断报告、规则里的占位符、验证码）
+     * 一律不再回流成一次「用户复制」，否则在历史页复制一条链接会立刻再命中同一条规则、
+     * 又弹一次岛，规则命中次数也被自己刷高。
+     */
+    const val CLIP_LABEL_SELF_PREFIX = "hypercopy:"
+
     /** 普通文本复制的标签；同一份文本不再到处写 `"HyperCopy"` / 空串。 */
-    const val CLIP_LABEL_TEXT = "HyperCopy"
+    const val CLIP_LABEL_TEXT = "hypercopy:self"
 
     /** 清空剪贴板用的空标签；和上面的普通复制区分开，避免被当成一次用户复制。 */
     const val CLIP_LABEL_CLEAR = ""
