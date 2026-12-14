@@ -131,12 +131,18 @@ object MailCodePoller {
                     val warmStart = previousUid <= 0L
                     var dispatched = 0
                     var skippedStale = 0
+                    var staleOldest = 0L
                     if (!warmStart) {
                         val now = System.currentTimeMillis()
                         list.forEach { message ->
                             if (message.uid > maxUid) maxUid = message.uid
                             if (!MailRecency.isFresh(message.sentAt, now, Config.MAIL_FRESH_MINUTES)) {
                                 skippedStale++
+                                // 记下最久的那封有多旧：用户要知道的是「我错过了多久」，不是精确到秒
+                                if (message.sentAt > 0) {
+                                    val age = now - message.sentAt
+                                    if (age > staleOldest) staleOldest = age
+                                }
                                 return@forEach
                             }
                             SmsCodeDispatcher.dispatchMail(
@@ -146,6 +152,9 @@ object MailCodePoller {
                             )
                             dispatched++
                         }
+                        // 过期没派发也要留痕：这一批大概率是「轮询被系统掐掉后又恢复」，
+                        // 不留记录的话用户只看到「什么都没发生」，实际是收到了但晚了
+                        SmsCodeDispatcher.recordStaleMail(app, MAIL_LABEL, skippedStale, staleOldest)
                     } else {
                         list.forEach { if (it.uid > maxUid) maxUid = it.uid }
                     }

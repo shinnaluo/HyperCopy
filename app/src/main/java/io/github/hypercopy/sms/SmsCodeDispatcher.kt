@@ -141,6 +141,28 @@ object SmsCodeDispatcher {
         EventLogRepository.record(context, EventKind.SmsCode, title)
     }
 
+    /**
+     * 记一条「邮件收到了，但已经过期，没有派发」。
+     *
+     * 轮询被系统掐掉、手机长时间深度省电之后再恢复时，收件箱里那批码早就过了新鲜期。
+     * 派发出去只会让用户拿着废码反复填错，所以不发；但也不能什么都不留——否则用户在首页和
+     * 活动记录里看到的是「什么都没发生」，实际是「收到了，只是晚了」。这条记录进的就是
+     * 「未识别」筛选，排查时能立刻分清「没收到」和「收晚了」。
+     *
+     * 一次轮询只记一条（带上封数和最久的时长），不是每封记一条：同一批过期邮件的成因是同一个。
+     */
+    fun recordStaleMail(context: Context, sender: String, count: Int, oldestAgeMillis: Long) {
+        if (count <= 0) return
+        if (!SettingsRepository(context).readMailCodeEnabled()) return
+        val source = sourceName(sender, true)
+        val age = if (oldestAgeMillis > 0) "（最早 ${formatAge(oldestAgeMillis)}前）" else ""
+        EventLogRepository.record(
+            context,
+            EventKind.SmsCode,
+            "过期 $count 封$age · $source",
+        )
+    }
+
     /** 发送方尾号：号码留后四位，106 这类长号也够定位，同时不至于把整个号码写进记录。 */
     private fun senderTail(sender: String): String {
         val digits = sender.filter { it.isDigit() }
@@ -157,4 +179,21 @@ object SmsCodeDispatcher {
         company.ifBlank { sourceName(sender, fromMail) }
 
     private const val MAIL_FALLBACK = "邮箱"
+}
+
+/**
+ * 把时长说成人话：「42 分钟」「2 小时」「3 天」。
+ *
+ * 单独拎出来是为了能直接单测：记录里的这句说明是用户判断「到底晚了多久」的唯一依据，
+ * 算错就会把「3 小时」写成「180 分钟」。
+ */
+internal fun formatAge(millis: Long): String {
+    if (millis <= 0) return "不到 1 分钟"
+    val minutes = millis / 60_000
+    return when {
+        minutes < 1 -> "不到 1 分钟"
+        minutes < 60 -> "$minutes 分钟"
+        minutes < 60 * 24 -> "${minutes / 60} 小时"
+        else -> "${minutes / (60 * 24)} 天"
+    }
 }
