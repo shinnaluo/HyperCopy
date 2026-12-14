@@ -304,7 +304,8 @@ fun MailCodePage(
             settingsRepository.persistMailQqAddress(address)
             // 账号变了，游标跟着清零：否则新账号里 UID 小于旧游标的邮件会被跳过
             settingsRepository.persistMailLastUid(0L)
-            MailCodePoller.schedule(context.applicationContext)
+            // 账号刚变过，退避的「最近没收到码」已经不成立，清零后重排闹钟
+            MailCodePoller.resetBackoff(context.applicationContext)
         },
     )
 
@@ -321,7 +322,8 @@ fun MailCodePage(
             authCode = value.trim()
             settingsRepository.persistMailQqAuthCode(authCode)
             settingsRepository.persistMailStatus(Config.MAIL_STATUS_NONE, 0L)
-            MailCodePoller.schedule(context.applicationContext)
+            // 换了授权码：上次是「认证失败」的结论和退避都不该带进新一轮
+            MailCodePoller.resetBackoff(context.applicationContext)
         },
     )
 

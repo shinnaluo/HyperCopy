@@ -122,7 +122,7 @@ A code is pulled out of the SMS, written to the clipboard, or — with the clipb
 <td width="50%">
 
 ### Mail Codes
-Take the code straight from a QQ Mail notification; only when that is missing does the IMAP fallback run. It reads `INBOX` only, never marks mail as read, polls every 15 minutes plus on screen-on, and keeps the auth code on-device.
+Take the code straight from a QQ Mail notification; only when that is missing does the IMAP fallback run. It reads `INBOX` only, never marks mail as read, starts at 15 minutes by day and an hour at night, backs off further after empty rounds, and keeps the auth code on-device.
 
 </td>
 </tr>
@@ -319,6 +319,7 @@ Upstream has been inactive for a long time, so this repository is maintained ind
 
 Recent releases (full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)):
 
+- **v1.97**: Background power work — polling backs off adaptively (15 min by day, hourly at night, doubling after empty rounds), screen-on checks cool down from 2 to 15 minutes, mail notifications pass an intent gate before OCR or an instant fetch, and image OCR is rate-limited per mail app.
 - **v1.96**: Stale skipped mail is no longer silent — recorded as "N stale (oldest X ago)" and surfaced under the Unrecognized filter.
 - **v1.95**: All / Unrecognized filter on the activity page, sharing the `isCodeMiss` predicate with the home counter.
 - **v1.94**: Second attempt at image codes switches to grayscale + contrast stretch, with upscaling as fallback.

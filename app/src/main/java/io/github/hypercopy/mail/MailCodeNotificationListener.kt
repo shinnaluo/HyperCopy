@@ -35,6 +35,30 @@ class MailCodeNotificationListener : NotificationListenerService() {
         Thread(runnable, "HyperCopy-MailNotificationOcr").apply { isDaemon = true }
     }
 
+    /** 每个邮箱 App 上次真正跑 OCR 的时间；用来把连着弹的几条压成一次识别。 */
+    private val lastOcrAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * 领取一次 OCR 机会。
+     *
+     * 同一个邮箱 App 在 [OCR_COOLDOWN_MILLIS] 内只放一次：批量营销邮件往往几条接连弹出，
+     * 每条都排进单线程池会让识别器一直忙，而这种情况本来就认不出码。
+     */
+    private fun claimOcrSlot(label: String): Boolean {
+        val now = System.currentTimeMillis()
+        var claimed = false
+        lastOcrAt.compute(label) { _, previous ->
+            val last = previous ?: 0L
+            if (previous == null || now - last >= OCR_COOLDOWN_MILLIS) {
+                claimed = true
+                now
+            } else {
+                last
+            }
+        }
+        return claimed
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         // 开机后系统会把这个服务绑起来，闹钟跟着重排；用户关掉通知使用权就只剩 App 自己启动时再排
@@ -73,9 +97,13 @@ class MailCodeNotificationListener : NotificationListenerService() {
         // 通知标题在邮件 App 里通常就是发件人，用来在活动记录里指认「是哪一封」
         val senderHint = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         // 通知里没有数字，三种可能：不是验证码邮件、码在正文图片里（Apple、部分银行）、
-        // 通知只写了「请查看邮件」。先看通知自带的大图能不能认出码（省一次收信），
-        // 认不出来再催一次 IMAP——比干等 15 分钟的定时轮询强。
+        // 通知只写了「请查看邮件」。后两种才值得动 OCR 和一次收信；促销、账单、发货通知
+        // 同样「没有数字」，但一天十几封，全拉去跑 ML Kit 纯属白耗电，先用意图词过一道。
         if (body.isEmpty() || body.none { it.isDigit() }) {
+            if (!MailIntent.hasCodeIntent(body) && !MailIntent.hasCodeIntent(senderHint)) {
+                HyperLog.d(TAG, "mail notification without code intent, skipped")
+                return
+            }
             if (!tryImageThenPoll(posted, label, senderHint)) {
                 MailCodePoller.requestPoll(this)
             }
@@ -97,6 +125,9 @@ class MailCodeNotificationListener : NotificationListenerService() {
     private fun tryImageThenPoll(sbn: StatusBarNotification, label: String, senderHint: String): Boolean {
         val settings = SettingsRepository(this)
         if (!settings.readMailOcrEnabled()) return false
+        // 同一个邮箱 App 一分钟内只识别一次：批量营销邮件会连着弹好几条，
+        // 每条都排进单线程池等于让 ML Kit 一直忙着，既不省电也没意义
+        if (!claimOcrSlot(label)) return false
         val bitmap = readPicture(sbn.notification) ?: return false
         ocrExecutor.execute {
             val text = runCatching { MailImageOcr.recognize(bitmap) }.getOrNull()
@@ -163,5 +194,8 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
     private companion object {
         const val TAG = "HyperCopy"
+
+        /** 同一邮箱 App 的图片识别冷却：一分钟内只认一张，够覆盖「一条验证码 + 一条广告」。 */
+        const val OCR_COOLDOWN_MILLIS = 60_000L
     }
 }

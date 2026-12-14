@@ -707,8 +707,12 @@ fun AppScreen(
                                 onMailCodeEnabledChange = { enabled ->
                                     mailCodeEnabled = enabled
                                     settingsRepository.persistMailCodeEnabled(enabled)
-                                    // 关掉就把闹钟撤了，打开就排上；schedule 内部会再看一遍开关
-                                    MailCodePoller.schedule(context.applicationContext)
+                                    // 关掉就把闹钟撤了；打开时顺带把退避清零，立刻按最勤的节奏排一轮
+                                    if (enabled) {
+                                        MailCodePoller.resetBackoff(context.applicationContext)
+                                    } else {
+                                        MailCodePoller.schedule(context.applicationContext)
+                                    }
                                 },
                                 onOpenMailCode = {
                                     context.startActivity(Intent(context, MailCodeActivity::class.java))

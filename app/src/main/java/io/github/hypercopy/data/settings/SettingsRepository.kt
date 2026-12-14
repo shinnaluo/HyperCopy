@@ -339,6 +339,20 @@ class SettingsRepository(private val context: Context) {
         return preferences().getLong(Config.KEY_MAIL_STATUS_AT, 0L)
     }
 
+    /**
+     * 连续多少轮没取到新邮件。
+     *
+     * 只用来决定下一次隔多久（见 [io.github.hypercopy.mail.MailPollPolicy]）；读不到就当 0，
+     * 最坏结果只是多查一轮，不会影响功能。
+     */
+    fun readMailEmptyStreak(): Int {
+        return preferences().getInt(Config.KEY_MAIL_EMPTY_STREAK, 0)
+    }
+
+    fun persistMailEmptyStreak(value: Int) {
+        preferences().edit { putInt(Config.KEY_MAIL_EMPTY_STREAK, value.coerceAtLeast(0)) }
+    }
+
     /** 结论和结论时间一起写：分开写会出现「状态新、时间旧」的错位。 */
     fun persistMailStatus(status: String, at: Long = System.currentTimeMillis()) {
         preferences().edit(commit = true) {

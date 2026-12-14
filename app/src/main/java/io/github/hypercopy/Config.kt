@@ -222,8 +222,8 @@ object Config {
     /** 默认开：邮箱验证码是纯被动监听，不打开就等于这一整块功能不存在。 */
     const val DEFAULT_MAIL_CODE_ENABLED = true
 
-    /** 轮询间隔：AlarmManager 的单次闹钟，Doze 下也能唤醒；用户亮屏时另有即时补查。 */
-    const val MAIL_POLL_INTERVAL_MINUTES = 15L
+    /** 连续多少轮没收到新邮件；间隔按这个数自适应退避，见 [io.github.hypercopy.mail.MailPollPolicy]。 */
+    const val KEY_MAIL_EMPTY_STREAK = "mail_empty_streak"
 
     /** 首次拉取的窗口：最近 7 天、最多 10 封，避免把整个收件箱拉下来。 */
     const val MAIL_RECENT_DAYS = 7

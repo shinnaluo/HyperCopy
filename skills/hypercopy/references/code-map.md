@@ -47,7 +47,9 @@
 | `sms/SmsCodeNotifier.kt` | 普通通知（带「填入」按钮） |
 | `sms/SmsCodeIslandNotification.kt` | 超级岛形态（右侧按钮复制） |
 | `mail/ImapClient.kt` | 最小 IMAP：`SEARCH` / `FETCH`、日期与 `From` 解码、HTML 去标签 |
-| `mail/MailCodePoller.kt` | 轮询调度、游标、新鲜度、过期记账、OCR 拼接 |
+| `mail/MailCodePoller.kt` | 轮询调度、游标、新鲜度、过期记账、空查连击、OCR 拼接 |
+| `mail/MailPollPolicy.kt` | 轮询间隔与亮屏冷却的纯函数（白天/夜间、退避、连击） |
+| `mail/MailIntent.kt` | 通知意图词门：这条通知值不值得 OCR / 即时收信 |
 | `mail/MailCodeNotificationListener.kt` | 通知通道（含大图 OCR） |
 | `mail/MailImageOcr.kt` | ML Kit 识别 + 放大/对比度重试 |
 | `mail/MailRecency.kt` | 新鲜度判断（纯函数，可单测） |

@@ -22,7 +22,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * 主通道是通知监听（[MailCodeNotificationListener]）——邮件 App 弹通知时顺手就能拿到验证码，
  * 不耗电也不碰账号。这条路只在「邮件 App 没开通知」或「通知里没带验证码」时才用得上，
- * 所以频率放到最低：15 分钟一次，用户亮屏回前台时再补一次，息屏期间完全不跑。
+ * 所以频率压到最低：白天 15 分钟起、夜里按小时，连续几轮没收到邮件就翻倍退避到 1 小时；
+ * 用户亮屏回前台或回到 App 时按当前退避档位补查一次，息屏期间完全不跑。
  *
  * 调度的两个细节：
  * - 用 `setAndAllowWhileIdle` 的单次闹钟，每轮结束再排下一轮。`setInexactRepeating` 在 Doze
@@ -34,18 +35,36 @@ object MailCodePoller {
     private const val TAG = "HyperCopy"
     private const val REQUEST_CODE = 4211
 
-    /** 两次自动检查之间的最短间隔：亮屏、回前台、闹钟可能撞在一起，不能连着跑三遍。 */
-    private const val MIN_INTERVAL_MILLIS = 60_000L
-
     private const val NOTIFICATION_ID = 1202
 
     /** 同一时刻只跑一轮：闹钟和亮屏补查同时进来时，第二次直接放弃。 */
     private val running = AtomicBoolean(false)
 
     /**
+     * 唯一的轮询线程。
+     *
+     * 原来是「每次请求都 new 一个单线程池再 shutdown」，亮屏补查频繁时线程建了又拆；
+     * 收信是串行的事，一个常驻守护线程就够，跑完就闲着不占 CPU。
+     */
+    @Volatile
+    private var executor: java.util.concurrent.ExecutorService? = null
+
+    private fun pollExecutor(): java.util.concurrent.ExecutorService {
+        executor?.let { return it }
+        return synchronized(this) {
+            executor ?: java.util.concurrent.Executors
+                .newSingleThreadExecutor { runnable ->
+                    Thread(runnable, "HyperCopy-MailPoll").apply { isDaemon = true }
+                }
+                .also { executor = it }
+        }
+    }
+
+    /**
      * 排下一次检查。
      *
      * 开关关着或账号没配齐就撤掉闹钟，别留一个什么都不做的定时器在系统里。
+     * 间隔不再写死：夜间按小时，白天 15 分钟起，连着几轮没邮件再翻倍退避（[MailPollPolicy]）。
      */
     fun schedule(context: Context) {
         val app = context.applicationContext
@@ -55,7 +74,11 @@ object MailCodePoller {
             return
         }
         val alarmManager = app.getSystemService(AlarmManager::class.java) ?: return
-        val at = System.currentTimeMillis() + Config.MAIL_POLL_INTERVAL_MINUTES * 60_000L
+        val interval = MailPollPolicy.timerIntervalMillis(
+            hour = java.time.LocalTime.now().hour,
+            emptyStreak = settings.readMailEmptyStreak(),
+        )
+        val at = System.currentTimeMillis() + interval
         runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pendingIntent(app)) }
             .onFailure { HyperLog.d(TAG, "schedule mail poll failed", it) }
     }
@@ -66,9 +89,20 @@ object MailCodePoller {
     }
 
     /**
+     * 刚填完授权码 / 刚打开开关：把退避清零并立刻排一轮。
+     *
+     * 退避是「你最近没收到验证码」的推断，配置刚变过时这个推断已经不成立了。
+     */
+    fun resetBackoff(context: Context) {
+        SettingsRepository(context.applicationContext).persistMailEmptyStreak(0)
+        schedule(context)
+    }
+
+    /**
      * 请求补查一次（亮屏、回前台、用户点了「立即检查」）。
      *
-     * 非手动的情况会先看一眼屏幕状态和上次时间：息屏时不查，一分钟内不重复查。
+     * 非手动的情况先看两件事：息屏时不查；距上次检查还没到本轮冷却就不查。
+     * 冷却时间随「连续空查轮数」增长（2 分钟 → 15 分钟），见 [MailPollPolicy]。
      */
     fun requestPoll(context: Context, manual: Boolean = false) {
         val app = context.applicationContext
@@ -76,14 +110,11 @@ object MailCodePoller {
         if (!settings.readMailCodeEnabled() || !settings.hasMailImapAccount()) return
         if (!manual) {
             if (!isInteractive(app)) return
-            if (System.currentTimeMillis() - settings.readMailLastPollAt() < MIN_INTERVAL_MILLIS) return
+            val cooldown = MailPollPolicy.opportunisticCooldownMillis(settings.readMailEmptyStreak())
+            if (System.currentTimeMillis() - settings.readMailLastPollAt() < cooldown) return
         }
-        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "HyperCopy-MailPoll").apply { isDaemon = true }
-        }
-        executor.execute {
+        pollExecutor().execute {
             runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }
-            executor.shutdown()
         }
     }
 
@@ -99,6 +130,7 @@ object MailCodePoller {
                 return
             }
             val previous = settings.readMailStatus()
+            val streakBefore = settings.readMailEmptyStreak()
             settings.persistMailLastPollAt(System.currentTimeMillis())
             val outcome = ImapClient.fetchRecent(
                 address = settings.readMailQqAddress(),
@@ -168,6 +200,9 @@ object MailCodePoller {
                     )
                 }
             }
+            // 空查连击只在这里更新：取到新邮件就清零，否则累加，下一轮的间隔由它决定
+            val hadMessages = outcome is ImapClient.Outcome.Messages && outcome.list.isNotEmpty()
+            settings.persistMailEmptyStreak(MailPollPolicy.nextStreak(streakBefore, hadMessages))
         } finally {
             running.set(false)
             schedule(app)

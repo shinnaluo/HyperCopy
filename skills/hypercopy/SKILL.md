@@ -9,7 +9,7 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 
 - 仓库：`shinnaluo/HyperCopy`（fork 自 `1812z/HyperCopy`，独立维护）
 - 包名：`io.github.hypercopy`；`minSdk 33` / `targetSdk 36` / `compileSdk 37`；Kotlin + Compose（miuix 组件）
-- 当前版本：v1.96（`versionCode 97`），JVM 单测 93 条
+- 当前版本：v1.97（`versionCode 98`），JVM 单测 104 条
 
 ## 什么时候读哪份
 
@@ -25,7 +25,7 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 1. **复制直达**：剪贴板变化 → `ClipboardTextHandler` → `RuleEngine` 按 `matchRegex` 粗筛 → 分组内按「层号 → 命中次数 → 现有顺序」排序 → 拼模板地址 → 启动目标（`PendingJumpCoordinator`）→ 记活动记录。
    - LSPosed 方案钩 `system_server` 的 `ClipboardService`，未命中在系统进程内就丢掉；Shizuku 方案靠前台服务 + `logcat` 子进程。
 2. **短信验证码**：`SmsCodeReceiver` → `SmsCodeExtractor.extract` → `SmsCodeDeduplicator.accept` → `SmsCodeDispatcher`（写剪贴板 / 注入填入 / 弹岛或通知）→ 活动记录留码。
-3. **邮箱验证码**：通知监听（`MailCodeNotificationListener`，主通道）→ 取不到才 `MailCodePoller` 走 IMAP 兜底（15 分钟一轮 + 亮屏补查，只读 `INBOX`）→ 正文无码且带图时 `MailImageOcr`（含放大与对比度拉伸重试）。
+3. **邮箱验证码**：通知监听（`MailCodeNotificationListener`，主通道，先过 `MailIntent` 意图词门）→ 取不到才 `MailCodePoller` 走 IMAP 兜底（间隔由 `MailPollPolicy` 按白天/夜间与空查连击现算，只读 `INBOX`）→ 正文无码且带图时 `MailImageOcr`（含放大与对比度拉伸重试）。
 
 ## 稳定约定（改代码前先认这些）
 
@@ -58,5 +58,6 @@ gradle assembleRelease
 ## 当前状态
 
 - 验证码这条线的可见性已经完整：首页「错过 N 条（图 M）」、3 天活动记录、「全部 / 未识别」筛选、过期跳过记账。
+- 功耗线（v1.97）：定时轮询按白天 15 分钟 / 夜间 1 小时 + 空查连击退避到 1 小时；亮屏补查 2–15 分钟；邮件通知先过意图词门再决定 OCR 和即时收信；OCR 按邮箱 App 60 秒冷却。改这些数值只动 `MailPollPolicy` / `MailIntent`，别把常量散回调用点。
 - 还没做的（见 `docs/ROADMAP.md` 第 5 节）：网易 / Gmail / Outlook 的 IMAP 接入、QQ 广告邮件目录扫描（做成开关、默认关）。
 - 想提升提取率，最有效的是拿真实漏取的邮件原文补规则，而不是继续猜形态。
