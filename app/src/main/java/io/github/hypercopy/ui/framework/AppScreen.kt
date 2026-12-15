@@ -55,7 +55,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.App
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.Config
@@ -64,7 +63,6 @@ import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.update.UpdateCheckResult
 import io.github.hypercopy.data.update.UpdateRepository
-import io.github.hypercopy.mail.MailCodePoller
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.MailCodeActivity
@@ -113,14 +111,6 @@ fun AppScreen(
     val settingsRepository = remember { SettingsRepository(context.applicationContext) }
     val updateRepository = remember { UpdateRepository(context.applicationContext) }
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) {}
-    // 短信权限只是兜底通道：不授予也能靠 system_server 那条路工作，所以回调里不做任何回滚；
-// 但还是提示一句，免得用户以为开关已经生效
-    val smsPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (!granted) context.toastLong(R.string.permission_sms_denied) }
     val shizukuNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
@@ -181,10 +171,6 @@ fun AppScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-
-    val smsNotifyPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { smsCodeNotifyGranted = smsCodeNotifyAllowed(context) }
 
     LaunchedEffect(pagerState.settledPage) {
         selectedTab = tabs[pagerState.settledPage]
@@ -536,151 +522,16 @@ fun AppScreen(
                     }
 
                     Tab.Settings -> AppTabScaffold(R.string.tab_settings) { pagePadding, scrollModifier ->
-                        SettingsPage(
-                            modifier = scrollModifier,
-                            logLevel = settingsState.logLevel,
-                            autoCheckUpdate = settingsState.autoCheckUpdate,
-                            hideFromRecents = settingsState.hideFromRecents,
-                            desktopIconHidden = settingsState.desktopIconHidden,
-                            detectClonedApp = settingsState.detectClonedApp,
-                            clonedAppUserId = settingsState.clonedAppUserId,
+                        AppSettingsTab(
+                            settingsState = settingsState,
+                            settingsRepository = settingsRepository,
                             clonedAppUsers = clonedAppUsers,
-                            miuiIslandBypassRestriction = settingsState.miuiIslandBypassRestriction,
-                            clipboardMonitorMode = settingsState.clipboardMonitorMode,
-                            onClipboardMonitorModeChange = applyClipboardMonitorMode,
-                            jumpNotificationMode = settingsState.jumpNotificationMode,
-                            stripTrackingParams = settingsState.stripTrackingParams,
-                            usageOrdering = settingsState.usageOrdering,
-                            smsCodeEnabled = settingsState.smsCodeEnabled,
-                            smsCodeAutoFill = settingsState.smsCodeAutoFill,
-                            smsCodeClipboard = settingsState.smsCodeClipboard,
-                            smsCodeIsland = settingsState.smsCodeIsland,
-                            smsCodeFillDelay = settingsState.smsCodeFillDelay,
-                            smsCodeKeywords = settingsState.smsCodeKeywords,
-                            smsCodePattern = settingsState.smsCodePattern,
-                            smsCodeBlockedApps = settingsState.smsCodeBlockedApps,
-                            smsCodeNotifyMinutes = settingsState.smsCodeNotifyMinutes,
                             smsCodeNotifyGranted = smsCodeNotifyGranted,
-                            mailCodeEnabled = settingsState.mailCodeEnabled,
-                            onLogLevelChange = {
-                                settingsState.logLevel = it
-                                settingsRepository.persistLogLevel(it)
-                            },
-                            onAutoCheckUpdateChange = {
-                                settingsState.autoCheckUpdate = it
-                                settingsRepository.persistAutoCheckUpdate(it)
-                            },
-                            onHideFromRecentsChange = {
-                                settingsState.hideFromRecents = it
-                                settingsRepository.persistHideFromRecents(it)
-                                context.findMainActivity()?.updateRecentsVisibility(it)
-                            },
-                            onDesktopIconHiddenChange = {
-                                settingsState.desktopIconHidden = it
-                                settingsRepository.persistDesktopIconHidden(it)
-                            },
-                            onDetectClonedAppChange = {
-                                settingsState.detectClonedApp = it
-                                settingsRepository.persistDetectClonedApp(it)
-                            },
-                            onClonedAppUserIdChange = {
-                                settingsState.clonedAppUserId = it
-                                settingsRepository.persistClonedAppUserId(it)
-                            },
-                            onMiuiIslandBypassRestrictionChange = {
-                                settingsState.miuiIslandBypassRestriction = it
-                                settingsRepository.persistMiuiIslandBypassRestriction(it)
-                            },
-                            onJumpNotificationModeChange = {
-                                settingsState.jumpNotificationMode = it
-                                settingsRepository.persistJumpNotificationMode(it.value)
-                                if (it != JumpNotificationMode.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
-                            onOpenTheme = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) },
-                            onStripTrackingParamsChange = {
-                                settingsState.stripTrackingParams = it
-                                settingsRepository.persistStripTrackingParams(it)
-                            },
-                            onUsageOrderingChange = {
-                                settingsState.usageOrdering = it
-                                settingsRepository.persistUsageOrdering(it)
-                            },
-                            onSmsCodeEnabledChange = { enabled ->
-                                settingsState.smsCodeEnabled = enabled
-                                settingsRepository.persistSmsCodeEnabled(enabled)
-                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                                if (enabled) smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
-                            },
-                            onSmsCodeAutoFillChange = {
-                                settingsState.smsCodeAutoFill = it
-                                settingsRepository.persistSmsCodeAutoFill(it)
-                            },
-                            onSmsCodeClipboardChange = {
-                                settingsState.smsCodeClipboard = it
-                                settingsRepository.persistSmsCodeClipboard(it)
-                            },
-                            onSmsCodeIslandChange = {
-                                settingsState.smsCodeIsland = it
-                                settingsRepository.persistSmsCodeIsland(it)
-                            },
-                            onSmsCodeFillDelayChange = {
-                                settingsState.smsCodeFillDelay = it
-                                settingsRepository.persistSmsCodeFillDelay(it)
-                            },
-                            onSmsCodeKeywordsChange = {
-                                settingsState.smsCodeKeywords = it
-                                settingsRepository.persistSmsCodeKeywords(it)
-                            },
-                            onSmsCodePatternChange = {
-                                settingsState.smsCodePattern = it
-                                settingsRepository.persistSmsCodePattern(it)
-                            },
-                            onSmsCodeBlockedAppsChange = {
-                                settingsState.smsCodeBlockedApps = it
-                                settingsRepository.persistSmsCodeBlockedApps(it)
-                            },
-                            onSmsCodeNotifyMinutesChange = {
-                                settingsState.smsCodeNotifyMinutes = it
-                                settingsRepository.persistSmsCodeNotifyMinutes(it)
-                            },
-                            onRequestSmsCodeNotifyPermission = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.POST_NOTIFICATIONS,
-                                    ) != PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    smsNotifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    // 权限有了但还是不弹，说明是被系统设置里关掉的，只能跳过去手动开
-                                    openNotificationSettings(context)
-                                }
-                            },
-                            onMailCodeEnabledChange = { enabled ->
-                                settingsState.mailCodeEnabled = enabled
-                                settingsRepository.persistMailCodeEnabled(enabled)
-                                // 关掉就把闹钟撤了；打开时顺带把退避清零，立刻按最勤的节奏排一轮
-                                if (enabled) {
-                                    MailCodePoller.resetBackoff(context.applicationContext)
-                                } else {
-                                    MailCodePoller.schedule(context.applicationContext)
-                                }
-                            },
-                            onOpenMailCode = {
-                                context.startActivity(Intent(context, MailCodeActivity::class.java))
-                            },
-                            onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
-                            onOpenDiagnostics = {
-                                context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
-                            },
-                            onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
+                            onClipboardMonitorModeChange = applyClipboardMonitorMode,
+                            onSmsCodeNotifyGrantedChange = { smsCodeNotifyGranted = it },
                             onSettingsImported = { reloadSettings() },
-                            topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
-                            bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
+                            pagePadding = pagePadding,
+                            modifier = scrollModifier,
                         )
                     }
                 }
@@ -729,7 +580,7 @@ fun AppScreen(
     }
 }
 
-private fun Context.findMainActivity(): MainActivity? = generateSequence(this) {
+internal fun Context.findMainActivity(): MainActivity? = generateSequence(this) {
     (it as? ContextWrapper)?.baseContext
 }.filterIsInstance<MainActivity>().firstOrNull()
 
@@ -746,7 +597,7 @@ private data class UpdateDialogState(
  * HyperOS 没有独立的「验证码安全保护」总开关，它藏在应用权限里的「通知类短信」，
  * 所以优先走 MIUI 的应用权限编辑页（进去就能看到短信权限分组），不行再退回应用详情页。
  */
-private fun openSmsCodeGuard(context: Context) {
+internal fun openSmsCodeGuard(context: Context) {
     context.toastLong(R.string.sms_code_guard_hint)
     if (openMiuiPermissionEditor(context)) return
     openAppDetails(context)
@@ -758,7 +609,7 @@ private fun openSmsCodeGuard(context: Context) {
  * 只看权限不够——权限给了但用户在系统设置里把本应用的通知关掉，照样什么都看不到。
  * 应用级开关统一问 [areNotificationsEnabled]，省得这里再算一遍算岔。
  */
-private fun smsCodeNotifyAllowed(context: Context): Boolean {
+internal fun smsCodeNotifyAllowed(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(
             context,

@@ -48,8 +48,12 @@ internal fun CloudRulesListBody(
 ) {
     // 只能一条条点的时候，换机或初次导入要重复几百次；「有更新」也算待办，
     // 否则按钮会一直显示 0 却还有活没干
-    val pendingCount by remember(filteredRules, installState) {
-        derivedStateOf { filteredRules.count { it.isPendingIn(installState) } }
+    // 每条的状态只算一次：列表一屏几十条，逐条在组合里拼 stableId 没有意义
+    val views = remember(filteredRules, installState) {
+        filteredRules.associate { it.fileName to it.view(installState) }
+    }
+    val pendingCount by remember(views) {
+        derivedStateOf { views.values.count { it.pending } }
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -108,11 +112,12 @@ internal fun CloudRulesListBody(
             }
         } else {
             items(filteredRules, key = { it.fileName }) { rule ->
+                val view = views[rule.fileName]
                 if (rule.isSmsPack()) {
                     CloudSmsPackCard(
                         rule = rule,
-                        added = installState.hasSmsPack(rule),
-                        addedKeywordCount = installState.smsPacks[rule.stableId()]?.keywords?.size ?: 0,
+                        added = view?.smsPackAdded == true,
+                        addedKeywordCount = view?.smsKeywordCount ?: 0,
                         downloading = downloadingIds[rule.fileName] == true,
                         onDownload = { onDownload(rule) },
                         onRemove = { onRemovePack(rule) },
@@ -120,9 +125,9 @@ internal fun CloudRulesListBody(
                 } else {
                     CloudRuleCard(
                         rule = rule,
-                        downloaded = rule.isInstalledIn(installState),
-                        outdated = rule.isOutdatedIn(installState),
-                        disabledLocally = rule.isDisabledLocallyIn(installState),
+                        downloaded = view?.installed == true,
+                        outdated = view?.outdated == true,
+                        disabledLocally = view?.disabledLocally == true,
                         downloading = downloadingIds[rule.fileName] == true,
                         onDownload = { onDownload(rule) },
                     )

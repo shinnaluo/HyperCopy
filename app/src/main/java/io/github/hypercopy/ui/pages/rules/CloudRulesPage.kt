@@ -115,8 +115,10 @@ fun CloudRulesPage(
                 // stableId -> 下载时的远端 hash；和列表里的 hash 不一致就是「远端改过了」
                 installedHashes = versionStore.read(),
                 smsPacks = packStore.read(),
-                // 云端列表要知道「本地这条被停用了」，否则下载过但停用的规则看着像在生效
+                // 云端列表要知道「本地这条被停用了」，否则下载过但停用的规则看着像在生效。
+                // id 与名字主干各记一份：导入来的规则 id 对不上，只记 id 会漏判
                 enabledIds = localRules.filter { it.enabled }.map { it.id }.toSet(),
+                enabledKeys = localRules.filter { it.enabled }.map { it.ruleNameKey() }.toSet(),
             )
         }
     }
@@ -148,45 +150,26 @@ fun CloudRulesPage(
         }
     }
 
-    /** 一次点全都要下载的入口：已安装的全下，或者当前筛出来的这一屏全下。 */
+    // 下载簿记（单条、批量、撤包）全在 CloudRulesDownloadFlow 里，页面只负责触发和刷新
+    val downloadFlow = remember(cloudRepository) {
+        CloudRulesDownloadFlow(
+            context = context,
+            cloudRepository = cloudRepository,
+            localRepository = localRepository,
+            versionStore = versionStore,
+            packStore = packStore,
+            settingsRepository = settingsRepository,
+        )
+    }
+
     fun downloadBatch(candidates: List<CloudRule>) {
-        // 远端改过的那几条也要一起补，不然「下载全部」永远只会补缺不补新
-        val rules = candidates.filter { rule ->
-            rule.isPendingIn(installState) && downloadingIds[rule.fileName] != true
-        }
-        if (rules.isEmpty()) {
-            context.toast(R.string.cloud_toast_no_installed_rules_to_download)
-            return
-        }
         scope.launch {
-            var successCount = 0
-            var keywordCount = 0
-            rules.forEach { rule ->
-                downloadingIds[rule.fileName] = true
-                if (rule.isSmsPack()) {
-                    runCatching { cloudRepository.downloadSmsKeywords(rule) }
-                        .onSuccess { keywords ->
-                            keywordCount += settingsRepository.mergeSmsKeywords(keywords)
-                            successCount++
-                            packStore.save(rule.stableId(), rule.name, keywords)
-                        }
-                } else {
-                    runCatching { cloudRepository.downloadRule(rule) }
-                        .onSuccess { config ->
-                            // 和规则包导入共用一套判定：同一条规则换个来源下载不会再变成两份
-                            if (localRepository.mergeRule(config)) successCount++
-                            versionStore.save(rule.stableId(), rule.hash)
-                        }
-                }
-                downloadingIds[rule.fileName] = false
-            }
-            refreshDownloadedIds()
-            context.toast(
-                if (selectedCategory == RulePageCategory.Sms) {
-                    context.getString(R.string.cloud_toast_sms_batch_added, successCount, keywordCount)
-                } else {
-                    context.getString(R.string.cloud_toast_batch_added, successCount)
-                },
+            downloadFlow.downloadBatch(
+                candidates = candidates,
+                downloadingIds = downloadingIds,
+                installState = installState,
+                category = selectedCategory,
+                refresh = ::refreshDownloadedIds,
             )
         }
     }
@@ -244,48 +227,14 @@ fun CloudRulesPage(
     }
 
     fun handleDownload(rule: CloudRule) {
-        if (downloadingIds[rule.fileName] == true) return
-        downloadingIds[rule.fileName] = true
+        val wasOutdated = rule.isOutdatedIn(installState)
         scope.launch {
-            if (rule.folder == RulePageCategory.Sms.folderName()) {
-                runCatching { cloudRepository.downloadSmsKeywords(rule) }
-                    .onSuccess { keywords ->
-                        val added = settingsRepository.mergeSmsKeywords(keywords)
-                        // 记下这个包塞进了哪些词，撤的时候按这本账回退
-                        packStore.save(rule.stableId(), rule.name, keywords)
-                        context.toast(
-                            if (added > 0) {
-                                context.getString(R.string.cloud_toast_sms_added, rule.name, added)
-                            } else {
-                                context.getString(R.string.cloud_toast_sms_already_present, rule.name)
-                            },
-                        )
-                    }
-                    .onFailure {
-                        context.toast(context.getString(R.string.cloud_toast_download_failed, (it as? CloudRuleException)?.message ?: it.message))
-                    }
-                downloadingIds[rule.fileName] = false
-                return@launch
-            }
-            runCatching { cloudRepository.downloadRule(rule) }
-                .onSuccess { config ->
-                    val written = localRepository.mergeRule(config)
-                    val outdated = rule.isOutdatedIn(installState)
-                    versionStore.save(rule.stableId(), rule.hash)
-                    refreshDownloadedIds()
-                    // 内容没变就不说「已添加」，否则用户会以为多出一条
-                    context.toast(
-                        when {
-                            written -> context.getString(R.string.cloud_toast_added, config.name)
-                            outdated -> context.getString(R.string.cloud_toast_updated, config.name)
-                            else -> context.getString(R.string.cloud_toast_already_present, config.name)
-                        },
-                    )
-                }
-                .onFailure {
-                    context.toast(context.getString(R.string.cloud_toast_download_failed, (it as? CloudRuleException)?.message ?: it.message))
-            }
-            downloadingIds[rule.fileName] = false
+            downloadFlow.downloadOne(
+                rule = rule,
+                downloadingIds = downloadingIds,
+                wasOutdated = wasOutdated,
+                refresh = ::refreshDownloadedIds,
+            )
         }
     }
 
@@ -293,9 +242,7 @@ fun CloudRulesPage(
     fun handleRemovePack(rule: CloudRule) {
         val pack = installState.smsPacks[rule.stableId()] ?: return
         scope.launch {
-            val removed = withContext(Dispatchers.IO) {
-                settingsRepository.removeSmsKeywords(pack.keywords).also { packStore.remove(rule.stableId()) }
-            }
+            val removed = withContext(Dispatchers.IO) { downloadFlow.removeSmsPack(rule, pack.keywords) }
             refreshDownloadedIds()
             context.toast(context.getString(R.string.cloud_toast_sms_removed, rule.name, removed))
         }

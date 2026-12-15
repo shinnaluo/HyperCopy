@@ -3,6 +3,7 @@ package io.github.hypercopy.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -12,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingXs
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -37,7 +39,14 @@ fun EmptyPage(title: String, summary: String = "", modifier: Modifier = Modifier
  * 页面级空态（居中撑满）和列表里的空卡片共用这一段排版，字号和说明色就不会两处不一样。
  */
 @Composable
-fun EmptyTextBlock(title: String, summary: String, center: Boolean = false) {
+fun EmptyTextBlock(
+    title: String,
+    summary: String,
+    center: Boolean = false,
+    /** 空态里那一句「下一步能干什么」：给了文案就出一个按钮，免得用户被告知「没有」却无处可去。 */
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Text(
         text = title,
         style = MiuixTheme.textStyles.title3,
@@ -50,6 +59,13 @@ fun EmptyTextBlock(title: String, summary: String, center: Boolean = false) {
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             textAlign = if (center) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.padding(top = SpacingXs),
+        )
+    }
+    if (actionLabel != null && onAction != null) {
+        TextButton(
+            text = actionLabel,
+            onClick = onAction,
+            modifier = Modifier.padding(top = SpacingXs).fillMaxWidth(),
         )
     }
 }

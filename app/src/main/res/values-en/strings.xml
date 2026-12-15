@@ -164,6 +164,8 @@
     <string name="rule_duplicate_delete">Delete extras</string>
     <string name="rule_duplicate_disabled">Disabled %1$d duplicate rules</string>
     <string name="rule_duplicate_deleted">Deleted %1$d duplicate rules</string>
+    <string name="rule_duplicate_open_audit">Open diagnostics</string>
+    <string name="rule_filter_clear">Clear filters</string>
     <string name="rule_filter_empty">No rules match this filter</string>
     <string name="rule_filter_empty_hint">Switch the filter back to All to see every rule in this category</string>
     <string name="rule_system_empty_description">No system link apps were found, or the current user has no supported links to manage.</string>

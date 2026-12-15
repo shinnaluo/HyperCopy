@@ -20,6 +20,8 @@ internal data class CloudInstallState(
     val smsPacks: Map<String, SmsPack> = emptyMap(),
     /** 本地处于启用状态的规则 id：云端列表据此标出「装过但被停用」。 */
     val enabledIds: Set<String> = emptySet(),
+    /** 同上，但按「包名 + 名字主干」记一份：规则包导入的规则 id 不是 cloud_ 开头。 */
+    val enabledKeys: Set<String> = emptySet(),
 ) {
     /** 短信关键词包没有「已安装规则」可对，单独记一本账。 */
     fun hasSmsPack(rule: CloudRule): Boolean = rule.stableId() in smsPacks
@@ -33,9 +35,20 @@ internal fun CloudRule.isSmsPack(): Boolean = folder == RulePageCategory.Sms.fol
 internal fun CloudRule.isInstalledIn(state: CloudInstallState): Boolean =
     stableId() in state.downloadedIds || ruleNameKey() in state.installedKeys
 
-/** 本地装了这条、但那条是停用状态：云端显示「已安装」会让人以为它在生效。 */
-internal fun CloudRule.isDisabledLocallyIn(state: CloudInstallState): Boolean =
-    stableId() in state.downloadedIds && stableId() !in state.enabledIds
+/**
+ * 本地装了这条、但那条是停用状态：云端显示「已安装」会让人以为它在生效。
+ *
+ * 两条「已安装」路径都要覆盖：云端下载的按 id 查启用账，规则包导入的按名字主干查。
+ * 只比 id 会让导入来的那批停用了也照样显示「已安装」。
+ */
+internal fun CloudRule.isDisabledLocallyIn(state: CloudInstallState): Boolean {
+    if (isSmsPack()) return false
+    val id = stableId()
+    if (id in state.downloadedIds) return id !in state.enabledIds
+    val key = ruleNameKey()
+    if (key in state.installedKeys) return key !in state.enabledKeys
+    return false
+}
 
 /**
  * 远端 hash 和本地记的不一致 = 这条规则仓库里改过了。
@@ -67,3 +80,47 @@ private fun nameKeyOf(name: String, packageName: String): String =
 internal fun CloudRule.ruleNameKey(): String = nameKeyOf(name, packageName)
 
 internal fun RuleConfig.ruleNameKey(): String = nameKeyOf(name, target.packageName)
+/**
+ * 一条云端规则在本地状态的快照。
+ *
+ * 列表一屏几十条，以前每张卡片都要在组合里分别调三个判断函数，每个函数内部再拼一遍
+ * `stableId()` 字符串。这里一次性算完，列表只读结果。
+ */
+internal data class CloudRuleView(
+    val installed: Boolean = false,
+    val outdated: Boolean = false,
+    val disabledLocally: Boolean = false,
+    val pending: Boolean = false,
+    val smsPackAdded: Boolean = false,
+    val smsKeywordCount: Int = 0,
+)
+
+internal fun CloudRule.view(state: CloudInstallState): CloudRuleView {
+    val id = stableId()
+    val sms = isSmsPack()
+    if (sms) {
+        val pack = state.smsPacks[id]
+        return CloudRuleView(
+            // 短信包的「装上没」就是关键词账本里有没有这一包，和规则账本无关
+            installed = pack != null,
+            smsPackAdded = pack != null,
+            smsKeywordCount = pack?.keywords?.size ?: 0,
+            pending = pack == null,
+        )
+    }
+    val key = ruleNameKey()
+    val downloaded = id in state.downloadedIds
+    val installed = downloaded || key in state.installedKeys
+    val outdated = hash.isNotBlank() && downloaded && state.installedHashes[id]?.let { it != hash } == true
+    val disabledLocally = when {
+        downloaded -> id !in state.enabledIds
+        key in state.installedKeys -> key !in state.enabledKeys
+        else -> false
+    }
+    return CloudRuleView(
+        installed = installed,
+        outdated = outdated,
+        disabledLocally = disabledLocally,
+        pending = !installed || outdated,
+    )
+}

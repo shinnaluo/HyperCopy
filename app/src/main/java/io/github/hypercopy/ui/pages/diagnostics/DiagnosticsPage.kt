@@ -248,77 +248,16 @@ fun DiagnosticsPage(
 
             item { RuleTestSection(userId = config.systemLinkUserId, smsKeywords = config.smsKeywords, smsPattern = config.smsPattern) }
 
-            val current = report
-            // 空态提示已经在输入框下面了，这里只负责不再往下画结果卡
-            if (current == null) return@LazyColumn
-    
-            if (current.empty) {
-                item {
-                    Card {
-                        Text(
-                            text = stringResource(R.string.diagnostics_no_rules),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(DiagnosticsMargin),
-                        )
-                    }
-                }
-                return@LazyColumn
-            }
-    
-            item {
-                ResultCard(
-                    report = current,
-                    stripTracking = stripTracking,
-                    ruleCount = ruleCount,
-                    auditIssueCount = auditIssues.size,
-                )
-            }
-    
-            if (systemLinkHandling || stripTracking) {
-                item {
-                    Card {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-                            verticalArrangement = Arrangement.spacedBy(SpacingXs),
-                        ) {
-                            if (systemLinkHandling) {
-                                HintLine(text = stringResource(R.string.diagnostics_system_link))
-                            }
-                            if (stripTracking) {
-                                val url = current.chosen?.resolvedUrl
-                                val cleaned = url?.let { stripTrackingParams(it) }
-                                if (cleaned != null && cleaned != url) {
-                                    HintLine(text = stringResource(R.string.diagnostics_cleaned_url, cleaned))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-    
-            items(visibleItems, key = { it.rule.id }) { item ->
-                DiagnosisItemCard(item = item)
-            }
-    
-            item {
-                val toggleText = if (showAll) {
-                    stringResource(R.string.diagnostics_show_key)
-                } else {
-                    stringResource(R.string.events_show_all, current.items.size)
-                }
-                Card {
-                    Text(
-                        text = toggleText,
-                        style = MiuixTheme.textStyles.body1,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(DiagnosticsMargin)
-                            .clickable { showAll = !showAll },
-                    )
-                }
-            }
+            diagnosticsResultItems(
+                report = report,
+                visibleItems = visibleItems,
+                showAll = showAll,
+                onToggleShowAll = { showAll = !showAll },
+                stripTracking = stripTracking,
+                systemLinkHandling = systemLinkHandling,
+                ruleCount = ruleCount,
+                auditIssueCount = auditIssues.size,
+            )
         }
     }
 }
@@ -397,7 +336,7 @@ private fun ClipboardChainCard() {
 }
 
 @Composable
-private fun ResultCard(
+internal fun ResultCard(
     report: DiagnosticsReport,
     stripTracking: Boolean,
     ruleCount: Int = 0,
@@ -554,7 +493,7 @@ private fun buildReportText(
 }
     
 @Composable
-private fun DiagnosisItemCard(item: RuleDiagnosis) {
+internal fun DiagnosisItemCard(item: RuleDiagnosis) {
     val matched = item.verdict == RuleVerdict.Matched
     Card {
         Row(

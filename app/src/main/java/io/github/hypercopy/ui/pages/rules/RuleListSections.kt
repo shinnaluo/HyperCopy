@@ -30,8 +30,10 @@ import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.SpacingXs
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -311,6 +313,7 @@ internal fun LazyListScope.ruleFilterItems(
     duplicateExtraCount: Int,
     onSearchChange: (String) -> Unit,
     onQuickFilterChange: (RuleQuickFilter) -> Unit,
+    onOpenAudit: () -> Unit,
 ) {
     item {
         HyperSearchBar(
@@ -332,6 +335,13 @@ internal fun LazyListScope.ruleFilterItems(
                 text = stringResource(R.string.rule_duplicate_hint, duplicateGroupCount, duplicateExtraCount),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            // 说清「有几条多余」之后得给个去处：处理的唯一出口是诊断页的规则库体检，
+            // 以前这里只有一行字，用户看完还得自己摸到诊断页
+            TextButton(
+                text = stringResource(R.string.rule_duplicate_open_audit),
+                onClick = onOpenAudit,
+                modifier = Modifier.padding(top = SpacingXs).fillMaxWidth(),
             )
         }
     }

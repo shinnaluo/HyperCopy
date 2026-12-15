@@ -180,6 +180,8 @@
     <string name="rule_duplicate_delete">删除多余</string>
     <string name="rule_duplicate_disabled">已停用 %1$d 条重复规则</string>
     <string name="rule_duplicate_deleted">已删除 %1$d 条重复规则</string>
+    <string name="rule_duplicate_open_audit">去体检处理</string>
+    <string name="rule_filter_clear">清除筛选</string>
     <string name="rule_filter_empty">当前筛选下没有规则</string>
     <string name="rule_filter_empty_hint">把快筛切回「全部」就能看到这一类下的所有规则</string>
     <string name="rule_system_empty_description">未读取到系统链接应用，或当前 user 没有可管理的受支持链接。</string>

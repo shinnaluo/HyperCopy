@@ -46,6 +46,7 @@ import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.RuleEditorActivity
+import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.ui.components.EmptyRulesCard
 import io.github.hypercopy.ui.components.EmptyTextBlock
@@ -562,98 +563,60 @@ fun RulesPage(
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            when {
-                sortMode && selectedCategory != RulePageCategory.System -> RuleEditBar(
-                    modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = SpacingXs),
-                    onCloseClick = { onSortModeChange(false) },
-                )
-
-                batchMode && selectedCategory != RulePageCategory.System -> RuleSelectionBar(
-                    selectedCount = selectedRuleIds.size,
-                    allSelected = visibleRuleIds.isNotEmpty() && selectedRuleIds.containsAll(visibleRuleIds),
-                    modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = SpacingXs),
-                    onCloseClick = {
-                        selectedRuleIds = emptySet()
-                        if (editMode) onEditModeChange(false)
-                    },
-                    onSelectAllClick = {
-                        // 只对当前可见集合全选/反选，搜索态下不会连带选中看不见的规则
-                        selectedRuleIds = if (visibleRuleIds.isNotEmpty() && selectedRuleIds.containsAll(visibleRuleIds)) {
-                            selectedRuleIds - visibleRuleIds
-                        } else {
-                            selectedRuleIds + visibleRuleIds
-                        }
-                    },
-                    onDeleteClick = {
-                        if (selectedRuleIds.isNotEmpty()) showDeleteDialog = true
-                    },
-                    onChangePackageClick = {
-                        if (selectedRuleIds.isNotEmpty()) {
-                            listDialogs.openPackagePicker(null)
-                        }
-                    },
-                    onMoveToGroupClick = {
-                        if (selectedRuleIds.isNotEmpty()) listDialogs.openMoveGroup()
-                    },
-                    onSetEnabledClick = { enabled ->
-                        if (selectedRuleIds.isNotEmpty()) {
-                            val ids = selectedRuleIds
-                            selectedRuleIds = emptySet()
-                            mutateRules { repository.setRulesEnabled(ids, enabled) }
-                        }
-                    },
-                    onShareClick = {
-                        val chosen = rules.filter { it.id in selectedRuleIds }
-                        if (chosen.isNotEmpty()) shareRules(context, chosen)
-                    },
-                )
-
-                // 详情 / 系统 原本是独立的一行 TabRow，和下面的分类胶囊重复了一层导航。
-                // 现在「系统」并进分类胶囊行做首项，这里不再占位。
-            }
-            if (categoryMenuMode) {
-                GroupCategoryMenuBar(
-                    categories = sortedGroupCategories.map { it.id to categoryDisplayName(context, it) },
-                    selectedId = activeGroupCategory?.id,
-                    counts = groupCounts,
-                    systemSelected = selectedCategory == RulePageCategory.System && !showCloud,
-                    onSelectSystem = {
-                        showCloud = false
-                        selectedCategory = RulePageCategory.System
-                        selectedRuleIds = emptySet()
-                        if (editMode) onEditModeChange(false)
-                        loadSystemLinks()
-                    },
-                    cloudSelected = showCloud,
-                    onSelectCloud = {
-                        showCloud = true
-                        selectedRuleIds = emptySet()
-                        if (editMode) onEditModeChange(false)
-                        if (sortMode) onSortModeChange(false)
-                    },
-                    onSelect = {
-                        showCloud = false
-                        selectedCategory = RulePageCategory.Detail
-                        selectedGroupCategoryId = it
-                        selectedRuleIds = emptySet()
-                    },
-                    onManage = if (showCloud || selectedCategory == RulePageCategory.System) {
-                        null
-                    } else {
-                        { showGroupManage = true }
-                    },
-                    // 顶栏下方的浮动条（排序 / 批量）已经占掉了「避开折叠顶栏」的那段留白，
-                    // 分类胶囊再叠一次 topContentPadding 会空出七八十 dp，这里只留常规间距
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = PagePadding,
-                            top = if (sortMode || batchMode) 8.dp else topContentPadding,
-                            end = PagePadding,
-                            bottom = SpacingXxs,
-                        ),
-                )
-            }
+            RulesPageTopBars(
+                sortMode = sortMode,
+                batchMode = batchMode,
+                editMode = editMode,
+                topContentPadding = topContentPadding,
+                selectedCategory = selectedCategory,
+                selectedRuleIds = selectedRuleIds,
+                visibleRuleIds = visibleRuleIds,
+                rules = rules,
+                onSortModeChange = onSortModeChange,
+                onEditModeChange = onEditModeChange,
+                onSelectedRuleIdsChange = { selectedRuleIds = it },
+                onDeleteRequest = { showDeleteDialog = true },
+                onChangePackageRequest = { listDialogs.openPackagePicker(null) },
+                onMoveToGroupRequest = { listDialogs.openMoveGroup() },
+                onSetEnabled = { enabled ->
+                    val ids = selectedRuleIds
+                    selectedRuleIds = emptySet()
+                    mutateRules { repository.setRulesEnabled(ids, enabled) }
+                },
+                onShare = {
+                    val chosen = rules.filter { it.id in selectedRuleIds }
+                    if (chosen.isNotEmpty()) shareRules(context, chosen)
+                },
+                categoryMenuMode = categoryMenuMode,
+                categories = sortedGroupCategories,
+                activeCategoryId = activeGroupCategory?.id,
+                groupCounts = groupCounts,
+                showCloud = showCloud,
+                onSelectSystem = {
+                    showCloud = false
+                    selectedCategory = RulePageCategory.System
+                    selectedRuleIds = emptySet()
+                    if (editMode) onEditModeChange(false)
+                    loadSystemLinks()
+                },
+                onSelectCloud = {
+                    showCloud = true
+                    selectedRuleIds = emptySet()
+                    if (editMode) onEditModeChange(false)
+                    if (sortMode) onSortModeChange(false)
+                },
+                onSelectCategory = {
+                    showCloud = false
+                    selectedCategory = RulePageCategory.Detail
+                    selectedGroupCategoryId = it
+                    selectedRuleIds = emptySet()
+                },
+                onManageGroups = if (showCloud || selectedCategory == RulePageCategory.System) {
+                    null
+                } else {
+                    { showGroupManage = true }
+                },
+            )
             if (showCloud) {
                 // 云规则并进来当同层分区：顶栏、底栏、返回手势都不用换一套
                 CloudRulesPage(
@@ -701,6 +664,10 @@ fun RulesPage(
                         duplicateExtraCount = duplicateExtras.size,
                         onSearchChange = { searchText = it },
                         onQuickFilterChange = { quickFilter = it },
+                        // 重复项的处理只在诊断页有一处出口，这里直接带过去
+                        onOpenAudit = {
+                            context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
+                        },
                     )
                 }
                 if (selectedCategory == RulePageCategory.System) {
@@ -729,6 +696,12 @@ fun RulesPage(
                             EmptyTextBlock(
                                 title = stringResource(R.string.rule_filter_empty),
                                 summary = stringResource(R.string.rule_filter_empty_hint),
+                                // 被筛空时给一次「回到全部」，不然用户只能自己把搜索词删干净
+                                actionLabel = stringResource(R.string.rule_filter_clear),
+                                onAction = {
+                                    searchText = ""
+                                    quickFilter = RuleQuickFilter.All
+                                },
                             )
                         }
                     }
@@ -769,141 +742,41 @@ fun RulesPage(
             }
         }
 
-        AddRuleDialog(
-            show = showAddRuleDialog,
-            category = selectedCategory,
-            onDismiss = { showAddRuleDialog = false },
-        )
-
-        // 首选应用 / 优先级目录、包名选择、移动到分组：连线在 RuleListDialogs，这里只给业务回调
-        RuleListDialogsHost(
-            state = listDialogs,
-            rules = rules,
-            groupConfig = groupConfig,
-            selectedRuleIds = selectedRuleIds,
-            onPickCell = { groupId, cell ->
-                mutateRulesFor({ repository.setAppFirstPriority(groupId, cell.packageName) }) { changed ->
-                    context.toast(
-                        context.getString(
-                            if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
-                            cell.label,
-                        ),
+        RulesPageDialogHosts(
+            wiring = RulesPageDialogWiring(
+                context = context,
+                selectedCategory = selectedCategory,
+                rules = rules,
+                groupConfig = groupConfig,
+                selectedRuleIds = selectedRuleIds,
+                listDialogs = listDialogs,
+                importFlow = importFlow,
+                repository = repository,
+                groupRepository = groupRepository,
+                scope = scope,
+                activeCategoryId = activeGroupCategory?.id,
+                showAddRuleDialog = showAddRuleDialog,
+                onDismissAddRuleDialog = { showAddRuleDialog = false },
+                showGroupManage = showGroupManage,
+                onDismissGroupManage = { showGroupManage = false },
+                showDeleteDialog = showDeleteDialog,
+                onDismissDelete = { showDeleteDialog = false },
+                showClearRulesDialog = showClearRulesDialog,
+                onDismissClearAll = { showClearRulesDialog = false },
+                showClearDisabledDialog = showClearDisabledDialog,
+                onDismissClearDisabled = { showClearDisabledDialog = false },
+                showImportDialog = showImportDialog,
+                onDismissImport = onDismissImportDialog,
+                onPickImportFile = {
+                    importFileLauncher.launch(
+                        arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"),
                     )
-                }
-            },
-            onToggleCell = { cell, checked ->
-                mutateRules { cell.rules.forEach { repository.setRuleEnabled(it.id, checked) } }
-            },
-            onVariantPicked = { groupId, pickedPackage ->
-                // 补充候选应用：复制组首规则的匹配条件，只换目标包名，插到第一优先级末尾
-                val groupName = groupConfig.groups.firstOrNull { it.id == groupId }?.name.orEmpty()
-                val shortPackage = pickedPackage.substringAfterLast('.')
-                val variantName = if (groupName.isBlank()) shortPackage else "$groupName（$shortPackage）"
-                mutateRulesFor({
-                    repository.addGroupVariant(groupId, pickedPackage, variantName)
-                }) { variant ->
-                    listDialogs.openPriority(groupId)
-                    if (variant == null) listDialogs.dismissPriority()
-                    context.toast(
-                        context.getString(
-                            if (variant != null) R.string.rule_toast_variant_added else R.string.rule_toast_variant_exists,
-                            pickedPackage,
-                        ),
-                    )
-                }
-            },
-            onPackageReplaced = { groupId, ids, pickedPackage ->
-                mutateRulesFor({
-                    if (groupId != null) {
-                        repository.replacePackageByGroup(groupId, pickedPackage)
-                    } else {
-                        repository.replaceTargetPackage(ids, pickedPackage)
-                    }
-                }) { changed ->
-                    selectedRuleIds = emptySet()
-                    context.toast(context.getString(R.string.rule_toast_package_replaced, changed))
-                }
-            },
-            onMoveToGroup = { targetId, ids ->
-                val targetName = groupConfig.groups.firstOrNull { it.id == targetId }?.name.orEmpty()
-                selectedRuleIds = emptySet()
-                mutateRules { repository.assignGroup(ids, targetId) }
-                context.toast(context.getString(R.string.rule_toast_group_moved, targetName))
-            },
-            onCreateGroupAndMove = { categoryId, name, ids ->
-                val groupId = "custom.${System.currentTimeMillis()}"
-                // 新建的分组归到当前选中的分类下，行为可预期
-                val targetCategoryId = categoryId
-                    ?: groupConfig.categories.lastOrNull()?.id
-                    ?: "other"
-                val maxSort = groupConfig.groups.filter { it.categoryId == targetCategoryId }
-                    .maxOfOrNull { it.sort } ?: 0
-                val updated = groupConfig.copy(
-                    groups = groupConfig.groups + RuleGroupDef(
-                        id = groupId,
-                        name = name,
-                        categoryId = targetCategoryId,
-                        sort = maxSort + 1,
-                    ),
-                )
-                groupRepository.persist(updated)
-                groupConfig = updated
-                selectedRuleIds = emptySet()
-                mutateRules { repository.assignGroup(ids, groupId) }
-            },
-        )
-
-        // 重复规则的处理只留诊断页一处出口：这里既弹窗又给按钮，和「规则库体检」重复，
-        // 两边的停用/删除逻辑还得各维护一套。规则页只负责筛出来看。
-
-        RuleGroupManageDialogHost(
-            groupRepository = groupRepository,
-            groups = groupConfig.groups
-                .filter { it.categoryId == activeGroupCategory?.id }
-                .sortedBy { it.sort },
-            show = showGroupManage,
-            onDismiss = { showGroupManage = false },
-            // 分组配置文件不大，但也没必要在点击回调（主线程）里读盘
-            onGroupsChanged = {
-                scope.launch { groupConfig = withContext(Dispatchers.IO) { groupRepository.read() } }
-            },
-        )
-
-        RuleClearDialogsHost(
-            repository = repository,
+                },
+                onSelectedRuleIdsChange = { selectedRuleIds = it },
+                onGroupConfigChange = { groupConfig = it },
+                onClearSnapshotAvailableChange = onClearSnapshotAvailableChange,
+            ),
             mutator = ruleMutator,
-            rules = rules,
-            selectedIds = selectedRuleIds,
-            showDelete = showDeleteDialog,
-            onDismissDelete = { showDeleteDialog = false },
-            onDeleteConfirmed = {
-                selectedRuleIds = emptySet()
-                showDeleteDialog = false
-            },
-            showClearAll = showClearRulesDialog,
-            onDismissClearAll = { showClearRulesDialog = false },
-            onClearAllConfirmed = {
-                selectedRuleIds = emptySet()
-                showClearRulesDialog = false
-            },
-            showClearDisabled = showClearDisabledDialog,
-            onDismissClearDisabled = { showClearDisabledDialog = false },
-            onClearDisabledConfirmed = {
-                selectedRuleIds = emptySet()
-                showClearDisabledDialog = false
-            },
-            onClearSnapshotAvailableChange = onClearSnapshotAvailableChange,
         )
-        }
-
-    RuleImportDialogs(
-        flow = importFlow,
-        show = showImportDialog,
-        onDismiss = onDismissImportDialog,
-        onPickFile = {
-            importFileLauncher.launch(
-                arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"),
-            )
-        },
-    )
+    }
 }
