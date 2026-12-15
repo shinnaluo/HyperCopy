@@ -333,78 +333,6 @@ class RuleRepository(private val context: Context) {
      *
      * 只在读规则时顺手迁移一次（见 [loadRules]），没变化就把原列表原样返回，调用方靠 equals 判断。
      */
-    private fun mergeNetdiskChain(current: List<RuleConfig>): List<RuleConfig> {
-        val chainId = DefaultRuleGroups.NETDISK_CHAIN
-        val inside = current.filter { it.groupKey == chainId }
-        val legacy = current.filter { it.groupKey?.startsWith("netdisk.") == true }
-        if (legacy.isEmpty()) return current
-
-        fun tierOf(rule: RuleConfig): Int = when {
-            DefaultRuleGroups.isCloudFetchRule(rule) -> 1
-            DefaultRuleGroups.isBrowserFallback(rule) -> 3
-            else -> 2
-        }
-
-        val merged = (inside + legacy)
-            .map { it to tierOf(it) }
-            .sortedBy { it.second }
-            .map { it.first }
-        var lastTier = -1
-        val normalized = merged.map { rule ->
-            val tier = tierOf(rule)
-            val priority = if (tier != lastTier) {
-                lastTier = tier
-                tier
-            } else {
-                0
-            }
-            rule.copy(groupKey = chainId, priority = priority)
-        }
-        val isChain = { rule: RuleConfig ->
-            rule.groupKey == chainId || rule.groupKey?.startsWith("netdisk.") == true
-        }
-        val firstIndex = current.indexOfFirst(isChain)
-        val rest = current.filterNot(isChain).toMutableList()
-        rest.addAll(firstIndex.coerceIn(0, rest.size), normalized)
-        return rest
-    }
-
-    /**
-     * 按内置层级（[DefaultRuleGroups.inferTier]）把每组规则的层号落盘并按层排序：
-     * 网盘链 = 云取 → 官方网盘 → 浏览器；B站 = PiliPlus → 官方 → 国际版；抖音 = 抖音 → 极速版；
-     * 磁力/电驴 = 115 → 云取 → 迅雷。
-     * 手点过 priority 的规则保留自己的层，不会被覆盖；导入后 priority 归零的规则也能立刻补回层号。
-     * 只由导入合并和启动归一调用，没有独立入口 —— 原来那个 public 包装没人用，删掉免得又跑出第二条真源。
-     */
-    private fun applyPackageOrderingIn(current: List<RuleConfig>): List<RuleConfig> {
-        val result = current.toMutableList()
-        var changed = false
-        val groupKeys = current.mapNotNull { it.groupKey }.distinct()
-        for (groupKey in groupKeys) {
-            val indices = result.indices.filter { result[it].groupKey == groupKey }
-            if (indices.size < 2) continue
-            val groupRules = indices.map { result[it] }
-            // 这个组没有内置层级（普通单 App 组）就整体跳过
-            if (groupRules.none { DefaultRuleGroups.inferTier(groupKey, it) > 0 }) continue
-            val layered = groupRules.map { rule ->
-                val tier = if (rule.priority > 0) rule.priority else DefaultRuleGroups.inferTier(groupKey, rule)
-                if (tier == rule.priority) rule else rule.copy(priority = tier)
-            }
-            // sortedBy 是稳定排序：同层内保持用户原有顺序
-            val sorted = layered.sortedBy { it.priority }
-            indices.forEachIndexed { position, index ->
-                if (result[index] != sorted[position]) {
-                    result[index] = sorted[position]
-                    changed = true
-                }
-            }
-        }
-        val compacted = compactPriorities(result, groupKeys)
-        if (compacted !== result) changed = true
-        if (!changed) return current
-        return compacted
-    }
-
     /**
      * 把每组的层号按数组顺序压实成 1、2、3…
      *
@@ -415,30 +343,6 @@ class RuleRepository(private val context: Context) {
      * 顺带修掉「删掉第一层后整组还叫第二、第三优先级、组标题的首选空着」：
      * 压实之后第一条自然回到第一优先级。
      */
-    private fun compactPriorities(rules: List<RuleConfig>, groupKeys: List<String>): List<RuleConfig> {
-        if (rules.isEmpty()) return rules
-        val result = rules.toMutableList()
-        var changed = false
-        for (groupKey in groupKeys) {
-            val indices = result.indices.filter { result[it].groupKey == groupKey }
-            if (indices.isEmpty()) continue
-            var tier = 1
-            var lastOld = -1
-            for (index in indices) {
-                val rule = result[index]
-                val old = rule.priority
-                // 只在「明确换了一层」时进位；没写过 priority(0) 的跟着当前层走
-                if (lastOld > 0 && old > 0 && old != lastOld) tier++
-                lastOld = old
-                if (rule.priority != tier) {
-                    result[index] = rule.copy(priority = tier)
-                    changed = true
-                }
-            }
-        }
-        return if (changed) result else rules
-    }
-
     /** 按当前数组顺序压实层号并落盘；没变化不写文件。 */
     private fun persistCompacted(rules: List<RuleConfig>) {
         persistRules(compactPriorities(rules, rules.mapNotNull { it.groupKey }.distinct()))
@@ -462,7 +366,7 @@ class RuleRepository(private val context: Context) {
             if (rule.groupKey.isNullOrBlank()) rule.copy(groupKey = inferGroup(rule)) else rule
         }
         val merged = mergeNetdiskChain(grouped)
-        val ordered = applyPackageOrderingIn(merged)
+        val ordered = applyPackageOrdering(merged)
         if (ordered == current) return false
         persistRules(ordered)
         return true
