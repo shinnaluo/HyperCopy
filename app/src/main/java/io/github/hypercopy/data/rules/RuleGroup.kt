@@ -61,7 +61,9 @@ object DefaultRuleGroups {
         Pattern("netdisk.aliyun", "阿里云盘", "netdisk", listOf("阿里云盘"), listOf("com.alicloud.databox")),
         // 磁力/电驴必须排在 netdisk.115 之前，否则「115磁力链接」「115电驴链接」会被名字里的「115」抢走，
         // 并进网盘链条被标成第二优先级。
-        Pattern("tool.magnet", "115 离线下载", "tool", listOf("磁力", "电驴"), listOf()),
+        // 归在网盘类下：磁力/电驴本来就是一条独立的下载链（115 → 云取 → 迅雷），
+        // 和「网盘：云取 → 官方」并列，不该藏进工具类。groupKey 仍用 tool.magnet，老规则不用迁移。
+        Pattern("tool.magnet", "磁力 / 电驴", "netdisk", listOf("磁力", "电驴"), listOf()),
         Pattern("netdisk.115", "115", "netdisk", listOf("115"), listOf("com.ylmf.androidclient")),
         Pattern("netdisk.xunlei", "迅雷云盘", "netdisk", listOf("迅雷"), listOf("com.xunlei.downloadprovider")),
         Pattern("netdisk.cmcc", "中国移动云盘", "netdisk", listOf("移动云盘"), listOf("com.chinamobile.mcloud")),

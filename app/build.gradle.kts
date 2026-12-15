@@ -21,13 +21,13 @@ android {
         applicationId = "io.github.hypercopy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 104
-        versionName = "v1.103"
+        versionCode = 105
+        versionName = "v1.104"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // 只打手机上的两个 ABI。OCR 的 libmlkit_google_ocr_pipeline.so 一个 ABI 就 11MB，
-        // 带 x86/x86_64 等于白塞 23MB 进去——模块只在真机上跑，模拟器不需要。
+        // 鍙墦鎵嬫満涓婄殑涓や釜 ABI銆侽CR 鐨?libmlkit_google_ocr_pipeline.so 涓€涓?ABI 灏?11MB锛?
+        // 甯?x86/x86_64 绛変簬鐧藉 23MB 杩涘幓鈥斺€旀ā鍧楀彧鍦ㄧ湡鏈轰笂璺戯紝妯℃嫙鍣ㄤ笉闇€瑕併€?
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -70,7 +70,7 @@ android {
     buildFeatures {
         compose = true
     }
-    // 鍗曞厓娴嬭瘯鍙窇绾?JVM 閫昏緫锛堟鍒?妯℃澘瑙ｆ瀽锛夛紝纰板埌 Android 妗╂柟娉曡繑鍥為粯璁ゅ€艰€屼笉鏄姏寮傚父
+    // 閸楁洖鍘撳ù瀣槸閸欘亣绐囩痪?JVM 闁槒绶敍鍫燁劀閸?濡剝婢樼憴锝嗙€介敍澶涚礉绾版澘鍩?Android 濡椻晜鏌熷▔鏇＄箲閸ョ偤绮拋銈呪偓鑹扳偓灞肩瑝閺勵垱濮忓鍌氱埗
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
@@ -101,8 +101,8 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.3")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.3")
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.3")
-    // 图片验证码 OCR：bundled 版模型随包分发，不依赖 Google Play 服务（国内 ROM 也能用）。
-    // 中文识别器本身覆盖拉丁字母，`123456` 与 `AB12CD` 都能认。
+    // 鍥剧墖楠岃瘉鐮?OCR锛歜undled 鐗堟ā鍨嬮殢鍖呭垎鍙戯紝涓嶄緷璧?Google Play 鏈嶅姟锛堝浗鍐?ROM 涔熻兘鐢級銆?
+    // 涓枃璇嗗埆鍣ㄦ湰韬鐩栨媺涓佸瓧姣嶏紝`123456` 涓?`AB12CD` 閮借兘璁ゃ€?
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
