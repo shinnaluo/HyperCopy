@@ -180,13 +180,13 @@ object MailCodePoller {
                             SmsCodeDispatcher.dispatchMail(
                                 app,
                                 composeText(app, message, ocrEnabled),
-                                MAIL_LABEL,
+                                mailLabel(app),
                             )
                             dispatched++
                         }
                         // 过期没派发也要留痕：这一批大概率是「轮询被系统掐掉后又恢复」，
                         // 不留记录的话用户只看到「什么都没发生」，实际是收到了但晚了
-                        SmsCodeDispatcher.recordStaleMail(app, MAIL_LABEL, skippedStale, staleOldest)
+                        SmsCodeDispatcher.recordStaleMail(app, mailLabel(app), skippedStale, staleOldest)
                     } else {
                         list.forEach { if (it.uid > maxUid) maxUid = it.uid }
                     }
@@ -249,8 +249,8 @@ object MailCodePoller {
             .onFailure { HyperLog.d(TAG, "post mail auth notification failed", it) }
     }
 
-    /** 活动记录里显示的来源名，和短信的「尾号xxxx」区分开。 */
-    private const val MAIL_LABEL = "QQ邮箱"
+    /** 活动记录里显示的来源名，和短信的「尾号xxxx」区分开；文案随语言走，代码里不再硬写。 */
+    private fun mailLabel(context: Context): String = context.getString(R.string.mail_source_qq)
 
     /**
      * 拼出交给提取器的文本。
@@ -272,10 +272,11 @@ object MailCodePoller {
         if (code == null) {
             HyperLog.d(TAG, "mail ocr found no digit code")
             // 纯图片邮件认不出码时不要静默：活动记录里留一条，用户才知道「这封是图码，我错过了」
-            SmsCodeDispatcher.recordImageMiss(context, MAIL_LABEL, message.from)
+            SmsCodeDispatcher.recordImageMiss(context, mailLabel(context), message.from)
             return base
         }
         HyperLog.d(TAG, "mail ocr produced code len=${code.length}")
+        // 这里的「验证码」不是给用户看的文案，而是喂给统一提取器的关键词：改成别的语言反而取不出码
         return "$base\n验证码 $code"
     }
 }

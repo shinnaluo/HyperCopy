@@ -227,7 +227,7 @@ fun SettingsPage(
                 kind == FullBackup.ImportKind.RULES -> {
                     val packed = withContext(Dispatchers.IO) {
                         runCatching {
-                            val plan = RuleTransfer.planImport(text)
+                            val plan = RuleTransfer.planImport(text, context)
                             plan to RuleTransfer.countImport(plan, RuleRepository(context.applicationContext).readRules())
                         }.getOrNull()
                     }

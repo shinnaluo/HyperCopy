@@ -72,6 +72,8 @@ import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.isBatteryUnrestricted
+import io.github.hypercopy.ui.framework.JumpNotificationMode
+import io.github.hypercopy.ui.framework.jumpNotificationModeFromValue
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.openAppDetails
 import io.github.hypercopy.ui.framework.openBatterySettings
@@ -87,6 +89,7 @@ import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.ui.framework.WideLayoutBreakpoint
+import io.github.hypercopy.ui.pages.settings.jumpNotificationModeLabel
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -127,7 +130,9 @@ fun HomePage(
     var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
     var batteryUnrestricted by remember { mutableStateOf(isBatteryUnrestricted(context)) }
     var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
-    var jumpNotificationMode by remember { mutableStateOf(settingsRepository.readJumpNotificationMode()) }
+    var jumpNotificationMode by remember {
+        mutableStateOf(jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode()))
+    }
     // 邮箱验证码开着、但 QQ 邮箱 App 自己的通知关着时，才在权限栏里提醒一句：
     // 通知监听收不到通知就等于这条主通道断了
     var qqMailNotifyBlocked by remember { mutableStateOf(false) }
@@ -151,7 +156,7 @@ fun HomePage(
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
         batteryUnrestricted = isBatteryUnrestricted(context)
         notificationsEnabled = areNotificationsEnabled(context)
-        jumpNotificationMode = settingsRepository.readJumpNotificationMode()
+        jumpNotificationMode = jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode())
         // 没开邮箱验证码就整条不显示：用户没在用这个功能，不该被一条无关的权限提醒占据版面
         qqMailNotifyBlocked = settingsRepository.readMailCodeEnabled() &&
             MailCodeAccess.qqMailNotificationsBlocked(context) == true
@@ -538,7 +543,7 @@ private fun RequirementCard(
     batteryUnrestricted: Boolean,
     notificationsEnabled: Boolean,
     xposedService: XposedService?,
-    jumpNotificationMode: String,
+    jumpNotificationMode: JumpNotificationMode,
     showQqMailNotifyReminder: Boolean,
     showSmsPermissionReminder: Boolean,
     onRequestSmsPermission: () -> Unit,
@@ -681,15 +686,6 @@ private fun lsposedVersion(service: XposedService?): String {
     }.getOrDefault("")
 }
 
-@Composable
-private fun jumpNotificationModeLabel(mode: String): String = stringResource(
-    when (mode) {
-        Config.JUMP_NOTIFICATION_MODE_NORMAL -> R.string.jump_notification_mode_normal
-        Config.JUMP_NOTIFICATION_MODE_LIVE -> R.string.jump_notification_mode_live
-        Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND -> R.string.jump_notification_mode_miui_island
-        else -> R.string.jump_notification_mode_none
-    },
-)
 
 
 

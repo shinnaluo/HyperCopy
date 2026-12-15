@@ -161,6 +161,18 @@ object DefaultRuleGroups {
         rule.target.packageName == YUNGET_PACKAGE || rule.name.contains("云取")
 
     /**
+     * 网盘链的「浏览器兜底」层：Chrome / Edge，或者规则名里写了浏览器。
+     *
+     * 这个判定原来是两份：内置层推导 [inferTier] 里一份，[RuleRepository.mergeNetdiskChain]
+     * 合并旧分组时又抄一份。改一处漏一处就会让列表上的层号和合并后的顺序对不上，
+     * 所以和 [isCloudFetchRule] 一样统一收到这里。
+     */
+    fun isBrowserFallback(rule: RuleConfig): Boolean =
+        rule.target.packageName in BROWSER_PACKAGES ||
+            rule.name.contains("浏览器") ||
+            rule.name.contains("Edge", ignoreCase = true)
+
+    /**
      * 内置优先级层：不看规则文件里存的 priority，纯按「组 + 包名」推导，导入/重装后也能自愈。
      * - 有固定 App 顺序的组（B站、抖音）：按顺序表位置分层，表外的排最后。
      * - 网盘链：聚合解析（云取）= 1 → 官方网盘 = 2 → 浏览器兜底 = 3。
@@ -174,12 +186,9 @@ object DefaultRuleGroups {
         }
         val isNetdisk = groupKey == NETDISK_CHAIN || groupKey?.startsWith("$NETDISK_CHAIN.") == true
         if (!isNetdisk) return 0
-        val packageName = rule.target.packageName
         return when {
             isCloudFetchRule(rule) -> 1
-            packageName in BROWSER_PACKAGES ||
-                rule.name.contains("浏览器") ||
-                rule.name.contains("Edge", ignoreCase = true) -> 3
+            isBrowserFallback(rule) -> 3
             else -> 2
         }
     }

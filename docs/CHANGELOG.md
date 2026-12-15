@@ -2,6 +2,44 @@
 
 版本号与 Git tag 一致，正式版发布在本仓库 [Releases](https://github.com/shinnaluo/HyperCopy/releases)。
 
+## v1.111
+
+第四轮体检落地：把主线程上的读写盘全部挪走、把散在各处的同一套判定和文案收口。没有新页面。
+
+### 进页面不再先卡一下
+
+规则一多，进规则页就是「白屏一拍再出列表」：首帧在组合里同步读规则文件，回到前台在 `ON_RESUME` 里再读一遍规则 + 命中次数，`normalizeBuiltinRules` 还会当场写盘，导入规则包读文件也在主线程。现在：
+
+- 规则页首帧先显示进度圈，规则、分组、命中次数一次性在 IO 线程读完再渲染；`ON_RESUME` 的重读也放到 IO，不再卡住回前台那一帧。
+- 内置分类同步、网盘链补建、分组归位这些「算一次就写一次盘」的动作整段挪进 IO。
+- 规则包导入选中文件后的读取改成 IO，和设置页那条路径保持一致。
+- 诊断页的规则库体检要逐条问 `PackageManager`「这个 App 装了没」，整段挪进 IO；点「停用重复项 / 删除多余项 / 重置使用频率」的写盘也跟着走 IO。
+- 规则编辑页不再在首帧读全量规则，只读要编辑的那一条，读完再渲染表单。
+
+### 文案与英文包对平
+
+`values-en` 比中文少 15 条（剪贴板链路、短信测试组、日志级别提示等），补齐；另外把 16 条硬编码在 Kotlin 里的用户可见文案收进 `strings.xml`：短信来源（尾号/未知号码/过期几封）、QQ 邮箱来源名、检查更新失败、系统链接「链接为空 / am 退出码」、规则导入的跳过原因。英文包同步补了对应条目，两份现在都是 616 条。`"验证码 $code"` 这条没动——它不是展示文案，是喂给统一提取器的关键词。
+
+### 同一套判定只留一份
+
+- 「网盘兜底浏览器」原来在内置层推导和网盘链合并里各写一遍（`BROWSER_PACKAGES || 名字含浏览器 || Edge`），改一处漏一处就会出现「列表写着第三层、合并后跑到第二层」。新增 `DefaultRuleGroups.isBrowserFallback()`，两处共用，`RuleRepository` 里那份重复常量删掉。
+- 「跳转通知模式」原来是三段映射：`SettingsRepository` 存字符串 → `JumpNotificationMode` 枚举 → 设置页选项表，首页又自带一份 `when(String)`。首页改用枚举 + 设置页那张表（`jumpNotificationModeLabel()`），加新模式只改一处。
+
+### 系统链接详情页并回统一脚手架
+
+这个页面自己拼 `Scaffold + TopAppBar`，加载态还把页面标题 `rule_system_link_title` 当占位文字显示，看着像标签错位；整段函数体还多缩进了一层。现在走 `SecondaryPageScaffold`，标题栏形态和规则编辑/规则浏览一致，加载态换成进度圈。
+
+### 剪贴板广播加兜底闸门
+
+`ClipboardTextReceiver` 必须 `exported=true`（hook 跑在被 hook 的 App 进程里，不是 system_server，加签名级权限连模块自己都发不进来），等于任何 App 都能广播触发规则、写记录。权限堵不住，改在入口限流：同一来源 1 秒只认一条、文本上限 8KB，超限直接丢并留日志；`AndroidManifest` 里写清为什么不能加权限。
+
+### 清理
+
+- 删掉零调用的 `EventLogRepository.clear()`。
+- 删掉建项目模板残留的 `ExampleUnitTest` / `ExampleInstrumentedTest`（`assertEquals(4, 2+2)`）。
+- `RuleDialogs.kt` 改名 `RuleCreateDialogs.kt`：它和 `RulesDialogs.kt` 只差一个 s，前者管新建/首选应用/批量删除，后者管移动分组/导入。
+- `SettingsRepository` 里的邮箱账号、授权码、轮询游标与 IMAP 状态整段搬进 `MailAccountStore`，那边保留同名转发，调用方不用改。
+
 ## v1.110
 
 第三轮体检落地：一个入口找不着、三处计数与写盘口径不一致、一条永远走不到的分支，加上四块结构收口。没有新页面。

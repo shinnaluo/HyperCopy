@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,7 @@ import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleDuplicates
+import io.github.hypercopy.data.rules.RuleGroupConfig
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleImportPlan
@@ -86,8 +88,10 @@ import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -134,10 +138,14 @@ fun RulesPage(
     val repository = remember { RuleRepository(context.applicationContext) }
     val settingsRepository = remember { SettingsRepository(context.applicationContext) }
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
-    var rules by remember { mutableStateOf(repository.readRules()) }
+    // 首帧不给空列表：先放一个「读盘中」标记，规则从 IO 线程读完再一次性交给界面，
+    // 免得进页面先闪一帧「没有规则」，也免得主线程在组合里同步读盘
+    var rules by remember { mutableStateOf<List<RuleConfig>>(emptyList()) }
+    var rulesLoaded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // 命中次数和主页活动记录同源：数的是活动记录里的 Matched 事件，进页面取一次、回到前台再取一次就够
     // 命中次数统一读 RuleUsageStore 的累计值：诊断页的「重置使用频率」和「按使用频率排序」用的都是这张表
-    var hitCounts by remember { mutableStateOf(RuleUsageStore.counts(context.applicationContext)) }
+    var hitCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var systemLinkHandling by remember { mutableStateOf(settingsRepository.readSystemLinkHandling()) }
     var systemLinkClearClipboardAfterJump by remember { mutableStateOf(settingsRepository.readSystemLinkClearClipboardAfterJump()) }
     var selectedCategory by remember { mutableStateOf(RulePageCategory.Detail) }
@@ -155,7 +163,9 @@ fun RulesPage(
     var showPackagePicker by remember { mutableStateOf(false) }
     var showGroupManage by remember { mutableStateOf(false) }
     val groupRepository = remember { RuleGroupRepository(context.applicationContext) }
-    var groupConfig by remember { mutableStateOf(groupRepository.read()) }
+    var groupConfig by remember {
+        mutableStateOf(RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups()))
+    }
     var pickingGroupId by remember { mutableStateOf<String?>(null) }
     var showMoveGroupDialog by remember { mutableStateOf(false) }
     var newGroupName by remember { mutableStateOf("") }
@@ -224,24 +234,34 @@ fun RulesPage(
         groupConfig = withContext(Dispatchers.IO) { groupRepository.read() }
     }
 
-    // 首次进入把还没有分组的规则按名称/包名归到内置分组，规则本身的正则不改编
+    // 首次进入：读规则、读分组、内置分类同步、网盘链补建、分组归位，全部在 IO 线程算完再交给界面。
+    // 以前这几步直接写在首帧组合里，其中 normalizeBuiltinRules 还会同步写盘，规则一多就是几百毫秒白屏。
     LaunchedEffect(Unit) {
-        // 内置分类调整（如快递100 从工具类挪到购物类）同步到已有配置
-        if (groupRepository.realignBuiltins()) groupConfig = groupRepository.read()
-        // 网盘类合并成一条统一优先级链：云取 → 各官方网盘 → 浏览器
-        if (groupConfig.groups.none { it.id == DefaultRuleGroups.NETDISK_CHAIN }) {
-            val withChain = groupConfig.copy(
-                groups = listOf(
-                    RuleGroupDef(DefaultRuleGroups.NETDISK_CHAIN, "网盘", "netdisk", -1),
-                ) + groupConfig.groups,
+        val loaded = withContext(Dispatchers.IO) {
+            // 内置分类调整（如快递100 从工具类挪到购物类）同步到已有配置
+            groupRepository.realignBuiltins()
+            var config = groupRepository.read()
+            // 网盘类合并成一条统一优先级链：云取 → 各官方网盘 → 浏览器
+            if (config.groups.none { it.id == DefaultRuleGroups.NETDISK_CHAIN }) {
+                config = config.copy(
+                    groups = listOf(
+                        RuleGroupDef(DefaultRuleGroups.NETDISK_CHAIN, "网盘", "netdisk", -1),
+                    ) + config.groups,
+                )
+                groupRepository.persist(config)
+            }
+            // 补分组 / 回收下线规则 / 合并网盘链 / 分层归位 一次算完，最多只落一次盘
+            repository.normalizeBuiltinRules { DefaultRuleGroups.inferGroupKey(it) }
+            Triple(
+                repository.readRules(),
+                config,
+                RuleUsageStore.counts(context.applicationContext),
             )
-            groupRepository.persist(withChain)
-            groupConfig = withChain
         }
-        // 补分组 / 回收下线规则 / 合并网盘链 / 分层归位 一次算完，最多只落一次盘
-        if (repository.normalizeBuiltinRules { DefaultRuleGroups.inferGroupKey(it) }) {
-            rules = repository.readRules()
-        }
+        rules = loaded.first
+        groupConfig = loaded.second
+        hitCounts = loaded.third
+        rulesLoaded = true
     }
     var importText by remember { mutableStateOf("") }
     // 导入分两步：先解析算账（覆盖几条 / 新增几条 / 几条不动），用户点头后才真正写盘
@@ -256,13 +276,19 @@ fun RulesPage(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: throw IllegalStateException(context.getString(R.string.rule_transfer_stream_failed))
-            }.onSuccess { importText = it }
-                .onFailure {
-                    context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
+            // 选中的文件可能有几十 KB 到几 MB，读文本同样不能在主线程做
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: throw IllegalStateException(context.getString(R.string.rule_transfer_stream_failed))
+                    }
                 }
+                text.onSuccess { importText = it }
+                    .onFailure {
+                        context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
+                    }
+            }
         }
     }
     var sortedCategoryRules by remember { mutableStateOf<List<RuleConfig>?>(null) }
@@ -275,9 +301,15 @@ fun RulesPage(
 
     DisposableEffect(lifecycleOwner, repository) {
         val observer = LifecycleEventObserver { _, event ->
+            // 回到前台要重读规则和命中次数（编辑页可能改过），两次读盘都放到 IO，别在 ON_RESUME 里卡主线程
             if (event == Lifecycle.Event.ON_RESUME) {
-                rules = repository.readRules()
-                hitCounts = RuleUsageStore.counts(context.applicationContext)
+                scope.launch {
+                    val refreshed = withContext(Dispatchers.IO) {
+                        repository.readRules() to RuleUsageStore.counts(context.applicationContext)
+                    }
+                    rules = refreshed.first
+                    hitCounts = refreshed.second
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -286,7 +318,7 @@ fun RulesPage(
 
     LaunchedEffect(repository) {
         RuleRepository.changes.collect {
-            rules = repository.readRules()
+            rules = withContext(Dispatchers.IO) { repository.readRules() }
         }
     }
 
@@ -488,6 +520,14 @@ fun RulesPage(
 
     LaunchedEffect(systemLinkUserId) {
         if (selectedCategory == RulePageCategory.System) loadSystemLinks()
+    }
+
+    // 规则还没从盘里读出来时只给一个进度圈：这一帧列表是空的，直接画页面会闪一下「没有规则」
+    if (!rulesLoaded) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -1102,7 +1142,7 @@ fun RulesPage(
         },
         onImport = {
             runCatching {
-                val plan = RuleTransfer.planImport(importText)
+                val plan = RuleTransfer.planImport(importText, context)
                 if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
                 val counts = RuleTransfer.countImport(plan, repository.readRules())
                 // 一条都不需要改的时候不用再弹一次确认，直接用一句提示收尾

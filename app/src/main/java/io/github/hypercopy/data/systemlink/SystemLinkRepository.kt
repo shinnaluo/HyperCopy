@@ -2,6 +2,7 @@ package io.github.hypercopy.data.systemlink
 
 import android.content.Context
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.privileged.IntentAmStartCommand
 import io.github.hypercopy.clipboard.privileged.PrivilegedShell
 import io.github.hypercopy.clipboard.privileged.ShellResult
@@ -85,7 +86,7 @@ class SystemLinkRepository(private val context: Context) {
      */
     fun openLinkWithReason(userId: Int, url: String): String? {
         val target = normalizeInputUrl(url)
-        if (target.isBlank()) return "链接为空"
+        if (target.isBlank()) return context.getString(R.string.system_link_error_empty)
         val command = buildString {
             append("am start")
             if (userId >= 0) append(" --user ").append(userId)
@@ -98,10 +99,8 @@ class SystemLinkRepository(private val context: Context) {
         HyperLog.d(tag, "am start user=$userId code=${result.exitCode} started=$started output=${result.output.take(200)}")
         if (result.exitCode == 0 && started) return null
         val detail = result.output.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
-        return buildString {
-            append("am 退出码 ").append(result.exitCode)
-            if (!detail.isNullOrBlank()) append("：").append(detail.take(80))
-        }
+        val base = context.getString(R.string.system_link_error_am_exit, result.exitCode)
+        return if (detail.isNullOrBlank()) base else "$base：${detail.take(80)}"
     }
 
     fun isPackageInstalledForUser(userId: Int, packageName: String): Boolean {

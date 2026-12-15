@@ -161,6 +161,9 @@
         <receiver
             android:name=".clipboard.handling.ClipboardTextReceiver"
             android:exported="true">
+            <!-- exported 只能为 true：hook 跑在被 hook 的 App 进程里（不是 system_server），
+                 发广播的是那些进程，加签名级权限连模块自己都收不到。权限堵不住，改在
+                 BroadcastGate 里做兜底：同来源 1 秒一条 + 8KB 文本上限。 -->
             <intent-filter>
                 <action android:name="io.github.hypercopy.action.HANDLE_CLIPBOARD_TEXT" />
             </intent-filter>

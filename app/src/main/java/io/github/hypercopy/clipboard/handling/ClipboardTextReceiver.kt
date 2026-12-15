@@ -12,11 +12,49 @@ import io.github.hypercopy.data.settings.SettingsRepository
 
 private const val TAG = "HyperCopy"
 
+/**
+ * 入口闸门。
+ *
+ * 这个 receiver 只能 exported（hook 跑在被 hook 的 App 进程里，不是 system_server，
+ * 加签名级权限连模块自己都发不进来，见 AndroidManifest 里那段注释），
+ * 也就是说任何 App 都能往这里发广播。权限上堵不住，就在入口做兜底：
+ * - 同一来源 1 秒只认一条：挡住「某个 App 循环广播」把 CPU、活动记录一起刷满；
+ * - 超过 8KB 的文本直接丢：规则匹配用的是一串正则，超长文本能让一次广播卡住好几秒。
+ */
+private object BroadcastGate {
+    private const val MAX_TEXT_LENGTH = 8 * 1024
+    private const val MIN_INTERVAL_MILLIS = 1_000L
+    private const val MAX_TRACKED_SOURCES = 16
+    private val lastAcceptedAt = LinkedHashMap<String, Long>()
+
+    fun shouldAccept(source: String, text: String, now: Long): Boolean {
+        if (text.length > MAX_TEXT_LENGTH) {
+            HyperLog.d(TAG, "clipboard text dropped, too long len=${text.length} source=$source")
+            return false
+        }
+        val key = source.take(64)
+        synchronized(lastAcceptedAt) {
+            val last = lastAcceptedAt[key]
+            if (last != null && now - last < MIN_INTERVAL_MILLIS) {
+                HyperLog.d(TAG, "clipboard broadcast throttled source=$key")
+                return false
+            }
+            lastAcceptedAt.remove(key)
+            lastAcceptedAt[key] = now
+            while (lastAcceptedAt.size > MAX_TRACKED_SOURCES) {
+                lastAcceptedAt.remove(lastAcceptedAt.keys.first())
+            }
+        }
+        return true
+    }
+}
+
 class ClipboardTextReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Config.ACTION_HANDLE_CLIPBOARD_TEXT) return
         val text = intent.getStringExtra(Config.EXTRA_CLIPBOARD_TEXT) ?: return
         val source = intent.getStringExtra(Config.EXTRA_CLIPBOARD_SOURCE) ?: "unknown"
+        if (!BroadcastGate.shouldAccept(source, text, System.currentTimeMillis())) return
         // 广播是系统进程发来的前台广播，onReceive 有超时；读盘、判监听模式、跑规则、发通知全部挪到工作线程，
         // 主线程只做取 extra 这类纯内存操作，冷启动时不占主线程时间。
         val appContext = context.applicationContext

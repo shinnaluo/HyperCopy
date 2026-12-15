@@ -50,6 +50,17 @@ internal fun jumpNotificationModeOptions() = listOf(
     JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_miui_island), JumpNotificationMode.MiuiIsland),
 )
 
+/**
+ * 跳转通知模式的显示文案。
+ *
+ * 首页权限卡也要显示当前模式，以前那边自带一份 `when (String)`，设置页下拉另有一张表，
+ * 加一个模式就得改两处、漏一处就出现「设置页叫 A、首页叫 B」。现在两边共用这张表。
+ */
+@Composable
+internal fun jumpNotificationModeLabel(mode: JumpNotificationMode): String =
+    jumpNotificationModeOptions().firstOrNull { it.value == mode }?.label
+        ?: stringResource(R.string.jump_notification_mode_none)
+
 @Composable
 internal fun clonedAppUserOptions(users: List<AndroidUser>): List<ClonedAppUserOption> {
     return listOf(ClonedAppUserOption(stringResource(R.string.cloned_app_user_auto), Config.CLONED_APP_USER_AUTO)) +

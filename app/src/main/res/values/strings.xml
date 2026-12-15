@@ -647,4 +647,22 @@
 <string name="unit_char_count">%1$d 字</string>
     <string name="event_image_miss">图片码未识别 · %1$s</string>
     <string name="event_image_miss_detail">图片码未识别 · %1$s · %2$s</string>
+
+    <!-- v1.111：以前硬编码在 Kotlin 里的用户可见文案，统一收进这里 -->
+    <string name="rule_import_unnamed">未命名规则</string>
+    <string name="rule_import_duplicate_id">%1$s：同一文件内 id 重复</string>
+    <string name="rule_import_missing_name">缺少名称</string>
+    <string name="rule_import_missing_target">既没有目标包名也没有目标模板</string>
+    <string name="rule_import_bad_regex">正则无法编译：%1$s</string>
+    <string name="sms_record_unrecognized">未识别 · %1$s</string>
+    <string name="sms_record_stale">过期 %1$d 封%2$s · %3$s</string>
+    <string name="sms_record_stale_age">（最早 %1$s前）</string>
+    <string name="sms_sender_unknown">未知号码</string>
+    <string name="sms_sender_tail">尾号%1$s</string>
+    <string name="sms_source_mail_fallback">邮箱</string>
+    <string name="mail_source_qq">QQ邮箱</string>
+    <string name="update_check_no_release">未找到 Release 版本号</string>
+    <string name="update_check_failed">检查更新失败</string>
+    <string name="system_link_error_empty">链接为空</string>
+    <string name="system_link_error_am_exit">am 退出码 %1$d</string>
 </resources>

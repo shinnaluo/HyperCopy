@@ -56,6 +56,7 @@ import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -102,23 +103,33 @@ fun DiagnosticsPage(
     var usageTotal by remember { mutableStateOf(0) }
     // 静态体检：不依赖某段文本，正则写错、两条规则抢同一个链接、目标应用卸了都能提前查出来
     var auditIssues by remember { mutableStateOf(emptyList<RuleAuditIssue>()) }
-    fun refreshRuleStats() {
+    // 规则库体检要读规则文件、还要逐条问 PackageManager「这个 App 装了没」，都是慢操作。
+    // 原来这段直接跑在首帧的 LaunchedEffect 里，规则多的时候进诊断页会明显卡一下，现在整段挪到 IO 线程。
+    suspend fun refreshRuleStats() {
         // 规则库里一条坏正则不该让整个诊断页打不开：算不出来的部分留空，页面照常显示
-        runCatching {
-            val all = repository.readRules()
-            ruleCount = all.size
-            duplicateExtras = RuleDuplicates.extras(all)
-            usageTotal = RuleUsageStore.counts(context).values.sum()
-            val packageManager = context.packageManager
-            // 静态体检只报真问题：正则编译失败、捕获组对不上、目标应用没装。
-            // 「被前面的规则抢先」不在此列——分层退让本来就是规则库的正常写法。
-            auditIssues = auditRules(
-                rules = all,
-                installed = all.mapNotNull { it.target.packageName.takeIf { name -> name.isNotBlank() } }
-                    .filter { name -> runCatching { packageManager.getApplicationInfo(name, 0) }.isSuccess }
-                    .toSet(),
-            )
-        }.onFailure { HyperLog.e("HyperCopy", "refreshRuleStats failed", it) }
+        val stats = withContext(Dispatchers.IO) {
+            runCatching {
+                val all = repository.readRules()
+                val packageManager = context.packageManager
+                // 静态体检只报真问题：正则编译失败、捕获组对不上、目标应用没装。
+                // 「被前面的规则抢先」不在此列——分层退让本来就是规则库的正常写法。
+                RuleStats(
+                    count = all.size,
+                    extras = RuleDuplicates.extras(all),
+                    usageTotal = RuleUsageStore.counts(context).values.sum(),
+                    issues = auditRules(
+                        rules = all,
+                        installed = all.mapNotNull { rule -> rule.target.packageName.takeIf { it.isNotBlank() } }
+                            .filter { name -> runCatching { packageManager.getApplicationInfo(name, 0) }.isSuccess }
+                            .toSet(),
+                    ),
+                )
+            }.onFailure { HyperLog.e("HyperCopy", "refreshRuleStats failed", it) }.getOrNull()
+        } ?: return
+        ruleCount = stats.count
+        duplicateExtras = stats.extras
+        usageTotal = stats.usageTotal
+        auditIssues = stats.issues
     }
     LaunchedEffect(Unit) { refreshRuleStats() }
 
@@ -247,9 +258,11 @@ fun DiagnosticsPage(
                                     text = stringResource(R.string.rule_duplicate_disable),
                                     onClick = {
                                         val target = duplicateExtras
-                                        repository.setRulesEnabled(target, false)
-                                        refreshRuleStats()
-                                        context.toast(context.getString(R.string.rule_duplicate_disabled, target.size))
+                                        coroutineScope.launch {
+                                            withContext(Dispatchers.IO) { repository.setRulesEnabled(target, false) }
+                                            refreshRuleStats()
+                                            context.toast(context.getString(R.string.rule_duplicate_disabled, target.size))
+                                        }
                                     },
                                     modifier = Modifier.weight(1f),
                                 )
@@ -257,9 +270,11 @@ fun DiagnosticsPage(
                                     text = stringResource(R.string.rule_duplicate_delete),
                                     onClick = {
                                         val target = duplicateExtras
-                                        repository.deleteRules(target)
-                                        refreshRuleStats()
-                                        context.toast(context.getString(R.string.rule_duplicate_deleted, target.size))
+                                        coroutineScope.launch {
+                                            withContext(Dispatchers.IO) { repository.deleteRules(target) }
+                                            refreshRuleStats()
+                                            context.toast(context.getString(R.string.rule_duplicate_deleted, target.size))
+                                        }
                                     },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.textButtonColors(
@@ -300,9 +315,11 @@ fun DiagnosticsPage(
                         title = stringResource(R.string.diagnostics_reset_usage),
                         summary = stringResource(R.string.diagnostics_reset_usage_summary, usageTotal),
                         onClick = {
-                            RuleUsageStore.reset(context)
-                            refreshRuleStats()
-                            context.toast(R.string.diagnostics_reset_usage_done)
+                            coroutineScope.launch {
+                                withContext(Dispatchers.IO) { RuleUsageStore.reset(context) }
+                                refreshRuleStats()
+                                context.toast(R.string.diagnostics_reset_usage_done)
+                            }
                         },
                     )
                 }
@@ -738,6 +755,14 @@ private fun auditIssueText(issue: RuleAuditIssue): String = when (issue.kind) {
     )
     RuleAuditKind.PackageMissing -> stringResource(R.string.diagnostics_audit_package, issue.ruleName, issue.detail)
 }
+
+/** 规则库体检的一次性结果：算在 IO 线程，回主线程只做赋值。 */
+private data class RuleStats(
+    val count: Int,
+    val extras: Set<String>,
+    val usageTotal: Int,
+    val issues: List<RuleAuditIssue>,
+)
 
 /** 日志文件名带上时间，连着导两次不会互相覆盖。 */
 private val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = CardInnerPadding)

@@ -609,4 +609,36 @@
 <string name="unit_char_count">%1$d chars</string>
     <string name="event_image_miss">Image code not recognized · %1$s</string>
     <string name="event_image_miss_detail">Image code not recognized · %1$s · %2$s</string>
+
+    <string name="rule_test_group_sms">Verification code</string>
+    <string name="rule_test_system_ready_current">Can be handed to the system (current user)</string>
+    <string name="rule_system_test_started_current">Handed the link to the system (current user)</string>
+    <string name="notification_jump_more"> · %1$d targets</string>
+    <string name="diagnostics_log_level_raised">Log level switched to debug. Reproduce the action once, then export the log again.</string>
+    <string name="event_failed">Handle failed</string>
+    <string name="diagnostics_chain_probe">Clipboard pipeline</string>
+    <string name="diagnostics_chain_mode">Listener: %1$s</string>
+    <string name="diagnostics_chain_last">Last received: %1$s</string>
+    <string name="diagnostics_chain_rules">Rule pipeline: %1$s</string>
+    <string name="diagnostics_chain_rules_ok">OK (ordering, URL cleanup and regex all work)</string>
+    <string name="diagnostics_chain_never">No text from the system yet</string>
+    <string name="diagnostics_chain_hint">This timestamp did not change right after copying: either the module is inactive / restricted by the system, or the hook dropped the text (no enabled rule matched). If the timestamp did change but no island appeared, check the rules and tests below.</string>
+    <string name="diagnostics_chain_hint_shizuku">Shizuku mode reads the clipboard inside the app: this timestamp not changing after copying means the read never happened (check the permission and listener state on Home). If it changed but no island appeared, check the rules and tests below.</string>
+    <string name="diagnostics_chain_refresh">Refresh</string>
+    <string name="rule_import_unnamed">Unnamed rule</string>
+    <string name="rule_import_duplicate_id">%1$s: duplicate id inside the same file</string>
+    <string name="rule_import_missing_name">Missing name</string>
+    <string name="rule_import_missing_target">Neither a target package nor a target template</string>
+    <string name="rule_import_bad_regex">Regex does not compile: %1$s</string>
+    <string name="sms_record_unrecognized">Unrecognized · %1$s</string>
+    <string name="sms_record_stale">%1$d expired%2$s · %3$s</string>
+    <string name="sms_record_stale_age"> (oldest %1$s ago)</string>
+    <string name="sms_sender_unknown">Unknown number</string>
+    <string name="sms_sender_tail">ending %1$s</string>
+    <string name="sms_source_mail_fallback">Mail</string>
+    <string name="mail_source_qq">QQ Mail</string>
+    <string name="update_check_no_release">No release version found</string>
+    <string name="update_check_failed">Update check failed</string>
+    <string name="system_link_error_empty">Link is empty</string>
+    <string name="system_link_error_am_exit">am exit code %1$d</string>
 </resources>

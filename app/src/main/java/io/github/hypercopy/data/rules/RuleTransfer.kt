@@ -1,5 +1,7 @@
 package io.github.hypercopy.data.rules
 
+import android.content.Context
+import io.github.hypercopy.R
 import io.github.hypercopy.data.FileStamp
 import org.json.JSONObject
 
@@ -44,20 +46,22 @@ object RuleTransfer {
      * 正则无法编译、名称与目标都为空、同批内 id 重复的规则会被跳过，
      * 避免一条坏规则让整次导入失败。
      */
-    fun planImport(text: String): RuleImportPlan {
+    fun planImport(text: String, context: Context): RuleImportPlan {
         val parsed = rulesFromJson(text)
         val accepted = mutableListOf<RuleConfig>()
         val skipped = mutableListOf<String>()
         val seenIds = mutableSetOf<String>()
         for (rule in parsed) {
-            val label = rule.name.ifBlank { rule.id.ifBlank { "未命名规则" } }
-            val reason = invalidReason(rule)
+            val label = rule.name.ifBlank {
+                rule.id.ifBlank { context.getString(R.string.rule_import_unnamed) }
+            }
+            val reason = invalidReason(rule, context)
             if (reason != null) {
                 skipped.add("$label：$reason")
                 continue
             }
             if (!seenIds.add(rule.id)) {
-                skipped.add("$label：同一文件内 id 重复")
+                skipped.add(context.getString(R.string.rule_import_duplicate_id, label))
                 continue
             }
             accepted.add(rule)
@@ -109,12 +113,16 @@ object RuleTransfer {
         }
     }
 
-    private fun invalidReason(rule: RuleConfig): String? {
-        if (rule.name.isBlank() && rule.id.isBlank()) return "缺少名称"
-        if (rule.target.packageName.isBlank() && rule.target.template.isBlank()) return "既没有目标包名也没有目标模板"
+    private fun invalidReason(rule: RuleConfig, context: Context): String? {
+        if (rule.name.isBlank() && rule.id.isBlank()) return context.getString(R.string.rule_import_missing_name)
+        if (rule.target.packageName.isBlank() && rule.target.template.isBlank()) {
+            return context.getString(R.string.rule_import_missing_target)
+        }
         val patterns = rule.triggerPatterns() + rule.extractionPatterns()
         for (pattern in patterns) {
-            if (runCatching { Regex(pattern) }.isFailure) return "正则无法编译：$pattern"
+            if (runCatching { Regex(pattern) }.isFailure) {
+                return context.getString(R.string.rule_import_bad_regex, pattern)
+            }
         }
         return null
     }

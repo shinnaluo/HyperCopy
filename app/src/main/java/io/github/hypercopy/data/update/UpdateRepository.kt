@@ -2,6 +2,7 @@
 
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
+import io.github.hypercopy.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -21,7 +22,7 @@ sealed interface UpdateCheckResult {
 class UpdateRepository(private val context: Context) {
     fun checkLatestRelease(): UpdateCheckResult {
         return try {
-            val release = fetchLatestRelease() ?: return UpdateCheckResult.Failed("未找到 Release 版本号")
+            val release = fetchLatestRelease() ?: return UpdateCheckResult.Failed(context.getString(R.string.update_check_no_release))
             val currentVersion = currentVersionName()
 
             if (compareVersions(release.version, currentVersion) > 0) {
@@ -30,7 +31,7 @@ class UpdateRepository(private val context: Context) {
                 UpdateCheckResult.NoUpdate(currentVersion)
             }
         } catch (e: Exception) {
-            UpdateCheckResult.Failed(e.message ?: "检查更新失败")
+            UpdateCheckResult.Failed(e.message ?: context.getString(R.string.update_check_failed))
         }
     }
 
@@ -64,7 +65,7 @@ class UpdateRepository(private val context: Context) {
             if (connection.responseCode in 200..299) {
                 connection.inputStream.bufferedReader().use { it.readText() }.takeIf { it.isNotBlank() }
             } else {
-                throw IllegalStateException("检查更新失败")
+                throw IllegalStateException(context.getString(R.string.update_check_failed))
             }
         } finally {
             connection.disconnect()

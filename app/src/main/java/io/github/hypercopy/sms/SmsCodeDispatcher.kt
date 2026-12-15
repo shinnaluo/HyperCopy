@@ -58,7 +58,7 @@ object SmsCodeDispatcher {
                 EventLogRepository.record(
                     context,
                     EventKind.SmsCode,
-                    "未识别 · ${sourceName(sender, fromMail)}",
+                    context.getString(R.string.sms_record_unrecognized, sourceName(context, sender, fromMail)),
                 )
             }
             return
@@ -80,7 +80,7 @@ object SmsCodeDispatcher {
         EventLogRepository.record(
             context,
             EventKind.SmsCode,
-            codeSource(company, sender, fromMail),
+            codeSource(context, company, sender, fromMail),
             code,
         )
         // 先注入：注入走一次有序广播，正常几十毫秒就回来了，拿到结果才知道该不该弹通知
@@ -104,7 +104,7 @@ object SmsCodeDispatcher {
             SmsCodeNotifier.show(
                 context,
                 code,
-                sourceName(sender, fromMail),
+                sourceName(context, sender, fromMail),
                 company,
                 settings.readSmsCodeNotifyMinutes(),
                 // 没开写剪贴板时才用超级岛：开了的话普通通知已经带「填入」，够了
@@ -133,7 +133,7 @@ object SmsCodeDispatcher {
         // 否则用户刚错过一封就该看到一条，结果被同来源的另一封挤掉了
         val who = detail.ifBlank { sender }
         if (!SmsCodeDeduplicator.acceptMiss("ocr:$who", System.currentTimeMillis())) return
-        val source = sourceName(sender, true)
+        val source = sourceName(context, sender, true)
         // 展示文案走资源，「这是不是图片码」由 imageMiss 字段承载：文案换语言不影响筛选和计数
         val title = if (detail.isBlank()) {
             context.getString(R.string.event_image_miss, source)
@@ -156,31 +156,37 @@ object SmsCodeDispatcher {
     fun recordStaleMail(context: Context, sender: String, count: Int, oldestAgeMillis: Long) {
         if (count <= 0) return
         if (!SettingsRepository(context).readMailCodeEnabled()) return
-        val source = sourceName(sender, true)
-        val age = if (oldestAgeMillis > 0) "（最早 ${formatAge(oldestAgeMillis)}前）" else ""
+        val source = sourceName(context, sender, true)
+        val age = if (oldestAgeMillis > 0) {
+            context.getString(R.string.sms_record_stale_age, formatAge(oldestAgeMillis))
+        } else {
+            ""
+        }
         EventLogRepository.record(
             context,
             EventKind.SmsCode,
-            "过期 $count 封$age · $source",
+            context.getString(R.string.sms_record_stale, count, age, source),
         )
     }
 
     /** 发送方尾号：号码留后四位，106 这类长号也够定位，同时不至于把整个号码写进记录。 */
-    private fun senderTail(sender: String): String {
+    private fun senderTail(context: Context, sender: String): String {
         val digits = sender.filter { it.isDigit() }
-        if (digits.isEmpty()) return "未知号码"
-        return "尾号" + digits.takeLast(4)
+        if (digits.isEmpty()) return context.getString(R.string.sms_sender_unknown)
+        return context.getString(R.string.sms_sender_tail, digits.takeLast(4))
     }
 
     /** 邮箱来源本来就是一个名字（「QQ邮箱」），再做尾号处理只会变成「未知号码」。 */
-    private fun sourceName(sender: String, fromMail: Boolean): String =
-        if (fromMail) sender.ifBlank { MAIL_FALLBACK } else senderTail(sender)
+    private fun sourceName(context: Context, sender: String, fromMail: Boolean): String =
+        if (fromMail) {
+            sender.ifBlank { context.getString(R.string.sms_source_mail_fallback) }
+        } else {
+            senderTail(context, sender)
+        }
 
     /** 活动记录里的来源：优先用短信签名解析出的公司，没有就退到发送方。 */
-    private fun codeSource(company: String, sender: String, fromMail: Boolean): String =
-        company.ifBlank { sourceName(sender, fromMail) }
-
-    private const val MAIL_FALLBACK = "邮箱"
+    private fun codeSource(context: Context, company: String, sender: String, fromMail: Boolean): String =
+        company.ifBlank { sourceName(context, sender, fromMail) }
 }
 
 /**

@@ -287,99 +287,31 @@ class SettingsRepository(private val context: Context) {
     }
 
     // ---- 邮箱验证码 ----
+    // 账号、授权码、轮询游标、IMAP 状态这些实现搬到了 MailAccountStore（那边一整套都在更新，
+    // 混在 settings 里已经占了全文件五分之一）。这里保留同名转发，调用方一行都不用改。
+    private val mailAccounts by lazy { MailAccountStore(context) }
 
-    /** 邮箱验证码总开关，和短信那条互不影响。 */
-    fun readMailCodeEnabled(): Boolean {
-        return preferences().getBoolean(Config.KEY_MAIL_CODE_ENABLED, Config.DEFAULT_MAIL_CODE_ENABLED)
-    }
-
-    fun persistMailCodeEnabled(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_MAIL_CODE_ENABLED, value) }
-    }
-
-    fun readMailQqAddress(): String {
-        return preferences().getString(Config.KEY_MAIL_QQ_ADDRESS, "").orEmpty()
-    }
-
-    fun persistMailQqAddress(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_MAIL_QQ_ADDRESS, value.trim()) }
-    }
-
-    /** 授权码：只在这里读写，日志和界面一律走脱敏形式，不要直接打印原文。 */
-    fun readMailQqAuthCode(): String {
-        return preferences().getString(Config.KEY_MAIL_QQ_AUTH_CODE, "").orEmpty()
-    }
-
-    fun persistMailQqAuthCode(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_MAIL_QQ_AUTH_CODE, value.trim()) }
-    }
-
-    fun readMailLastPollAt(): Long {
-        return preferences().getLong(Config.KEY_MAIL_LAST_POLL_AT, 0L)
-    }
-
-    fun persistMailLastPollAt(value: Long) {
-        preferences().edit(commit = true) { putLong(Config.KEY_MAIL_LAST_POLL_AT, value) }
-    }
-
-    fun readMailLastUid(): Long {
-        return preferences().getLong(Config.KEY_MAIL_LAST_UID, 0L)
-    }
-
-    fun persistMailLastUid(value: Long) {
-        preferences().edit(commit = true) { putLong(Config.KEY_MAIL_LAST_UID, value) }
-    }
-
-    fun readMailStatus(): String {
-        return preferences().getString(Config.KEY_MAIL_STATUS, Config.MAIL_STATUS_NONE)
-            ?: Config.MAIL_STATUS_NONE
-    }
-
-    fun readMailStatusAt(): Long {
-        return preferences().getLong(Config.KEY_MAIL_STATUS_AT, 0L)
-    }
-
-    /**
-     * 连续多少轮没取到新邮件。
-     *
-     * 只用来决定下一次隔多久（见 [io.github.hypercopy.mail.MailPollPolicy]）；读不到就当 0，
-     * 最坏结果只是多查一轮，不会影响功能。
-     */
-    fun readMailEmptyStreak(): Int {
-        return preferences().getInt(Config.KEY_MAIL_EMPTY_STREAK, 0)
-    }
-
-    fun persistMailEmptyStreak(value: Int) {
-        preferences().edit { putInt(Config.KEY_MAIL_EMPTY_STREAK, value.coerceAtLeast(0)) }
-    }
-
-    /** 结论和结论时间一起写：分开写会出现「状态新、时间旧」的错位。 */
-    fun persistMailStatus(status: String, at: Long = System.currentTimeMillis()) {
-        preferences().edit(commit = true) {
-            putString(Config.KEY_MAIL_STATUS, status)
-            putLong(Config.KEY_MAIL_STATUS_AT, at)
-        }
-    }
-
-    /** IMAP 账号齐不齐：地址和授权码都填了才算能轮询。 */
-    fun hasMailImapAccount(): Boolean = readMailQqAddress().isNotBlank() && readMailQqAuthCode().isNotBlank()
-
-    /** 用户追加监听的邮件客户端包名，原文（逗号或换行分隔）。 */
-    fun readMailExtraPackages(): String {
-        return preferences().getString(Config.KEY_MAIL_EXTRA_PACKAGES, "").orEmpty()
-    }
-
-    fun persistMailExtraPackages(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_MAIL_EXTRA_PACKAGES, value.trim()) }
-    }
-
-    fun readMailOcrEnabled(): Boolean {
-        return preferences().getBoolean(Config.KEY_MAIL_OCR_ENABLED, Config.DEFAULT_MAIL_OCR_ENABLED)
-    }
-
-    fun persistMailOcrEnabled(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_MAIL_OCR_ENABLED, value) }
-    }
+    fun readMailCodeEnabled(): Boolean = mailAccounts.readMailCodeEnabled()
+    fun persistMailCodeEnabled(value: Boolean) = mailAccounts.persistMailCodeEnabled(value)
+    fun readMailQqAddress(): String = mailAccounts.readMailQqAddress()
+    fun persistMailQqAddress(value: String) = mailAccounts.persistMailQqAddress(value)
+    fun readMailQqAuthCode(): String = mailAccounts.readMailQqAuthCode()
+    fun persistMailQqAuthCode(value: String) = mailAccounts.persistMailQqAuthCode(value)
+    fun readMailLastPollAt(): Long = mailAccounts.readMailLastPollAt()
+    fun persistMailLastPollAt(value: Long) = mailAccounts.persistMailLastPollAt(value)
+    fun readMailLastUid(): Long = mailAccounts.readMailLastUid()
+    fun persistMailLastUid(value: Long) = mailAccounts.persistMailLastUid(value)
+    fun readMailStatus(): String = mailAccounts.readMailStatus()
+    fun readMailStatusAt(): Long = mailAccounts.readMailStatusAt()
+    fun readMailEmptyStreak(): Int = mailAccounts.readMailEmptyStreak()
+    fun persistMailEmptyStreak(value: Int) = mailAccounts.persistMailEmptyStreak(value)
+    fun hasMailImapAccount(): Boolean = mailAccounts.hasMailImapAccount()
+    fun readMailExtraPackages(): String = mailAccounts.readMailExtraPackages()
+    fun persistMailExtraPackages(value: String) = mailAccounts.persistMailExtraPackages(value)
+    fun readMailOcrEnabled(): Boolean = mailAccounts.readMailOcrEnabled()
+    fun persistMailOcrEnabled(value: Boolean) = mailAccounts.persistMailOcrEnabled(value)
+    fun persistMailStatus(status: String, at: Long = System.currentTimeMillis()) =
+        mailAccounts.persistMailStatus(status, at)
 
     fun readAppListWorkMode(): String {
         return preferences().getString(
@@ -588,11 +520,7 @@ class SettingsRepository(private val context: Context) {
 
     private fun desktopIconComponent() = ComponentName(context.packageName, DESKTOP_ICON_ALIAS)
 
-    /**
-     * 一个应用只该有一份 SharedPreferences 句柄：这个仓库被 new 了三十多次，
-     * 而 getSharedPreferences 每次都要走一次系统缓存查找。
-     */
-    private fun preferences(): SharedPreferences = cachedPrefs(context)
+    private fun preferences(): SharedPreferences = settingsPreferences(context)
 
     private companion object {
         const val DESKTOP_ICON_ALIAS = "io.github.hypercopy.ui.framework.MainActivityAlias"
@@ -610,7 +538,8 @@ class SettingsRepository(private val context: Context) {
 @Volatile
 private var cachedPreferences: SharedPreferences? = null
 
-private fun cachedPrefs(context: Context): SharedPreferences {
+/** 全应用共用一份 SharedPreferences 句柄：仓库被 new 了几十次，不该每次都走一遍系统缓存查找。 */
+internal fun settingsPreferences(context: Context): SharedPreferences {
     cachedPreferences?.let { return it }
     synchronized(SettingsRepository::class.java) {
         cachedPreferences?.let { return it }

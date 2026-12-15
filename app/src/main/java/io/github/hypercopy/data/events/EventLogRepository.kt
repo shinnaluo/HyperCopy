@@ -181,16 +181,6 @@ object EventLogRepository {
         }
     }
 
-    fun clear(context: Context) {
-        val appContext = context.applicationContext
-        synchronized(lock) {
-            val list = load(appContext)
-            list.clear()
-            dirty = false
-            write(appContext, list)
-        }
-    }
-
     /**
      * 裁剪历史：先删最旧的非验证码事件。
      *

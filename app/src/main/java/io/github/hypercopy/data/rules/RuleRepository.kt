@@ -10,9 +10,6 @@ import java.util.concurrent.atomic.AtomicInteger
 /** 云取 App：网盘类第一优先级。 */
 private const val YUNGET_PACKAGE = "com.yunget.app"
 
-/** 网盘类第三优先级：浏览器兜底。 */
-private val BROWSER_PACKAGES = setOf("com.microsoft.emmx", "com.android.chrome")
-
 /**
  * 规则包里已经下线、但老设备上还残留的规则 id。
  * 新增下线规则时只往这里加，不要删旧值——升级路径可能跨好几个版本。
@@ -351,8 +348,7 @@ class RuleRepository(private val context: Context) {
 
         fun tierOf(rule: RuleConfig): Int = when {
             DefaultRuleGroups.isCloudFetchRule(rule) -> 1
-            rule.target.packageName in BROWSER_PACKAGES ||
-                rule.name.contains("浏览器") || rule.name.contains("Edge", ignoreCase = true) -> 3
+            DefaultRuleGroups.isBrowserFallback(rule) -> 3
             else -> 2
         }
 

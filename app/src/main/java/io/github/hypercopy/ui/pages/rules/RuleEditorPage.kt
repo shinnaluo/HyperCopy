@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,8 +51,11 @@ import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.toast
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Switch
@@ -74,7 +79,47 @@ fun RuleEditorPage(
 ) {
     val context = LocalContext.current
     val repository = remember { RuleRepository(context.applicationContext) }
-    val editingRule = remember(ruleId) { repository.readRules().firstOrNull { it.id == ruleId } }
+    // 编辑已有规则时要先把这一条从规则库里读出来：读盘和 JSON 解析都放到 IO 线程，
+    // 读完再渲染表单。以前这一步写在首帧组合的 remember 里，规则库一大，进编辑页就会卡一下。
+    var editingRule by remember(ruleId) { mutableStateOf<RuleConfig?>(null) }
+    // 新建规则没有要读的东西，直接算就绪，不必多闪一帧进度圈
+    var ruleLoaded by remember(ruleId) { mutableStateOf(ruleId.isBlank()) }
+    LaunchedEffect(ruleId) {
+        if (ruleId.isNotBlank()) {
+            editingRule = withContext(Dispatchers.IO) {
+                repository.readRules().firstOrNull { it.id == ruleId }
+            }
+            ruleLoaded = true
+        }
+    }
+    if (!ruleLoaded) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    RuleEditorForm(
+        ruleId = ruleId,
+        initialCategory = initialCategory,
+        initialSourceUrl = initialSourceUrl,
+        initialTargetUrl = initialTargetUrl,
+        editingRule = editingRule,
+        onBack = onBack,
+    )
+}
+
+/** 表单本体：规则已读好之后才进来，这里只负责编辑与保存。 */
+@Composable
+private fun RuleEditorForm(
+    ruleId: String,
+    initialCategory: RuleCategory,
+    initialSourceUrl: String,
+    initialTargetUrl: String,
+    editingRule: RuleConfig?,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val repository = remember { RuleRepository(context.applicationContext) }
     val category = editingRule?.category ?: initialCategory
     val defaults = remember(category, initialSourceUrl, initialTargetUrl) {
         defaultEditorValues(context, category, initialSourceUrl, initialTargetUrl)
