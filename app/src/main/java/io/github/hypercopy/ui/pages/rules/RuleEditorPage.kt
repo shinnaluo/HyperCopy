@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.RuleDuplicates
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTarget
 import io.github.hypercopy.data.rules.RuleTargetType
@@ -52,6 +54,7 @@ import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.toast
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -68,6 +71,7 @@ import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.UploadCloud
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun RuleEditorPage(
@@ -135,6 +139,30 @@ private fun RuleEditorForm(
     var clearClipboardAfterJump by remember { mutableStateOf(editingRule?.clearClipboardAfterJump ?: false) }
     var showPackagePicker by remember { mutableStateOf(false) }
     var showActivityPicker by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    // 落盘前需要用户再确认一次的情况：触发正则空着（等于全命中）、或者内容和已有规则一模一样
+    var pendingSave by remember { mutableStateOf<PendingSave?>(null) }
+    val scope = rememberCoroutineScope()
+
+    /**
+     * 落盘统一走这里：读写都在 IO 上，成功才返回上一页。
+     *
+     * 以前这一步直接在点击回调里 `saveRule`，读全库 JSON 加写盘全在 UI 线程上；
+     * 规则一多，点保存能看见明显顿一下。
+     */
+    fun persist(rule: RuleConfig) {
+        saving = true
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { runCatching { repository.saveRule(rule) }.isSuccess }
+            saving = false
+            if (saved) {
+                context.toast(R.string.rule_toast_saved)
+                onBack()
+            } else {
+                context.toast(R.string.rule_toast_save_failed)
+            }
+        }
+    }
     // 只存类名，落库时再和当前包名拼成 pkg/cls，换包名不会留下旧包的组件
     var componentClass by remember { mutableStateOf(editingRule?.target?.component?.substringAfterLast('/').orEmpty()) }
     val isLinkDirectOpen = category == RuleCategory.Link && actionMode == RuleActionMode.DirectOpen
@@ -252,6 +280,8 @@ private fun RuleEditorForm(
                     EditorLayerHint(layer = editingRule?.let { listOf(it).effectivePriorities().first() } ?: 0)
                     TextButton(
                         text = stringResource(R.string.action_save_rule),
+                        // 读写都在 IO 上，落盘期间把按钮关掉，避免连点存出两条
+                        enabled = !saving,
                         onClick = {
                             if (isLinkDirectOpen && targetTemplate.isBlank() && packageName.isBlank()) {
                                 context.toast(R.string.rule_toast_template_or_package_required)
@@ -284,13 +314,57 @@ private fun RuleEditorForm(
                                 groupKey = editingRule?.groupKey,
                                 priority = editingRule?.priority ?: 0,
                             )
-                            repository.saveRule(rule)
-                            context.toast(R.string.rule_toast_saved)
-                            onBack()
+                            // 空正则 = 这条规则对所有复制都命中；内容和已有规则一样，则是存下去
+                            // 才在列表上冒出「重复」角标。两种都在落盘前问一句。
+                            val blankTrigger = triggerRegexes.all { it.isBlank() }
+                            saving = true
+                            scope.launch {
+                                val existing = withContext(Dispatchers.IO) {
+                                    runCatching { repository.readRules() }.getOrDefault(emptyList())
+                                }
+                                val duplicate = existing.firstOrNull {
+                                    it.id != rule.id && RuleDuplicates.sameBody(it, rule)
+                                }
+                                saving = false
+                                if (blankTrigger || duplicate != null) {
+                                    pendingSave = PendingSave(rule, blankTrigger, duplicate?.name)
+                                } else {
+                                    persist(rule)
+                                }
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
+                    pendingSave?.let { pending ->
+                        WindowDialog(
+                            title = stringResource(R.string.editor_confirm_save_title),
+                            summary = buildList {
+                                if (pending.blankTrigger) add(stringResource(R.string.editor_confirm_blank_trigger))
+                                pending.duplicateName?.let { add(stringResource(R.string.editor_confirm_duplicate, it)) }
+                            }.joinToString("\n\n"),
+                            show = true,
+                            onDismissRequest = { pendingSave = null },
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
+                                TextButton(
+                                    text = stringResource(R.string.action_keep_editing),
+                                    onClick = { pendingSave = null },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    text = stringResource(R.string.action_save_anyway),
+                                    onClick = {
+                                        val rule = pending.rule
+                                        pendingSave = null
+                                        persist(rule)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                )
+                            }
+                        }
+                    }
                     if (packageName.isNotBlank()) {
                         TextButton(
                             text = stringResource(R.string.editor_action_test_jump),
@@ -665,3 +739,9 @@ private fun parsePackageName(targetUrl: String): String {
 
 private fun List<String>.firstNonBlankOr(default: String): String = firstOrNull { it.isNotBlank() } ?: default
 
+/** 保存前的待确认项：[blankTrigger] 触发正则空着，[duplicateName] 是撞上的那条规则的名字。 */
+private data class PendingSave(
+    val rule: RuleConfig,
+    val blankTrigger: Boolean,
+    val duplicateName: String?,
+)

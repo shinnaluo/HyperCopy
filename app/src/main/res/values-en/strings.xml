@@ -653,4 +653,10 @@
     <string name="age_days">%1$d d</string>
     <string name="rule_first_tier_more">%1$s and %2$d more</string>
     <string name="rule_group_netdisk_chain">Cloud drives</string>
+    <string name="editor_confirm_save_title">Save anyway?</string>
+    <string name="editor_confirm_blank_trigger">No trigger pattern filled in: this rule will match every copied text.</string>
+    <string name="editor_confirm_duplicate">A rule named “%1$s” with the same package and pattern already exists; saving adds a duplicate.</string>
+    <string name="action_save_anyway">Save anyway</string>
+    <string name="action_keep_editing">Back to edit</string>
+    <string name="rule_toast_save_failed">Save failed</string>
 </resources>

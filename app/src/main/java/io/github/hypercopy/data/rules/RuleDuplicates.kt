@@ -22,6 +22,14 @@ object RuleDuplicates {
     private fun earliest(group: List<RuleConfig>): RuleConfig? =
         group.minByOrNull { if (it.createdAt > 0) it.createdAt else Long.MAX_VALUE }
 
+    /**
+     * 两条规则在运行时是否无法区分（同名同包同正则）。
+     *
+     * 保存前也要用这把尺子：不然编辑器能造出一条「重复」规则，
+     * 用户回到列表才看见角标，却不知道自己刚存的那条就是重复项。
+     */
+    fun sameBody(a: RuleConfig, b: RuleConfig): Boolean = bodyKey(a) == bodyKey(b)
+
     /** 落在冲突组里的全部规则 id（含每组保留的那一条）。 */
     fun conflictingIds(rules: List<RuleConfig>): Set<String> {
         val sameId = rules.groupBy { it.id }.filterValues { it.size > 1 }.keys

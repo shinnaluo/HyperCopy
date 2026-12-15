@@ -471,7 +471,13 @@ fun AppScreen(
                                                 DropdownEntry(
                                                     items = clonedAppUsers.map { user ->
                                                         DropdownItem(
-                                                            text = user.name.ifBlank { context.getString(R.string.cloned_app_user_fallback, user.id) } + " user ${user.id}",
+                                                            // 名称空着就只写「用户 999」；名称非空才用括号带上 id。
+                                                            // 原来手拼 " user 999"，中文界面中英混排、空名时 id 还会出现两遍。
+                                                            text = if (user.name.isBlank()) {
+                                                                context.getString(R.string.cloned_app_user_fallback, user.id)
+                                                            } else {
+                                                                context.getString(R.string.cloned_app_user_format, user.name, user.id)
+                                                            },
                                                             selected = systemLinkUserId == user.id,
                                                             onClick = {
                                                                 showRulesMenu = false

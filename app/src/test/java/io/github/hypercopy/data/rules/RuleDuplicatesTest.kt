@@ -83,4 +83,16 @@ class RuleDuplicatesTest {
 
         assertEquals(setOf("a", "c"), RuleDuplicates.extras(rules))
     }
+
+    @Test
+    fun sameBodyIgnoresIdButNotTheThreeIdentityFields() {
+        val a = rule("a")
+        val b = rule("b")
+
+        // 编辑器保存前用的就是这个判断：同 id 不同内容不算同一条，id 不同但内容相同才算
+        assertTrue(RuleDuplicates.sameBody(a, b))
+        assertTrue(!RuleDuplicates.sameBody(a, rule("a", regex = "pan\\.quark\\.cn/x")))
+        assertTrue(!RuleDuplicates.sameBody(a, rule("a", name = "夸克")))
+        assertTrue(!RuleDuplicates.sameBody(a, rule("a", packageName = "com.quark.browser")))
+    }
 }
