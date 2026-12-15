@@ -2,7 +2,6 @@ package io.github.hypercopy.clipboard.jump
 
 import android.Manifest
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -18,25 +17,20 @@ import io.github.hypercopy.AppIconCache
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
-import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
-import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
-import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.notify.FocusIslandSlot
 import io.github.hypercopy.ui.activities.JumpChoiceActivity
 import io.github.hypercopy.ui.framework.toast
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.TimeUnit
 
 object PendingJumpCoordinator {
     private const val TAG = "HyperCopy"
@@ -53,13 +47,8 @@ object PendingJumpCoordinator {
     private const val MAX_CHOICES = 3
     private const val TRIGGER_AUTO = "auto"
     private const val TRIGGER_CONFIRMED = "confirm"
-    private const val CLIPBOARD_CLEAR_TIMEOUT_MILLIS = 500L
-    private const val SHIZUKU_FOREGROUND_CLEAR_TIMEOUT_MILLIS = 1_200L
     private val handler = Handler(Looper.getMainLooper())
     // 两个工作线程改为懒创建：默认「直接跳转」模式根本用不到它们，不必一进程就占两个线程
-    private val clipboardClearHandler by lazy {
-        Handler(HandlerThread("HyperCopyClipboardClear").apply { start() }.looper)
-    }
     private val notificationHandler by lazy {
         Handler(HandlerThread("HyperCopyJumpNotification").apply { start() }.looper)
     }
@@ -609,8 +598,7 @@ object PendingJumpCoordinator {
         expectedText: String = lastTriggerText,
     ) {
         if (!clearClipboardAfterJump) return
-        if (clearClipboardByLsposed(context, expectedText)) return
-        writeEmptyClipboardByApp(context, expectedText)
+        ClipboardClearAfterJump.clearIfNeeded(context, expectedText)
     }
 
     internal fun launchAfterClipboardClear(
@@ -623,91 +611,7 @@ object PendingJumpCoordinator {
             launch()
             return
         }
-        if (clearClipboardByLsposed(context, expectedText)) {
-            launch()
-            return
-        }
-        if (launchAfterShizukuForegroundClear(context, expectedText, launch)) return
-        clearClipboardIfNeeded(context, clearClipboardAfterJump, expectedText)
-        launch()
-    }
-
-    private fun clearClipboardByLsposed(context: Context, expectedText: String): Boolean {
-        if (SettingsRepository(context.applicationContext).readClipboardMonitorMode() != Config.CLIPBOARD_MONITOR_MODE_LSPOSED) return false
-        val latch = CountDownLatch(1)
-        var cleared = false
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                cleared = resultCode == android.app.Activity.RESULT_OK
-                latch.countDown()
-            }
-        }
-        return runCatching {
-            context.applicationContext.sendOrderedBroadcast(
-                Intent(Config.ACTION_CLEAR_CLIPBOARD)
-                    .setPackage("android")
-                    // 比对在 system_server 里做：那边读剪贴板不需要任何额外权限，
-                    // App 在后台连内容都读不到，没法自己判断该不该清
-                    .putExtra(Config.EXTRA_CLIPBOARD_EXPECTED_TEXT, expectedText)
-                    .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
-                Config.PERMISSION_CLEAR_CLIPBOARD,
-                receiver,
-                clipboardClearHandler,
-                android.app.Activity.RESULT_CANCELED,
-                null,
-                null,
-            )
-            latch.await(CLIPBOARD_CLEAR_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-            if (cleared) HyperLog.d(TAG, "clipboard cleared by LSPosed") else HyperLog.d(TAG, "LSPosed clipboard clear did not complete")
-            cleared
-        }.getOrElse { throwable ->
-            HyperLog.d(TAG, "LSPosed clipboard clear exception", throwable)
-            false
-        }
-    }
-
-    private fun launchAfterShizukuForegroundClear(
-        context: Context,
-        expectedText: String,
-        launch: () -> Unit,
-    ): Boolean {
-        if (!SettingsRepository(context.applicationContext).isShizukuMode()) return false
-        var completed = false
-        val token = ClipboardFocusRequester.requestClear(context.applicationContext, expectedText) { success ->
-            if (completed) return@requestClear
-            completed = true
-            if (success) {
-                HyperLog.d(TAG, "clipboard replaced with empty text by Shizuku foreground")
-            } else {
-                writeEmptyClipboardByApp(context, expectedText)
-            }
-            launch()
-        } ?: return false
-        handler.postDelayed({
-            if (completed) return@postDelayed
-            completed = true
-            ClipboardFocusRequester.cancelClearToken(token)
-            HyperLog.d(TAG, "Shizuku foreground clipboard clear timed out")
-            writeEmptyClipboardByApp(context, expectedText)
-            launch()
-        }, SHIZUKU_FOREGROUND_CLEAR_TIMEOUT_MILLIS)
-        return true
-    }
-
-    /**
-     * App 自己清剪贴板是最后一条路（前两条都不通时）。
-     *
-     * 后台读剪贴板会被系统拒掉，[AppClipboard.read] 这时返回 null——读不到就没有比对依据，
-     * 只能按老行为清掉；能读到内容而内容已经换了，就不清。
-     */
-    private fun writeEmptyClipboardByApp(context: Context, expectedText: String) {
-        val current = runCatching { AppClipboard.read(context) }.getOrNull()
-        if (current != null && expectedText.isNotBlank() && current.trim() != expectedText.trim()) {
-            HyperLog.d(TAG, "clipboard changed since jump, skip app-side clear")
-            return
-        }
-        AppClipboard.clear(context)
-        HyperLog.d(TAG, "clipboard replaced with empty text by app")
+        ClipboardClearAfterJump.launchAfterClear(context, expectedText, launch)
     }
 
     private fun createChannel(context: Context, mode: JumpNotificationMode) {

@@ -1,3 +1,10 @@
+## v1.122
+
+- **跳转后的剪贴板清理从协调器里搬出来**：原来「LSPosed 广播 / Shizuku 借前台 / App 自己清」三条路和它们的超时兜底共 130 行，夹在 `PendingJumpCoordinator` 的入口、通知、候选页之间。现在独立成 `ClipboardClearAfterJump`，协调器只留两个委派入口。
+- **两条清空路径的顺序原来不一致，现在收成一张表**：`clearClipboardIfNeeded` 只走「LSPosed → App」，`launchAfterClipboardClear` 走「LSPosed → Shizuku → App」，差异埋在 if 里看不出来。改成 `planClipboardClear(lsposed, shizuku, launching)` 纯函数，差异只剩「这次要不要真跳转」一个参数（Shizuku 那条要靠拉起目标应用才成立），新增 4 条单测。
+- **清掉 496 条没用的 import**（24 个文件）：前面几轮把大文件拆小之后，原文件里成批的 Compose/Miuix 导入留在了新文件里，谁也没引用。`getValue`/`setValue` 这类 `by` 委托需要的保留不动，其余全部删除，编译验证通过。
+- 单测 165 条（+4）。
+
 ## v1.121
 
 - **设置页不再有 55 个参数**：值与回调各自收成 `SettingsValues` / `SettingsCallbacks` 两个快照类，`SettingsPage` 的签名从 55 个降到 5 个（值、回调、导入回调、修饰符、上下留白）。以后加一个设置项只动这两处和调用点一行，不用再在「主屏 → 设置页」各改一次签名。

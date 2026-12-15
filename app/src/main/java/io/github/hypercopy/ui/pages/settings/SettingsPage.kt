@@ -22,12 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
-import io.github.hypercopy.HyperLog
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
-import io.github.hypercopy.data.FileStamp
-import io.github.hypercopy.data.rules.RuleImportPlan
-import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.FullBackup

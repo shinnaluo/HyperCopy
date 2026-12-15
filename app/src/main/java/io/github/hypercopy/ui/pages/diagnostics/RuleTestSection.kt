@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.findRule
@@ -30,7 +29,6 @@ import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
