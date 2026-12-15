@@ -69,7 +69,9 @@ object ClipboardTextHandler {
         if (!settings.usageOrdering) return rawRules
         val usageVersion = RuleUsageStore.version()
         if (rawRules === orderedRulesSource && usageVersion == orderedUsageVersion) return orderedRules
-        val ordered = orderRulesByUsage(rawRules, RuleUsageStore.counts(context))
+        val ordered = runCatching { orderRulesByUsage(rawRules, RuleUsageStore.counts(context)) }
+            .onFailure { HyperLog.e(TAG, "usage ordering failed, fall back to raw order", it) }
+            .getOrDefault(rawRules)
         orderedRulesSource = rawRules
         orderedRules = ordered
         orderedUsageVersion = usageVersion
@@ -189,7 +191,14 @@ object ClipboardTextHandler {
         stripTracking: Boolean,
     ) {
         val rawUrl = rule.resolveInputUrl(input)
-        val resolveUrl = if (stripTracking) stripTrackingParams(rawUrl) else rawUrl
+        val resolveUrl = if (stripTracking) {
+            runCatching { stripTrackingParams(rawUrl) }.getOrElse {
+                HyperLog.e(TAG, "strip tracking params failed, keep original", it)
+                rawUrl
+            }
+        } else {
+            rawUrl
+        }
         if (rule.parseAfterRedirect) {
             thread(name = "HyperCopyRedirectResolve") {
                 val redirectedUrl = OneRedirectResolver.resolve(resolveUrl)
@@ -332,7 +341,11 @@ object ClipboardTextHandler {
     private fun android.content.Intent.stripTrackingParamsOrSelf(): android.content.Intent {
         val current = data ?: return this
         val raw = current.toString()
-        val cleaned = stripTrackingParams(raw)
+        // 洗参数是附带动作：洗失败就用原链接跳，不能让它把这次复制整个吞掉
+        val cleaned = runCatching { stripTrackingParams(raw) }.getOrElse {
+            HyperLog.e(TAG, "strip tracking params failed, keep original", it)
+            return this
+        }
         if (cleaned == raw) return this
         HyperLog.d(TAG, "strip tracking params: $cleaned")
         return android.content.Intent(this).setData(android.net.Uri.parse(cleaned))

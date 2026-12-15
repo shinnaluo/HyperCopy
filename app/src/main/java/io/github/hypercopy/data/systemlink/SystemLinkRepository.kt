@@ -74,12 +74,34 @@ class SystemLinkRepository(private val context: Context) {
         return result.exitCode == 0
     }
 
-    fun openLink(userId: Int, url: String): Boolean {
-        val safeUrl = shellQuote(normalizeInputUrl(url))
-        val output = runFirstSuccessful(
-            "am start --user $userId -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d $safeUrl",
-        )
-        return output.contains("Starting", ignoreCase = true) || output.contains("Warning: Activity not started", ignoreCase = true)
+    fun openLink(userId: Int, url: String): Boolean = openLinkWithReason(userId, url) == null
+
+    /**
+     * 把一个链接交给系统打开：成功返回 null，失败返回真正的原因。
+     *
+     * userId < 0 表示「没配分身、跟随当前用户」：这种情况必须**不带** `--user`，
+     * 因为 `am start --user -1` 会被 am 直接判非法（现场表现就是「启动失败」，
+     * 而且以前无论真的什么原因失败，界面都写死成 `no url found`，越看越糊涂）。
+     */
+    fun openLinkWithReason(userId: Int, url: String): String? {
+        val target = normalizeInputUrl(url)
+        if (target.isBlank()) return "链接为空"
+        val command = buildString {
+            append("am start")
+            if (userId >= 0) append(" --user ").append(userId)
+            append(" -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d ")
+            append(shellQuote(target))
+        }
+        val result = PrivilegedShell.run(settingsRepository, command)
+        val started = result.output.contains("Starting", ignoreCase = true) ||
+            result.output.contains("Warning: Activity not started", ignoreCase = true)
+        HyperLog.d(tag, "am start user=$userId code=${result.exitCode} started=$started output=${result.output.take(200)}")
+        if (result.exitCode == 0 && started) return null
+        val detail = result.output.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+        return buildString {
+            append("am 退出码 ").append(result.exitCode)
+            if (!detail.isNullOrBlank()) append("：").append(detail.take(80))
+        }
     }
 
     fun isPackageInstalledForUser(userId: Int, packageName: String): Boolean {

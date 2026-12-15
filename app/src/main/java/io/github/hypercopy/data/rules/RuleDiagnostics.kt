@@ -137,61 +137,12 @@ private fun trimWildcardsForDiagnostics(pattern: String): String {
 }
 
 /**
- * 同层候选按命中次数从高到低排（次数一样保持原有顺序）。
- *
- * 只重排「同一个分组 + 同一优先级」的连续段：跨组调序会改变用户手调的退让链，
- * 而层内本来就是「谁先试都行」的候选关系，用真实使用频率排更符合直觉。
+ * 同层候选的排序在 [RuleUsageOrder] 里；
+ * 跟踪参数清洗在 [TrackingParams] 里。
+ * 这两个函数跑在每次复制的主链路上，刻意不放进本文件——
+ * 本文件带着下面这条 `Regex` 静态实例，静态初始化一旦出问题，
+ * 会把整条复制链路一起带崩（表现为 `NoClassDefFoundError: <类名>`）。
  */
-fun orderRulesByUsage(rules: List<RuleConfig>, usage: Map<String, Int>): List<RuleConfig> {
-    if (rules.size < 2 || usage.isEmpty()) return rules
-    if (rules.none { (usage[it.id] ?: 0) > 0 }) return rules
-    val result = ArrayList<RuleConfig>(rules.size)
-    var index = 0
-    while (index < rules.size) {
-        val start = index
-        val key = rules[index].groupKey to rules[index].priority
-        while (index < rules.size && (rules[index].groupKey to rules[index].priority) == key) index++
-        val run = rules.subList(start, index)
-        result += if (run.size < 2) run else run.sortedByDescending { usage[it.id] ?: 0 }
-    }
-    return result
-}
-
-/**
- * 只摘掉公认的跟踪参数。
- *
- * 这里刻意只放营销/分享来源这类「删了也不影响打开」的键：一旦把 pwd、shareKey 这种
- * 业务参数也裁掉，链接就真的打不开了，所以宁可少洗几条。
- */
-private val TRACKING_PARAMS = setOf(
-    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
-    "spm", "spm_id_from", "scm", "from_spmid", "vd_source", "share_source", "share_medium",
-    "share_plat", "share_session_id", "share_tag", "share_token", "share_from", "share_times",
-    "sharer_shareinfo", "sharer_shareinfo_first", "wxshare", "tt_from", "fbclid", "gclid",
-    "yclid", "msclkid", "igshid", "ref_src", "ref_url",
-)
-
-/**
- * 去掉 URL 里的跟踪参数；没有可去掉的就原样返回。
- *
- * 纯字符串处理，不走 android.net.Uri：一是省掉一次解析，二是这段逻辑能直接单测。
- */
-fun stripTrackingParams(url: String): String {
-    val queryStart = url.indexOf('?')
-    if (queryStart < 0 || queryStart == url.lastIndex) return url
-    val hashStart = url.indexOf('#').let { if (it > queryStart) it else -1 }
-    val queryEnd = if (hashStart > 0) hashStart else url.length
-    if (queryEnd <= queryStart + 1) return url
-
-    val query = url.substring(queryStart + 1, queryEnd)
-    val parts = query.split('&').filter { it.isNotEmpty() }
-    val kept = parts.filter { it.substringBefore('=').lowercase() !in TRACKING_PARAMS }
-    if (kept.size == parts.size) return url
-
-    val head = url.substring(0, queryStart)
-    val tail = if (hashStart > 0) url.substring(hashStart) else ""
-    return if (kept.isEmpty()) head + tail else head + "?" + kept.joinToString("&") + tail
-}
 
 /**
  * 规则库静态体检的一条发现。
@@ -224,8 +175,18 @@ data class RuleAuditIssue(
     val groupIndex: Int = 0,
 )
 
-/** 模板里的捕获组占位符：写作 `${1}`，也容忍 `$1`。 */
-private val PLACEHOLDER = Regex("\\$\\{(\\d+)}|\\$(\\d+)")
+/**
+ * 模板里的捕获组占位符：写作 `${1}`，也容忍 `$1`。
+ *
+ * 用 lazy + runCatching 包一层，理由有两个：
+ * 一是这类正则属于「锦上添花」的静态体检，真编译不过也只该让这一项检查失效；
+ * 二是类的静态初始化只要抛一次，之后所有用到这个类的方法都会变成
+ * `NoClassDefFoundError`，而这类体检代码本来不该有把主链路拖下水的资格。
+ * 顺带把 `}` 写成 `\}`：裸 `}` 在部分正则实现上会被当成残缺的量词结尾。
+ */
+private val PLACEHOLDER: Regex? by lazy(LazyThreadSafetyMode.NONE) {
+    runCatching { Regex("\\$\\{(\\d+)\\}|\\$(\\d+)") }.getOrNull()
+}
 
 /**
  * 把整个规则库过一遍，返回值得用户动手的发现（只查启用的规则）。
@@ -256,9 +217,9 @@ fun auditRules(rules: List<RuleConfig>, installed: Set<String>): List<RuleAuditI
         // 组数取所有触发器里最宽的那条：多触发器允许写法不同，只要有够用的就不算错
         val groupCount = triggers.mapNotNull { pattern -> runCatching { Regex(pattern).toPattern().matcher("").groupCount() }.getOrNull() }
             .maxOrNull() ?: 0
-        val wanted = PLACEHOLDER.findAll(rule.target.template).mapNotNull { match ->
+        val wanted = PLACEHOLDER?.findAll(rule.target.template)?.mapNotNull { match ->
             (match.groups[1]?.value ?: match.groups[2]?.value)?.toIntOrNull()
-        }.maxOrNull() ?: 0
+        }?.maxOrNull() ?: 0
         if (wanted > groupCount) {
             issues += RuleAuditIssue(
                 ruleId = rule.id,

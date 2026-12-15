@@ -33,6 +33,7 @@ import io.github.hypercopy.data.rules.auditRules
 import io.github.hypercopy.data.rules.diagnoseRules
 import io.github.hypercopy.data.rules.RuleAuditIssue
 import io.github.hypercopy.data.rules.RuleAuditKind
+import io.github.hypercopy.data.rules.RuleChainCheck
 import io.github.hypercopy.data.rules.DiagnosticsReport
 import io.github.hypercopy.data.rules.RuleDiagnosis
 import io.github.hypercopy.data.rules.RuleDuplicates
@@ -193,7 +194,10 @@ fun DiagnosticsPage(
             // 超级岛到底有没有被系统剥掉，以前只写日志；这里直接给结论，省得用户猜
             item {
                 Card {
-                    Column(modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
+                        verticalArrangement = Arrangement.spacedBy(SpacingXs),
+                    ) {
                         Text(
                             text = stringResource(R.string.diagnostics_island_probe),
                             style = MiuixTheme.textStyles.headline1,
@@ -206,7 +210,6 @@ fun DiagnosticsPage(
                             },
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(top = SpacingXxs),
                         )
                     }
                 }
@@ -386,11 +389,15 @@ private fun ClipboardChainCard() {
     val context = LocalContext.current.applicationContext
     var mode by remember { mutableStateOf("") }
     var event by remember { mutableStateOf<ClipboardEventProbe.Event?>(null) }
+    var chain by remember { mutableStateOf(RuleChainCheck.Outcome(ok = true)) }
     var tick by remember { mutableStateOf(0) }
     // 用户往往是「复制一下、抬头看这一栏」，所以进页面时读一次，点一下也能手动刷
     LaunchedEffect(tick) {
         mode = runCatching { SettingsRepository(context).readClipboardMonitorMode() }.getOrDefault("")
         event = ClipboardEventProbe.read(context)
+        // 真正跑一遍复制链路要用的那几步：静态初始化、正则编译、排序都在这里过一遍，
+        // 免得等到复制时才发现挂了，而那时只剩一句类名可看
+        chain = RuleChainCheck.run()
     }
     Card {
         Column(
@@ -411,6 +418,22 @@ private fun ClipboardChainCard() {
                     ?: stringResource(R.string.diagnostics_chain_never),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                text = stringResource(
+                    R.string.diagnostics_chain_rules,
+                    if (chain.ok) {
+                        stringResource(R.string.diagnostics_chain_rules_ok)
+                    } else {
+                        chain.detail
+                    },
+                ),
+                style = MiuixTheme.textStyles.body2,
+                color = if (chain.ok) {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                } else {
+                    StatusColors.Danger
+                },
             )
             Text(
                 text = stringResource(

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.hypercopy.Config
+import io.github.hypercopy.ErrorSummary
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
@@ -32,9 +33,12 @@ class ClipboardTextReceiver : BroadcastReceiver() {
                     HyperLog.d(TAG, "clipboard broadcast ignored, monitor mode=$mode")
                 }
             } catch (throwable: Throwable) {
-                HyperLog.d(TAG, "handle clipboard text failed", throwable)
-                // 异常也得留一条：只写日志等于什么都不留，用户看到的就是「没反应」
-                val reason = throwable.javaClass.simpleName + ": " + (throwable.message ?: "").take(120)
+                // 用 e 而不是 d：这类失败默认级别（基础）就该留下，不该只有开了调试才看得见
+                HyperLog.e(TAG, "handle clipboard text failed", throwable)
+                // 异常也得留一条：只写日志等于什么都不留，用户看到的就是「没反应」。
+                // detail 里带 cause 链和头几帧，`NoClassDefFoundError: zp1` 这种光有类名的
+                // 异常才会露出真正的根因，不用再让用户复现第二次。
+                val reason = ErrorSummary.brief(throwable)
                 runCatching {
                     EventLogRepository.record(appContext, EventKind.Failed, reason)
                 }

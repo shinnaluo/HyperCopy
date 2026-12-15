@@ -34,7 +34,10 @@
 | `data/rules/RuleGroup.kt` | 分组键推导、层号计算、跨层合并 |
 | `data/rules/RuleRepository.kt` | 规则增删改查、导入导出、排序缓存 |
 | `data/rules/CloudRulesRepository.kt` | 云规则拉取、已装判断（包名 + 名字主干） |
-| `data/rules/RuleDiagnostics.kt` | 诊断：逐条规则的判定结果 |
+| `data/rules/RuleDiagnostics.kt` | 诊断：逐条规则的判定结果、规则库静态体检（**带静态 `Regex`，别放主链路函数**） |
+| `data/rules/RuleUsageOrder.kt` | 同层按命中次数排序（主链路，零静态状态） |
+| `data/rules/TrackingParams.kt` | 洗掉 utm/spm 之类跟踪参数（主链路，零静态状态） |
+| `data/rules/RuleChainCheck.kt` | 复制链路自检：排序 + 洗链接 + 正则编译，诊断页展示 |
 | `data/rules/TriggerIndexSync.kt` | 触发正则索引同步进 system_server（带指纹） |
 
 ## 验证码

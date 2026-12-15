@@ -21,6 +21,7 @@ import io.github.hypercopy.data.rules.findRule
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
+import io.github.hypercopy.ErrorSummary
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeExtractor
@@ -110,7 +111,11 @@ internal fun RuleTestSection(
         }
         linkResult = judge(RulePageCategory.Detail, value)
         textResult = judge(RulePageCategory.Text, value)
-        systemResult = context.getString(R.string.rule_test_system_ready, userId)
+        systemResult = if (userId >= 0) {
+            context.getString(R.string.rule_test_system_ready, userId)
+        } else {
+            context.getString(R.string.rule_test_system_ready_current)
+        }
         smsResult = judgeSms(value)
     }
 
@@ -121,14 +126,21 @@ internal fun RuleTestSection(
             return
         }
         thread(name = "HyperCopySystemLinkTest") {
-            val success = runCatching { systemLinkRepository.openLink(userId, value) }
+            // 失败原因照实返回：以前不管为什么失败都写死一句 no url found，
+            // 真正卡住的点（am 的退出码、被哪一步拦下）全被这句话盖掉了
+            val failure = runCatching { systemLinkRepository.openLinkWithReason(userId, value) }
                 .onFailure { HyperLog.e("HyperCopy", "system link test failed", it) }
-                .getOrDefault(false)
+                .getOrElse { ErrorSummary.brief(it) }
             (context as? android.app.Activity)?.runOnUiThread {
-                systemResult = context.getString(
-                    if (success) R.string.rule_system_test_started else R.string.rule_result_launch_failed,
-                    if (success) userId.toString() else "no url found",
-                )
+                systemResult = if (failure == null) {
+                    if (userId >= 0) {
+                        context.getString(R.string.rule_system_test_started, userId.toString())
+                    } else {
+                        context.getString(R.string.rule_system_test_started_current)
+                    }
+                } else {
+                    context.getString(R.string.rule_result_launch_failed, failure)
+                }
             }
         }
     }

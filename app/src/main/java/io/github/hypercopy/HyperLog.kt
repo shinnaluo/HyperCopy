@@ -60,7 +60,9 @@ object HyperLog {
     fun d(tag: String, message: String, throwable: Throwable) {
         if (cachedLevel >= Config.LOG_LEVEL_DEBUG) {
             Log.d(tag, message, throwable)
-            record("D", tag, "$message: ${throwable.message}")
+            // 缓冲里只留 message 时，`NoClassDefFoundError: zp1` 这种就只剩下一个类名，
+            // 导出日志也看不出根因；这里换成「类型 + cause 链 + 头几帧」
+            record("D", tag, "$message: ${ErrorSummary.brief(throwable)}")
         }
     }
 
@@ -74,14 +76,14 @@ object HyperLog {
     fun w(tag: String, message: String, throwable: Throwable) {
         if (cachedLevel >= Config.LOG_LEVEL_BASIC) {
             Log.w(tag, message, throwable)
-            record("W", tag, "$message: ${throwable.message}")
+            record("W", tag, "$message: ${ErrorSummary.brief(throwable)}")
         }
     }
 
     fun e(tag: String, message: String, throwable: Throwable) {
         if (cachedLevel >= Config.LOG_LEVEL_BASIC) {
             Log.e(tag, message, throwable)
-            record("E", tag, "$message: ${throwable.message}")
+            record("E", tag, "$message: ${ErrorSummary.brief(throwable)}")
         }
     }
 
