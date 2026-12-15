@@ -69,15 +69,21 @@ fun resolveRule(text: String, rules: List<RuleConfig>, packageManager: PackageMa
  *
  * 顺序、过滤条件与 [resolveRule] 完全一致（启用、触发命中、目标已安装、提取到参数），
  * 只是不再提前返回；按目标包去重，一个 App 只出现一次，[limit] 限制条数避免白跑正则。
+ *
+ * [isGenericBrowser] 用来区分配置里的「浏览器兜底」规则：淘宝短链同时命中「淘宝短链」和
+ * `https?://` 兜底时，浏览器不是并列选项——它只是兜底，专属 App 能接就不该出现在岛上。
+ * 传进来而不是在这里判包名，是因为「哪些包算通用浏览器」得问 PackageManager，属于调用方的活。
  */
 fun resolveRuleCandidates(
     text: String,
     rules: List<RuleConfig>,
     packageManager: PackageManager? = null,
     limit: Int = 3,
+    isGenericBrowser: (String) -> Boolean = { false },
 ): List<ResolvedRule> {
     if (limit <= 0) return emptyList()
-    val resolved = mutableListOf<ResolvedRule>()
+    val candidates = mutableListOf<ResolvedRule>()
+    val browsers = mutableListOf<ResolvedRule>()
     val seenTargets = HashSet<String>()
     for (compiled in compileRules(rules)) {
         val rule = compiled.rule
@@ -94,10 +100,16 @@ fun resolveRuleCandidates(
         }
         // 同一个 App 只留第一条：同包里换页面属于规则内部的事，不该再占一个候选位
         if (!seenTargets.add(rule.target.packageName.ifBlank { rule.id })) continue
-        resolved += candidate
-        if (resolved.size >= limit) break
+        if (isGenericBrowser(rule.target.packageName)) {
+            if (browsers.size < limit) browsers += candidate
+            continue
+        }
+        candidates += candidate
+        // 已经凑够专属 App 就没必要再往下扫：浏览器兜底这时一律作废
+        if (candidates.size >= limit) break
     }
-    return resolved
+    // 一条专属规则都没命中才轮到浏览器兜底，和规则库里「最后一层」的写法保持一致
+    return candidates.ifEmpty { browsers }
 }
 
 /**

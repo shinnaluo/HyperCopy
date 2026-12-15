@@ -9,7 +9,7 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 
 - 仓库：`shinnaluo/HyperCopy`（fork 自 `1812z/HyperCopy`，独立维护）
 - 包名：`io.github.hypercopy`；`minSdk 33` / `targetSdk 36` / `compileSdk 37`；Kotlin + Compose（miuix 组件）
-- 当前版本：v1.102（`versionCode 103`），JVM 单测 114 条
+- 当前版本：v1.103（`versionCode 104`），JVM 单测 115 条
 
 ## 什么时候读哪份
 
@@ -66,5 +66,7 @@ gradle assembleRelease
 - 异常摘要统一用 `ErrorSummary`：日志缓冲和活动记录里写 `ErrorSummary.brief(t)`（cause 链 + 前 3 层栈帧），别再只写 `throwable.message`——`NoClassDefFoundError` 这种消息里只有类名。
 - 诊断页「剪贴板链路」卡里的「规则链路」是 `RuleChainCheck.run()`：真的跑一遍排序/洗链接/正则编译，异常时把整条链贴出来。
 - 诊断与测试只有一个入口：「测试」卡一次判四档（链接规则 / 文本规则 / 系统链接 / 验证码），不要再加独立测试入口或弹窗。
+- 候选取舍（v1.103）：`resolveRuleCandidates(..., isGenericBrowser = ...)` 里，通用浏览器单独一桶，**只要有专属规则命中就不进候选**。判定「谁是通用浏览器」只认 `SystemLinkHandler.isGenericWebPackage`（查能处理 `example.com` 的包），不要另写一份包名白名单。`isGenericBrowser` 默认 `{ false }`，诊断/测试这类只看原顺序的调用方不传。
+- 静态体检（v1.103）：`auditRules` 只报「正则编译失败 / 捕获组不存在 / 目标应用没装」。**不要加回「被前面规则抢先」**——分层退让本来就会让同一条链接正则在多层重复，加回去一次刷出几十条假问题。
 - 还没做的（见 `docs/ROADMAP.md` 第 5 节）：网易 / Gmail / Outlook 的 IMAP 接入、QQ 广告邮件目录扫描（做成开关、默认关）。
 - 想提升提取率，最有效的是拿真实漏取的邮件原文补规则，而不是继续猜形态。

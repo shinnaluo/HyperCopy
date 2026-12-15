@@ -84,4 +84,44 @@ class RuleEngineTest {
             target("${'$'}{input}").resolveTemplate(parameters, encode = { it }),
         )
     }
+
+    private val taobaoRule = RuleConfig(
+        name = "淘宝短链",
+        actionMode = RuleActionMode.DirectOpen,
+        matchRegex = ".*[/.]tb\\.cn/.*",
+        parameterRegex = "",
+        target = RuleTarget(type = RuleTargetType.Url, template = "", packageName = "com.taobao.taobao"),
+    )
+
+    private val browserRule = RuleConfig(
+        name = "浏览器",
+        actionMode = RuleActionMode.DirectOpen,
+        matchRegex = "https?://.*",
+        parameterRegex = "",
+        target = RuleTarget(type = RuleTargetType.Url, template = "", packageName = "com.microsoft.emmx"),
+    )
+
+    /**
+     * 浏览器兜底不该和专属 App 并列成候选：淘宝短链只给淘宝，Edge 只有没人接时才上场。
+     * v1.102 之前淘宝短链会在岛上摆出「淘宝 / Edge」两个按钮，用户以为跳错了。
+     */
+    @Test
+    fun browserFallbackIsDroppedWhenSpecificRuleMatches() {
+        val text = "https://e.tb.cn/h.jEAJIyBqwUPpkgb"
+
+        val specific = resolveRuleCandidates(text, listOf(browserRule, taobaoRule), null, limit = 3) {
+            it == "com.microsoft.emmx"
+        }
+        assertEquals(listOf("淘宝短链"), specific.map { it.rule.name })
+
+        // 一条专属规则都没命中时，浏览器兜底照旧可用
+        val onlyBrowser = resolveRuleCandidates(text, listOf(browserRule), null, limit = 3) {
+            it == "com.microsoft.emmx"
+        }
+        assertEquals(listOf("浏览器"), onlyBrowser.map { it.rule.name })
+
+        // 不传判定函数（诊断、测试等只想要原顺序的调用方）时行为不变
+        val unfiltered = resolveRuleCandidates(text, listOf(browserRule, taobaoRule), null, limit = 3)
+        assertEquals(listOf("浏览器", "淘宝短链"), unfiltered.map { it.rule.name })
+    }
 }

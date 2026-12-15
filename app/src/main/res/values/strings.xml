@@ -613,7 +613,6 @@
     <string name="diagnostics_rules_ok">%1$d 条规则，没有重复</string>
     <string name="diagnostics_audit_summary">另有 %1$d 条静态问题</string>
     <string name="diagnostics_audit_invalid">「%1$s」的触发正则写错了，永远不会命中：%2$s</string>
-    <string name="diagnostics_audit_shadowed">「%1$s」和前面的规则抢同一条链接，轮不到它：%2$s</string>
     <string name="diagnostics_audit_placeholder">「%1$s」的模板用到第 %2$d 个捕获组，但正则没这么多组</string>
     <string name="diagnostics_audit_package">「%1$s」的目标应用没装：%2$s</string>
     <string name="diagnostics_audit_more">还有 %1$d 条同类问题，去规则页逐条看</string>

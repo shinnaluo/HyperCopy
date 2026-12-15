@@ -110,12 +110,14 @@ fun DiagnosticsPage(
             duplicateExtras = RuleDuplicates.extras(all)
             usageTotal = RuleUsageStore.counts(context).values.sum()
             val packageManager = context.packageManager
+            // 静态体检只报真问题：正则编译失败、捕获组对不上、目标应用没装。
+            // 「被前面的规则抢先」不在此列——分层退让本来就是规则库的正常写法。
             auditIssues = auditRules(
                 rules = all,
                 installed = all.mapNotNull { it.target.packageName.takeIf { name -> name.isNotBlank() } }
                     .filter { name -> runCatching { packageManager.getApplicationInfo(name, 0) }.isSuccess }
                     .toSet(),
-            ).filter { it.kind != RuleAuditKind.Shadowed || it.ruleId !in duplicateExtras }
+            )
         }.onFailure { HyperLog.e("HyperCopy", "refreshRuleStats failed", it) }
     }
     LaunchedEffect(Unit) { refreshRuleStats() }
@@ -664,11 +666,10 @@ private fun monitorModeLabel(value: String): String = stringResource(
 /** 静态体检的预览条数：卡片里铺三条足够定位，再多就该去规则页逐条改了。 */
 private const val AUDIT_PREVIEW_LIMIT = 3
 
-/** 一条静态体检发现的说明文案；四种毛病的改法完全不同，各说各的。 */
+/** 一条静态体检发现的说明文案；每种毛病的改法完全不同，各说各的。 */
 @Composable
 private fun auditIssueText(issue: RuleAuditIssue): String = when (issue.kind) {
     RuleAuditKind.PatternInvalid -> stringResource(R.string.diagnostics_audit_invalid, issue.ruleName, issue.detail)
-    RuleAuditKind.Shadowed -> stringResource(R.string.diagnostics_audit_shadowed, issue.ruleName, issue.detail)
     RuleAuditKind.PlaceholderMissing -> stringResource(
         R.string.diagnostics_audit_placeholder,
         issue.ruleName,

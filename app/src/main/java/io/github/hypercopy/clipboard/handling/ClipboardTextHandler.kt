@@ -95,7 +95,16 @@ object ClipboardTextHandler {
         }
 
         val rules = rulesFor(appContext, settings)
-        val candidates = resolveRuleCandidates(input, rules, appContext.packageManager, MAX_JUMP_CHOICES)
+        // 浏览器兜底规则不该和专属 App 平起平坐：淘宝短链只给淘宝，Edge 这类通用浏览器
+        // 只有在一条专属规则都没命中时才算候选。包名判定走 SystemLinkHandler 那一份，
+        // 和「规则 vs 系统链接」用的口径完全一致。
+        val candidates = resolveRuleCandidates(
+            text = input,
+            rules = rules,
+            packageManager = appContext.packageManager,
+            limit = MAX_JUMP_CHOICES,
+            isGenericBrowser = { packageName -> SystemLinkHandler.isGenericWebPackage(appContext, packageName) },
+        )
         val resolved = candidates.firstOrNull()
 
         // 规则和系统链接谁先走：规则落到具体 App 就听规则的；规则只落到通用浏览器

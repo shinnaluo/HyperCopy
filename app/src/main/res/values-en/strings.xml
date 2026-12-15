@@ -574,7 +574,6 @@
     <string name="diagnostics_rules_ok">%1$d rules, no duplicates</string>
     <string name="diagnostics_audit_summary">Also %1$d static issues</string>
     <string name="diagnostics_audit_invalid">Rule %1$s has an invalid trigger pattern and never matches: %2$s</string>
-    <string name="diagnostics_audit_shadowed">Rule %1$s competes for the same link as an earlier rule and never gets a turn: %2$s</string>
     <string name="diagnostics_audit_placeholder">Rule %1$s uses capture group %2$d but its pattern has fewer groups</string>
     <string name="diagnostics_audit_package">Rule %1$s targets an app that is not installed: %2$s</string>
     <string name="diagnostics_audit_more">%1$d more issues of the same kind; fix them one by one on the rules page</string>

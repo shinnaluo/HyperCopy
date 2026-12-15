@@ -70,6 +70,18 @@ object SystemLinkHandler {
         return createJump(context, input) != null
     }
 
+    /**
+     * 这个包是不是「通用浏览器」——也就是能打开任意网址的那几个。
+     *
+     * 规则库里普遍有一条 `https?://` 的浏览器兜底，它和具体规则会同时命中同一条链接。
+     * 兜底只该在没人接的时候上场：淘宝短链就该只给淘宝，不该在岛上再摆一个 Edge 让人选。
+     * 判定用的是同一份「能处理 example.com 的包」，和 [prefersSystemLink] 完全同源。
+     */
+    fun isGenericWebPackage(context: Context, packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        return packageName in genericWebPackages(context.packageManager)
+    }
+
     private fun systemViewIntent(uri: Uri): Intent {
         return Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)

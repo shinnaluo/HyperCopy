@@ -147,16 +147,17 @@ private fun trimWildcardsForDiagnostics(pattern: String): String {
 /**
  * 规则库静态体检的一条发现。
  *
- * [diagnoseRules] 是「拿一段文本问：为什么这条没跳」，必须先有现场；而很多毛病
- * （正则写错、两条规则抢同一个链接、目标应用已经卸了）不用文本也能查出来，
+ * [diagnoseRules] 是「拿一段文本问：为什么这条没跳」，必须先有现场；而有些毛病
+ * （正则写错、模板引用了不存在的捕获组、目标应用已经卸了）不用文本也能查出来，
  * 这类问题以前只能等用户碰上再说。这里补的就是这块的判定。
+ *
+ * 刻意**不**查「被前面的规则抢先」：规则库本来就是分层退让的写法，
+ * 云取 → 官方网盘 → 浏览器兜底会刻意用同一条链接正则，前一层不可用就落到后一层。
+ * 把它当问题报出来只会一次刷出几十条假问题，把真正的问题埋掉。
  */
 enum class RuleAuditKind {
     /** 触发正则编译不过，这条规则永远不会命中。 */
     PatternInvalid,
-
-    /** 和前面某条规则的正则完全一样，永远轮不到它。 */
-    Shadowed,
 
     /** 模板里引用了第 N 个捕获组，但正则没有这么多组，跳转会缺参数。 */
     PlaceholderMissing,
@@ -196,7 +197,6 @@ private val PLACEHOLDER: Regex? by lazy(LazyThreadSafetyMode.NONE) {
  */
 fun auditRules(rules: List<RuleConfig>, installed: Set<String>): List<RuleAuditIssue> {
     val issues = mutableListOf<RuleAuditIssue>()
-    val seenTriggers = HashSet<String>()
     for (rule in rules) {
         if (!rule.enabled) continue
         val triggers = rule.triggerRegexes.map { it.trim() }.filter { it.isNotEmpty() }
@@ -205,12 +205,6 @@ fun auditRules(rules: List<RuleConfig>, installed: Set<String>): List<RuleAuditI
         val invalid = triggers.firstOrNull { runCatching { Regex(it) }.isFailure }
         if (invalid != null) {
             issues += RuleAuditIssue(rule.id, rule.name, RuleAuditKind.PatternInvalid, invalid)
-            continue
-        }
-
-        val shadowed = triggers.firstOrNull { !seenTriggers.add(it) }
-        if (shadowed != null) {
-            issues += RuleAuditIssue(rule.id, rule.name, RuleAuditKind.Shadowed, shadowed)
             continue
         }
 
