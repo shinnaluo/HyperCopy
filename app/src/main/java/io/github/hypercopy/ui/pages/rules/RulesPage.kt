@@ -32,7 +32,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.DefaultRuleGroups
-import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleDuplicates
@@ -51,7 +50,6 @@ import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.ui.components.EmptyRulesCard
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.GroupCategoryMenuBar
-import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.ui.components.RulePageCategory
@@ -137,19 +135,13 @@ fun RulesPage(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showClearRulesDialog by remember { mutableStateOf(false) }
     var showClearDisabledDialog by remember { mutableStateOf(false) }
-    var showPackagePicker by remember { mutableStateOf(false) }
     var showGroupManage by remember { mutableStateOf(false) }
     val groupRepository = remember { RuleGroupRepository(context.applicationContext) }
     var groupConfig by remember {
         mutableStateOf(RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups()))
     }
-    var pickingGroupId by remember { mutableStateOf<String?>(null) }
-    var showMoveGroupDialog by remember { mutableStateOf(false) }
-    var newGroupName by remember { mutableStateOf("") }
-    // 分组「首选应用」弹窗：查看组内优先级列表、设为首先、补充其他应用
-    var showPriorityDialog by remember { mutableStateOf(false) }
-    var priorityGroupId by remember { mutableStateOf<String?>(null) }
-    var addingVariantForGroupId by remember { mutableStateOf<String?>(null) }
+    // 优先级目录 / 包名选择 / 移动到分组三个弹窗的状态与连线都在 RuleListDialogs 里
+    val listDialogs = remember { RuleListDialogState() }
     // 大类菜单栏当前选中项（网盘类 / 媒体类 …），为空时自动落到第一个有规则的类别
     var selectedGroupCategoryId by remember { mutableStateOf<String?>(null) }
     // 分组视图里同一个 App 的多条规则会合并成一行；点开这一行能看到它下面全部规则
@@ -511,8 +503,7 @@ fun RulesPage(
         },
         onEditRule = { rule -> openRuleEditor(context, rule) },
         onChangeAppClick = { groupId ->
-            priorityGroupId = groupId
-            showPriorityDialog = true
+            listDialogs.openPriority(groupId)
         },
         onDragStart = { ruleId ->
             draggingRuleId = ruleId
@@ -598,12 +589,11 @@ fun RulesPage(
                     },
                     onChangePackageClick = {
                         if (selectedRuleIds.isNotEmpty()) {
-                            pickingGroupId = null
-                            showPackagePicker = true
+                            listDialogs.openPackagePicker(null)
                         }
                     },
                     onMoveToGroupClick = {
-                        if (selectedRuleIds.isNotEmpty()) showMoveGroupDialog = true
+                        if (selectedRuleIds.isNotEmpty()) listDialogs.openMoveGroup()
                     },
                     onSetEnabledClick = { enabled ->
                         if (selectedRuleIds.isNotEmpty()) {
@@ -784,42 +774,81 @@ fun RulesPage(
             onDismiss = { showAddRuleDialog = false },
         )
 
-        // 首选应用 / 优先级目录：同一优先级可以放多个 App（含同一个 App 的多条正则），点一下就能提到第一优先级
-        val priorityGroup = priorityGroupId?.let { id -> groupConfig.groups.firstOrNull { it.id == id } }
-        val priorityRules = priorityGroupId?.let { id -> rules.filter { it.groupKey == id } }.orEmpty()
-        val priorityTiers = priorityRules.effectivePriorities()
-        val priorityCells = buildAppCells(priorityRules, priorityTiers) { rule -> appLabel(context, rule) }
-        PriorityDialog(
-            show = showPriorityDialog,
-            groupName = priorityGroup?.name.orEmpty(),
-            cells = priorityCells,
-            onDismiss = { showPriorityDialog = false },
-            onPickCell = { cell ->
-                val groupId = priorityGroupId
-                if (groupId != null) {
-                    mutateRulesFor({ repository.setAppFirstPriority(groupId, cell.packageName) }) { changed ->
-                        context.toast(
-                            context.getString(
-                                if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
-                                cell.label,
-                            ),
-                        )
-                    }
+        // 首选应用 / 优先级目录、包名选择、移动到分组：连线在 RuleListDialogs，这里只给业务回调
+        RuleListDialogsHost(
+            state = listDialogs,
+            rules = rules,
+            groupConfig = groupConfig,
+            selectedRuleIds = selectedRuleIds,
+            onPickCell = { groupId, cell ->
+                mutateRulesFor({ repository.setAppFirstPriority(groupId, cell.packageName) }) { changed ->
+                    context.toast(
+                        context.getString(
+                            if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
+                            cell.label,
+                        ),
+                    )
                 }
             },
             onToggleCell = { cell, checked ->
                 mutateRules { cell.rules.forEach { repository.setRuleEnabled(it.id, checked) } }
             },
-            onAddVariant = {
-                addingVariantForGroupId = priorityGroupId
-                showPriorityDialog = false
-                showPackagePicker = true
+            onVariantPicked = { groupId, pickedPackage ->
+                // 补充候选应用：复制组首规则的匹配条件，只换目标包名，插到第一优先级末尾
+                val groupName = groupConfig.groups.firstOrNull { it.id == groupId }?.name.orEmpty()
+                val shortPackage = pickedPackage.substringAfterLast('.')
+                val variantName = if (groupName.isBlank()) shortPackage else "$groupName（$shortPackage）"
+                mutateRulesFor({
+                    repository.addGroupVariant(groupId, pickedPackage, variantName)
+                }) { variant ->
+                    listDialogs.openPriority(groupId)
+                    if (variant == null) listDialogs.dismissPriority()
+                    context.toast(
+                        context.getString(
+                            if (variant != null) R.string.rule_toast_variant_added else R.string.rule_toast_variant_exists,
+                            pickedPackage,
+                        ),
+                    )
+                }
             },
-            onReplaceAll = {
-                addingVariantForGroupId = null
-                pickingGroupId = priorityGroupId
-                showPriorityDialog = false
-                showPackagePicker = true
+            onPackageReplaced = { groupId, ids, pickedPackage ->
+                mutateRulesFor({
+                    if (groupId != null) {
+                        repository.replacePackageByGroup(groupId, pickedPackage)
+                    } else {
+                        repository.replaceTargetPackage(ids, pickedPackage)
+                    }
+                }) { changed ->
+                    selectedRuleIds = emptySet()
+                    context.toast(context.getString(R.string.rule_toast_package_replaced, changed))
+                }
+            },
+            onMoveToGroup = { targetId, ids ->
+                val targetName = groupConfig.groups.firstOrNull { it.id == targetId }?.name.orEmpty()
+                selectedRuleIds = emptySet()
+                mutateRules { repository.assignGroup(ids, targetId) }
+                context.toast(context.getString(R.string.rule_toast_group_moved, targetName))
+            },
+            onCreateGroupAndMove = { categoryId, name, ids ->
+                val groupId = "custom.${System.currentTimeMillis()}"
+                // 新建的分组归到当前选中的分类下，行为可预期
+                val targetCategoryId = categoryId
+                    ?: groupConfig.categories.lastOrNull()?.id
+                    ?: "other"
+                val maxSort = groupConfig.groups.filter { it.categoryId == targetCategoryId }
+                    .maxOfOrNull { it.sort } ?: 0
+                val updated = groupConfig.copy(
+                    groups = groupConfig.groups + RuleGroupDef(
+                        id = groupId,
+                        name = name,
+                        categoryId = targetCategoryId,
+                        sort = maxSort + 1,
+                    ),
+                )
+                groupRepository.persist(updated)
+                groupConfig = updated
+                selectedRuleIds = emptySet()
+                mutateRules { repository.assignGroup(ids, groupId) }
             },
         )
 
@@ -864,98 +893,7 @@ fun RulesPage(
             },
             onClearSnapshotAvailableChange = onClearSnapshotAvailableChange,
         )
-
-        PackagePickerDialog(
-            show = showPackagePicker,
-            title = stringResource(R.string.rule_package_picker_title),
-            onDismissRequest = {
-                showPackagePicker = false
-                pickingGroupId = null
-            },
-            onPick = { pickedPackage ->
-                val variantGroupId = addingVariantForGroupId
-                val groupId = pickingGroupId
-                showPackagePicker = false
-                pickingGroupId = null
-                addingVariantForGroupId = null
-                if (variantGroupId != null) {
-                    // 补充候选应用：复制组首规则的匹配条件，只换目标包名，插到第一优先级末尾
-                    val groupName = groupConfig.groups.firstOrNull { it.id == variantGroupId }?.name.orEmpty()
-                    val shortPackage = pickedPackage.substringAfterLast('.')
-                    val variantName = if (groupName.isBlank()) shortPackage else "$groupName（$shortPackage）"
-                    mutateRulesFor({
-                        repository.addGroupVariant(variantGroupId, pickedPackage, variantName)
-                    }) { variant ->
-                        priorityGroupId = variantGroupId
-                        showPriorityDialog = variant != null
-                        context.toast(
-                            context.getString(
-                                if (variant != null) R.string.rule_toast_variant_added else R.string.rule_toast_variant_exists,
-                                pickedPackage,
-                            ),
-                        )
-                    }
-                } else {
-                    // 先把要改的这批 id 固定下来：改动在 IO 上跑，不能等它执行时再读 selectedRuleIds
-                    val ids = selectedRuleIds
-                    mutateRulesFor({
-                        if (groupId != null) {
-                            repository.replacePackageByGroup(groupId, pickedPackage)
-                        } else {
-                            repository.replaceTargetPackage(ids, pickedPackage)
-                        }
-                    }) { changed ->
-                        selectedRuleIds = emptySet()
-                        context.toast(context.getString(R.string.rule_toast_package_replaced, changed))
-                    }
-                }
-            },
-        )
         }
-        RuleMoveGroupDialog(
-            show = showMoveGroupDialog,
-            categories = groupConfig.categories,
-            groups = groupConfig.groups,
-            selectedCount = selectedRuleIds.size,
-            newGroupName = newGroupName,
-            onNewGroupNameChange = { newGroupName = it },
-            onDismiss = { showMoveGroupDialog = false },
-            onApply = { targetId ->
-                val targetName = groupConfig.groups.firstOrNull { it.id == targetId }?.name.orEmpty()
-                val ids = selectedRuleIds
-                selectedRuleIds = emptySet()
-                showMoveGroupDialog = false
-                mutateRules { repository.assignGroup(ids, targetId) }
-                context.toast(context.getString(R.string.rule_toast_group_moved, targetName))
-            },
-            onCreateGroup = { categoryId, name ->
-                val trimmed = name.trim()
-                if (trimmed.isNotEmpty() && selectedRuleIds.isNotEmpty()) {
-                    val groupId = "custom.${System.currentTimeMillis()}"
-                    // 新建的分组归到当前选中的分类下，行为可预期
-                    val targetCategoryId = categoryId
-                        ?: groupConfig.categories.lastOrNull()?.id
-                        ?: "other"
-                    val maxSort = groupConfig.groups.filter { it.categoryId == targetCategoryId }
-                        .maxOfOrNull { it.sort } ?: 0
-                    val updated = groupConfig.copy(
-                        groups = groupConfig.groups + RuleGroupDef(
-                            id = groupId,
-                            name = trimmed,
-                            categoryId = targetCategoryId,
-                            sort = maxSort + 1,
-                        ),
-                    )
-                    groupRepository.persist(updated)
-                    groupConfig = updated
-                    val ids = selectedRuleIds
-                    selectedRuleIds = emptySet()
-                    newGroupName = ""
-                    showMoveGroupDialog = false
-                    mutateRules { repository.assignGroup(ids, groupId) }
-                }
-            },
-        )
 
     RuleImportDialogs(
         flow = importFlow,

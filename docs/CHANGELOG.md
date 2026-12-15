@@ -2,6 +2,42 @@
 
 版本号与 Git tag 一致，正式版发布在本仓库 [Releases](https://github.com/shinnaluo/HyperCopy/releases)。
 
+## v1.116
+
+这一版没有新功能，全是内部收口：一次多余的 su、几处双感叹号、四个上千行页面里最挤的那几个函数，以及一个拖了几轮没敢动的弹窗状态。
+
+### 回首页不再 fork 一次 su
+
+`RootPermission.isGranted()` 以前直接转调 `request()`，而 `request()` 会 `su -c id` 等五秒。后果有两个：
+
+- LSPosed 模式下（默认模式，根本不需要 root）每次回到首页，`ON_RESUME` 都去 fork 一次 su，白等。
+- 首次进首页还会主动「请求」一次授权，可能凭空弹一个 root 授权框。
+
+现在探测结果缓存 60 秒，`isGranted()` 只读缓存、过期才探；`request()` 仍然无视缓存真探一次。首页首次进入也不再主动请求——模式没变就不打扰系统。
+
+### 诊断页与邮箱页拆开
+
+- 诊断页那个 330 行的 composable 把超级岛探测、规则库体检、命中次数清零、结果卡全塞在一起。现在三张卡搬到 `DiagnosticsCards.kt`，页面只剩输入、结果和跳转。
+- 诊断页原来用 6 个 `remember { settingsRepository.readXxx() }` 各读一遍 SharedPreferences，现在一次读成 `DiagnosticsConfig` 快照，字段各自兜底，读坏了只影响那一栏。
+- 邮箱验证码页五张卡搬到 `MailCodeCards.kt`，页面从 275 行降到 170 行。
+
+### 云规则页收口
+
+- 四个散装状态（已下载 id、包名+名字主干、远端 hash、短信关键词包）合并成 `CloudInstallState` 一个快照，「这条装上没 / 远端改过没 / 还差几条」的判断从 composable 闭包里搬到文件级函数。
+- 列表本体（条数行、下载全部、搜索框、逐条卡片）搬到 `CloudRulesList.kt`。
+
+### 编辑器保存链路外抽
+
+上一版把「判重 + 空正则 + 落盘」塞在点击回调里，和 v1.114 抽出来的导入流程不对称。现在有 `RuleEditorSaveFlow`：`submit()` 判重、`pending` 挂确认框、`confirm()` 落盘，页面只负责拼 `RuleConfig`。
+
+### 四处双感叹号
+
+`HomePage` 的 `latestEvent`、`CloudRulesPage` 的 `error`、`ImapClient` 的 `currentKey` 都改成先取局部 val 再判断，去掉 `!!`。前两处一旦上游改了时序就是崩溃，而它们所在的都是「出问题才会进来」的页面。
+
+### 规则页三个弹窗搬走
+
+优先级目录、包名选择、移动到分组，加上它们共享的 7 个状态（`showPriorityDialog` / `priorityGroupId` / `addingVariantForGroupId` / `showPackagePicker` / `pickingGroupId` / `showMoveGroupDialog` / `newGroupName`）收进 `RuleListDialogState`，弹窗连线搬到 `RuleListDialogs.kt`。这一项之前几轮都标注「要搬得先抽状态持有者」，现在补上了。
+
 ## v1.115
 
 这一版修的是保存那一步：编辑器能造出重复规则、能造出「匹配一切」的规则，而且造完还不告诉你；保存本身也还挂在主线程上。另外收了三条文案与配置上的小毛病。

@@ -194,8 +194,13 @@ fun HomePage(
         }
     }
 
+    // 首次进首页只读状态：主动去 fork 一次 su 会在用户没打算用 root 时也弹授权框。
+    // 只有用户自己切了监控模式（这里已经是第二次进这个 effect）才真的请求一次。
+    var monitorModeSeen by remember { mutableStateOf(false) }
     LaunchedEffect(clipboardMonitorMode) {
-        refreshPermissionStatus(requestCurrentModePermission = true)
+        val userSwitchedMode = monitorModeSeen
+        monitorModeSeen = true
+        refreshPermissionStatus(requestCurrentModePermission = userSwitchedMode)
     }
 
     DisposableEffect(lifecycleOwner, clipboardMonitorMode) {
@@ -282,15 +287,16 @@ fun HomePage(
                     )
                     else -> stringResource(R.string.home_events_miss, missSummary.total)
                 }
+                val newestEvent = latestEvent
                 SettingsActionWithArrow(
                     icon = MiuixIcons.Link,
                     title = stringResource(R.string.events_title),
                     summary = when {
                         eventCount <= 0 -> stringResource(R.string.home_events_empty)
-                        latestEvent != null -> stringResource(
+                        newestEvent != null -> stringResource(
                             R.string.home_events_summary,
-                            AppTimeText.clock(latestEvent!!.at),
-                            eventKindLabel(latestEvent!!.kind),
+                            AppTimeText.clock(newestEvent.at),
+                            eventKindLabel(newestEvent.kind),
                         ) + missText
                         else -> stringResource(R.string.home_events_summary_count, eventCount) + missText
                     },

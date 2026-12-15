@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,16 +34,13 @@ import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.CloudRuleException
 import io.github.hypercopy.data.rules.CloudRulesRepository
 import io.github.hypercopy.data.rules.CloudVersionStore
-import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
-import io.github.hypercopy.data.rules.SmsPack
 import io.github.hypercopy.data.rules.SmsPackStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.folderName
-import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.SettingsRow
@@ -100,33 +96,24 @@ fun CloudRulesPage(
     var cloudRules by remember { mutableStateOf<List<CloudRule>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var downloadedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    // 本地规则的「包名 + 名字主干」：从规则包导入的规则 id 不是 cloud_ 开头，
-    // 只比 id 会把它判成没装，下载一次就又存一份一模一样的
-    var installedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    // stableId -> 下载时的远端 hash；和列表里的 hash 不一致就是「远端改过了」
-    var installedHashes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    // 短信关键词包是并进设置的，没有「已安装规则」可对，单独记一本账：加过哪些包、各加了哪些词
-    var smsPacks by remember { mutableStateOf<Map<String, SmsPack>>(emptyMap()) }
+    // 本地四本账（已下载 id、包名+名字主干、远端 hash、短信关键词包）合成一个快照
+    var installState by remember { mutableStateOf(CloudInstallState()) }
     var installedPackageNames by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rulesCache = remember { mutableStateMapOf<RulePageCategory, List<CloudRule>>() }
     val downloadingIds = remember { mutableStateMapOf<String, Boolean>() }
 
     fun refreshDownloadedIds() {
         val localRules = localRepository.readRules()
-        downloadedIds = localRules.map { it.id }.toSet()
-        installedKeys = localRules.map { it.ruleNameKey() }.toSet()
-        installedHashes = versionStore.read()
-        smsPacks = packStore.read()
+        installState = CloudInstallState(
+            downloadedIds = localRules.map { it.id }.toSet(),
+            // 本地规则的「包名 + 名字主干」：从规则包导入的规则 id 不是 cloud_ 开头，
+            // 只比 id 会把它判成没装，下载一次就又存一份一模一样的
+            installedKeys = localRules.map { it.ruleNameKey() }.toSet(),
+            // stableId -> 下载时的远端 hash；和列表里的 hash 不一致就是「远端改过了」
+            installedHashes = versionStore.read(),
+            smsPacks = packStore.read(),
+        )
     }
-
-    /** 本地已经有同一条规则：要么 id 对得上，要么「包名 + 名字主干」对得上。 */
-    fun CloudRule.isInstalled(): Boolean =
-        stableId() in downloadedIds || ruleNameKey() in installedKeys
-
-    /** 远端 hash 和本地记的不一致 = 这条规则仓库里改过了 */
-    fun CloudRule.isOutdated(): Boolean =
-        hash.isNotBlank() && stableId() in downloadedIds && installedHashes[stableId()] != hash
 
     fun loadRules(category: RulePageCategory, forceRefresh: Boolean = false, showSuccessToast: Boolean = false) {
         if (!forceRefresh) {
@@ -157,14 +144,9 @@ fun CloudRulesPage(
 
     /** 一次点全都要下载的入口：已安装的全下，或者当前筛出来的这一屏全下。 */
     fun downloadBatch(candidates: List<CloudRule>) {
+        // 远端改过的那几条也要一起补，不然「下载全部」永远只会补缺不补新
         val rules = candidates.filter { rule ->
-            val installed = if (rule.folder == RulePageCategory.Sms.folderName()) {
-                rule.stableId() in smsPacks
-            } else {
-                rule.isInstalled()
-            }
-            // 远端改过的那几条也要一起补，不然「下载全部」永远只会补缺不补新
-            (!installed || rule.isOutdated()) && downloadingIds[rule.fileName] != true
+            rule.isPendingIn(installState) && downloadingIds[rule.fileName] != true
         }
         if (rules.isEmpty()) {
             context.toast(R.string.cloud_toast_no_installed_rules_to_download)
@@ -175,13 +157,12 @@ fun CloudRulesPage(
             var keywordCount = 0
             rules.forEach { rule ->
                 downloadingIds[rule.fileName] = true
-                if (rule.folder == RulePageCategory.Sms.folderName()) {
+                if (rule.isSmsPack()) {
                     runCatching { cloudRepository.downloadSmsKeywords(rule) }
                         .onSuccess { keywords ->
                             keywordCount += settingsRepository.mergeSmsKeywords(keywords)
                             successCount++
                             packStore.save(rule.stableId(), rule.name, keywords)
-                            smsPacks = packStore.read()
                         }
                 } else {
                     runCatching { cloudRepository.downloadRule(rule) }
@@ -266,7 +247,6 @@ fun CloudRulesPage(
                         val added = settingsRepository.mergeSmsKeywords(keywords)
                         // 记下这个包塞进了哪些词，撤的时候按这本账回退
                         packStore.save(rule.stableId(), rule.name, keywords)
-                        smsPacks = packStore.read()
                         context.toast(
                             if (added > 0) {
                                 context.getString(R.string.cloud_toast_sms_added, rule.name, added)
@@ -284,7 +264,7 @@ fun CloudRulesPage(
             runCatching { cloudRepository.downloadRule(rule) }
                 .onSuccess { config ->
                     val written = localRepository.mergeRule(config)
-                    val outdated = rule.isOutdated()
+                    val outdated = rule.isOutdatedIn(installState)
                     versionStore.save(rule.stableId(), rule.hash)
                     refreshDownloadedIds()
                     // 内容没变就不说「已添加」，否则用户会以为多出一条
@@ -305,13 +285,15 @@ fun CloudRulesPage(
 
     /** 撤包：只回退这个包记下的词，用户自己手填的关键词不动。 */
     fun handleRemovePack(rule: CloudRule) {
-        val pack = smsPacks[rule.stableId()] ?: return
+        val pack = installState.smsPacks[rule.stableId()] ?: return
         val removed = settingsRepository.removeSmsKeywords(pack.keywords)
         packStore.remove(rule.stableId())
-        smsPacks = packStore.read()
+        refreshDownloadedIds()
         context.toast(context.getString(R.string.cloud_toast_sms_removed, rule.name, removed))
     }
 
+    // 错误文案要非空才能画错误卡：先摘成局部 val，分支里就不用再断言
+    val failure = error
     Column(modifier = modifier.fillMaxSize()) {
         CloudRulesHeader(
             topContentPadding = topContentPadding,
@@ -324,120 +306,29 @@ fun CloudRulesPage(
         Box(modifier = Modifier.fillMaxSize()) {
             when {
                 loading && cloudRules.isEmpty() -> CloudRulesLoading()
-                error != null && cloudRules.isEmpty() -> CloudRulesError(
-                    message = error!!,
+                failure != null && cloudRules.isEmpty() -> CloudRulesError(
+                    message = failure,
                     onRetry = { loadRules(selectedCategory) },
                     topContentPadding = topContentPadding,
                     bottomContentPadding = bottomContentPadding,
                 )
 
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = PagePadding,
-                        top = SpacingXs,
-                        end = PagePadding,
-                        bottom = bottomContentPadding,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(SpacingSm),
-                ) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.cloud_rules_count,
-                                    filteredRules.size,
-                                    stringResource(selectedCategory.titleRes()),
-                                ),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            // 只能一条条点的时候，换机或初次导入要重复几百次
-                            val pending = filteredRules.count { rule ->
-                                val installed = if (rule.folder == RulePageCategory.Sms.folderName()) {
-                                    rule.stableId() in smsPacks
-                                } else {
-                                    rule.isInstalled()
-                                }
-                                // 「有更新」也算待办，否则按钮会一直显示 0 却还有活没干
-                                !installed || rule.isOutdated()
-                            }
-                            if (pending > 0) {
-                                TextButton(
-                                    text = stringResource(R.string.cloud_download_all, pending),
-                                    onClick = { downloadBatch(filteredRules) },
-                                    enabled = downloadingIds.values.none { it },
-                                )
-                            }
-                        }
-                    }
-                    item {
-                        HyperSearchBar(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
-                            label = stringResource(
-                                if (selectedCategory == RulePageCategory.Sms) {
-                                    R.string.cloud_sms_search_hint
-                                } else {
-                                    R.string.app_list_search_hint
-                                },
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (filteredRules.isEmpty()) {
-                        item {
-                            CloudRulesEmptyCard(
-                                isSearching = searchQuery.isNotBlank(),
-                                isSms = selectedCategory == RulePageCategory.Sms,
-                            )
-                        }
-                    } else {
-                        items(filteredRules, key = { it.fileName }) { rule ->
-                            if (rule.folder == RulePageCategory.Sms.folderName()) {
-                                CloudSmsPackCard(
-                                    rule = rule,
-                                    added = rule.stableId() in smsPacks,
-                                    addedKeywordCount = smsPacks[rule.stableId()]?.keywords?.size ?: 0,
-                                    downloading = downloadingIds[rule.fileName] == true,
-                                    onDownload = { handleDownload(rule) },
-                                    onRemove = { handleRemovePack(rule) },
-                                )
-                            } else {
-                                CloudRuleCard(
-                                    rule = rule,
-                                    downloaded = rule.isInstalled(),
-                                    outdated = rule.isOutdated(),
-                                    downloading = downloadingIds[rule.fileName] == true,
-                                    onDownload = { handleDownload(rule) },
-                                )
-                            }
-                        }
-                    }
-                }
+                else -> CloudRulesListBody(
+                    selectedCategory = selectedCategory,
+                    filteredRules = filteredRules,
+                    installState = installState,
+                    downloadingIds = downloadingIds,
+                    searchQuery = searchQuery,
+                    onSearchChange = { searchQuery = it },
+                    onDownloadAll = { downloadBatch(filteredRules) },
+                    onDownload = { handleDownload(it) },
+                    onRemovePack = { handleRemovePack(it) },
+                    bottomContentPadding = bottomContentPadding,
+                )
             }
         }
     }
 }
-
-private fun CloudRule.stableId(): String = "cloud_${folder}_${fileNameWithoutExt()}"
-
-/**
- * 规则名的比对主干：包名 + 去掉「（云取）」「(云下载)」这类括号备注的名字。
- *
- * 云端规则名是「115分享链接」，本地从规则包导入的同一条叫「115分享链接（云取）」，
- * 直接比名字必然对不上，用户就会看到「已装却提示安装」。
- */
-private fun nameKeyOf(name: String, packageName: String): String =
-    packageName + "|" + name.substringBefore('（').substringBefore('(').trim().lowercase()
-
-private fun CloudRule.ruleNameKey(): String = nameKeyOf(name, packageName)
-
-private fun RuleConfig.ruleNameKey(): String = nameKeyOf(name, target.packageName)
 
 @Composable
 private fun CloudRulesHeader(
@@ -521,7 +412,7 @@ private fun CloudRulesError(
 }
 
 @Composable
-private fun CloudRulesEmptyCard(isSearching: Boolean, isSms: Boolean) {
+internal fun CloudRulesEmptyCard(isSearching: Boolean, isSms: Boolean) {
     Card {
         Column(
             modifier = Modifier.fillMaxWidth().padding(CardInnerPadding),
@@ -549,7 +440,7 @@ private fun CloudRulesEmptyCard(isSearching: Boolean, isSms: Boolean) {
 
 /** 短信分类的条目是关键词包，副标题说的是「会往设置里加什么」，不是包名。 */
 @Composable
-private fun CloudSmsPackCard(
+internal fun CloudSmsPackCard(
     rule: CloudRule,
     added: Boolean,
     addedKeywordCount: Int,
@@ -607,7 +498,7 @@ private fun CloudSmsPackCard(
 }
 
 @Composable
-private fun CloudRuleCard(
+internal fun CloudRuleCard(
     rule: CloudRule,
     downloaded: Boolean,
     outdated: Boolean,

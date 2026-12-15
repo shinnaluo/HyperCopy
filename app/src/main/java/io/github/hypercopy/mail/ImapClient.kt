@@ -340,8 +340,9 @@ object ImapClient {
         head.split('\n').forEach { rawLine ->
             val line = rawLine.trimEnd('\r')
             if (line.isEmpty()) return@forEach
-            if ((line.startsWith(' ') || line.startsWith('\t')) && currentKey != null) {
-                result[currentKey!!] = result[currentKey!!].orEmpty() + line.trim()
+            val continuationOf = currentKey
+            if ((line.startsWith(' ') || line.startsWith('\t')) && continuationOf != null) {
+                result[continuationOf] = result[continuationOf].orEmpty() + line.trim()
                 return@forEach
             }
             val colon = line.indexOf(':')

@@ -31,7 +31,6 @@ import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.auditRules
 import io.github.hypercopy.data.rules.diagnoseRules
 import io.github.hypercopy.data.rules.RuleAuditIssue
-import io.github.hypercopy.data.rules.RuleAuditKind
 import io.github.hypercopy.data.rules.RuleChainCheck
 import io.github.hypercopy.data.rules.DiagnosticsReport
 import io.github.hypercopy.data.rules.RuleDiagnosis
@@ -43,11 +42,8 @@ import io.github.hypercopy.data.rules.stripTrackingParams
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
-import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
-import io.github.hypercopy.ui.components.SettingsActionWithArrow
-import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
@@ -59,12 +55,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.unit.Dp
 
@@ -81,9 +74,11 @@ fun DiagnosticsPage(
     val context = LocalContext.current.applicationContext
     val repository = remember { RuleRepository(context) }
     val settingsRepository = remember { SettingsRepository(context) }
-    val usageOrdering = remember { settingsRepository.readUsageOrdering() }
-    val stripTracking = remember { settingsRepository.readStripTrackingParams() }
-    val systemLinkHandling = remember { settingsRepository.readSystemLinkHandling() }
+    // 一页要用的配置一次读齐：以前 6 个 remember 各读一遍 SharedPreferences
+    val config = remember { readDiagnosticsConfig(settingsRepository) }
+    val usageOrdering = config.usageOrdering
+    val stripTracking = config.stripTracking
+    val systemLinkHandling = config.systemLinkHandling
 
     var query by remember { mutableStateOf("") }
     var report by remember { mutableStateOf<DiagnosticsReport?>(null) }
@@ -93,9 +88,6 @@ fun DiagnosticsPage(
     // 而这里本来就是「出问题才进来」，多用一次点击都是浪费。往下滑就能把所有功能试一遍。
     // 这几项都是「读错了也只是这一栏难看」的配置：以前任何一个字段读崩，整页直接闪退，
     // 用户连诊断都进不去。现在各自兜底，坏配置当默认值用。
-    val smsKeywords = remember { runCatching { settingsRepository.readSmsCodeKeywords() }.getOrDefault("") }
-    val smsPattern = remember { runCatching { settingsRepository.readSmsCodePattern() }.getOrDefault("") }
-    val systemLinkUserId = remember { runCatching { settingsRepository.readClonedAppUserId() }.getOrDefault(0) }
 
     // 规则库体检：重复项能直接清，命中次数能清零——都不需要再回规则页翻一遍
     var ruleCount by remember { mutableStateOf(0) }
@@ -205,28 +197,7 @@ fun DiagnosticsPage(
             }
     
             // 超级岛到底有没有被系统剥掉，以前只写日志；这里直接给结论，省得用户猜
-            item {
-                Card {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-                        verticalArrangement = Arrangement.spacedBy(SpacingXs),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.diagnostics_island_probe),
-                            style = MiuixTheme.textStyles.headline1,
-                        )
-                        Text(
-                            text = when (SmsCodeNotifier.islandProbeState()) {
-                                null -> stringResource(R.string.diagnostics_island_unknown)
-                                true -> stringResource(R.string.diagnostics_island_blocked)
-                                false -> stringResource(R.string.diagnostics_island_ok)
-                            },
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-            }
+            item { IslandProbeCard() }
 
             // 复制了没反应，是 hook 没送来还是规则没命中？这行时间戳直接回答
             item { ClipboardChainCard() }
@@ -234,97 +205,40 @@ fun DiagnosticsPage(
 
             // 规则库体检：重复项以前只能在规则页筛出来再点清理，这里直接给结论和出口
             item {
-                Card {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-                        verticalArrangement = Arrangement.spacedBy(SpacingXs),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.diagnostics_rules_probe),
-                            style = MiuixTheme.textStyles.headline1,
-                        )
-                        Text(
-                            text = if (duplicateExtras.isEmpty()) {
-                                stringResource(R.string.diagnostics_rules_ok, ruleCount)
-                            } else {
-                                stringResource(R.string.diagnostics_rules_duplicated, ruleCount, duplicateExtras.size)
-                            },
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        if (duplicateExtras.isNotEmpty()) {
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                TextButton(
-                                    text = stringResource(R.string.rule_duplicate_disable),
-                                    onClick = {
-                                        val target = duplicateExtras
-                                        coroutineScope.launch {
-                                            withContext(Dispatchers.IO) { repository.setRulesEnabled(target, false) }
-                                            refreshRuleStats()
-                                            context.toast(context.getString(R.string.rule_duplicate_disabled, target.size))
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    text = stringResource(R.string.rule_duplicate_delete),
-                                    onClick = {
-                                        val target = duplicateExtras
-                                        coroutineScope.launch {
-                                            withContext(Dispatchers.IO) { repository.deleteRules(target) }
-                                            refreshRuleStats()
-                                            context.toast(context.getString(R.string.rule_duplicate_deleted, target.size))
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.textButtonColors(
-                                        color = StatusColors.Danger,
-                                    ),
-                                )
-                            }
+                RuleAuditCard(
+                    ruleCount = ruleCount,
+                    duplicateExtras = duplicateExtras,
+                    auditIssues = auditIssues,
+                    onDisableDuplicates = {
+                        val target = duplicateExtras
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) { repository.setRulesEnabled(target, false) }
+                            refreshRuleStats()
+                            context.toast(context.getString(R.string.rule_duplicate_disabled, target.size))
                         }
-                        // 静态体检的结论按条铺开：这类问题改法各不相同，汇总成一句「有 3 个问题」没用
-                        if (auditIssues.isNotEmpty()) {
-                            Text(
-                                text = stringResource(R.string.diagnostics_audit_summary, auditIssues.size),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(top = SpacingXxs),
-                            )
-                            auditIssues.take(AUDIT_PREVIEW_LIMIT).forEach { issue ->
-                                HintLine(auditIssueText(issue))
-                            }
-                            if (auditIssues.size > AUDIT_PREVIEW_LIMIT) {
-                                HintLine(
-                                    stringResource(
-                                        R.string.diagnostics_audit_more,
-                                        auditIssues.size - AUDIT_PREVIEW_LIMIT,
-                                    ),
-                                )
-                            }
+                    },
+                    onDeleteDuplicates = {
+                        val target = duplicateExtras
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) { repository.deleteRules(target) }
+                            refreshRuleStats()
+                            context.toast(context.getString(R.string.rule_duplicate_deleted, target.size))
                         }
+                    },
+                )
+            }
+
+            // 命中次数只增不减，用久了排序就被几条老规则占住；给一个清零出口
+            item {
+                ResetUsageCard(usageTotal = usageTotal) {
+                    coroutineScope.launch {
+                        withContext(Dispatchers.IO) { RuleUsageStore.reset(context) }
+                        refreshRuleStats()
+                        context.toast(R.string.diagnostics_reset_usage_done)
                     }
                 }
             }
-    
-            // 命中次数只增不减，用久了排序就被几条老规则占住；给一个清零出口
-            item {
-                Card {
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.Refresh,
-                        title = stringResource(R.string.diagnostics_reset_usage),
-                        summary = stringResource(R.string.diagnostics_reset_usage_summary, usageTotal),
-                        onClick = {
-                            coroutineScope.launch {
-                                withContext(Dispatchers.IO) { RuleUsageStore.reset(context) }
-                                refreshRuleStats()
-                                context.toast(R.string.diagnostics_reset_usage_done)
-                            }
-                        },
-                    )
-                }
-            }
-    
+
             item {
                 GroupHeader(
                     topPadding = 0.dp,
@@ -332,7 +246,7 @@ fun DiagnosticsPage(
                 )
             }
 
-            item { RuleTestSection(userId = systemLinkUserId, smsKeywords = smsKeywords, smsPattern = smsPattern) }
+            item { RuleTestSection(userId = config.systemLinkUserId, smsKeywords = config.smsKeywords, smsPattern = config.smsPattern) }
 
             val current = report
             // 空态提示已经在输入框下面了，这里只负责不再往下画结果卡
@@ -722,15 +636,6 @@ private fun verdictRes(verdict: RuleVerdict): Int = when (verdict) {
     RuleVerdict.TargetMissing -> R.string.diagnostics_verdict_target_missing
 }
 
-@Composable
-private fun HintLine(text: String) {
-    Text(
-        text = text,
-        style = MiuixTheme.textStyles.body2,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    )
-}
-
 /** 监听模式的显示名；只认两种值，读坏了按 LSPosed 显示。 */
 @Composable
 private fun monitorModeLabel(value: String): String = stringResource(
@@ -741,21 +646,6 @@ private fun monitorModeLabel(value: String): String = stringResource(
     },
 )
 
-/** 静态体检的预览条数：卡片里铺三条足够定位，再多就该去规则页逐条改了。 */
-private const val AUDIT_PREVIEW_LIMIT = 3
-
-/** 一条静态体检发现的说明文案；每种毛病的改法完全不同，各说各的。 */
-@Composable
-private fun auditIssueText(issue: RuleAuditIssue): String = when (issue.kind) {
-    RuleAuditKind.PatternInvalid -> stringResource(R.string.diagnostics_audit_invalid, issue.ruleName, issue.detail)
-    RuleAuditKind.PlaceholderMissing -> stringResource(
-        R.string.diagnostics_audit_placeholder,
-        issue.ruleName,
-        issue.groupIndex,
-    )
-    RuleAuditKind.PackageMissing -> stringResource(R.string.diagnostics_audit_package, issue.ruleName, issue.detail)
-}
-
 /** 规则库体检的一次性结果：算在 IO 线程，回主线程只做赋值。 */
 private data class RuleStats(
     val count: Int,
@@ -764,5 +654,3 @@ private data class RuleStats(
     val issues: List<RuleAuditIssue>,
 )
 
-/** 日志文件名带上时间，连着导两次不会互相覆盖。 */
-private val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = CardInnerPadding)
