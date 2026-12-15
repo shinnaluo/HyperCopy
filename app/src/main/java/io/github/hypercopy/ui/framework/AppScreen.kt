@@ -457,7 +457,8 @@ fun AppScreen(
                                                     show = showRulesMenu,
                                                     entries = listOf(
                                                         DropdownEntry(
-                                                            items = listOf(
+                                                            // 恢复入口按需出现，这里收集可能为 null 的项再滤掉
+                                                            items = listOfNotNull(
                                                                 DropdownItem(
                                                                     text = stringResource(R.string.action_add_rule),
                                                                     selected = false,
@@ -502,17 +503,15 @@ fun AppScreen(
                                                                         clearDisabledRulesRequest++
                                                                     },
                                                                 ),
-                                                                // 清空是不可逆动作，误点后至少还能从这份快照把整库捞回来
-                                                                if (clearSnapshotAvailable) {
-                                                                    DropdownItem(
-                                                                        text = stringResource(R.string.action_restore_cleared_rules),
-                                                                        selected = false,
-                                                                        onClick = {
-                                                                            showRulesMenu = false
-                                                                            restoreClearedRulesRequest++
-                                                                        },
-                                                                    )
-                                                                },
+                                                                // 清空是不可逆动作，误点后至少还能从这份快照把整库捞回来；没有快照就不占位
+                                                                if (clearSnapshotAvailable) DropdownItem(
+                                                                    text = stringResource(R.string.action_restore_cleared_rules),
+                                                                    selected = false,
+                                                                    onClick = {
+                                                                        showRulesMenu = false
+                                                                        restoreClearedRulesRequest++
+                                                                    },
+                                                                ) else null,
                                                                 // 诊断页原来只挂在设置里，用户排查「为什么不跳」时在规则页翻规则，
                                                                 // 顺手从这里直接进去，比退出去找设置少两步
                                                                 DropdownItem(

@@ -43,6 +43,7 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.hypercopy.ui.framework.AppIconSize
+import androidx.compose.ui.unit.Dp
 
 @Composable
 fun AppListPage(

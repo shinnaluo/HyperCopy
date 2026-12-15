@@ -1,6 +1,7 @@
 package io.github.hypercopy.mail
 
 import android.content.Context
+import io.github.hypercopy.data.packageLabelOrNull
 import io.github.hypercopy.data.settings.SettingsRepository
 
 /**
@@ -48,6 +49,6 @@ object MailPackages {
         BUILT_IN[packageName]?.let { return it }
         val extra = parse(SettingsRepository(context).readMailExtraPackages())
         if (extra.none { it == packageName }) return null
-        return io.github.hypercopy.data.packageLabelOrNull(context, packageName) ?: packageName
+        return context.packageLabelOrNull(packageName) ?: packageName
     }
 }

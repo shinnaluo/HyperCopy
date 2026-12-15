@@ -80,6 +80,7 @@ import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Unpin
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun SettingsPage(

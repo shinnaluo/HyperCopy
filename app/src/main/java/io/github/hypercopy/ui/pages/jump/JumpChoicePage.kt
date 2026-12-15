@@ -22,6 +22,7 @@ import io.github.hypercopy.ui.framework.AppIconSize
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import top.yukonga.miuix.kmp.basic.Card
+import androidx.compose.ui.unit.dp
 
 /**
  * 换一个跳转目标。

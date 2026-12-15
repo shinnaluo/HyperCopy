@@ -53,6 +53,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.ui.unit.dp
 
 /**
  * 活动记录：上半部分是「最近事件」（命中/未命中/跳过/超时/监听重建），
