@@ -1,18 +1,11 @@
 package io.github.hypercopy.ui.pages.settings
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.window.WindowDialog
-import io.github.hypercopy.ui.components.GroupHeader
-import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,10 +20,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
+import io.github.hypercopy.HyperLog
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
-import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.FileStamp
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
@@ -39,48 +33,34 @@ import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.FullBackup
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
-import io.github.hypercopy.sms.SmsCodeExtractor
+import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
-import io.github.hypercopy.ui.components.SettingsIcon
-import io.github.hypercopy.ui.components.SettingsItemMargin
-import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
-import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.components.SwitchRow
+import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.JumpNotificationMode
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.AppRecording
-import top.yukonga.miuix.kmp.icon.extended.Carrier
-import top.yukonga.miuix.kmp.icon.extended.Community
-import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.File
-import top.yukonga.miuix.kmp.icon.extended.Forward
-import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Search
-import top.yukonga.miuix.kmp.icon.extended.Theme
-import top.yukonga.miuix.kmp.icon.extended.Tune
-import top.yukonga.miuix.kmp.icon.extended.Unpin
-import top.yukonga.miuix.kmp.icon.extended.Update
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun SettingsPage(
@@ -410,269 +390,102 @@ fun SettingsPage(
             // ---- 通知与提醒 ----
             item { GroupHeader(stringResource(R.string.settings_section_notify)) }
             item {
-                Card {
-                    OverlayDropdownPreference(
-                        title = stringResource(R.string.jump_notification_mode),
-                        summary = stringResource(R.string.jump_notification_mode_summary),
-                        items = jumpNotificationModeOptions.map { it.label },
-                        selectedIndex = jumpNotificationModeOptions.indexOfFirst { it.value == jumpNotificationMode }.coerceAtLeast(0),
-                        startAction = { SettingsIcon(imageVector = MiuixIcons.Community) },
-                        insideMargin = SettingsItemMargin,
-                        onSelectedIndexChange = { onJumpNotificationModeChange(jumpNotificationModeOptions[it].value) },
-                    )
-                    if (jumpNotificationMode == JumpNotificationMode.MiuiIsland && clipboardMonitorMode == ClipboardMonitorMode.Shizuku) {
-                        SwitchAction(
-                            icon = MiuixIcons.Community,
-                            title = stringResource(R.string.miui_island_bypass_restriction),
-                            summary = stringResource(R.string.miui_island_bypass_restriction_summary),
-                            checked = miuiIslandBypassRestriction,
-                            onCheckedChange = { onMiuiIslandBypassRestrictionChange(!miuiIslandBypassRestriction) },
-                        )
-                    }
-                }
+                NotifySettingsCard(
+                    jumpNotificationMode = jumpNotificationMode,
+                    jumpNotificationModeOptions = jumpNotificationModeOptions,
+                    onJumpNotificationModeChange = onJumpNotificationModeChange,
+                    clipboardMonitorMode = clipboardMonitorMode,
+                    miuiIslandBypassRestriction = miuiIslandBypassRestriction,
+                    onMiuiIslandBypassRestrictionChange = onMiuiIslandBypassRestrictionChange,
+                )
             }
         }
         if (showSms) {
             // ---- 短信验证码 ----
             item {
-                Card {
-                    SwitchAction(
-                        icon = MiuixIcons.Carrier,
-                        title = stringResource(R.string.settings_sms_code),
-                        summary = stringResource(R.string.settings_sms_code_summary),
-                        checked = smsCodeEnabled,
-                        onCheckedChange = { onSmsCodeEnabledChange(!smsCodeEnabled) },
-                    )
-                    if (smsCodeEnabled) {
-                        if (!smsCodeNotifyGranted) {
-                            SettingsActionWithArrow(
-                                icon = MiuixIcons.Theme,
-                                title = stringResource(R.string.settings_sms_code_notify_permission),
-                                summary = stringResource(R.string.settings_sms_code_notify_permission_summary),
-                                onClick = onRequestSmsCodeNotifyPermission,
-                            )
-                        }
-                        // 邮箱验证码自己一个开关，和短信互不影响；点整行进详情页看各邮箱进度
-                        SettingsRow(
-                            icon = MiuixIcons.Forward,
-                            title = stringResource(R.string.settings_mail_code),
-                            summary = stringResource(
-                                if (mailCodeEnabled) R.string.settings_mail_code_granted
-                                else R.string.settings_mail_code_summary,
-                            ),
-                            onClick = onOpenMailCode,
-                            trailing = {
-                                Switch(
-                                    checked = mailCodeEnabled,
-                                    onCheckedChange = { onMailCodeEnabledChange(!mailCodeEnabled) },
-                                )
-                            },
-                        )
-                        SwitchAction(
-                            icon = MiuixIcons.Copy,
-                            title = stringResource(R.string.settings_sms_code_clipboard),
-                            summary = stringResource(R.string.settings_sms_code_clipboard_summary),
-                            checked = smsCodeClipboard,
-                            onCheckedChange = { onSmsCodeClipboardChange(!smsCodeClipboard) },
-                        )
-                        // 只在没开写剪贴板、而且确实是小米机型时才露出来：
-                        // 非 MIUI 上焦点通知参数会被系统忽略，开关摆着只会让人以为坏了
-                        if (!smsCodeClipboard && miuiIslandSupported) {
-                            SwitchAction(
-                                icon = MiuixIcons.Copy,
-                                title = stringResource(R.string.settings_sms_code_island),
-                                summary = stringResource(R.string.settings_sms_code_island_summary),
-                                checked = smsCodeIsland,
-                                onCheckedChange = { onSmsCodeIslandChange(!smsCodeIsland) },
-                            )
-                        }
-                        SwitchAction(
-                            icon = MiuixIcons.Edit,
-                            title = stringResource(R.string.settings_sms_code_auto_fill),
-                            summary = stringResource(R.string.settings_sms_code_auto_fill_summary),
-                            checked = smsCodeAutoFill,
-                            onCheckedChange = { onSmsCodeAutoFillChange(!smsCodeAutoFill) },
-                        )
-                        if (smsCodeAutoFill) {
-                            OverlayDropdownPreference(
-                                title = stringResource(R.string.settings_sms_code_fill_delay),
-                                summary = stringResource(R.string.settings_sms_code_fill_delay_summary),
-                                items = fillDelayOptions.map { it.label },
-                                selectedIndex = fillDelayOptions.indexOfFirst { it.value == smsCodeFillDelay }.coerceAtLeast(0),
-                                startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
-                                insideMargin = SettingsItemMargin,
-                                onSelectedIndexChange = { onSmsCodeFillDelayChange(fillDelayOptions[it].value) },
-                            )
-                            SettingsActionWithArrow(
-                                icon = MiuixIcons.Unpin,
-                                title = stringResource(R.string.settings_sms_code_blocked),
-                                summary = if (smsCodeBlockedApps.isEmpty()) {
-                                    stringResource(R.string.settings_sms_code_blocked_none)
-                                } else {
-                                    stringResource(R.string.settings_sms_code_blocked_summary, smsCodeBlockedApps.size)
-                                },
-                                onClick = { showBlockedPicker = true },
-                            )
-                        }
-                        SettingsActionWithArrow(
-                            icon = MiuixIcons.Edit,
-                            title = stringResource(R.string.settings_sms_code_keywords),
-                            summary = if (smsCodeKeywords.isBlank()) {
-                                stringResource(R.string.settings_sms_code_keywords_summary)
-                            } else {
-                                stringResource(
-                                    R.string.settings_sms_code_keywords_count,
-                                    SmsCodeExtractor.parseKeywords(smsCodeKeywords).size,
-                                )
-                            },
-                            onClick = { showKeywordsDialog = true },
-                        )
-                        SettingsActionWithArrow(
-                            icon = MiuixIcons.File,
-                            title = stringResource(R.string.settings_sms_code_pattern),
-                            summary = stringResource(R.string.settings_sms_code_pattern_summary),
-                            onClick = { showPatternDialog = true },
-                        )
-                        OverlayDropdownPreference(
-                            title = stringResource(R.string.settings_sms_code_notify_minutes),
-                            summary = stringResource(R.string.settings_sms_code_notify_minutes_summary),
-                            items = notifyMinutesOptions.map { it.label },
-                            selectedIndex = notifyMinutesOptions
-                                .indexOfFirst { it.value == smsCodeNotifyMinutes }
-                                .coerceAtLeast(0),
-                            startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
-                            insideMargin = SettingsItemMargin,
-                            onSelectedIndexChange = {
-                                onSmsCodeNotifyMinutesChange(notifyMinutesOptions[it].value)
-                            },
-                        )
-                    }
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.Search,
-                        title = stringResource(R.string.settings_sms_code_guard),
-                        summary = stringResource(R.string.settings_sms_code_guard_summary),
-                        onClick = onOpenSmsCodeGuard,
-                    )
-                }
+                SmsSettingsCard(
+                    smsCodeEnabled = smsCodeEnabled,
+                    smsCodeNotifyGranted = smsCodeNotifyGranted,
+                    smsCodeClipboard = smsCodeClipboard,
+                    smsCodeIsland = smsCodeIsland,
+                    miuiIslandSupported = miuiIslandSupported,
+                    smsCodeAutoFill = smsCodeAutoFill,
+                    smsCodeFillDelay = smsCodeFillDelay,
+                    fillDelayOptions = fillDelayOptions,
+                    smsCodeBlockedApps = smsCodeBlockedApps,
+                    smsCodeKeywords = smsCodeKeywords,
+                    smsCodeNotifyMinutes = smsCodeNotifyMinutes,
+                    notifyMinutesOptions = notifyMinutesOptions,
+                    onSmsCodeEnabledChange = onSmsCodeEnabledChange,
+                    onRequestSmsCodeNotifyPermission = onRequestSmsCodeNotifyPermission,
+                    onSmsCodeClipboardChange = onSmsCodeClipboardChange,
+                    onSmsCodeIslandChange = onSmsCodeIslandChange,
+                    onSmsCodeAutoFillChange = onSmsCodeAutoFillChange,
+                    onSmsCodeFillDelayChange = onSmsCodeFillDelayChange,
+                    onSmsCodeNotifyMinutesChange = onSmsCodeNotifyMinutesChange,
+                    onOpenBlockedPicker = { showBlockedPicker = true },
+                    onOpenKeywordsDialog = { showKeywordsDialog = true },
+                    onOpenPatternDialog = { showPatternDialog = true },
+                    onOpenSmsCodeGuard = onOpenSmsCodeGuard,
+                )
+            }
+            // ---- 邮箱验证码：独立卡片，短信关着也在 ----
+            item {
+                MailCodeSettingsCard(
+                    mailCodeEnabled = mailCodeEnabled,
+                    onMailCodeEnabledChange = onMailCodeEnabledChange,
+                    onOpenMailCode = onOpenMailCode,
+                )
             }
         }
         if (showJump) {
             // ---- 跳转行为 ----
             item { GroupHeader(stringResource(R.string.settings_section_behaviour)) }
             item {
-                Card {
-                    OverlayDropdownPreference(
-                        title = stringResource(R.string.clipboard_monitor_mode),
-                        summary = stringResource(R.string.clipboard_monitor_mode_summary),
-                        items = monitorModeOptions.map { it.label },
-                        selectedIndex = monitorModeOptions.indexOfFirst { it.value == clipboardMonitorMode }.coerceAtLeast(0),
-                        startAction = { SettingsIcon(imageVector = MiuixIcons.Community) },
-                        insideMargin = SettingsItemMargin,
-                        onSelectedIndexChange = { onClipboardMonitorModeChange(monitorModeOptions[it].value) },
-                    )
-                    SwitchAction(
-                        icon = MiuixIcons.Delete,
-                        title = stringResource(R.string.settings_strip_tracking),
-                        summary = stringResource(R.string.settings_strip_tracking_summary),
-                        checked = stripTrackingParams,
-                        onCheckedChange = { onStripTrackingParamsChange(!stripTrackingParams) },
-                    )
-                    SwitchAction(
-                        icon = MiuixIcons.Refresh,
-                        title = stringResource(R.string.settings_usage_ordering),
-                        summary = stringResource(R.string.settings_usage_ordering_summary),
-                        checked = usageOrdering,
-                        onCheckedChange = { onUsageOrderingChange(!usageOrdering) },
-                    )
-                    SwitchAction(
-                        icon = MiuixIcons.Copy,
-                        title = stringResource(R.string.detect_cloned_app),
-                        summary = stringResource(R.string.detect_cloned_app_summary),
-                        checked = detectClonedApp,
-                        onCheckedChange = { onDetectClonedAppChange(!detectClonedApp) },
-                    )
-                    if (detectClonedApp) {
-                        OverlayDropdownPreference(
-                            title = stringResource(R.string.cloned_app_user),
-                            summary = stringResource(R.string.cloned_app_user_summary),
-                            items = clonedAppUserOptions.map { it.label },
-                            selectedIndex = clonedAppUserOptions.indexOfFirst { it.userId == clonedAppUserId }.coerceAtLeast(0),
-                            startAction = { SettingsIcon(imageVector = MiuixIcons.Copy) },
-                            insideMargin = SettingsItemMargin,
-                            onSelectedIndexChange = { onClonedAppUserIdChange(clonedAppUserOptions[it].userId) },
-                        )
-                    }
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.ListView,
-                        title = stringResource(R.string.app_list),
-                        summary = stringResource(R.string.app_list_summary),
-                        onClick = onOpenAppList,
-                    )
-                }
+                JumpSettingsCard(
+                    clipboardMonitorMode = clipboardMonitorMode,
+                    monitorModeOptions = monitorModeOptions,
+                    onClipboardMonitorModeChange = onClipboardMonitorModeChange,
+                    stripTrackingParams = stripTrackingParams,
+                    onStripTrackingParamsChange = onStripTrackingParamsChange,
+                    usageOrdering = usageOrdering,
+                    onUsageOrderingChange = onUsageOrderingChange,
+                    detectClonedApp = detectClonedApp,
+                    onDetectClonedAppChange = onDetectClonedAppChange,
+                    clonedAppUserId = clonedAppUserId,
+                    clonedAppUserOptions = clonedAppUserOptions,
+                    onClonedAppUserIdChange = onClonedAppUserIdChange,
+                    onOpenAppList = onOpenAppList,
+                )
             }
         }
         if (showAppearance) {
             // ---- 界面与外观 ----
             item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
             item {
-                Card {
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.Theme,
-                        title = stringResource(R.string.theme),
-                        summary = stringResource(R.string.theme_summary),
-                        onClick = onOpenTheme,
-                    )
-                    SwitchAction(
-                        icon = MiuixIcons.Unpin,
-                        title = stringResource(R.string.hide_from_recents),
-                        summary = stringResource(R.string.hide_from_recents_summary),
-                        checked = hideFromRecents,
-                        onCheckedChange = { onHideFromRecentsChange(!hideFromRecents) },
-                    )
-                    SwitchAction(
-                        icon = MiuixIcons.AppRecording,
-                        title = stringResource(R.string.hide_desktop_icon),
-                        summary = stringResource(R.string.hide_desktop_icon_summary),
-                        checked = desktopIconHidden,
-                        onCheckedChange = { onDesktopIconHiddenChange(!desktopIconHidden) },
-                    )
-                }
+                AppearanceSettingsCard(
+                    onOpenTheme = onOpenTheme,
+                    hideFromRecents = hideFromRecents,
+                    onHideFromRecentsChange = onHideFromRecentsChange,
+                    desktopIconHidden = desktopIconHidden,
+                    onDesktopIconHiddenChange = onDesktopIconHiddenChange,
+                )
             }
         }
         if (showMaintenance) {
             // ---- 维护与诊断 ----
             item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
             item {
-                Card {
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.Search,
-                        title = stringResource(R.string.settings_diagnostics),
-                        summary = stringResource(R.string.settings_diagnostics_summary),
-                        onClick = onOpenDiagnostics,
-                    )
-                    OverlayDropdownPreference(
-                        title = stringResource(R.string.log_level),
-                        summary = stringResource(R.string.log_level_summary),
-                        items = logLevelOptions.map { it.label },
-                        selectedIndex = logLevelOptions.indexOfFirst { it.value == logLevel }.coerceAtLeast(0),
-                        startAction = { SettingsIcon(imageVector = MiuixIcons.File) },
-                        insideMargin = SettingsItemMargin,
-                        onSelectedIndexChange = { onLogLevelChange(logLevelOptions[it].value) },
-                    )
-                    SwitchAction(
-                        icon = MiuixIcons.Update,
-                        title = stringResource(R.string.auto_check_update),
-                        summary = stringResource(R.string.auto_check_update_summary),
-                        checked = autoCheckUpdate,
-                        onCheckedChange = { onAutoCheckUpdateChange(!autoCheckUpdate) },
-                    )
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.Community,
-                        title = stringResource(R.string.settings_about),
-                        summary = stringResource(R.string.settings_about_summary, versionLabel),
-                        onClick = { uriHandler.openUri(ABOUT_PROJECT_URL) },
-                    )
-                }
+                MaintenanceSettingsCard(
+                    onOpenDiagnostics = onOpenDiagnostics,
+                    logLevel = logLevel,
+                    logLevelOptions = logLevelOptions,
+                    onLogLevelChange = onLogLevelChange,
+                    autoCheckUpdate = autoCheckUpdate,
+                    onAutoCheckUpdateChange = onAutoCheckUpdateChange,
+                    versionLabel = versionLabel,
+                    onOpenAbout = { uriHandler.openUri(ABOUT_PROJECT_URL) },
+                )
             }
         }
         if (showBackup) {
@@ -921,58 +734,3 @@ private fun BackupStampLine(exportedAt: Long): String =
     } else {
         "\n" + stringResource(R.string.settings_backup_exported_at, AppTimeText.dateTime(exportedAt))
     }
-
-private data class LogLevelOption(val label: String, val value: Int)
-
-private data class JumpNotificationModeOption(val label: String, val value: JumpNotificationMode)
-
-private data class ClonedAppUserOption(val label: String, val userId: Int)
-
-private data class FillDelayOption(val label: String, val value: Int)
-
-private data class NotifyMinutesOption(val label: String, val value: Int)
-
-
-
-@Composable
-private fun smsFillDelayOptions() = listOf(
-    FillDelayOption(stringResource(R.string.sms_fill_delay_immediate), 0),
-    FillDelayOption(stringResource(R.string.sms_fill_delay_1), 500),
-    FillDelayOption(stringResource(R.string.sms_fill_delay_2), 1000),
-    FillDelayOption(stringResource(R.string.sms_fill_delay_3), 2000),
-)
-
-@Composable
-private fun smsNotifyMinutesOptions() = listOf(
-    NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_0), 0),
-    NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_1), 1),
-    NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_5), 5),
-    NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_10), 10),
-)
-
-@Composable
-private fun logLevelOptions() = listOf(
-    LogLevelOption(stringResource(R.string.action_close), Config.LOG_LEVEL_OFF),
-    LogLevelOption(stringResource(R.string.log_basic), Config.LOG_LEVEL_BASIC),
-    LogLevelOption(stringResource(R.string.log_debug), Config.LOG_LEVEL_DEBUG),
-)
-
-@Composable
-private fun jumpNotificationModeOptions() = listOf(
-    JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_none), JumpNotificationMode.None),
-    // The three jump notification choices shown in Settings.
-    JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_normal), JumpNotificationMode.Normal),
-    JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_live), JumpNotificationMode.Live),
-    JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_miui_island), JumpNotificationMode.MiuiIsland),
-)
-
-@Composable
-private fun clonedAppUserOptions(users: List<AndroidUser>): List<ClonedAppUserOption> {
-    return listOf(ClonedAppUserOption(stringResource(R.string.cloned_app_user_auto), Config.CLONED_APP_USER_AUTO)) +
-        users.filter { it.id != 0 }.map { user ->
-            val name = user.name.ifBlank { stringResource(R.string.cloned_app_user_fallback, user.id) }
-            ClonedAppUserOption(stringResource(R.string.cloned_app_user_format, name, user.id), user.id)
-        }
-}
-
-private const val ABOUT_PROJECT_URL = "https://github.com/shinnaluo/HyperCopy"

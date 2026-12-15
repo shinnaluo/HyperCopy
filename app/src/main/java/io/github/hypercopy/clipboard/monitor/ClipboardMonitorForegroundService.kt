@@ -135,7 +135,6 @@ class ClipboardMonitorForegroundService : Service() {
     private fun ShizukuClipboardMonitor.Status.textResource(): Int = when (this) {
         ShizukuClipboardMonitor.Status.Checking -> R.string.notification_foreground_service_checking
         ShizukuClipboardMonitor.Status.RunningShizuku -> R.string.notification_foreground_service_running_shizuku
-        ShizukuClipboardMonitor.Status.RunningReadLogs -> R.string.notification_foreground_service_running_read_logs
         ShizukuClipboardMonitor.Status.PermissionDenied -> R.string.notification_foreground_service_permission_denied
         ShizukuClipboardMonitor.Status.Unavailable -> R.string.notification_foreground_service_unavailable
         ShizukuClipboardMonitor.Status.Stopped -> R.string.notification_foreground_service_stopped

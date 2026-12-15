@@ -423,7 +423,7 @@ private fun ClipboardChainCard() {
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Text(
-                text = event?.let { stringResource(R.string.diagnostics_chain_last, it.display()) }
+                text = event?.let { stringResource(R.string.diagnostics_chain_last, it.display(context)) }
                     ?: stringResource(R.string.diagnostics_chain_never),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

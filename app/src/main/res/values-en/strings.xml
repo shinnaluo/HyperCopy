@@ -311,9 +311,8 @@
     <string name="notification_foreground_service_title">HyperCopy clipboard monitor</string>
     <string name="notification_foreground_service_checking">Checking Shizuku status and permission</string>
     <string name="notification_foreground_service_running_shizuku">Monitoring started through Shizuku</string>
-    <string name="notification_foreground_service_running_read_logs">Monitoring started with READ_LOGS permission</string>
     <string name="notification_foreground_service_permission_denied">Shizuku permission is missing; clipboard monitoring is not running</string>
-    <string name="notification_foreground_service_unavailable">Shizuku is not running and READ_LOGS is unavailable; clipboard monitoring is not running</string>
+    <string name="notification_foreground_service_unavailable">Shizuku is not running; clipboard monitoring is not running</string>
     <string name="notification_foreground_service_stopped">Clipboard monitoring has stopped</string>
     <string name="notification_foreground_service_paused">Paused while the screen is off, resumes on unlock</string>
 
@@ -576,8 +575,10 @@
     <string name="diagnostics_report_stats">%1$d rules · %2$d matched · %3$d issues</string>
     <string name="toast_share_failed">No app to share with</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_summary">Version %1$s · original author 1812z</string>    <string name="settings_search_hint">Search settings</string>
-    <string name="settings_search_empty">No matching settings</string>    <string name="settings_backup_not_ours">This is not a HyperCopy backup file</string>
+    <string name="settings_about_summary">Version %1$s · original author 1812z</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_empty">No matching settings</string>
+    <string name="settings_backup_not_ours">This is not a HyperCopy backup file</string>
     <string name="settings_backup_too_new">Backup comes from a newer version, please update HyperCopy first</string>
     <string name="settings_backup_exported_at">Backup time: %1$s</string>
     <string name="cloud_download_all">Download all %1$d</string>
@@ -594,7 +595,8 @@
     <string name="diagnostics_reset_usage">Reset usage counts</string>
     <string name="diagnostics_reset_usage_summary">%1$d hits recorded; sorting restarts from zero</string>
     <string name="diagnostics_reset_usage_done">Usage counts cleared</string>
-    <string name="events_retention_hint">Only the last 3 days (max 100) are kept; older records are cleaned up automatically</string><string name="mail_code_ocr_title">Recognize image codes</string>
+    <string name="events_retention_hint">Only the last 3 days (max 100) are kept; older records are cleaned up automatically</string>
+    <string name="mail_code_ocr_title">Recognize image codes</string>
     <string name="mail_code_ocr_summary">When the body has no digits, run offline OCR on the email images. Slower; up to 3 images per mail, and skipped whenever the text already yields a code</string>
     <string name="mail_clients_title">Notification listening</string>
     <string name="mail_extra_packages_title">Extra mail apps to listen</string>
@@ -604,4 +606,7 @@
     <string name="mail_extra_packages_hint">com.example.mail</string>
     <string name="mail_clients_builtin_title">Built-in support</string>
     <string name="mail_clients_builtin_summary">QQ Mail, Foxmail, NetEase Mail, Gmail, Outlook, system mail, plus Samsung / Huawei / HONOR / vivo / OPPO mail</string>
+<string name="unit_char_count">%1$d chars</string>
+    <string name="event_image_miss">Image code not recognized · %1$s</string>
+    <string name="event_image_miss_detail">Image code not recognized · %1$s · %2$s</string>
 </resources>

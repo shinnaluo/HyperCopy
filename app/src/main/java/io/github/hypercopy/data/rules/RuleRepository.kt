@@ -110,6 +110,8 @@ class RuleRepository(private val context: Context) {
         val removed = (readRules().map { it.id }.toSet() - rules.map { it.id }.toSet()).size
         persistRules(rules)
         autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
+        // 备份里没有的规则等于被删掉了，计数表跟着收一遍
+        RuleUsageStore.retainOnly(context, rules.map { it.id }.toSet())
         return removed
     }
 
@@ -136,7 +138,10 @@ class RuleRepository(private val context: Context) {
     fun deleteRules(ruleIds: Set<String>) {
         if (ruleIds.isEmpty()) return
         // 删完顺手压实层号：删掉第一层的那个 App 之后，剩下的应该顺位回到第一优先级
-        persistCompacted(readRules().filterNot { it.id in ruleIds })
+        val remaining = readRules().filterNot { it.id in ruleIds }
+        persistCompacted(remaining)
+        // 「清空规则库」也走这里：删掉的 id 不该继续占着历史命中
+        RuleUsageStore.retainOnly(context, remaining.map { it.id }.toSet())
     }
 
     /**

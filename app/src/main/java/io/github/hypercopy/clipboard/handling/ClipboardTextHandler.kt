@@ -130,8 +130,8 @@ object ClipboardTextHandler {
             return
         }
         val rule = resolved.rule
-        // 命中计数只在「真的要跳」时才加（见下面三个分支）：以前在这里无条件 +1，
-        // 「命中但被忽略跳回来源 App」也算一次，计数比真实用得多，规则页的排序就失真了
+        // 命中计数不在这一层加：谁真把用户送过去了（直跳 / 点岛上的按钮 / 候选页挑一条），
+        // 由 PendingJumpCoordinator 在跳转成功那一刻统一记一次
         when (rule.actionMode) {
             RuleActionMode.ParseAndOpen -> {
                 // 命中规则却算不出跳转参数：以前这里直接 return，记录里什么都不留，
@@ -148,7 +148,6 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(targetPackageName))
                     return
                 }
-                RuleUsageStore.record(appContext, rule.id)
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(targetPackageName), ruleId = rule.id)
                 submitJump(
                     appContext,
@@ -156,6 +155,7 @@ object ClipboardTextHandler {
                         title = rule.name,
                         intent = intent,
                         packageName = targetPackageName,
+                        ruleId = rule.id,
                     ),
                     rule.clearClipboardAfterJump,
                     alternatives = buildAlternatives(appContext, input, candidates.drop(1), settings, source, targetPackageName),
@@ -171,7 +171,6 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(targetPackageName))
                     return
                 }
-                RuleUsageStore.record(appContext, rule.id)
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(targetPackageName), ruleId = rule.id)
                 submitJump(
                     appContext,
@@ -179,6 +178,7 @@ object ClipboardTextHandler {
                         title = rule.name,
                         intent = intent,
                         packageName = targetPackageName,
+                        ruleId = rule.id,
                     ),
                     rule.clearClipboardAfterJump,
                     alternatives = buildAlternatives(appContext, input, candidates.drop(1), settings, source, targetPackageName),
@@ -190,7 +190,6 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(rule.target.packageName))
                     return
                 }
-                RuleUsageStore.record(appContext, rule.id)
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(rule.target.packageName), ruleId = rule.id)
                 startWebViewResolve(appContext, rule, input, settings.stripTrackingParams)
             }
@@ -231,6 +230,7 @@ object ClipboardTextHandler {
                         title = rule.name,
                         intent = intent,
                         packageName = targetPackageName,
+                        ruleId = rule.id,
                     ),
                     rule.clearClipboardAfterJump,
                     sourceText = input,
@@ -244,6 +244,7 @@ object ClipboardTextHandler {
                 title = rule.name,
                 url = resolveUrl,
                 packageName = rule.target.packageName,
+                ruleId = rule.id,
             ),
             rule.clearClipboardAfterJump,
             sourceText = input,
@@ -325,6 +326,7 @@ object ClipboardTextHandler {
                 title = rule.name,
                 intent = intent,
                 packageName = targetPackageName,
+                ruleId = rule.id,
             )
         }
         return result

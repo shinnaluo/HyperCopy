@@ -335,9 +335,8 @@
     <string name="notification_foreground_service_title">HyperCopy 剪贴板监听</string>
     <string name="notification_foreground_service_checking">正在检查 Shizuku 状态和权限</string>
     <string name="notification_foreground_service_running_shizuku">监听已启动，正在通过 Shizuku 监听剪贴板</string>
-    <string name="notification_foreground_service_running_read_logs">监听已启动，正在通过 READ_LOGS 权限监听剪贴板</string>
     <string name="notification_foreground_service_permission_denied">Shizuku 权限不足，剪贴板监听未启动</string>
-    <string name="notification_foreground_service_unavailable">Shizuku 未运行且无 READ_LOGS 权限，剪贴板监听未启动</string>
+    <string name="notification_foreground_service_unavailable">Shizuku 未运行，剪贴板监听未启动</string>
     <string name="notification_foreground_service_stopped">剪贴板监听已停止</string>
     <string name="notification_foreground_service_paused">息屏已暂停监听，亮屏后自动恢复</string>
 
@@ -614,8 +613,10 @@
     <string name="diagnostics_report_stats">规则库 %1$d 条 · 命中 %2$d 条 · 静态问题 %3$d 项</string>
     <string name="toast_share_failed">没有可用的分享入口</string>
     <string name="settings_about">关于</string>
-    <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string>    <string name="settings_search_hint">搜索设置</string>
-    <string name="settings_search_empty">没有匹配的设置项</string>    <string name="settings_backup_not_ours">这不是 HyperCopy 的备份文件</string>
+    <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string>
+    <string name="settings_search_hint">搜索设置</string>
+    <string name="settings_search_empty">没有匹配的设置项</string>
+    <string name="settings_backup_not_ours">这不是 HyperCopy 的备份文件</string>
     <string name="settings_backup_too_new">备份来自更新的版本，请先升级 HyperCopy</string>
     <string name="settings_backup_exported_at">备份时间：%1$s</string>
     <string name="cloud_download_all">下载全部 %1$d 条</string>
@@ -632,7 +633,8 @@
     <string name="diagnostics_reset_usage">重置使用频率</string>
     <string name="diagnostics_reset_usage_summary">已累计 %1$d 次命中，清零后重新按使用频率排</string>
     <string name="diagnostics_reset_usage_done">使用频率已清零</string>
-    <string name="events_retention_hint">只保留最近 3 天、最多 100 条，更早的记录会自动清理</string><string name="mail_code_ocr_title">识别图片验证码</string>
+    <string name="events_retention_hint">只保留最近 3 天、最多 100 条，更早的记录会自动清理</string>
+    <string name="mail_code_ocr_title">识别图片验证码</string>
     <string name="mail_code_ocr_summary">正文没有数字时，用离线 OCR 认邮件图片里的码；较慢，单封最多 3 张图，正文能取到码就不会走这里</string>
     <string name="mail_clients_title">通知监听</string>
     <string name="mail_extra_packages_title">追加监听的邮件应用</string>
@@ -642,4 +644,7 @@
     <string name="mail_extra_packages_hint">com.example.mail</string>
     <string name="mail_clients_builtin_title">内置已支持</string>
     <string name="mail_clients_builtin_summary">QQ邮箱、Foxmail、网易邮箱、Gmail、Outlook、系统邮件，以及三星 / 华为 / 荣耀 / vivo / OPPO 的邮件</string>
+<string name="unit_char_count">%1$d 字</string>
+    <string name="event_image_miss">图片码未识别 · %1$s</string>
+    <string name="event_image_miss_detail">图片码未识别 · %1$s · %2$s</string>
 </resources>

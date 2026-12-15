@@ -25,6 +25,7 @@ import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
+import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -460,6 +461,21 @@ object PendingJumpCoordinator {
                 reason = reason,
             )
         }.onFailure { HyperLog.w(TAG, "record jump history failed: ${it.message}") }
+        recordUsage(context, jump, launched && !openAppOnly)
+    }
+
+    /**
+     * 真跳成功才给规则加一次使用频率。
+     *
+     * 计数在跳转这一层统一记：直跳、点岛上的按钮、候选页挑一条，三条路最后都落到
+     * [recordJump]。以前只在 ClipboardTextHandler 记，走候选那条路永远不计数，
+     * 「同层候选按使用频率排序」也就学不到用户在挑哪个。
+     */
+    private fun recordUsage(context: Context, jump: PendingJump, jumped: Boolean) {
+        if (!jumped) return
+        val ruleId = jump.ruleId ?: return
+        runCatching { RuleUsageStore.record(context, ruleId) }
+            .onFailure { HyperLog.w(TAG, "record rule usage failed: ${it.message}") }
     }
 
     private fun confirmPendingIntent(context: Context, id: Long, userId: Int?, choice: Int = 0): PendingIntent {

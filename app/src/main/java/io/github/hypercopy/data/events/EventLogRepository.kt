@@ -4,6 +4,8 @@ import android.content.Context
 import io.github.hypercopy.data.JsonListStore
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** 一次剪贴板处理的结果类型。 */
 enum class EventKind {
@@ -62,6 +64,13 @@ data class EventEntry(
      * 和活动记录天生同源，不会再出现两套数字对不上的情况。
      */
     val ruleId: String? = null,
+    /**
+     * 这条是不是「图片码没认出来」。
+     *
+     * 以前靠 detail 的中文前缀判断，等于把展示文案当数据用：文案一改、或者换语言，
+     * 判定就失效。现在写成结构化字段，detail 只负责给人看。
+     */
+    val imageMiss: Boolean = false,
 )
 
 /**
@@ -85,10 +94,10 @@ object EventLogRepository {
     private const val FILE_NAME = "hypercopy_events.json"
 
     /**
-     * 图片码未识别记录的固定前缀。
+     * 老版本写下的图片码记录用的前缀。
      *
-     * 写（[io.github.hypercopy.sms.SmsCodeDispatcher.recordImageMiss]）和数（[codeMissSummary]）
-     * 都从这里取，改文案时不会出现「写的是新词、数的还是旧词」。
+     * 新记录都带 [EventEntry.imageMiss] 字段，这个前缀只用来识别升级前那几天留下的旧条目，
+     * 等它们超出保留期就自然淘汰。不要再往 detail 里拼这个字符串。
      */
     const val IMAGE_MISS_PREFIX = "图片码未识别"
     private const val MAX_ENTRIES = 100
@@ -101,7 +110,19 @@ object EventLogRepository {
     private val lock = Any()
     private var cache: MutableList<EventEntry>? = null
     private var lastFlushAt = 0L
+
+    /** 有待落盘的改动；跨线程读写，标成 volatile。 */
+    @Volatile
     private var dirty = false
+
+    /** 已经排了一次写盘任务：连续复制只排一次，不再「命中一次就整表序列化」。 */
+    @Volatile
+    private var flushPending = false
+
+    /** 落盘一律走这条后台线程：广播接收、首页 onResume 都在主线程，不能在那里写文件。 */
+    private val flushExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "HyperCopyEventFlush").also { it.isDaemon = true }
+    }
 
     fun record(
         context: Context,
@@ -109,30 +130,54 @@ object EventLogRepository {
         detail: String,
         code: String? = null,
         ruleId: String? = null,
+        imageMiss: Boolean = false,
     ) {
         val appContext = context.applicationContext
         synchronized(lock) {
             val list = load(appContext)
-            list.add(0, EventEntry(System.currentTimeMillis(), kind, detail, code, ruleId))
+            list.add(0, EventEntry(System.currentTimeMillis(), kind, detail, code, ruleId, imageMiss))
             trim(list)
-            val now = System.currentTimeMillis()
-            if (now - lastFlushAt >= FLUSH_INTERVAL_MILLIS) {
-                if (write(appContext, list)) {
-                    lastFlushAt = now
-                    dirty = false
-                }
-            } else {
-                dirty = true
-            }
+            dirty = true
         }
+        scheduleFlush(appContext)
     }
 
+    /**
+     * 读历史，只读不写。
+     *
+     * 以前这里发现 dirty 就当场写盘，而首页 ON_RESUME 就是在主线程调它——
+     * 冷启动回首页偶尔会顿一下。现在写盘交给 [flushExecutor]，这里只负责把它排上。
+     */
     fun read(context: Context): List<EventEntry> {
         val appContext = context.applicationContext
+        val snapshot = synchronized(lock) { load(appContext).toList() }
+        if (dirty) scheduleFlush(appContext)
+        return snapshot
+    }
+
+    /**
+     * 排一次写盘：一秒内的连续改动合并成一次，最近的写入时间用来算该等多久。
+     */
+    private fun scheduleFlush(context: Context) {
+        if (flushPending) return
+        flushPending = true
+        val elapsed = System.currentTimeMillis() - lastFlushAt
+        val delay = (FLUSH_INTERVAL_MILLIS - elapsed).coerceAtLeast(0L)
+        val scheduled = runCatching {
+            flushExecutor.schedule({ flushNow(context) }, delay, TimeUnit.MILLISECONDS)
+        }.getOrNull()
+        if (scheduled == null) flushNow(context)
+    }
+
+    private fun flushNow(context: Context) {
+        flushPending = false
         synchronized(lock) {
-            val list = load(appContext)
-            if (dirty && write(appContext, list)) dirty = false
-            return list.toList()
+            val list = cache ?: return
+            if (!dirty) return
+            if (write(context, list)) {
+                dirty = false
+                lastFlushAt = System.currentTimeMillis()
+            }
         }
     }
 
@@ -141,8 +186,8 @@ object EventLogRepository {
         synchronized(lock) {
             val list = load(appContext)
             list.clear()
-            write(appContext, list)
             dirty = false
+            write(appContext, list)
         }
     }
 
@@ -185,11 +230,13 @@ object EventLogRepository {
                     detail = item.optString("detail"),
                     code = item.optString("code").takeIf { it.isNotEmpty() },
                     ruleId = item.optString("rule").takeIf { it.isNotEmpty() },
+                    imageMiss = item.optBoolean("img", false),
                 ),
             )
         }
         val kept = retainWithinWindow(list, System.currentTimeMillis())
-        if (kept.size != list.size) write(context, kept)
+        // 老条目过期只用标记 dirty，落盘交给后台线程：这里可能正跑在主线程上
+        if (kept.size != list.size) dirty = true
         val result = kept.toMutableList()
         cache = result
         return result
@@ -205,6 +252,7 @@ object EventLogRepository {
                     put("detail", entry.detail)
                     entry.code?.let { put("code", it) }
                     entry.ruleId?.let { put("rule", it) }
+                    if (entry.imageMiss) put("img", true)
                 },
             )
         }
@@ -234,7 +282,7 @@ internal fun EventEntry.isCodeMiss(): Boolean =
 
 /** 是不是「图片码没认出来」——未识别的子集，处理方向完全不同（改识别 vs 扩关键词）。 */
 internal fun EventEntry.isImageMiss(): Boolean =
-    isCodeMiss() && detail.startsWith(EventLogRepository.IMAGE_MISS_PREFIX)
+    isCodeMiss() && (imageMiss || detail.startsWith(EventLogRepository.IMAGE_MISS_PREFIX))
 
 /**
  * 数「验证码没提取出来」的条数，纯函数，方便直接单测。

@@ -64,6 +64,32 @@ object RuleUsageStore {
         flush(context)
     }
 
+    /**
+     * 只保留还存在的规则 id。
+     *
+     * 计数表按 id 累加，规则删掉之后那个 id 不会自己从表里消失：
+     * 攒上几轮「清空后重导」，诊断页的「历史命中」就会包含一堆不存在的规则。
+     */
+    fun retainOnly(context: Context, keepIds: Set<String>) {
+        val map = load(context)
+        val removed = synchronized(map) {
+            var count = 0
+            val iterator = map.keys.iterator()
+            while (iterator.hasNext()) {
+                if (iterator.next() !in keepIds) {
+                    iterator.remove()
+                    count++
+                }
+            }
+            count
+        }
+        if (removed == 0) return
+        version++
+        pendingPersist?.cancel(false)
+        pendingPersist = null
+        flush(context)
+    }
+
     private fun load(context: Context): MutableMap<String, Int> {
         cache?.let { return it }
         val map = mutableMapOf<String, Int>()

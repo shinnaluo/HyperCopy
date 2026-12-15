@@ -3,6 +3,7 @@ package io.github.hypercopy.sms
 import android.content.Context
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.MiuiDevice
+import io.github.hypercopy.R
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.settings.SettingsRepository
@@ -133,12 +134,13 @@ object SmsCodeDispatcher {
         val who = detail.ifBlank { sender }
         if (!SmsCodeDeduplicator.acceptMiss("ocr:$who", System.currentTimeMillis())) return
         val source = sourceName(sender, true)
+        // 展示文案走资源，「这是不是图片码」由 imageMiss 字段承载：文案换语言不影响筛选和计数
         val title = if (detail.isBlank()) {
-            "${EventLogRepository.IMAGE_MISS_PREFIX} · $source"
+            context.getString(R.string.event_image_miss, source)
         } else {
-            "${EventLogRepository.IMAGE_MISS_PREFIX} · $source · $detail"
+            context.getString(R.string.event_image_miss_detail, source, detail)
         }
-        EventLogRepository.record(context, EventKind.SmsCode, title)
+        EventLogRepository.record(context, EventKind.SmsCode, title, imageMiss = true)
     }
 
     /**

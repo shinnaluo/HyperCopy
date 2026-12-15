@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.pager.HorizontalPager
@@ -44,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -84,12 +82,9 @@ import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.extended.AppRecording
 import top.yukonga.miuix.kmp.icon.extended.Backup
 import top.yukonga.miuix.kmp.icon.extended.Edit
@@ -291,31 +286,18 @@ fun AppScreen(
         ) {
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 when (tabs[page]) {
-                    Tab.Home -> {
-                        val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
-                        Scaffold(
-                            topBar = {
-                                TopAppBar(
-                                    title = stringResource(R.string.tab_home),
-                                    largeTitle = stringResource(R.string.tab_home),
-                                    scrollBehavior = scrollBehavior,
-                                )
-                            },
-                            contentWindowInsets = WindowInsets.statusBars,
-                        ) { pagePadding ->
-                            HomePage(
-                                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                                xposedService = xposedService,
-                                clipboardMonitorMode = clipboardMonitorMode,
-                                onClipboardMonitorModeChange = applyClipboardMonitorMode,
-                                topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
-                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
-                            )
-                        }
+                    Tab.Home -> AppTabScaffold(R.string.tab_home) { pagePadding, scrollModifier ->
+                        HomePage(
+                            modifier = scrollModifier,
+                            xposedService = xposedService,
+                            clipboardMonitorMode = clipboardMonitorMode,
+                            onClipboardMonitorModeChange = applyClipboardMonitorMode,
+                            topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
+                            bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
+                        )
                     }
 
                     Tab.Rules -> {
-                        val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
                         var showImportDialog by remember { mutableStateOf(false) }
                                             // 外部送进来的规则文本：弹出导入框，内容直接进输入框，用户只要点导入
                         LaunchedEffect(sharedImportText) {
@@ -342,231 +324,224 @@ fun AppScreen(
                         var cloudSource by remember { mutableStateOf(settingsRepository.readCloudSource()) }
                         var cloudRefreshTrigger by remember { mutableIntStateOf(0) }
                         var cloudDownloadInstalledTrigger by remember { mutableIntStateOf(0) }
-                        Scaffold(
-                            topBar = {
-                                TopAppBar(
-                                    title = stringResource(R.string.tab_rules),
-                                    largeTitle = stringResource(R.string.tab_rules),
-                                    scrollBehavior = scrollBehavior,
-                                    actions = {
-                                        if (cloudActive) {
-                                            // 云端分区只有刷新 + 一个来源/筛选菜单，不再套一层规则菜单
-                                            IconButton(onClick = { cloudRefreshTrigger++ }) {
-                                                Icon(
-                                                    imageVector = MiuixIcons.Refresh,
-                                                    contentDescription = stringResource(R.string.action_refresh),
-                                                )
-                                            }
-                                            Box {
-                                                IconButton(onClick = { showCloudMenu = true }) {
-                                                    Icon(
-                                                        imageVector = MiuixIcons.ListView,
-                                                        contentDescription = stringResource(R.string.cloud_menu_options),
-                                                    )
-                                                }
-                                                OverlayCascadingListPopup(
-                                                    show = showCloudMenu,
-                                                    entries = listOf(
-                                                        DropdownEntry(
-                                                            items = listOf(
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.cloud_menu_show_installed_only),
-                                                                    selected = cloudShowInstalledOnly,
-                                                                    onClick = {
-                                                                        showCloudMenu = false
-                                                                        cloudShowInstalledOnly = !cloudShowInstalledOnly
-                                                                    },
-                                                                ),
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.cloud_menu_download_installed),
-                                                                    onClick = {
-                                                                        showCloudMenu = false
-                                                                        cloudDownloadInstalledTrigger++
-                                                                    },
-                                                                ),
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.cloud_menu_switch_source),
-                                                                    onClick = {
-                                                                        showCloudMenu = false
-                                                                        showCloudSourcePopup = true
-                                                                    },
-                                                                ),
-                                                            ),
-                                                        ),
-                                                    ),
-                                                    onDismissRequest = { showCloudMenu = false },
-                                                )
-                                                OverlayCascadingListPopup(
-                                                    show = showCloudSourcePopup,
-                                                    entries = listOf(
-                                                        DropdownEntry(
-                                                            items = listOf(
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.cloud_source_accelerated),
-                                                                    selected = cloudSource == Config.CLOUD_SOURCE_ACCELERATED,
-                                                                    onClick = {
-                                                                        showCloudSourcePopup = false
-                                                                        settingsRepository.persistCloudSource(Config.CLOUD_SOURCE_ACCELERATED)
-                                                                        cloudSource = Config.CLOUD_SOURCE_ACCELERATED
-                                                                    },
-                                                                ),
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.cloud_source_github),
-                                                                    selected = cloudSource == Config.CLOUD_SOURCE_GITHUB,
-                                                                    onClick = {
-                                                                        showCloudSourcePopup = false
-                                                                        settingsRepository.persistCloudSource(Config.CLOUD_SOURCE_GITHUB)
-                                                                        cloudSource = Config.CLOUD_SOURCE_GITHUB
-                                                                    },
-                                                                ),
-                                                            ),
-                                                        ),
-                                                    ),
-                                                    onDismissRequest = { showCloudSourcePopup = false },
-                                                )
-                                            }
-                                        } else if (ruleActionsAvailable) {
-                                            // 顶栏只留「编辑」和一个「更多」：排序/分享/导入都是低频动作，
-                                            // 四个图标并排会把「规则」大标题挤成配角
-                                            IconButton(onClick = {
-                                                ruleSortMode = false
-                                                ruleEditMode = true
-                                            }) {
-                                                Icon(
-                                                    imageVector = MiuixIcons.Edit,
-                                                    contentDescription = stringResource(R.string.action_edit_rules),
-                                                )
-                                            }
-                                            Box {
-                                                IconButton(onClick = { showRulesMenu = true }) {
-                                                    Icon(
-                                                        imageVector = MiuixIcons.Tune,
-                                                        contentDescription = stringResource(R.string.action_more),
-                                                    )
-                                                }
-                                                OverlayCascadingListPopup(
-                                                    show = showRulesMenu,
-                                                    entries = listOf(
-                                                        DropdownEntry(
-                                                            // 恢复入口按需出现，这里收集可能为 null 的项再滤掉
-                                                            items = listOfNotNull(
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.action_add_rule),
-                                                                    selected = false,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        addRuleRequest++
-                                                                    },
-                                                                ),
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.action_sort_rule),
-                                                                    selected = ruleSortMode,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        ruleEditMode = false
-                                                                        ruleSortMode = true
-                                                                    },
-                                                                ),
-
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.action_import_rule),
-                                                                    selected = false,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        showImportDialog = true
-                                                                    },
-                                                                ),
-                                                                // 规则一多，逐条删或先全选再删都费劲，给一个「一条不留」的出口
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.action_clear_rules),
-                                                                    selected = false,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        clearAllRulesRequest++
-                                                                    },
-                                                                ),
-                                                                // 更常用的是「停用的那批不想留了」，单独给一项，删完启用的一条不少
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.action_clear_disabled_rules),
-                                                                    selected = false,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        clearDisabledRulesRequest++
-                                                                    },
-                                                                ),
-                                                                // 清空是不可逆动作，误点后至少还能从这份快照把整库捞回来；没有快照就不占位
-                                                                if (clearSnapshotAvailable) DropdownItem(
-                                                                    text = stringResource(R.string.action_restore_cleared_rules),
-                                                                    selected = false,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        restoreClearedRulesRequest++
-                                                                    },
-                                                                ) else null,
-                                                                // 诊断页原来只挂在设置里，用户排查「为什么不跳」时在规则页翻规则，
-                                                                // 顺手从这里直接进去，比退出去找设置少两步
-                                                                DropdownItem(
-                                                                    text = stringResource(R.string.action_rule_diagnostics),
-                                                                    selected = false,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        context.startActivity(
-                                                                            Intent(context, RuleDiagnosticsActivity::class.java),
-                                                                        )
-                                                                    },
-                                                                ),
-                                                            ),
-                                                        ),
-                                                    ),
-                                                    onDismissRequest = { showRulesMenu = false },
-                                                )
-                                            }
+                        AppTabScaffold(
+                            titleRes = R.string.tab_rules,
+                            actions = {
+                                if (cloudActive) {
+                                    // 云端分区只有刷新 + 一个来源/筛选菜单，不再套一层规则菜单
+                                    IconButton(onClick = { cloudRefreshTrigger++ }) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Refresh,
+                                            contentDescription = stringResource(R.string.action_refresh),
+                                        )
+                                    }
+                                    Box {
+                                        IconButton(onClick = { showCloudMenu = true }) {
+                                            Icon(
+                                                imageVector = MiuixIcons.ListView,
+                                                contentDescription = stringResource(R.string.cloud_menu_options),
+                                            )
                                         }
-                                        if (!ruleActionsAvailable && !cloudActive) {
-                                            Box {
-                                                IconButton(onClick = { showRulesMenu = true }) {
-                                                    Icon(
-                                                        imageVector = MiuixIcons.ListView,
-                                                        contentDescription = stringResource(R.string.rule_system_user_menu),
-                                                    )
-                                                }
-                                                OverlayCascadingListPopup(
-                                                    show = showRulesMenu,
-                                                    entries = listOf(
-                                                        DropdownEntry(
-                                                            items = clonedAppUsers.map { user ->
-                                                                DropdownItem(
-                                                                    text = user.name.ifBlank { context.getString(R.string.cloned_app_user_fallback, user.id) } + " user ${user.id}",
-                                                                    selected = systemLinkUserId == user.id,
-                                                                    onClick = {
-                                                                        showRulesMenu = false
-                                                                        systemLinkUserId = user.id
-                                                                        settingsRepository.persistSystemLinkUserId(user.id)
-                                                                    },
+                                        OverlayCascadingListPopup(
+                                            show = showCloudMenu,
+                                            entries = listOf(
+                                                DropdownEntry(
+                                                    items = listOf(
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.cloud_menu_show_installed_only),
+                                                            selected = cloudShowInstalledOnly,
+                                                            onClick = {
+                                                                showCloudMenu = false
+                                                                cloudShowInstalledOnly = !cloudShowInstalledOnly
+                                                            },
+                                                        ),
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.cloud_menu_download_installed),
+                                                            onClick = {
+                                                                showCloudMenu = false
+                                                                cloudDownloadInstalledTrigger++
+                                                            },
+                                                        ),
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.cloud_menu_switch_source),
+                                                            onClick = {
+                                                                showCloudMenu = false
+                                                                showCloudSourcePopup = true
+                                                            },
+                                                        ),
+                                                    ),
+                                                ),
+                                            ),
+                                            onDismissRequest = { showCloudMenu = false },
+                                        )
+                                        OverlayCascadingListPopup(
+                                            show = showCloudSourcePopup,
+                                            entries = listOf(
+                                                DropdownEntry(
+                                                    items = listOf(
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.cloud_source_accelerated),
+                                                            selected = cloudSource == Config.CLOUD_SOURCE_ACCELERATED,
+                                                            onClick = {
+                                                                showCloudSourcePopup = false
+                                                                settingsRepository.persistCloudSource(Config.CLOUD_SOURCE_ACCELERATED)
+                                                                cloudSource = Config.CLOUD_SOURCE_ACCELERATED
+                                                            },
+                                                        ),
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.cloud_source_github),
+                                                            selected = cloudSource == Config.CLOUD_SOURCE_GITHUB,
+                                                            onClick = {
+                                                                showCloudSourcePopup = false
+                                                                settingsRepository.persistCloudSource(Config.CLOUD_SOURCE_GITHUB)
+                                                                cloudSource = Config.CLOUD_SOURCE_GITHUB
+                                                            },
+                                                        ),
+                                                    ),
+                                                ),
+                                            ),
+                                            onDismissRequest = { showCloudSourcePopup = false },
+                                        )
+                                    }
+                                } else if (ruleActionsAvailable) {
+                                    // 顶栏只留「编辑」和一个「更多」：排序/分享/导入都是低频动作，
+                                    // 四个图标并排会把「规则」大标题挤成配角
+                                    IconButton(onClick = {
+                                        ruleSortMode = false
+                                        ruleEditMode = true
+                                    }) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Edit,
+                                            contentDescription = stringResource(R.string.action_edit_rules),
+                                        )
+                                    }
+                                    Box {
+                                        IconButton(onClick = { showRulesMenu = true }) {
+                                            Icon(
+                                                imageVector = MiuixIcons.Tune,
+                                                contentDescription = stringResource(R.string.action_more),
+                                            )
+                                        }
+                                        OverlayCascadingListPopup(
+                                            show = showRulesMenu,
+                                            entries = listOf(
+                                                DropdownEntry(
+                                                    // 恢复入口按需出现，这里收集可能为 null 的项再滤掉
+                                                    items = listOfNotNull(
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.action_add_rule),
+                                                            selected = false,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                addRuleRequest++
+                                                            },
+                                                        ),
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.action_sort_rule),
+                                                            selected = ruleSortMode,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                ruleEditMode = false
+                                                                ruleSortMode = true
+                                                            },
+                                                        ),
+
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.action_import_rule),
+                                                            selected = false,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                showImportDialog = true
+                                                            },
+                                                        ),
+                                                        // 规则一多，逐条删或先全选再删都费劲，给一个「一条不留」的出口
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.action_clear_rules),
+                                                            selected = false,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                clearAllRulesRequest++
+                                                            },
+                                                        ),
+                                                        // 更常用的是「停用的那批不想留了」，单独给一项，删完启用的一条不少
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.action_clear_disabled_rules),
+                                                            selected = false,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                clearDisabledRulesRequest++
+                                                            },
+                                                        ),
+                                                        // 清空是不可逆动作，误点后至少还能从这份快照把整库捞回来；没有快照就不占位
+                                                        if (clearSnapshotAvailable) DropdownItem(
+                                                            text = stringResource(R.string.action_restore_cleared_rules),
+                                                            selected = false,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                restoreClearedRulesRequest++
+                                                            },
+                                                        ) else null,
+                                                        // 诊断页原来只挂在设置里，用户排查「为什么不跳」时在规则页翻规则，
+                                                        // 顺手从这里直接进去，比退出去找设置少两步
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.action_rule_diagnostics),
+                                                            selected = false,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                context.startActivity(
+                                                                    Intent(context, RuleDiagnosticsActivity::class.java),
                                                                 )
                                                             },
                                                         ),
                                                     ),
-                                                    onDismissRequest = { showRulesMenu = false },
-                                                )
-                                            }
+                                                ),
+                                            ),
+                                            onDismissRequest = { showRulesMenu = false },
+                                        )
+                                    }
+                                }
+                                if (!ruleActionsAvailable && !cloudActive) {
+                                    Box {
+                                        IconButton(onClick = { showRulesMenu = true }) {
+                                            Icon(
+                                                imageVector = MiuixIcons.ListView,
+                                                contentDescription = stringResource(R.string.rule_system_user_menu),
+                                            )
                                         }
-                                        // 导出统一收到设置页的「导出」里，这里只留导入：系统页要靠导入建规则
-                                        if (!ruleActionsAvailable && !cloudActive) {
-                                            IconButton(onClick = { showImportDialog = true }) {
-                                                Icon(
-                                                    imageVector = MiuixIcons.Import,
-                                                    contentDescription = stringResource(R.string.action_import_rule),
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
+                                        OverlayCascadingListPopup(
+                                            show = showRulesMenu,
+                                            entries = listOf(
+                                                DropdownEntry(
+                                                    items = clonedAppUsers.map { user ->
+                                                        DropdownItem(
+                                                            text = user.name.ifBlank { context.getString(R.string.cloned_app_user_fallback, user.id) } + " user ${user.id}",
+                                                            selected = systemLinkUserId == user.id,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                systemLinkUserId = user.id
+                                                                settingsRepository.persistSystemLinkUserId(user.id)
+                                                            },
+                                                        )
+                                                    },
+                                                ),
+                                            ),
+                                            onDismissRequest = { showRulesMenu = false },
+                                        )
+                                    }
+                                }
+                                // 导出统一收到设置页的「导出」里，这里只留导入：系统页要靠导入建规则
+                                if (!ruleActionsAvailable && !cloudActive) {
+                                    IconButton(onClick = { showImportDialog = true }) {
+                                        Icon(
+                                            imageVector = MiuixIcons.Import,
+                                            contentDescription = stringResource(R.string.action_import_rule),
+                                        )
+                                    }
+                                }
                             },
-                            contentWindowInsets = WindowInsets.statusBars,
-                        ) { pagePadding ->
+                        ) { pagePadding, scrollModifier ->
                             RulesPage(
-                                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                                modifier = scrollModifier,
                                 showImportDialog = showImportDialog,
                                 onDismissImportDialog = {
                                     showImportDialog = false
@@ -597,165 +572,153 @@ fun AppScreen(
                         }
                     }
 
-                    Tab.Settings -> {
-                        val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
-                        Scaffold(
-                            topBar = {
-                                TopAppBar(
-                                    title = stringResource(R.string.tab_settings),
-                                    largeTitle = stringResource(R.string.tab_settings),
-                                    scrollBehavior = scrollBehavior,
-                                )
+                    Tab.Settings -> AppTabScaffold(R.string.tab_settings) { pagePadding, scrollModifier ->
+                        SettingsPage(
+                            modifier = scrollModifier,
+                            logLevel = logLevel,
+                            autoCheckUpdate = autoCheckUpdate,
+                            hideFromRecents = hideFromRecents,
+                            desktopIconHidden = desktopIconHidden,
+                            detectClonedApp = detectClonedApp,
+                            clonedAppUserId = clonedAppUserId,
+                            clonedAppUsers = clonedAppUsers,
+                            miuiIslandBypassRestriction = miuiIslandBypassRestriction,
+                            clipboardMonitorMode = clipboardMonitorMode,
+                            onClipboardMonitorModeChange = applyClipboardMonitorMode,
+                            jumpNotificationMode = jumpNotificationMode,
+                            stripTrackingParams = stripTrackingParams,
+                            usageOrdering = usageOrdering,
+                            smsCodeEnabled = smsCodeEnabled,
+                            smsCodeAutoFill = smsCodeAutoFill,
+                            smsCodeClipboard = smsCodeClipboard,
+                            smsCodeIsland = smsCodeIsland,
+                            smsCodeFillDelay = smsCodeFillDelay,
+                            smsCodeKeywords = smsCodeKeywords,
+                            smsCodePattern = smsCodePattern,
+                            smsCodeBlockedApps = smsCodeBlockedApps,
+                            smsCodeNotifyMinutes = smsCodeNotifyMinutes,
+                            smsCodeNotifyGranted = smsCodeNotifyGranted,
+                            mailCodeEnabled = mailCodeEnabled,
+                            onLogLevelChange = {
+                                logLevel = it
+                                settingsRepository.persistLogLevel(it)
                             },
-                            contentWindowInsets = WindowInsets.statusBars,
-                        ) { pagePadding ->
-                            SettingsPage(
-                                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                                logLevel = logLevel,
-                                autoCheckUpdate = autoCheckUpdate,
-                                hideFromRecents = hideFromRecents,
-                                desktopIconHidden = desktopIconHidden,
-                                detectClonedApp = detectClonedApp,
-                                clonedAppUserId = clonedAppUserId,
-                                clonedAppUsers = clonedAppUsers,
-                                miuiIslandBypassRestriction = miuiIslandBypassRestriction,
-                                clipboardMonitorMode = clipboardMonitorMode,
-                                onClipboardMonitorModeChange = applyClipboardMonitorMode,
-                                jumpNotificationMode = jumpNotificationMode,
-                                stripTrackingParams = stripTrackingParams,
-                                usageOrdering = usageOrdering,
-                                smsCodeEnabled = smsCodeEnabled,
-                                smsCodeAutoFill = smsCodeAutoFill,
-                                smsCodeClipboard = smsCodeClipboard,
-                                smsCodeIsland = smsCodeIsland,
-                                smsCodeFillDelay = smsCodeFillDelay,
-                                smsCodeKeywords = smsCodeKeywords,
-                                smsCodePattern = smsCodePattern,
-                                smsCodeBlockedApps = smsCodeBlockedApps,
-                                smsCodeNotifyMinutes = smsCodeNotifyMinutes,
-                                smsCodeNotifyGranted = smsCodeNotifyGranted,
-                                mailCodeEnabled = mailCodeEnabled,
-                                onLogLevelChange = {
-                                    logLevel = it
-                                    settingsRepository.persistLogLevel(it)
-                                },
-                                onAutoCheckUpdateChange = {
-                                    autoCheckUpdate = it
-                                    settingsRepository.persistAutoCheckUpdate(it)
-                                },
-                                onHideFromRecentsChange = {
-                                    hideFromRecents = it
-                                    settingsRepository.persistHideFromRecents(it)
-                                    context.findMainActivity()?.updateRecentsVisibility(it)
-                                },
-                                onDesktopIconHiddenChange = {
-                                    desktopIconHidden = it
-                                    settingsRepository.persistDesktopIconHidden(it)
-                                },
-                                onDetectClonedAppChange = {
-                                    detectClonedApp = it
-                                    settingsRepository.persistDetectClonedApp(it)
-                                },
-                                onClonedAppUserIdChange = {
-                                    clonedAppUserId = it
-                                    settingsRepository.persistClonedAppUserId(it)
-                                },
-                                onMiuiIslandBypassRestrictionChange = {
-                                    miuiIslandBypassRestriction = it
-                                    settingsRepository.persistMiuiIslandBypassRestriction(it)
-                                },
-                                onJumpNotificationModeChange = {
-                                    jumpNotificationMode = it
-                                    settingsRepository.persistJumpNotificationMode(it.value)
-                                    if (it != JumpNotificationMode.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                },
-                                onOpenTheme = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) },
-                                onStripTrackingParamsChange = {
-                                    stripTrackingParams = it
-                                    settingsRepository.persistStripTrackingParams(it)
-                                },
-                                onUsageOrderingChange = {
-                                    usageOrdering = it
-                                    settingsRepository.persistUsageOrdering(it)
-                                },
-                                onSmsCodeEnabledChange = { enabled ->
-                                    smsCodeEnabled = enabled
-                                    settingsRepository.persistSmsCodeEnabled(enabled)
-                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                    if (enabled) smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
-                                },
-                                onSmsCodeAutoFillChange = {
-                                    smsCodeAutoFill = it
-                                    settingsRepository.persistSmsCodeAutoFill(it)
-                                },
-                                onSmsCodeClipboardChange = {
-                                    smsCodeClipboard = it
-                                    settingsRepository.persistSmsCodeClipboard(it)
-                                },
-                                onSmsCodeIslandChange = {
-                                    smsCodeIsland = it
-                                    settingsRepository.persistSmsCodeIsland(it)
-                                },
-                                onSmsCodeFillDelayChange = {
-                                    smsCodeFillDelay = it
-                                    settingsRepository.persistSmsCodeFillDelay(it)
-                                },
-                                onSmsCodeKeywordsChange = {
-                                    smsCodeKeywords = it
-                                    settingsRepository.persistSmsCodeKeywords(it)
-                                },
-                                onSmsCodePatternChange = {
-                                    smsCodePattern = it
-                                    settingsRepository.persistSmsCodePattern(it)
-                                },
-                                onSmsCodeBlockedAppsChange = {
-                                    smsCodeBlockedApps = it
-                                    settingsRepository.persistSmsCodeBlockedApps(it)
-                                },
-                                onSmsCodeNotifyMinutesChange = {
-                                    smsCodeNotifyMinutes = it
-                                    settingsRepository.persistSmsCodeNotifyMinutes(it)
-                                },
-                                onRequestSmsCodeNotifyPermission = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.POST_NOTIFICATIONS,
-                                        ) != PackageManager.PERMISSION_GRANTED
-                                    ) {
-                                        smsNotifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        // 权限有了但还是不弹，说明是被系统设置里关掉的，只能跳过去手动开
-                                        openNotificationSettings(context)
-                                    }
-                                },
-                                onMailCodeEnabledChange = { enabled ->
-                                    mailCodeEnabled = enabled
-                                    settingsRepository.persistMailCodeEnabled(enabled)
-                                    // 关掉就把闹钟撤了；打开时顺带把退避清零，立刻按最勤的节奏排一轮
-                                    if (enabled) {
-                                        MailCodePoller.resetBackoff(context.applicationContext)
-                                    } else {
-                                        MailCodePoller.schedule(context.applicationContext)
-                                    }
-                                },
-                                onOpenMailCode = {
-                                    context.startActivity(Intent(context, MailCodeActivity::class.java))
-                                },
-                                onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
-                                onOpenDiagnostics = {
-                                    context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
-                                },
-                                onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
-                                onSettingsImported = { reloadSettings() },
-                                topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
-                                bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
-                            )
-                        }
+                            onAutoCheckUpdateChange = {
+                                autoCheckUpdate = it
+                                settingsRepository.persistAutoCheckUpdate(it)
+                            },
+                            onHideFromRecentsChange = {
+                                hideFromRecents = it
+                                settingsRepository.persistHideFromRecents(it)
+                                context.findMainActivity()?.updateRecentsVisibility(it)
+                            },
+                            onDesktopIconHiddenChange = {
+                                desktopIconHidden = it
+                                settingsRepository.persistDesktopIconHidden(it)
+                            },
+                            onDetectClonedAppChange = {
+                                detectClonedApp = it
+                                settingsRepository.persistDetectClonedApp(it)
+                            },
+                            onClonedAppUserIdChange = {
+                                clonedAppUserId = it
+                                settingsRepository.persistClonedAppUserId(it)
+                            },
+                            onMiuiIslandBypassRestrictionChange = {
+                                miuiIslandBypassRestriction = it
+                                settingsRepository.persistMiuiIslandBypassRestriction(it)
+                            },
+                            onJumpNotificationModeChange = {
+                                jumpNotificationMode = it
+                                settingsRepository.persistJumpNotificationMode(it.value)
+                                if (it != JumpNotificationMode.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onOpenTheme = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) },
+                            onStripTrackingParamsChange = {
+                                stripTrackingParams = it
+                                settingsRepository.persistStripTrackingParams(it)
+                            },
+                            onUsageOrderingChange = {
+                                usageOrdering = it
+                                settingsRepository.persistUsageOrdering(it)
+                            },
+                            onSmsCodeEnabledChange = { enabled ->
+                                smsCodeEnabled = enabled
+                                settingsRepository.persistSmsCodeEnabled(enabled)
+                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                if (enabled) smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+                            },
+                            onSmsCodeAutoFillChange = {
+                                smsCodeAutoFill = it
+                                settingsRepository.persistSmsCodeAutoFill(it)
+                            },
+                            onSmsCodeClipboardChange = {
+                                smsCodeClipboard = it
+                                settingsRepository.persistSmsCodeClipboard(it)
+                            },
+                            onSmsCodeIslandChange = {
+                                smsCodeIsland = it
+                                settingsRepository.persistSmsCodeIsland(it)
+                            },
+                            onSmsCodeFillDelayChange = {
+                                smsCodeFillDelay = it
+                                settingsRepository.persistSmsCodeFillDelay(it)
+                            },
+                            onSmsCodeKeywordsChange = {
+                                smsCodeKeywords = it
+                                settingsRepository.persistSmsCodeKeywords(it)
+                            },
+                            onSmsCodePatternChange = {
+                                smsCodePattern = it
+                                settingsRepository.persistSmsCodePattern(it)
+                            },
+                            onSmsCodeBlockedAppsChange = {
+                                smsCodeBlockedApps = it
+                                settingsRepository.persistSmsCodeBlockedApps(it)
+                            },
+                            onSmsCodeNotifyMinutesChange = {
+                                smsCodeNotifyMinutes = it
+                                settingsRepository.persistSmsCodeNotifyMinutes(it)
+                            },
+                            onRequestSmsCodeNotifyPermission = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    ) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    smsNotifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    // 权限有了但还是不弹，说明是被系统设置里关掉的，只能跳过去手动开
+                                    openNotificationSettings(context)
+                                }
+                            },
+                            onMailCodeEnabledChange = { enabled ->
+                                mailCodeEnabled = enabled
+                                settingsRepository.persistMailCodeEnabled(enabled)
+                                // 关掉就把闹钟撤了；打开时顺带把退避清零，立刻按最勤的节奏排一轮
+                                if (enabled) {
+                                    MailCodePoller.resetBackoff(context.applicationContext)
+                                } else {
+                                    MailCodePoller.schedule(context.applicationContext)
+                                }
+                            },
+                            onOpenMailCode = {
+                                context.startActivity(Intent(context, MailCodeActivity::class.java))
+                            },
+                            onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
+                            onOpenDiagnostics = {
+                                context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
+                            },
+                            onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
+                            onSettingsImported = { reloadSettings() },
+                            topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
+                            bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
+                        )
                     }
                 }
             }

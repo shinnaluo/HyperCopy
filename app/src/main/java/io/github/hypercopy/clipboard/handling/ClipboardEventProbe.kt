@@ -2,6 +2,7 @@ package io.github.hypercopy.clipboard.handling
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.AppTimeText
 
 /**
@@ -19,8 +20,9 @@ object ClipboardEventProbe {
     private const val KEY_LENGTH = "length"
 
     data class Event(val at: Long, val source: String, val length: Int) {
-        fun display(): String =
-            AppTimeText.stampSeconds(at) + " · " + source + " · " + length + " 字"
+        /** 长度单位走资源，英文版才不会在阿拉伯数字后面挂一个「字」。 */
+        fun display(context: Context): String =
+            AppTimeText.stampSeconds(at) + " · " + source + " · " + context.getString(R.string.unit_char_count, length)
     }
 
     fun record(context: Context, source: String, length: Int) {

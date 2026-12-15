@@ -1,11 +1,8 @@
 package io.github.hypercopy.clipboard.monitor
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import androidx.core.content.ContextCompat
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.toast
@@ -34,7 +31,6 @@ object ShizukuClipboardMonitor {
     enum class Status {
         Checking,
         RunningShizuku,
-        RunningReadLogs,
         PermissionDenied,
         Unavailable,
         Stopped,
@@ -56,7 +52,12 @@ object ShizukuClipboardMonitor {
             if (available) {
                 startWithShizuku(appContext, generation, onStatusChanged)
             } else {
-                startWithReadLogsFallback(appContext, generation, onStatusChanged)
+                // 以前这里还有一条 READ_LOGS 兜底：那是 signature|privileged 权限，
+                // 普通 App 永远拿不到（清单里也没有它），分支一次都没执行过。
+                // 现在只说明真实原因：Shizuku 没起来。
+                updateStatus(Status.Unavailable, onStatusChanged)
+                appContext.toast(R.string.toast_shizuku_unavailable)
+                HyperLog.d(TAG, "Shizuku unavailable, clipboard monitor not started")
             }
         }
     }
@@ -79,17 +80,6 @@ object ShizukuClipboardMonitor {
                     )
                 }
             }
-        }
-    }
-
-    private fun startWithReadLogsFallback(appContext: Context, generation: Int, onStatusChanged: (Status) -> Unit) {
-        if (detector != null) return
-        if (hasReadLogsPermission(appContext)) {
-            startDetector(appContext, generation, Status.RunningReadLogs, onStatusChanged) { command -> Runtime.getRuntime().exec(command) }
-        } else {
-            updateStatus(Status.Unavailable, onStatusChanged)
-            appContext.toast(R.string.toast_shizuku_unavailable)
-            HyperLog.d(TAG, "Shizuku unavailable and READ_LOGS not granted")
         }
     }
 
@@ -188,9 +178,5 @@ object ShizukuClipboardMonitor {
     private fun updateStatus(status: Status, onStatusChanged: (Status) -> Unit) {
         currentStatus = status
         onStatusChanged(status)
-    }
-
-    private fun hasReadLogsPermission(context: Context): Boolean {
-        return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED
     }
 }
