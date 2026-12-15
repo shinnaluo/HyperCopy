@@ -1,0 +1,126 @@
+package io.github.hypercopy.ui.pages.rules
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import io.github.hypercopy.R
+import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.RuleGroupDef
+import io.github.hypercopy.data.rules.RuleGroupRepository
+import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.ui.framework.toast
+
+/**
+ * 删除 / 清空 / 清理停用 / 分组管理这几个「做了就回不去」的弹窗。
+ *
+ * 它们的共同点是动作都落在仓储上、结果只用一句提示收尾，页面除了开关状态没有别的事要做，
+ * 所以整段搬出来：页面保留 `showXxx` 状态和「关框 + 清选中」这两步，剩下的读条数、
+ * 存快照、写盘、提示都在这里，避免页面主函数里再堆一层 IO。
+ */
+@Composable
+internal fun RuleClearDialogsHost(
+    repository: RuleRepository,
+    mutator: RuleMutator,
+    rules: List<RuleConfig>,
+    selectedIds: Set<String>,
+    showDelete: Boolean,
+    onDismissDelete: () -> Unit,
+    onDeleteConfirmed: () -> Unit,
+    showClearAll: Boolean,
+    onDismissClearAll: () -> Unit,
+    onClearAllConfirmed: () -> Unit,
+    showClearDisabled: Boolean,
+    onDismissClearDisabled: () -> Unit,
+    onClearDisabledConfirmed: () -> Unit,
+    onClearSnapshotAvailableChange: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+
+    DeleteRulesDialog(
+        show = showDelete,
+        count = selectedIds.size,
+        onDismiss = onDismissDelete,
+        onConfirm = {
+            onDeleteConfirmed()
+            mutator.mutate { repository.deleteRules(selectedIds) }
+        },
+    )
+
+    // 一条不留的出口：清空后规则库为空，重新导入规则包或从云规则下载都能补回来
+    ClearRulesDialog(
+        show = showClearAll,
+        count = rules.size,
+        onDismiss = onDismissClearAll,
+        onConfirm = {
+            val cleared = rules.size
+            val ids = rules.map { it.id }.toSet()
+            onClearAllConfirmed()
+            // 先把整库抄一份快照再删：删错了还能从「更多 → 恢复上次清空」拿回来
+            mutator.mutateFor({
+                repository.snapshotBeforeClear()
+                repository.deleteRules(ids)
+                repository.clearSnapshotSize() > 0
+            }) { canRestore ->
+                onClearSnapshotAvailableChange(canRestore)
+                context.toast(context.getString(R.string.rule_clear_done_undoable, cleared))
+            }
+        },
+    )
+
+    // 停用的那批通常就是「留着没用的」：只删它们，启用中的一条都不动
+    val disabledRules = rules.filter { !it.enabled }
+    ClearRulesDialog(
+        show = showClearDisabled,
+        count = disabledRules.size,
+        onDismiss = onDismissClearDisabled,
+        onConfirm = {
+            val cleared = disabledRules.size
+            val ids = disabledRules.map { it.id }.toSet()
+            onClearDisabledConfirmed()
+            // 停用的规则也许是「留着待用」的，删前同样留一份快照
+            mutator.mutateFor({
+                repository.snapshotBeforeClear()
+                repository.deleteRules(ids)
+                repository.clearSnapshotSize() > 0
+            }) { canRestore ->
+                onClearSnapshotAvailableChange(canRestore)
+                context.toast(context.getString(R.string.rule_clear_disabled_done, cleared))
+            }
+        },
+        titleRes = R.string.rule_dialog_clear_disabled_title,
+        summaryRes = R.string.rule_dialog_clear_disabled_summary,
+        confirmRes = R.string.action_clear,
+    )
+}
+
+/** 分组管理：改名、上下移、删除。改完统一回调一次，页面据此重读分组配置。 */
+@Composable
+internal fun RuleGroupManageDialogHost(
+    groupRepository: RuleGroupRepository,
+    groups: List<RuleGroupDef>,
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onGroupsChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    GroupManageDialog(
+        show = show,
+        groups = groups,
+        onDismiss = onDismiss,
+        onRename = { groupId, name ->
+            if (groupRepository.rename(groupId, name)) {
+                onGroupsChanged()
+            } else {
+                context.toast(R.string.rule_group_manage_rename_failed)
+            }
+        },
+        onMove = { groupId, delta ->
+            if (groupRepository.move(groupId, delta)) onGroupsChanged()
+        },
+        onDelete = { groupId ->
+            if (groupRepository.delete(groupId)) {
+                onGroupsChanged()
+                context.toast(R.string.rule_group_manage_deleted)
+            }
+        },
+    )
+}

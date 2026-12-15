@@ -39,10 +39,7 @@ import io.github.hypercopy.data.rules.RuleDuplicates
 import io.github.hypercopy.data.rules.RuleGroupConfig
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleGroupRepository
-import io.github.hypercopy.data.rules.RuleImportPlan
-import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
-import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkApp
@@ -65,7 +62,6 @@ import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.toast
-import io.github.hypercopy.ui.framework.toastLong
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
@@ -248,34 +244,6 @@ fun RulesPage(
         groupConfig = loaded.second
         hitCounts = loaded.third
         rulesLoaded = true
-    }
-    var importText by remember { mutableStateOf("") }
-    // 导入分两步：先解析算账（覆盖几条 / 新增几条 / 几条不动），用户点头后才真正写盘
-    var pendingImportPlan by remember { mutableStateOf<RuleImportPlan?>(null) }
-    var pendingImportCounts by remember { mutableStateOf<RuleImportResult?>(null) }
-
-    // 分享/打开文件进来的内容只负责填框，是否导入仍然由用户自己点
-    LaunchedEffect(initialImportText) {
-        if (initialImportText.isNotBlank()) importText = initialImportText
-    }
-    val importFileLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            // 选中的文件可能有几十 KB 到几 MB，读文本同样不能在主线程做
-            scope.launch {
-                val text = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                            ?: throw IllegalStateException(context.getString(R.string.rule_transfer_stream_failed))
-                    }
-                }
-                text.onSuccess { importText = it }
-                    .onFailure {
-                        context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
-                    }
-            }
-        }
     }
     var sortedCategoryRules by remember { mutableStateOf<List<RuleConfig>?>(null) }
     var draggingRuleId by remember { mutableStateOf<String?>(null) }
@@ -561,6 +529,19 @@ fun RulesPage(
         onItemHeightMeasured = { heightPx -> ruleItemStepPx = heightPx },
     )
 
+    // 页面外的小流程（导入）走这两个入口，和页面自己的改动同一条路
+    val ruleMutator = object : RuleMutator {
+        override fun mutate(block: () -> Unit) = mutateRules(block)
+        override fun <T> mutateFor(block: () -> T, onError: (Throwable) -> Unit, after: (T) -> Unit) =
+            mutateRulesFor(block, onError, after)
+    }
+    val importFlow = remember { RuleImportFlow(context.applicationContext, scope, repository, ruleMutator) }
+    // 分享/打开文件送进来的内容只负责填框，是否导入仍然由用户自己点
+    LaunchedEffect(initialImportText) { importFlow.fill(initialImportText) }
+    val importFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) importFlow.readFile(uri) }
+
     fun loadSystemLinks() {
         systemLinkLoading = true
         scope.launch {
@@ -845,88 +826,43 @@ fun RulesPage(
         // 重复规则的处理只留诊断页一处出口：这里既弹窗又给按钮，和「规则库体检」重复，
         // 两边的停用/删除逻辑还得各维护一套。规则页只负责筛出来看。
 
-        GroupManageDialog(
-            show = showGroupManage,
+        RuleGroupManageDialogHost(
+            groupRepository = groupRepository,
             groups = groupConfig.groups
                 .filter { it.categoryId == activeGroupCategory?.id }
                 .sortedBy { it.sort },
+            show = showGroupManage,
             onDismiss = { showGroupManage = false },
-            onRename = { groupId, name ->
-                if (groupRepository.rename(groupId, name)) {
-                    groupConfig = groupRepository.read()
-                } else {
-                    context.toast(R.string.rule_group_manage_rename_failed)
-                }
-            },
-            onMove = { groupId, delta ->
-                if (groupRepository.move(groupId, delta)) groupConfig = groupRepository.read()
-            },
-            onDelete = { groupId ->
-                if (groupRepository.delete(groupId)) {
-                    groupConfig = groupRepository.read()
-                    context.toast(R.string.rule_group_manage_deleted)
-                }
+            // 分组配置文件不大，但也没必要在点击回调（主线程）里读盘
+            onGroupsChanged = {
+                scope.launch { groupConfig = withContext(Dispatchers.IO) { groupRepository.read() } }
             },
         )
 
-        DeleteRulesDialog(
-            show = showDeleteDialog,
-            count = selectedRuleIds.size,
-            onDismiss = { showDeleteDialog = false },
-            onConfirm = {
-                val ids = selectedRuleIds
+        RuleClearDialogsHost(
+            repository = repository,
+            mutator = ruleMutator,
+            rules = rules,
+            selectedIds = selectedRuleIds,
+            showDelete = showDeleteDialog,
+            onDismissDelete = { showDeleteDialog = false },
+            onDeleteConfirmed = {
                 selectedRuleIds = emptySet()
                 showDeleteDialog = false
-                mutateRules { repository.deleteRules(ids) }
             },
-        )
-
-        // 一条不留的出口：清空后规则库为空，重新导入规则包或从云规则下载都能补回来
-        ClearRulesDialog(
-            show = showClearRulesDialog,
-            count = rules.size,
-            onDismiss = { showClearRulesDialog = false },
-            onConfirm = {
-                val cleared = rules.size
-                val ids = rules.map { it.id }.toSet()
+            showClearAll = showClearRulesDialog,
+            onDismissClearAll = { showClearRulesDialog = false },
+            onClearAllConfirmed = {
                 selectedRuleIds = emptySet()
                 showClearRulesDialog = false
-                // 先把整库抄一份快照再删：删错了还能从「更多 → 恢复上次清空」拿回来
-                mutateRulesFor({
-                    repository.snapshotBeforeClear()
-                    repository.deleteRules(ids)
-                    repository.clearSnapshotSize() > 0
-                }) { canRestore ->
-                    onClearSnapshotAvailableChange(canRestore)
-                    context.toast(context.getString(R.string.rule_clear_done_undoable, cleared))
-                }
             },
-        )
-
-        // 停用的那批通常就是「留着没用的」：只删它们，启用中的一条都不动
-        val disabledRules = rules.filter { !it.enabled }
-        ClearRulesDialog(
-            show = showClearDisabledDialog,
-            count = disabledRules.size,
-            onDismiss = { showClearDisabledDialog = false },
-            onConfirm = {
-                val cleared = disabledRules.size
-                val ids = disabledRules.map { it.id }.toSet()
+            showClearDisabled = showClearDisabledDialog,
+            onDismissClearDisabled = { showClearDisabledDialog = false },
+            onClearDisabledConfirmed = {
                 selectedRuleIds = emptySet()
                 showClearDisabledDialog = false
-                // 停用的规则也许是「留着待用」的，删前同样留一份快照
-                mutateRulesFor({
-                    repository.snapshotBeforeClear()
-                    repository.deleteRules(ids)
-                    repository.clearSnapshotSize() > 0
-                }) { canRestore ->
-                    onClearSnapshotAvailableChange(canRestore)
-                    context.toast(context.getString(R.string.rule_clear_disabled_done, cleared))
-                }
             },
-            titleRes = R.string.rule_dialog_clear_disabled_title,
-            summaryRes = R.string.rule_dialog_clear_disabled_summary,
-            confirmRes = R.string.action_clear,
+            onClearSnapshotAvailableChange = onClearSnapshotAvailableChange,
         )
 
         PackagePickerDialog(
@@ -1021,88 +957,14 @@ fun RulesPage(
             },
         )
 
-    RuleImportDialog(
+    RuleImportDialogs(
+        flow = importFlow,
         show = showImportDialog,
-        importText = importText,
-        onImportTextChange = { importText = it },
         onDismiss = onDismissImportDialog,
         onPickFile = {
             importFileLauncher.launch(
                 arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"),
             )
         },
-        onImport = {
-            // 解析规则包是纯 CPU + 文件读取，放主线程上粘一大段 JSON 会直接卡住输入法焦点
-            val text = importText
-            scope.launch {
-                val outcome = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val plan = RuleTransfer.planImport(text, context)
-                        if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
-                        plan to RuleTransfer.countImport(plan, repository.readRules())
-                    }
-                }
-                outcome.onSuccess { (plan, counts) ->
-                    // 一条都不需要改的时候不用再弹一次确认，直接用一句提示收尾
-                    if (counts.added == 0 && counts.updated == 0) {
-                        context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
-                    } else {
-                        pendingImportPlan = plan
-                        pendingImportCounts = counts
-                        // 输入框里的内容留着：确认框点了取消，重新打开导入还能接着用
-                        onDismissImportDialog()
-                    }
-                }.onFailure {
-                    context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
-                }
-            }
-        },
     )
-
-    // 增量导入的确认框：把「覆盖 / 新增 / 不动」三个数字先摆出来，再让用户决定
-    val importPlan = pendingImportPlan
-    val importCounts = pendingImportCounts
-    if (importPlan != null && importCounts != null) {
-        RuleImportConfirmDialog(
-            plan = importPlan,
-            counts = importCounts,
-            onDismiss = {
-                pendingImportPlan = null
-                pendingImportCounts = null
-            },
-            onConfirm = {
-                mutateRulesFor(
-                    block = { repository.importRules(importPlan.rules) },
-                    onError = { throwable ->
-                        pendingImportPlan = null
-                        pendingImportCounts = null
-                        context.toast(
-                            context.getString(R.string.rule_toast_import_failed, throwable.message.orEmpty()),
-                        )
-                    },
-                ) { result ->
-                    importText = ""
-                    pendingImportPlan = null
-                    pendingImportCounts = null
-                    val message = if (importPlan.skipped.isEmpty()) {
-                        context.getString(
-                            R.string.rule_toast_import_summary,
-                            result.added,
-                            result.updated,
-                            result.unchanged,
-                        )
-                    } else {
-                        context.getString(
-                            R.string.rule_toast_import_summary_skipped,
-                            result.added,
-                            result.updated,
-                            result.unchanged,
-                            importPlan.skipped.size,
-                        )
-                    }
-                    context.toastLong(message)
-                }
-            },
-        )
-    }
 }
