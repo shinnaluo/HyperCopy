@@ -371,37 +371,47 @@ object PendingJumpCoordinator {
     private fun jumpActions(context: Context, entry: Entry): List<JumpAction> {
         val jump = entry.jump
         val settingsRepository = SettingsRepository(context)
-        if (jump.packageName.isNotBlank() && settingsRepository.readDetectClonedApp()) {
+        val detectClonedApp = jump.packageName.isNotBlank() && settingsRepository.readDetectClonedApp()
+        // 只有开着分身检测时才去问包管理器：这一步要走 system_server，普通跳转不该为它付时间
+        var users = emptyList<Int>()
+        var userNames = emptyMap<Int, String>()
+        var availableUserIds = emptySet<Int>()
+        if (detectClonedApp) {
             val repository = SystemLinkRepository(context)
-            val configuredUserId = settingsRepository.readClonedAppUserId()
-            val users = repository.readUsers()
-            val candidateUsers = if (configuredUserId == Config.CLONED_APP_USER_AUTO) {
-                users
-            } else {
-                users.filter { it.id == 0 || it.id == configuredUserId }
-            }
-            val availableUsers = candidateUsers.filter { user ->
-                repository.isPackageInstalledForUser(user.id, jump.packageName)
-            }
-            HyperLog.d(TAG, "cloned app check target=${jump.packageName} users=${availableUsers.joinToString { it.id.toString() }}")
-            if (availableUsers.size > 1) {
-                return availableUsers.map { user ->
-                    JumpAction(userActionTitle(context, user.id, users), confirmPendingIntent(context, entry.id, user.id, 0))
-                }
-            }
-            val defaultUserId = (jump as? PendingJump.SystemLinkJump)?.userId ?: 0
-            if (availableUsers.size == 1 && availableUsers.first().id != defaultUserId) {
-                return listOf(JumpAction(context.getString(R.string.action_jump), confirmPendingIntent(context, entry.id, availableUsers.first().id, 0)))
+            val allUsers = repository.readUsers()
+            users = allUsers.map { it.id }
+            userNames = allUsers.associate { it.id to it.name }
+            availableUserIds = users.filter { repository.isPackageInstalledForUser(it, jump.packageName) }.toSet()
+        }
+        val defaultUserId = (jump as? PendingJump.SystemLinkJump)?.userId ?: 0
+        val targets = planJumpActions(
+            choices = entry.choices,
+            detectClonedApp = detectClonedApp,
+            configuredUserId = if (detectClonedApp) settingsRepository.readClonedAppUserId() else Config.CLONED_APP_USER_AUTO,
+            users = users,
+            availableUserIds = availableUserIds,
+            defaultUserId = defaultUserId,
+            autoUserId = Config.CLONED_APP_USER_AUTO,
+        )
+        if (detectClonedApp) {
+            HyperLog.d(TAG, "cloned app check target=${jump.packageName} users=${availableUserIds.joinToString()} targets=$targets")
+        }
+        return targets.map { target ->
+            when (target) {
+                is JumpActionTarget.User -> JumpAction(
+                    userActionTitle(context, target.userId, userNames),
+                    confirmPendingIntent(context, entry.id, target.userId, 0),
+                )
+                is JumpActionTarget.Choice -> JumpAction(
+                    candidateLabel(context, entry.choices[target.index], target.index),
+                    confirmPendingIntent(context, entry.id, null, target.index),
+                )
+                JumpActionTarget.Plain -> JumpAction(
+                    context.getString(R.string.action_jump),
+                    confirmPendingIntent(context, entry.id, null, 0),
+                )
             }
         }
-        // 两个按钮的上限是小米岛的限制（textButton 只吃两项），候选也只取两条
-        val choices = entry.choices.take(2)
-        if (choices.size > 1) {
-            return choices.mapIndexed { index, choice ->
-                JumpAction(candidateLabel(context, choice, index), confirmPendingIntent(context, entry.id, null, index))
-            }
-        }
-        return listOf(JumpAction(context.getString(R.string.action_jump), confirmPendingIntent(context, entry.id, null, 0)))
     }
 
     /** 候选按钮上的字：优先目标应用名，拿不到名字就退回规则名，再不行就「跳转」。 */
@@ -412,9 +422,9 @@ object PendingJumpCoordinator {
         return if (index == 0) context.getString(R.string.action_jump) else context.getString(R.string.action_jump_other)
     }
 
-    private fun userActionTitle(context: Context, userId: Int, users: List<AndroidUser>): String {
+    private fun userActionTitle(context: Context, userId: Int, userNames: Map<Int, String>): String {
         if (userId == 0) return context.getString(R.string.action_jump_main_user)
-        val name = users.firstOrNull { it.id == userId }?.name.orEmpty()
+        val name = userNames[userId].orEmpty()
             .ifBlank { context.getString(R.string.action_jump_cloned_user) }
         return context.getString(R.string.action_jump_user_format, name, userId)
     }
@@ -566,7 +576,7 @@ object PendingJumpCoordinator {
         return availableUsers.map { user ->
             JumpChoiceInfo(
                 index = 0,
-                title = userActionTitle(context, user.id, users),
+                title = userActionTitle(context, user.id, users.associate { it.id to it.name }),
                 appLabel = context.packageLabel(jump.packageName),
                 packageName = jump.packageName,
                 userId = user.id,

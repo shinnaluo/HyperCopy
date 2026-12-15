@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.hypercopy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 120
-        versionName = "v1.119"
+        versionCode = 121
+        versionName = "v1.120"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -77,6 +77,12 @@ android {
     packaging {
         resources {
             merges += "META-INF/xposed/*"
+        }
+        // 等价于清单里的 android:extractNativeLibs="false"：so 直接留在 apk 里按需映射，
+        // 不再解压到 /data 一份（省安装体积、少一次首启拷贝）。AGP 8 起这是默认值，
+        // 写出来是为了别被谁顺手改回清单属性又被 lint 提醒。
+        jniLibs {
+            useLegacyPackaging = false
         }
     }
 }

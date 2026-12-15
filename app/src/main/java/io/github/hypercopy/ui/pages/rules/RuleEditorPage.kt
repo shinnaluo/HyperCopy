@@ -428,26 +428,7 @@ private fun TargetComponentRow(
     }
 }
 
-private fun githubRuleSubmissionUri(rule: RuleConfig): Uri {
-    val folder = if (rule.category == RuleCategory.Link) "link" else "text"
-    val safeName = rule.name.toRuleFileNamePart().ifBlank { "rule" }
-    val safePackageName = rule.target.packageName.toRuleFileNamePart()
-    val fileName = listOf(safeName, safePackageName).filter { it.isNotBlank() }.joinToString("_") + ".json"
-    return Uri.Builder()
-        .scheme("https")
-        .authority("github.com")
-        .appendPath("shinnaluo")
-        .appendPath("HyperCopy_Rules")
-        .appendPath("new")
-        .appendPath("main")
-        .appendPath(folder)
-        .appendQueryParameter("filename", fileName)
-        .appendQueryParameter("value", rule.toJson().toString(2))
-        .appendQueryParameter("message", "Add $fileName")
-        .build()
-}
-
-private fun String.toRuleFileNamePart(): String = trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
+internal fun String.toRuleFileNamePart(): String = trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
 
 /**
  * 编辑卡片里的开关行。
@@ -541,145 +522,16 @@ private fun PlaceholderHelpCard() {
 
 private data class PlaceholderHelp(val placeholder: String, val description: String)
 
-private data class EditorDefaults(
-    val name: String,
-    val matchRegex: String,
-    val parameterRegex: String,
-    val targetTemplate: String,
-    val packageName: String,
-    val actionMode: RuleActionMode,
-)
-
-private enum class CategoryOpenMode {
-    DirectApp,
-    Url,
-}
 
 @Composable
-private fun linkActionTabs() = listOf(
+internal fun linkActionTabs() = listOf(
     stringResource(R.string.editor_link_action_parse),
     stringResource(R.string.editor_link_action_direct),
     stringResource(R.string.editor_link_action_webview),
 )
 
 @Composable
-private fun categoryOpenModeTabs() = listOf(
+internal fun categoryOpenModeTabs() = listOf(
     stringResource(R.string.rule_action_direct_open_app),
     stringResource(R.string.rule_action_open_url),
 )
-
-private fun defaultEditorValues(context: Context, category: RuleCategory, sourceUrl: String, targetUrl: String): EditorDefaults = when (category) {
-    RuleCategory.Link -> EditorDefaults(
-        name = ruleNameFromTarget(context, targetUrl),
-        matchRegex = if (sourceUrl.isBlank()) ".*" else ".*${Regex.escape(sourceUrl)}.*",
-        parameterRegex = ".*(.+).*",
-        targetTemplate = targetUrl.ifBlank { "${'$'}{input}" },
-        packageName = parsePackageName(targetUrl),
-        actionMode = if (sourceUrl.isNotBlank()) RuleActionMode.WebViewResolveAndOpen else RuleActionMode.DirectOpen,
-    )
-
-    RuleCategory.Address -> EditorDefaults(
-        name = context.getString(R.string.editor_default_address_name),
-        matchRegex = "(?=.*(地址|省|市|区)).{10,}",
-        parameterRegex = "(.+)",
-        targetTemplate = "${'$'}{input}",
-        packageName = "",
-        actionMode = RuleActionMode.DirectOpen,
-    )
-
-    RuleCategory.Text -> EditorDefaults(
-        name = "",
-        matchRegex = "",
-        parameterRegex = "(.+)",
-        targetTemplate = "${'$'}{input}",
-        packageName = "",
-        actionMode = RuleActionMode.DirectOpen,
-    )
-
-    RuleCategory.Express -> EditorDefaults(
-        name = "",
-        matchRegex = "",
-        parameterRegex = "",
-        targetTemplate = "",
-        packageName = "",
-        actionMode = RuleActionMode.DirectOpen,
-    )
-}
-
-private fun openModeFromRule(rule: RuleConfig?, category: RuleCategory): CategoryOpenMode {
-    if (category == RuleCategory.Link) return CategoryOpenMode.DirectApp
-    return if (rule?.target?.template.isNullOrBlank() && !rule?.target?.packageName.isNullOrBlank()) {
-        CategoryOpenMode.DirectApp
-    } else {
-        CategoryOpenMode.Url
-    }
-}
-
-private fun RuleCategory.labelRes(): Int = when (this) {
-    RuleCategory.Link -> R.string.category_link
-    RuleCategory.Text -> R.string.category_text
-    RuleCategory.Address -> R.string.category_address
-    RuleCategory.Express -> R.string.category_express
-}
-
-@Composable
-private fun ActionModeSelector(selected: RuleActionMode, onSelected: (RuleActionMode) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
-        Text(text = stringResource(R.string.editor_action_mode), style = MiuixTheme.textStyles.headline1)
-        TabRowWithContour(
-            tabs = linkActionTabs(),
-            selectedTabIndex = selected.tabIndex(),
-            onTabSelected = { onSelected(ruleActionModeFromTab(it)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun CategoryOpenModeSelector(selected: CategoryOpenMode, onSelected: (CategoryOpenMode) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
-        Text(text = stringResource(R.string.editor_open_mode), style = MiuixTheme.textStyles.headline1)
-        TabRowWithContour(
-            tabs = categoryOpenModeTabs(),
-            selectedTabIndex = selected.tabIndex(),
-            onTabSelected = { onSelected(categoryOpenModeFromTab(it)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-private fun RuleActionMode.tabIndex(): Int = when (this) {
-    RuleActionMode.ParseAndOpen -> 0
-    RuleActionMode.DirectOpen -> 1
-    RuleActionMode.WebViewResolveAndOpen -> 2
-}
-
-private fun ruleActionModeFromTab(index: Int): RuleActionMode = when (index) {
-    1 -> RuleActionMode.DirectOpen
-    2 -> RuleActionMode.WebViewResolveAndOpen
-    else -> RuleActionMode.ParseAndOpen
-}
-
-private fun CategoryOpenMode.tabIndex(): Int = when (this) {
-    CategoryOpenMode.DirectApp -> 0
-    CategoryOpenMode.Url -> 1
-}
-
-private fun categoryOpenModeFromTab(index: Int): CategoryOpenMode = when (index) {
-    1 -> CategoryOpenMode.Url
-    else -> CategoryOpenMode.DirectApp
-}
-
-private fun ruleNameFromTarget(context: Context, targetUrl: String): String {
-    val uri = runCatching { Uri.parse(targetUrl) }.getOrNull()
-    return when {
-        uri?.scheme?.isNotBlank() == true -> context.getString(R.string.editor_rule_name_from_scheme, uri.scheme)
-        else -> context.getString(R.string.editor_rule_name_new)
-    }
-}
-
-private fun parsePackageName(targetUrl: String): String {
-    return runCatching { Intent.parseUri(targetUrl, Intent.URI_INTENT_SCHEME).`package`.orEmpty() }.getOrDefault("")
-}
-
-private fun List<String>.firstNonBlankOr(default: String): String = firstOrNull { it.isNotBlank() } ?: default
