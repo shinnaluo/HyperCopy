@@ -55,6 +55,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.App
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.Config
@@ -131,36 +132,12 @@ fun AppScreen(
 
     var selectedTab by remember { mutableStateOf(Tab.Home) }
     var xposedService by remember { mutableStateOf(App.xposedService) }
-    var logLevel by remember { mutableIntStateOf(settingsRepository.readLogLevel()) }
-    var autoCheckUpdate by remember { mutableStateOf(settingsRepository.readAutoCheckUpdate()) }
-    var hideFromRecents by remember { mutableStateOf(settingsRepository.readHideFromRecents()) }
-    var desktopIconHidden by remember { mutableStateOf(settingsRepository.readDesktopIconHidden()) }
-    var detectClonedApp by remember { mutableStateOf(settingsRepository.readDetectClonedApp()) }
-    var clonedAppUserId by remember { mutableIntStateOf(settingsRepository.readClonedAppUserId()) }
+    // 设置项状态统一收在这个类里：声明与「整体重读」只有一份清单（见 AppSettingsState）
+    val settingsState = remember { AppSettingsState(settingsRepository) }
     var clonedAppUsers by remember { mutableStateOf<List<AndroidUser>>(emptyList()) }
-    var miuiIslandBypassRestriction by remember { mutableStateOf(settingsRepository.readMiuiIslandBypassRestriction()) }
-    var clipboardMonitorMode by remember {
-        mutableStateOf(clipboardMonitorModeFromValue(settingsRepository.readClipboardMonitorMode()))
-    }
-    var jumpNotificationMode by remember {
-        mutableStateOf(jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode()))
-    }
-    var stripTrackingParams by remember { mutableStateOf(settingsRepository.readStripTrackingParams()) }
-    var usageOrdering by remember { mutableStateOf(settingsRepository.readUsageOrdering()) }
-    var smsCodeEnabled by remember { mutableStateOf(settingsRepository.readSmsCodeEnabled()) }
-    var smsCodeAutoFill by remember { mutableStateOf(settingsRepository.readSmsCodeAutoFill()) }
-    var smsCodeClipboard by remember { mutableStateOf(settingsRepository.readSmsCodeClipboard()) }
-    var smsCodeIsland by remember { mutableStateOf(settingsRepository.readSmsCodeIsland()) }
-    var smsCodeFillDelay by remember { mutableStateOf(settingsRepository.readSmsCodeFillDelay()) }
-    var smsCodeKeywords by remember { mutableStateOf(settingsRepository.readSmsCodeKeywords()) }
-    var smsCodePattern by remember { mutableStateOf(settingsRepository.readSmsCodePattern()) }
-    var smsCodeBlockedApps by remember { mutableStateOf(settingsRepository.readSmsCodeBlockedApps()) }
-    var smsCodeNotifyMinutes by remember { mutableStateOf(settingsRepository.readSmsCodeNotifyMinutes()) }
     var updateDialog by remember { mutableStateOf<UpdateDialogState?>(null) }
     // 通知被关掉时，验证码通知（连同「填入」按钮）根本不会出现，得在设置页里显式提示
     var smsCodeNotifyGranted by remember { mutableStateOf(smsCodeNotifyAllowed(context)) }
-    // 邮箱验证码的总开关：详情页自己读授权状态和进度，这里只留列表上的那个开关
-    var mailCodeEnabled by remember { mutableStateOf(settingsRepository.readMailCodeEnabled()) }
     /** 库被整包导入改过之后加一，规则页据此重读；不需要重建 Activity。 */
     var dataVersion by remember { mutableIntStateOf(0) }
 
@@ -182,27 +159,7 @@ fun AppScreen(
      * 再让仓库把桌面图标/日志级别/监听服务这些副作用重放一次。
      */
     fun reloadSettings() {
-        logLevel = settingsRepository.readLogLevel()
-        autoCheckUpdate = settingsRepository.readAutoCheckUpdate()
-        hideFromRecents = settingsRepository.readHideFromRecents()
-        desktopIconHidden = settingsRepository.readDesktopIconHidden()
-        detectClonedApp = settingsRepository.readDetectClonedApp()
-        clonedAppUserId = settingsRepository.readClonedAppUserId()
-        miuiIslandBypassRestriction = settingsRepository.readMiuiIslandBypassRestriction()
-        clipboardMonitorMode = clipboardMonitorModeFromValue(settingsRepository.readClipboardMonitorMode())
-        jumpNotificationMode = jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode())
-        stripTrackingParams = settingsRepository.readStripTrackingParams()
-        usageOrdering = settingsRepository.readUsageOrdering()
-        smsCodeEnabled = settingsRepository.readSmsCodeEnabled()
-        smsCodeAutoFill = settingsRepository.readSmsCodeAutoFill()
-        smsCodeClipboard = settingsRepository.readSmsCodeClipboard()
-        smsCodeIsland = settingsRepository.readSmsCodeIsland()
-        smsCodeFillDelay = settingsRepository.readSmsCodeFillDelay()
-        smsCodeKeywords = settingsRepository.readSmsCodeKeywords()
-        smsCodePattern = settingsRepository.readSmsCodePattern()
-        smsCodeBlockedApps = settingsRepository.readSmsCodeBlockedApps()
-        smsCodeNotifyMinutes = settingsRepository.readSmsCodeNotifyMinutes()
-        mailCodeEnabled = settingsRepository.readMailCodeEnabled()
+        settingsState.reload()
         settingsRepository.applyDerivedSettings()
         dataVersion++
     }
@@ -234,7 +191,7 @@ fun AppScreen(
     }
 
     LaunchedEffect(Unit) {
-        if (autoCheckUpdate) {
+        if (settingsState.autoCheckUpdate) {
             val result = withContext(Dispatchers.IO) { updateRepository.checkLatestRelease() }
             if (result is UpdateCheckResult.HasUpdate) {
                 updateDialog = UpdateDialogState(
@@ -251,11 +208,11 @@ fun AppScreen(
         }
     }
 
-    LaunchedEffect(clipboardMonitorMode) {
+    LaunchedEffect(settingsState.clipboardMonitorMode) {
         clonedAppUsers = withContext(Dispatchers.IO) { systemLinkRepository.readUsers() }
-        if (clonedAppUserId != Config.CLONED_APP_USER_AUTO && clonedAppUsers.none { it.id == clonedAppUserId && it.id != 0 }) {
-            clonedAppUserId = Config.CLONED_APP_USER_AUTO
-            settingsRepository.persistClonedAppUserId(clonedAppUserId)
+        if (settingsState.clonedAppUserId != Config.CLONED_APP_USER_AUTO && clonedAppUsers.none { it.id == settingsState.clonedAppUserId && it.id != 0 }) {
+            settingsState.clonedAppUserId = Config.CLONED_APP_USER_AUTO
+            settingsRepository.persistClonedAppUserId(settingsState.clonedAppUserId)
         }
     }
 
@@ -263,7 +220,7 @@ fun AppScreen(
 
     // 剪贴板监听模式首页和设置页都能改，切换逻辑只留这一份
     val applyClipboardMonitorMode: (ClipboardMonitorMode) -> Unit = { mode ->
-        clipboardMonitorMode = mode
+        settingsState.clipboardMonitorMode = mode
         settingsRepository.persistClipboardMonitorMode(mode.value)
         if (mode == ClipboardMonitorMode.Shizuku &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -290,7 +247,7 @@ fun AppScreen(
                         HomePage(
                             modifier = scrollModifier,
                             xposedService = xposedService,
-                            clipboardMonitorMode = clipboardMonitorMode,
+                            clipboardMonitorMode = settingsState.clipboardMonitorMode,
                             onClipboardMonitorModeChange = applyClipboardMonitorMode,
                             topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                             bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
@@ -575,61 +532,61 @@ fun AppScreen(
                     Tab.Settings -> AppTabScaffold(R.string.tab_settings) { pagePadding, scrollModifier ->
                         SettingsPage(
                             modifier = scrollModifier,
-                            logLevel = logLevel,
-                            autoCheckUpdate = autoCheckUpdate,
-                            hideFromRecents = hideFromRecents,
-                            desktopIconHidden = desktopIconHidden,
-                            detectClonedApp = detectClonedApp,
-                            clonedAppUserId = clonedAppUserId,
+                            logLevel = settingsState.logLevel,
+                            autoCheckUpdate = settingsState.autoCheckUpdate,
+                            hideFromRecents = settingsState.hideFromRecents,
+                            desktopIconHidden = settingsState.desktopIconHidden,
+                            detectClonedApp = settingsState.detectClonedApp,
+                            clonedAppUserId = settingsState.clonedAppUserId,
                             clonedAppUsers = clonedAppUsers,
-                            miuiIslandBypassRestriction = miuiIslandBypassRestriction,
-                            clipboardMonitorMode = clipboardMonitorMode,
+                            miuiIslandBypassRestriction = settingsState.miuiIslandBypassRestriction,
+                            clipboardMonitorMode = settingsState.clipboardMonitorMode,
                             onClipboardMonitorModeChange = applyClipboardMonitorMode,
-                            jumpNotificationMode = jumpNotificationMode,
-                            stripTrackingParams = stripTrackingParams,
-                            usageOrdering = usageOrdering,
-                            smsCodeEnabled = smsCodeEnabled,
-                            smsCodeAutoFill = smsCodeAutoFill,
-                            smsCodeClipboard = smsCodeClipboard,
-                            smsCodeIsland = smsCodeIsland,
-                            smsCodeFillDelay = smsCodeFillDelay,
-                            smsCodeKeywords = smsCodeKeywords,
-                            smsCodePattern = smsCodePattern,
-                            smsCodeBlockedApps = smsCodeBlockedApps,
-                            smsCodeNotifyMinutes = smsCodeNotifyMinutes,
+                            jumpNotificationMode = settingsState.jumpNotificationMode,
+                            stripTrackingParams = settingsState.stripTrackingParams,
+                            usageOrdering = settingsState.usageOrdering,
+                            smsCodeEnabled = settingsState.smsCodeEnabled,
+                            smsCodeAutoFill = settingsState.smsCodeAutoFill,
+                            smsCodeClipboard = settingsState.smsCodeClipboard,
+                            smsCodeIsland = settingsState.smsCodeIsland,
+                            smsCodeFillDelay = settingsState.smsCodeFillDelay,
+                            smsCodeKeywords = settingsState.smsCodeKeywords,
+                            smsCodePattern = settingsState.smsCodePattern,
+                            smsCodeBlockedApps = settingsState.smsCodeBlockedApps,
+                            smsCodeNotifyMinutes = settingsState.smsCodeNotifyMinutes,
                             smsCodeNotifyGranted = smsCodeNotifyGranted,
-                            mailCodeEnabled = mailCodeEnabled,
+                            mailCodeEnabled = settingsState.mailCodeEnabled,
                             onLogLevelChange = {
-                                logLevel = it
+                                settingsState.logLevel = it
                                 settingsRepository.persistLogLevel(it)
                             },
                             onAutoCheckUpdateChange = {
-                                autoCheckUpdate = it
+                                settingsState.autoCheckUpdate = it
                                 settingsRepository.persistAutoCheckUpdate(it)
                             },
                             onHideFromRecentsChange = {
-                                hideFromRecents = it
+                                settingsState.hideFromRecents = it
                                 settingsRepository.persistHideFromRecents(it)
                                 context.findMainActivity()?.updateRecentsVisibility(it)
                             },
                             onDesktopIconHiddenChange = {
-                                desktopIconHidden = it
+                                settingsState.desktopIconHidden = it
                                 settingsRepository.persistDesktopIconHidden(it)
                             },
                             onDetectClonedAppChange = {
-                                detectClonedApp = it
+                                settingsState.detectClonedApp = it
                                 settingsRepository.persistDetectClonedApp(it)
                             },
                             onClonedAppUserIdChange = {
-                                clonedAppUserId = it
+                                settingsState.clonedAppUserId = it
                                 settingsRepository.persistClonedAppUserId(it)
                             },
                             onMiuiIslandBypassRestrictionChange = {
-                                miuiIslandBypassRestriction = it
+                                settingsState.miuiIslandBypassRestriction = it
                                 settingsRepository.persistMiuiIslandBypassRestriction(it)
                             },
                             onJumpNotificationModeChange = {
-                                jumpNotificationMode = it
+                                settingsState.jumpNotificationMode = it
                                 settingsRepository.persistJumpNotificationMode(it.value)
                                 if (it != JumpNotificationMode.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -637,15 +594,15 @@ fun AppScreen(
                             },
                             onOpenTheme = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) },
                             onStripTrackingParamsChange = {
-                                stripTrackingParams = it
+                                settingsState.stripTrackingParams = it
                                 settingsRepository.persistStripTrackingParams(it)
                             },
                             onUsageOrderingChange = {
-                                usageOrdering = it
+                                settingsState.usageOrdering = it
                                 settingsRepository.persistUsageOrdering(it)
                             },
                             onSmsCodeEnabledChange = { enabled ->
-                                smsCodeEnabled = enabled
+                                settingsState.smsCodeEnabled = enabled
                                 settingsRepository.persistSmsCodeEnabled(enabled)
                                 if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -653,35 +610,35 @@ fun AppScreen(
                                 if (enabled) smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
                             },
                             onSmsCodeAutoFillChange = {
-                                smsCodeAutoFill = it
+                                settingsState.smsCodeAutoFill = it
                                 settingsRepository.persistSmsCodeAutoFill(it)
                             },
                             onSmsCodeClipboardChange = {
-                                smsCodeClipboard = it
+                                settingsState.smsCodeClipboard = it
                                 settingsRepository.persistSmsCodeClipboard(it)
                             },
                             onSmsCodeIslandChange = {
-                                smsCodeIsland = it
+                                settingsState.smsCodeIsland = it
                                 settingsRepository.persistSmsCodeIsland(it)
                             },
                             onSmsCodeFillDelayChange = {
-                                smsCodeFillDelay = it
+                                settingsState.smsCodeFillDelay = it
                                 settingsRepository.persistSmsCodeFillDelay(it)
                             },
                             onSmsCodeKeywordsChange = {
-                                smsCodeKeywords = it
+                                settingsState.smsCodeKeywords = it
                                 settingsRepository.persistSmsCodeKeywords(it)
                             },
                             onSmsCodePatternChange = {
-                                smsCodePattern = it
+                                settingsState.smsCodePattern = it
                                 settingsRepository.persistSmsCodePattern(it)
                             },
                             onSmsCodeBlockedAppsChange = {
-                                smsCodeBlockedApps = it
+                                settingsState.smsCodeBlockedApps = it
                                 settingsRepository.persistSmsCodeBlockedApps(it)
                             },
                             onSmsCodeNotifyMinutesChange = {
-                                smsCodeNotifyMinutes = it
+                                settingsState.smsCodeNotifyMinutes = it
                                 settingsRepository.persistSmsCodeNotifyMinutes(it)
                             },
                             onRequestSmsCodeNotifyPermission = {
@@ -698,7 +655,7 @@ fun AppScreen(
                                 }
                             },
                             onMailCodeEnabledChange = { enabled ->
-                                mailCodeEnabled = enabled
+                                settingsState.mailCodeEnabled = enabled
                                 settingsRepository.persistMailCodeEnabled(enabled)
                                 // 关掉就把闹钟撤了；打开时顺带把退避清零，立刻按最勤的节奏排一轮
                                 if (enabled) {

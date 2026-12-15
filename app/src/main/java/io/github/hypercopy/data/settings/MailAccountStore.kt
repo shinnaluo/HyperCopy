@@ -20,7 +20,7 @@ class MailAccountStore(private val context: Context) {
     }
 
     fun persistMailCodeEnabled(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_MAIL_CODE_ENABLED, value) }
+        preferences().edit { putBoolean(Config.KEY_MAIL_CODE_ENABLED, value) }
     }
 
     fun readMailQqAddress(): String {
@@ -28,7 +28,7 @@ class MailAccountStore(private val context: Context) {
     }
 
     fun persistMailQqAddress(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_MAIL_QQ_ADDRESS, value.trim()) }
+        preferences().edit { putString(Config.KEY_MAIL_QQ_ADDRESS, value.trim()) }
     }
 
     /** 授权码：只在这里读写，日志和界面一律走脱敏形式，不要直接打印原文。 */
@@ -37,7 +37,7 @@ class MailAccountStore(private val context: Context) {
     }
 
     fun persistMailQqAuthCode(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_MAIL_QQ_AUTH_CODE, value.trim()) }
+        preferences().edit { putString(Config.KEY_MAIL_QQ_AUTH_CODE, value.trim()) }
     }
 
     fun readMailLastPollAt(): Long {
@@ -45,7 +45,7 @@ class MailAccountStore(private val context: Context) {
     }
 
     fun persistMailLastPollAt(value: Long) {
-        preferences().edit(commit = true) { putLong(Config.KEY_MAIL_LAST_POLL_AT, value) }
+        preferences().edit { putLong(Config.KEY_MAIL_LAST_POLL_AT, value) }
     }
 
     fun readMailLastUid(): Long {
@@ -53,7 +53,7 @@ class MailAccountStore(private val context: Context) {
     }
 
     fun persistMailLastUid(value: Long) {
-        preferences().edit(commit = true) { putLong(Config.KEY_MAIL_LAST_UID, value) }
+        preferences().edit { putLong(Config.KEY_MAIL_LAST_UID, value) }
     }
 
     fun readMailStatus(): String {
@@ -81,7 +81,7 @@ class MailAccountStore(private val context: Context) {
 
     /** 结论和结论时间一起写：分开写会出现「状态新、时间旧」的错位。 */
     fun persistMailStatus(status: String, at: Long = System.currentTimeMillis()) {
-        preferences().edit(commit = true) {
+        preferences().edit {
             putString(Config.KEY_MAIL_STATUS, status)
             putLong(Config.KEY_MAIL_STATUS_AT, at)
         }
@@ -96,7 +96,7 @@ class MailAccountStore(private val context: Context) {
     }
 
     fun persistMailExtraPackages(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_MAIL_EXTRA_PACKAGES, value.trim()) }
+        preferences().edit { putString(Config.KEY_MAIL_EXTRA_PACKAGES, value.trim()) }
     }
 
     fun readMailOcrEnabled(): Boolean {
@@ -104,7 +104,7 @@ class MailAccountStore(private val context: Context) {
     }
 
     fun persistMailOcrEnabled(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_MAIL_OCR_ENABLED, value) }
+        preferences().edit { putBoolean(Config.KEY_MAIL_OCR_ENABLED, value) }
     }
 
     private fun preferences(): SharedPreferences = settingsPreferences(context)

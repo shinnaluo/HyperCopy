@@ -1,6 +1,7 @@
 package io.github.hypercopy.ui.framework
 
 import io.github.hypercopy.Config
+import io.github.hypercopy.data.settings.JumpNotificationMode
 
 enum class AppLanguage(val value: String) {
     System(Config.APP_LANGUAGE_SYSTEM),
@@ -17,13 +18,6 @@ enum class AppColorMode(val value: String) {
 enum class ClipboardMonitorMode(val value: String) {
     LSPosed(Config.CLIPBOARD_MONITOR_MODE_LSPOSED),
     Shizuku(Config.CLIPBOARD_MONITOR_MODE_SHIZUKU),
-}
-
-enum class JumpNotificationMode(val value: String) {
-    None(Config.JUMP_NOTIFICATION_MODE_NONE),
-    Normal(Config.JUMP_NOTIFICATION_MODE_NORMAL),
-    Live(Config.JUMP_NOTIFICATION_MODE_LIVE),
-    MiuiIsland(Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND),
 }
 
 fun appLanguageFromValue(value: String): AppLanguage = when (value) {
@@ -43,9 +37,4 @@ fun clipboardMonitorModeFromValue(value: String): ClipboardMonitorMode = when (v
     else -> ClipboardMonitorMode.LSPosed
 }
 
-fun jumpNotificationModeFromValue(value: String): JumpNotificationMode = when (value) {
-    Config.JUMP_NOTIFICATION_MODE_NORMAL -> JumpNotificationMode.Normal
-    Config.JUMP_NOTIFICATION_MODE_LIVE -> JumpNotificationMode.Live
-    Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND -> JumpNotificationMode.MiuiIsland
-    else -> JumpNotificationMode.None
-}
+fun jumpNotificationModeFromValue(value: String): JumpNotificationMode = JumpNotificationMode.from(value)

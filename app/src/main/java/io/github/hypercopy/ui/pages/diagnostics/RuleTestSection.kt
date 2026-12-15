@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,12 +31,14 @@ import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.toast
-import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -46,6 +49,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 四档判定都只读规则、不起 Activity，「交给系统打开」还是要用户自己点一下。
  * 验证码原来是页面底部另一个入口、还要再开一个弹窗贴一次同样的文本，同样一段内容贴两次没人愿意干。
  */
+/** 测试区写日志用的标签。 */
+private const val TestLogTag = "RuleTest"
+
 @Composable
 internal fun RuleTestSection(
     userId: Int = 0,
@@ -54,6 +60,7 @@ internal fun RuleTestSection(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val repository = remember { RuleRepository(context.applicationContext) }
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
 
@@ -125,22 +132,23 @@ internal fun RuleTestSection(
             systemResult = context.getString(R.string.rule_test_input_required)
             return
         }
-        thread(name = "HyperCopySystemLinkTest") {
+        // 起 Activity 要等系统回执，放 IO；以前用裸 thread + runOnUiThread，异常没人接
+        scope.launch {
             // 失败原因照实返回：以前不管为什么失败都写死一句 no url found，
             // 真正卡住的点（am 的退出码、被哪一步拦下）全被这句话盖掉了
-            val failure = runCatching { systemLinkRepository.openLinkWithReason(userId, value) }
-                .onFailure { HyperLog.e("HyperCopy", "system link test failed", it) }
-                .getOrElse { ErrorSummary.brief(it) }
-            (context as? android.app.Activity)?.runOnUiThread {
-                systemResult = if (failure == null) {
-                    if (userId >= 0) {
-                        context.getString(R.string.rule_system_test_started, userId.toString())
-                    } else {
-                        context.getString(R.string.rule_system_test_started_current)
-                    }
+            val failure = withContext(Dispatchers.IO) {
+                runCatching { systemLinkRepository.openLinkWithReason(userId, value) }
+                    .onFailure { HyperLog.e(TestLogTag, "system link test failed", it) }
+                    .getOrElse { ErrorSummary.brief(it) }
+            }
+            systemResult = if (failure == null) {
+                if (userId >= 0) {
+                    context.getString(R.string.rule_system_test_started, userId.toString())
                 } else {
-                    context.getString(R.string.rule_result_launch_failed, failure)
+                    context.getString(R.string.rule_system_test_started_current)
                 }
+            } else {
+                context.getString(R.string.rule_result_launch_failed, failure)
             }
         }
     }

@@ -11,7 +11,8 @@ import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import java.util.Locale
-import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 规则页的纯逻辑与后台动作。
@@ -20,25 +21,28 @@ import kotlin.concurrent.thread
  * 改一处要翻半屏。这里只放「与界面无关」的部分：系统链接开关、App 显示名、规则合并、测试执行。
  */
 
-internal fun toggleSystemLinkApp(
-    context: android.content.Context,
+/**
+ * 改一个 App 的系统链接开关，返回刷新后的列表。
+ *
+ * 读改写要走 UserManager / PackageManager，统一丢到 IO 上跑；调用方在自己的 scope 里 `launch`
+ * 再收结果，比原来「裸 thread + runOnUiThread 回调」少一层线程切换，异常也不会丢在后台线程里。
+ */
+internal suspend fun toggleSystemLinkApp(
     repository: SystemLinkRepository,
     userId: Int,
     app: SystemLinkApp,
     enabled: Boolean,
-    onReloaded: (List<SystemLinkApp>) -> Unit,
-) {
-    thread(name = "HyperCopySystemLinkAppToggle") {
-        runCatching { repository.setLinkHandlingAllowed(userId, app.packageName, enabled) }
-            .onFailure { HyperLog.d("HyperCopy", "toggle app system link failed", it) }
-        val apps = runCatching { repository.readApps(userId) }
-            .getOrElse { throwable ->
-                HyperLog.d("HyperCopy", "reload system links failed", throwable)
-                listOf(app)
-            }
-        (context as? android.app.Activity)?.runOnUiThread { onReloaded(apps) }
-    }
+): List<SystemLinkApp> = withContext(Dispatchers.IO) {
+    runCatching { repository.setLinkHandlingAllowed(userId, app.packageName, enabled) }
+        .onFailure { HyperLog.d(SystemLinkLogTag, "toggle app system link failed", it) }
+    runCatching { repository.readApps(userId) }
+        .getOrElse { throwable ->
+            HyperLog.d(SystemLinkLogTag, "reload system links failed", throwable)
+            listOf(app)
+        }
 }
+
+private const val SystemLinkLogTag = "SystemLink"
 
 internal fun chineseOrdinal(index: Int): String = when (index) {
     1 -> "一"

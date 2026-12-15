@@ -26,6 +26,7 @@ import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.data.rules.RuleUsageStore
+import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -84,8 +85,8 @@ object PendingJumpCoordinator {
     ) {
         val appContext = context.applicationContext
         if (sourceText.isNotBlank()) lastTriggerText = sourceText
-        val notificationMode = SettingsRepository(appContext).readJumpNotificationMode()
-        if (notificationMode == Config.JUMP_NOTIFICATION_MODE_NONE) {
+        val mode = SettingsRepository(appContext).readJumpNotificationModeSetting()
+        if (mode == JumpNotificationMode.None) {
             launch(appContext, jump, clearClipboardAfterJump)
             return
         }
@@ -101,8 +102,8 @@ object PendingJumpCoordinator {
         entry.collapseRunnable = Runnable { collapseToSmallIsland(appContext, id) }
         pending?.cancel(appContext)
         pending = entry
-        createChannel(appContext, notificationMode)
-        notificationHandler.post { postNotification(appContext, entry, notificationMode) }
+        createChannel(appContext, mode)
+        notificationHandler.post { postNotification(appContext, entry, mode) }
         if (jump is PendingJump.WebViewJump) {
             entry.preload = HeadlessWebViewResolver.preload(
                 appContext,
@@ -115,13 +116,13 @@ object PendingJumpCoordinator {
         // 单候选 —— 5 秒，老样子。
         // 多候选 + 超级岛 —— 大岛 8 秒（两个按钮），到点收成小岛，小岛再留 5 秒，没点就消失。
         // 多候选 + 普通/实时通知 —— 没有「小岛」这回事，就按 8 秒结束。
-        if (notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND) {
+        if (mode == JumpNotificationMode.MiuiIsland) {
             // 焦点位只有一个：先登记「跳转岛占着」，验证码岛会等我们走完再上（见 FocusIslandSlot）
             FocusIslandSlot.holdJump(if (alternatives.isEmpty()) EXPIRE_MILLIS else CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         }
         if (alternatives.isEmpty()) {
             handler.postDelayed(entry.expireRunnable, EXPIRE_MILLIS)
-        } else if (notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND) {
+        } else if (mode == JumpNotificationMode.MiuiIsland) {
             handler.postDelayed(entry.collapseRunnable, CHOICE_EXPIRE_MILLIS)
             handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         } else {
@@ -141,8 +142,9 @@ object PendingJumpCoordinator {
         if (entry.id != id || entry.collapsed) return
         entry.collapsed = true
         HyperLog.d(TAG, "jump island collapse to small, keep ${SMALL_EXPIRE_MILLIS}ms")
-        val mode = SettingsRepository(appContext).readJumpNotificationMode()
-        notificationHandler.post { postNotification(appContext, entry, mode) }
+        notificationHandler.post {
+            postNotification(appContext, entry, SettingsRepository(appContext).readJumpNotificationModeSetting())
+        }
     }
 
     /**
@@ -161,8 +163,9 @@ object PendingJumpCoordinator {
         handler.postDelayed(entry.collapseRunnable, CHOICE_EXPIRE_MILLIS)
         handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         FocusIslandSlot.holdJump(CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
-        val mode = SettingsRepository(appContext).readJumpNotificationMode()
-        notificationHandler.post { postNotification(appContext, entry, mode) }
+        notificationHandler.post {
+            postNotification(appContext, entry, SettingsRepository(appContext).readJumpNotificationModeSetting())
+        }
     }
 
     fun confirm(context: Context, id: Long, selectedUserId: Int? = null, choice: Int = 0) {
@@ -268,7 +271,7 @@ object PendingJumpCoordinator {
         }
     }
 
-    private fun postNotification(context: Context, entry: Entry, notificationMode: String) {
+    private fun postNotification(context: Context, entry: Entry, mode: JumpNotificationMode) {
         if (pending?.id != entry.id) return
         val collapsed = entry.collapsed && entry.choices.size > 1
         // 收成小岛时不再挂按钮：小岛上本来也没地方放，留着反而又撑成大岛
@@ -290,7 +293,7 @@ object PendingJumpCoordinator {
             entry.choices.size > 1 -> CHOICE_EXPIRE_MILLIS + 1_000L
             else -> EXPIRE_MILLIS
         }
-        val builder = NotificationCompat.Builder(context, channelId(notificationMode))
+        val builder = NotificationCompat.Builder(context, channelId(mode))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(content)
@@ -304,7 +307,7 @@ object PendingJumpCoordinator {
             .setTimeoutAfter(window)
         if (appIcon != null) builder.setLargeIcon(appIcon)
         // Live notification mode: request Android promoted ongoing behavior.
-        if (notificationMode == Config.JUMP_NOTIFICATION_MODE_LIVE) {
+        if (mode == JumpNotificationMode.Live) {
             builder.requestPromotedOngoing()
         }
         actions.forEach { action ->
@@ -320,7 +323,7 @@ object PendingJumpCoordinator {
             .build()
             .apply { flags = flags or Notification.FLAG_ONGOING_EVENT }
         // Xiaomi Super Island mode: add MIUI focus extras before notify().
-        if (notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND) {
+        if (mode == JumpNotificationMode.MiuiIsland) {
             if (collapsed) {
                 MiuiSuperIslandNotification.applySmall(
                     context = context,
@@ -346,7 +349,7 @@ object PendingJumpCoordinator {
         // Normal notification mode reaches notify() below without live or MIUI extras.
         val notificationManager = NotificationManagerCompat.from(context)
         val settingsRepository = SettingsRepository(context)
-        val shouldBypassMiuiIslandRestriction = notificationMode == Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND &&
+        val shouldBypassMiuiIslandRestriction = mode == JumpNotificationMode.MiuiIsland &&
             settingsRepository.isShizukuMode() &&
             settingsRepository.readMiuiIslandBypassRestriction()
         if (shouldBypassMiuiIslandRestriction) {
@@ -692,12 +695,12 @@ object PendingJumpCoordinator {
         HyperLog.d(TAG, "clipboard replaced with empty text by app")
     }
 
-    private fun createChannel(context: Context, notificationMode: String) {
+    private fun createChannel(context: Context, mode: JumpNotificationMode) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        AppNotificationChannels.ensure(context, channelId(notificationMode))
+        AppNotificationChannels.ensure(context, channelId(mode))
     }
 
-    private fun channelId(notificationMode: String): String = AppNotificationChannels.idForJumpMode(notificationMode)
+    private fun channelId(mode: JumpNotificationMode): String = AppNotificationChannels.idForJumpMode(mode.value)
 
     private fun NotificationCompat.Builder.requestPromotedOngoing(): NotificationCompat.Builder {
         runCatching {

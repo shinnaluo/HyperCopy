@@ -43,7 +43,7 @@ import io.github.hypercopy.ui.components.SwitchRow
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
-import io.github.hypercopy.ui.framework.JumpNotificationMode
+import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
@@ -140,162 +140,36 @@ fun SettingsPage(
     var showKeywordsDialog by remember { mutableStateOf(false) }
     var showPatternDialog by remember { mutableStateOf(false) }
     var showBlockedPicker by remember { mutableStateOf(false) }
-    // 备份导入先过一道预检：文本和账都存在这里，用户点确认才真写
-    var showImportConfirm by remember { mutableStateOf(false) }
-    var pendingImport by remember { mutableStateOf<Pair<String, FullBackup.Preview>?>(null) }
-    // 同一个入口也可能喂进「只含规则」的规则包：这时走增量合并，账用规则页那套三计数
-    var pendingRulePack by remember { mutableStateOf<Pair<RuleImportPlan, RuleImportResult>?>(null) }
 
-    // 导出是否带上授权码：默认否，勾选只影响这一次导出
-    var exportSecrets by remember { mutableStateOf(false) }
-
+    // 备份、导出、导入这一整套流程都在 SettingsBackupFlow 里：页面只负责把 launcher 的回调接到它上面，
+    // 读文件、判类型、写盘、提示都由它做（原来是 150 行 IO 逻辑夹在组合函数中间）
+    val backup = remember(settingsRepository) {
+        SettingsBackupFlow(
+            context = context,
+            scope = coroutineScope,
+            repository = settingsRepository,
+            onSettingsImported = onSettingsImported,
+        )
+    }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val text = FullBackup.export(context, includeSecrets = exportSecrets)
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
-                }.getOrDefault(false)
-            }
-            context.toast(if (ok) R.string.settings_backup_export_done else R.string.settings_backup_failed)
-        }
+        if (uri != null) backup.exportBackup(uri)
     }
-    // 导出以前散在三个页面：设置里的整机备份、规则页的「导出规则」、诊断页的「导出日志」。
-    // 现在统一从这个弹窗走，三处入口收成一处。
-    var showExportCenter by remember { mutableStateOf(false) }
     val ruleExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FullBackup.MIME_TYPE),
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val rules = RuleRepository(context).readRules()
-                    val text = RuleTransfer.exportBundle(rules)
-                    val ok = context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
-                    if (ok) rules.size else -1
-                }.getOrDefault(-1)
-            }
-            context.toast(
-                if (result >= 0) {
-                    context.getString(R.string.rule_toast_exported_count, result)
-                } else {
-                    context.getString(R.string.settings_backup_failed)
-                },
-            )
-        }
+        if (uri != null) backup.exportRules(uri)
     }
     val logExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain"),
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val text = HyperLog.dump()
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
-                }.getOrDefault(false)
-            }
-            context.toast(if (ok) R.string.diagnostics_log_exported else R.string.settings_backup_failed)
-        }
+        if (uri != null) backup.exportLog(uri)
     }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            // 读文件只为了算账，真正的写入等用户看清「写几条、删几条」再执行
-            val text = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)
-                        ?.bufferedReader()
-                        ?.use { it.readText() }
-                        .orEmpty()
-                }.getOrNull()
-            }
-            if (text.isNullOrBlank()) {
-                context.toast(R.string.settings_backup_failed)
-                return@launch
-            }
-            val preview = withContext(Dispatchers.IO) { FullBackup.preview(context, text) }
-            // 先认文件再决定走哪条导入路径：整包备份按快照恢复，只含 rules 的规则包按条数增量合并
-            val kind = withContext(Dispatchers.IO) { FullBackup.detect(text) }
-            when {
-                kind == FullBackup.ImportKind.RULES -> {
-                    val packed = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val plan = RuleTransfer.planImport(text, context)
-                            plan to RuleTransfer.countImport(plan, RuleRepository(context.applicationContext).readRules())
-                        }.getOrNull()
-                    }
-                    val plan = packed?.first
-                    val counts = packed?.second
-                    when {
-                        plan == null || plan.rules.isEmpty() ->
-                            context.toast(R.string.rule_import_empty)
-
-                        // 一条都不用改就不再弹确认，省一次点击
-                        counts != null && counts.added == 0 && counts.updated == 0 ->
-                            context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
-
-                        counts == null -> context.toast(R.string.settings_backup_not_ours)
-
-                        else -> pendingRulePack = plan to counts
-                    }
-                }
-
-                // 认不出来就直接说明白：以前任何 JSON 都会被当成备份、导进去还报「已恢复 0 项」
-                kind == FullBackup.ImportKind.UNKNOWN || preview == null ||
-                    preview.verdict == FullBackup.Verdict.NOT_BACKUP ->
-                    context.toast(R.string.settings_import_unknown)
-
-                preview.verdict == FullBackup.Verdict.TOO_NEW ->
-                    context.toast(R.string.settings_backup_too_new)
-
-                else -> {
-                    pendingImport = text to preview
-                    showImportConfirm = true
-                }
-            }
-        }
-    }
-
-    // 导入是全量覆盖，先把账摆出来：这份备份写几条、本地会少几条
-    fun runImport(text: String) {
-        coroutineScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { FullBackup.import(context, text) }.getOrNull()
-            }
-            if (result == null || result.prefsApplied == FullBackup.REJECT_NOT_BACKUP) {
-                context.toast(R.string.settings_backup_not_ours)
-            } else if (result.prefsApplied == FullBackup.REJECT_TOO_NEW) {
-                context.toast(R.string.settings_backup_too_new)
-            } else {
-                // 开关各自 remember 着，导入完让上层重读；不重建 Activity 是为了留在设置页，
-                // 也顺带把桌面图标、日志级别、监听服务这些副作用重放一遍
-                onSettingsImported()
-                context.toast(
-                    if (result.groupsRestored) {
-                        context.getString(
-                            R.string.settings_backup_import_done,
-                            result.prefsApplied.coerceAtLeast(0),
-                            result.rulesWritten,
-                            result.rulesRemoved,
-                        )
-                    } else {
-                        context.getString(
-                            R.string.settings_backup_import_legacy,
-                            result.prefsApplied.coerceAtLeast(0),
-                            result.rulesWritten,
-                            result.rulesRemoved,
-                        )
-                    },
-                )
-            }
-        }
+        if (uri != null) backup.import(uri)
     }
 
     var query by remember { mutableStateOf("") }
@@ -497,7 +371,7 @@ fun SettingsPage(
                         icon = MiuixIcons.File,
                         title = stringResource(R.string.settings_export_center),
                         summary = stringResource(R.string.settings_export_center_summary),
-                        onClick = { showExportCenter = true },
+                        onClick = { backup.showExportCenter = true },
                     )
                     SettingsActionWithArrow(
                         icon = MiuixIcons.Refresh,
@@ -552,7 +426,7 @@ fun SettingsPage(
             showBlockedPicker = false
         },
     )
-    val importing = pendingImport
+    val importing = backup.pendingImport
     WindowDialog(
         title = stringResource(R.string.settings_backup_import_confirm_title),
         summary = if (importing == null) {
@@ -567,10 +441,10 @@ fun SettingsPage(
                 importing.second.prefsCount,
             ) + BackupStampLine(importing.second.exportedAt)
         },
-        show = showImportConfirm,
+        show = backup.showImportConfirm,
         onDismissRequest = {
-            showImportConfirm = false
-            pendingImport = null
+            backup.showImportConfirm = false
+            backup.pendingImport = null
         },
     ) {
         Row(
@@ -580,8 +454,8 @@ fun SettingsPage(
             TextButton(
                 text = stringResource(R.string.action_cancel),
                 onClick = {
-                    showImportConfirm = false
-                    pendingImport = null
+                    backup.showImportConfirm = false
+                    backup.pendingImport = null
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -589,9 +463,9 @@ fun SettingsPage(
                 text = stringResource(R.string.settings_backup_import_confirm_action),
                 onClick = {
                     val text = importing?.first
-                    showImportConfirm = false
-                    pendingImport = null
-                    if (text != null) runImport(text)
+                    backup.showImportConfirm = false
+                    backup.pendingImport = null
+                    if (text != null) backup.runImport(text)
                 },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -600,7 +474,7 @@ fun SettingsPage(
     }
 
     // 规则包是增量合并，和整机备份的全量覆盖不是一回事，确认框分开放
-    val rulePack = pendingRulePack
+    val rulePack = backup.pendingRulePack
     if (rulePack != null) {
         WindowDialog(
             title = stringResource(R.string.rule_import_confirm_title),
@@ -611,7 +485,7 @@ fun SettingsPage(
                 rulePack.second.unchanged,
             ),
             show = true,
-            onDismissRequest = { pendingRulePack = null },
+            onDismissRequest = { backup.pendingRulePack = null },
         ) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
                 Text(
@@ -622,7 +496,7 @@ fun SettingsPage(
                 Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
                     TextButton(
                         text = stringResource(R.string.action_cancel),
-                        onClick = { pendingRulePack = null },
+                        onClick = { backup.pendingRulePack = null },
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(
@@ -630,7 +504,7 @@ fun SettingsPage(
                         onClick = {
                             val plan = rulePack.first
                             val skipped = plan.skipped.size
-                            pendingRulePack = null
+                            backup.pendingRulePack = null
                             coroutineScope.launch {
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
@@ -673,21 +547,21 @@ fun SettingsPage(
     WindowDialog(
         title = stringResource(R.string.settings_export_center),
         summary = stringResource(R.string.export_center_summary),
-        show = showExportCenter,
-        onDismissRequest = { showExportCenter = false },
+        show = backup.showExportCenter,
+        onDismissRequest = { backup.showExportCenter = false },
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
             // 授权码默认不带出去：导出的文件常常被丢进聊天记录，用户显式勾了才是完整备份
             SwitchRow(
                 title = stringResource(R.string.export_center_include_secrets),
                 summary = stringResource(R.string.export_center_include_secrets_summary),
-                checked = exportSecrets,
-                onCheckedChange = { exportSecrets = !exportSecrets },
+                checked = backup.exportSecrets,
+                onCheckedChange = { backup.exportSecrets = !backup.exportSecrets },
             )
             TextButton(
                 text = stringResource(R.string.export_center_backup),
                 onClick = {
-                    showExportCenter = false
+                    backup.showExportCenter = false
                     exportLauncher.launch(FullBackup.defaultFileName())
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -696,7 +570,7 @@ fun SettingsPage(
             TextButton(
                 text = stringResource(R.string.export_center_rules),
                 onClick = {
-                    showExportCenter = false
+                    backup.showExportCenter = false
                     ruleExportLauncher.launch(RuleTransfer.defaultFileName())
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -704,7 +578,7 @@ fun SettingsPage(
             TextButton(
                 text = stringResource(R.string.export_center_logs),
                 onClick = {
-                    showExportCenter = false
+                    backup.showExportCenter = false
                     // 日志级别是「关闭」时导出的是一个空文件——以前就这么把用户打发了，
                     // 他以为日志拿到了，其实一行没有。先替他切到调试并说清楚要复现一次。
                     val settingsRepository = SettingsRepository(context.applicationContext)
@@ -712,14 +586,14 @@ fun SettingsPage(
                         settingsRepository.persistLogLevel(Config.LOG_LEVEL_DEBUG)
                         context.toast(R.string.diagnostics_log_level_raised)
                     } else {
-                        logExportLauncher.launch(FileStamp.fileName("hypercopy-log", "txt"))
+                        logExportLauncher.launch(backup.logFileName())
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
             TextButton(
                 text = stringResource(R.string.action_cancel),
-                onClick = { showExportCenter = false },
+                onClick = { backup.showExportCenter = false },
                 modifier = Modifier.fillMaxWidth(),
             )
         }

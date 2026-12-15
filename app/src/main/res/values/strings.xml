@@ -665,4 +665,13 @@
     <string name="update_check_failed">检查更新失败</string>
     <string name="system_link_error_empty">链接为空</string>
     <string name="system_link_error_am_exit">am 退出码 %1$d</string>
+    <!-- 距今时长：只给「过期 N 封」这类记录说明用，单位不写进代码 -->
+    <string name="age_just_now">不到 1 分钟</string>
+    <string name="age_minutes">%1$d 分钟</string>
+    <string name="age_hours">%1$d 小时</string>
+    <string name="age_days">%1$d 天</string>
+    <!-- 首选应用超过两个时的省略：如「夸克、115 等 3 个」 -->
+    <string name="rule_first_tier_more">%1$s 等 %2$d 个</string>
+    <!-- 网盘类统一优先级链的组名（仅新建时用到，已有用户的组名不动） -->
+    <string name="rule_group_netdisk_chain">网盘</string>
 </resources>

@@ -2,10 +2,10 @@ package io.github.hypercopy.ui.pages.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
 import io.github.hypercopy.data.systemlink.AndroidUser
-import io.github.hypercopy.ui.framework.JumpNotificationMode
 
 /** 设置页各个下拉框的选项。列表本身没有状态，放在这里比塞在页面里更好找。 */
 internal data class LogLevelOption(val label: String, val value: Int)

@@ -158,7 +158,7 @@ object SmsCodeDispatcher {
         if (!SettingsRepository(context).readMailCodeEnabled()) return
         val source = sourceName(context, sender, true)
         val age = if (oldestAgeMillis > 0) {
-            context.getString(R.string.sms_record_stale_age, formatAge(oldestAgeMillis))
+            context.getString(R.string.sms_record_stale_age, formatAge(context, oldestAgeMillis))
         } else {
             ""
         }
@@ -189,19 +189,35 @@ object SmsCodeDispatcher {
         company.ifBlank { sourceName(context, sender, fromMail) }
 }
 
+/** 距今多久的分档：只算数值，文案交给资源，英文界面才不会冒出「42 分钟」。 */
+internal enum class AgeBucket { JustNow, Minutes, Hours, Days }
+
+internal data class AgeParts(val bucket: AgeBucket, val value: Long = 0)
+
 /**
- * 把时长说成人话：「42 分钟」「2 小时」「3 天」。
+ * 把时长换算成「不到 1 分钟 / 42 分钟 / 3 小时 / 2 天」里的档位与数值。
  *
- * 单独拎出来是为了能直接单测：记录里的这句说明是用户判断「到底晚了多久」的唯一依据，
- * 算错就会把「3 小时」写成「180 分钟」。
+ * 原来这里直接拼中文串，单测也只能按中文断言，界面切成英文时会漏出中文单位。
+ * 现在只负责分档，界面按 [AgeBucket] 取对应资源。
  */
-internal fun formatAge(millis: Long): String {
-    if (millis <= 0) return "不到 1 分钟"
+internal fun ageParts(millis: Long): AgeParts {
     val minutes = millis / 60_000
     return when {
-        minutes < 1 -> "不到 1 分钟"
-        minutes < 60 -> "$minutes 分钟"
-        minutes < 60 * 24 -> "${minutes / 60} 小时"
-        else -> "${minutes / (60 * 24)} 天"
+        // 时间未知（0）或未来时间（时钟不准）都不该算出负数
+        millis <= 0 || minutes < 1 -> AgeParts(AgeBucket.JustNow)
+        minutes < 60 -> AgeParts(AgeBucket.Minutes, minutes)
+        minutes < 60 * 24 -> AgeParts(AgeBucket.Hours, minutes / 60)
+        else -> AgeParts(AgeBucket.Days, minutes / (60 * 24))
+    }
+}
+
+/** 把档位套成当前语言的文案。 */
+internal fun formatAge(context: Context, millis: Long): String {
+    val parts = ageParts(millis)
+    return when (parts.bucket) {
+        AgeBucket.JustNow -> context.getString(R.string.age_just_now)
+        AgeBucket.Minutes -> context.getString(R.string.age_minutes, parts.value)
+        AgeBucket.Hours -> context.getString(R.string.age_hours, parts.value)
+        AgeBucket.Days -> context.getString(R.string.age_days, parts.value)
     }
 }

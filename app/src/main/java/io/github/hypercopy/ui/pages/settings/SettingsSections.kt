@@ -2,6 +2,7 @@ package io.github.hypercopy.ui.pages.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.hypercopy.ui.components.MonitorModeOption
@@ -11,7 +12,6 @@ import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
-import io.github.hypercopy.ui.framework.JumpNotificationMode
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.icon.MiuixIcons

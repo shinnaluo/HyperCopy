@@ -25,9 +25,9 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.mail.MailCodePoller
 import java.util.Locale
-import kotlin.concurrent.thread
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     /** 分享 / 打开文件送进来的规则文本。放在 Activity 上，onNewIntent 才能续到同一份状态。 */

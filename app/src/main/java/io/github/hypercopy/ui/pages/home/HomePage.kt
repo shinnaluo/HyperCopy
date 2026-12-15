@@ -47,6 +47,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.clipboard.monitor.RootPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.mail.MailCodeAccess
@@ -72,7 +73,6 @@ import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.isBatteryUnrestricted
-import io.github.hypercopy.ui.framework.JumpNotificationMode
 import io.github.hypercopy.ui.framework.jumpNotificationModeFromValue
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.openAppDetails

@@ -62,7 +62,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistLogLevel(value: Int) {
-        preferences().edit(commit = true) { putInt(Config.KEY_LOG_LEVEL, value) }
+        preferences().edit { putInt(Config.KEY_LOG_LEVEL, value) }
         // 日志级别是内存缓存的，改完要让 HyperLog 重新读一次
         io.github.hypercopy.HyperLog.invalidateLevel()
         syncLogLevelToLsposed(App.xposedService, value)
@@ -83,7 +83,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistAutoCheckUpdate(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_AUTO_CHECK_UPDATE, value) }
+        preferences().edit { putBoolean(Config.KEY_AUTO_CHECK_UPDATE, value) }
     }
 
     fun readHideFromRecents(): Boolean {
@@ -91,7 +91,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistHideFromRecents(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_HIDE_FROM_RECENTS, value) }
+        preferences().edit { putBoolean(Config.KEY_HIDE_FROM_RECENTS, value) }
     }
 
     fun readAppLanguage(): String {
@@ -103,7 +103,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistColorMode(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_COLOR_MODE, value) }
+        preferences().edit { putString(Config.KEY_COLOR_MODE, value) }
     }
 
     fun readClipboardMonitorMode(): String {
@@ -114,7 +114,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistClipboardMonitorMode(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_CLIPBOARD_MONITOR_MODE, value) }
+        preferences().edit { putString(Config.KEY_CLIPBOARD_MONITOR_MODE, value) }
     }
 
     /** 全项目只有这一个地方判断工作模式，别再各自拿常量比字符串。 */
@@ -127,8 +127,12 @@ class SettingsRepository(private val context: Context) {
         ) ?: Config.DEFAULT_JUMP_NOTIFICATION_MODE
     }
 
+    /** 跳转提醒方式的类型化读法：协调器里只对枚举做判断，不再逐处比字符串。 */
+    fun readJumpNotificationModeSetting(): JumpNotificationMode =
+        JumpNotificationMode.from(readJumpNotificationMode())
+
     fun persistJumpNotificationMode(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_JUMP_NOTIFICATION_MODE, value) }
+        preferences().edit { putString(Config.KEY_JUMP_NOTIFICATION_MODE, value) }
     }
 
     fun readMiuiIslandBypassRestriction(): Boolean {
@@ -139,7 +143,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistMiuiIslandBypassRestriction(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_MIUI_ISLAND_BYPASS_RESTRICTION, value) }
+        preferences().edit { putBoolean(Config.KEY_MIUI_ISLAND_BYPASS_RESTRICTION, value) }
     }
 
     fun readStripTrackingParams(): Boolean {
@@ -150,7 +154,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistStripTrackingParams(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_STRIP_TRACKING_PARAMS, value) }
+        preferences().edit { putBoolean(Config.KEY_STRIP_TRACKING_PARAMS, value) }
     }
 
     fun readUsageOrdering(): Boolean {
@@ -158,7 +162,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistUsageOrdering(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_USAGE_ORDERING, value) }
+        preferences().edit { putBoolean(Config.KEY_USAGE_ORDERING, value) }
     }
 
     fun readSmsCodeEnabled(): Boolean {
@@ -166,7 +170,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodeEnabled(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_ENABLED, value) }
+        preferences().edit { putBoolean(Config.KEY_SMS_CODE_ENABLED, value) }
     }
 
     fun readSmsCodeAutoFill(): Boolean {
@@ -174,7 +178,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodeAutoFill(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_AUTO_FILL, value) }
+        preferences().edit { putBoolean(Config.KEY_SMS_CODE_AUTO_FILL, value) }
     }
 
     fun readSmsCodeClipboard(): Boolean {
@@ -182,7 +186,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodeClipboard(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_CLIPBOARD, value) }
+        preferences().edit { putBoolean(Config.KEY_SMS_CODE_CLIPBOARD, value) }
     }
 
     /** 没开写剪贴板时，把验证码通知做成超级岛样式，右侧按钮直接复制。 */
@@ -191,7 +195,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodeIsland(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_SMS_CODE_ISLAND, value) }
+        preferences().edit { putBoolean(Config.KEY_SMS_CODE_ISLAND, value) }
     }
 
     /** 用户追加的关键词原文（逗号 / 换行分隔）；拆词交给 `SmsCodeExtractor.parseKeywords`。 */
@@ -200,7 +204,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodeKeywords(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_SMS_CODE_KEYWORDS, value) }
+        preferences().edit { putString(Config.KEY_SMS_CODE_KEYWORDS, value) }
     }
 
     /**
@@ -245,7 +249,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodePattern(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_SMS_CODE_PATTERN, value) }
+        preferences().edit { putString(Config.KEY_SMS_CODE_PATTERN, value) }
     }
 
     /** 注入前的等待毫秒数，默认 0（收到就填）。 */
@@ -254,7 +258,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodeFillDelay(value: Int) {
-        preferences().edit(commit = true) { putInt(Config.KEY_SMS_CODE_FILL_DELAY, value) }
+        preferences().edit { putInt(Config.KEY_SMS_CODE_FILL_DELAY, value) }
     }
 
     /** 不自动填入的应用；这些应用在前台时只复制、不键入。 */
@@ -268,7 +272,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodeBlockedApps(value: Set<String>) {
-        preferences().edit(commit = true) {
+        preferences().edit {
             putString(Config.KEY_SMS_CODE_BLOCKED_APPS, value.joinToString(","))
         }
     }
@@ -281,7 +285,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSmsCodeNotifyMinutes(value: Int) {
-        preferences().edit(commit = true) {
+        preferences().edit {
             putInt(Config.KEY_SMS_CODE_NOTIFY_MINUTES, value.coerceIn(0, 60))
         }
     }
@@ -321,7 +325,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistAppListWorkMode(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_APP_LIST_WORK_MODE, value) }
+        preferences().edit { putString(Config.KEY_APP_LIST_WORK_MODE, value) }
     }
 
     fun readIgnoreJumpApp(): Boolean {
@@ -329,7 +333,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistIgnoreJumpApp(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_IGNORE_JUMP_APP, value) }
+        preferences().edit { putBoolean(Config.KEY_IGNORE_JUMP_APP, value) }
     }
 
     fun readDetectClonedApp(): Boolean {
@@ -337,7 +341,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistDetectClonedApp(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_DETECT_CLONED_APP, value) }
+        preferences().edit { putBoolean(Config.KEY_DETECT_CLONED_APP, value) }
     }
 
     fun readClonedAppUserId(): Int {
@@ -345,7 +349,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistClonedAppUserId(value: Int) {
-        preferences().edit(commit = true) { putInt(Config.KEY_CLONED_APP_USER_ID, value) }
+        preferences().edit { putInt(Config.KEY_CLONED_APP_USER_ID, value) }
     }
 
     fun readSystemLinkHandling(): Boolean {
@@ -353,7 +357,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSystemLinkHandling(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_SYSTEM_LINK_HANDLING, value) }
+        preferences().edit { putBoolean(Config.KEY_SYSTEM_LINK_HANDLING, value) }
     }
 
     fun readSystemLinkClearClipboardAfterJump(): Boolean {
@@ -364,7 +368,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSystemLinkClearClipboardAfterJump(value: Boolean) {
-        preferences().edit(commit = true) { putBoolean(Config.KEY_SYSTEM_LINK_CLEAR_CLIPBOARD_AFTER_JUMP, value) }
+        preferences().edit { putBoolean(Config.KEY_SYSTEM_LINK_CLEAR_CLIPBOARD_AFTER_JUMP, value) }
     }
 
     fun readSystemLinkUserId(): Int {
@@ -372,7 +376,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistSystemLinkUserId(value: Int) {
-        preferences().edit(commit = true) { putInt(Config.KEY_SYSTEM_LINK_USER_ID, value) }
+        preferences().edit { putInt(Config.KEY_SYSTEM_LINK_USER_ID, value) }
     }
 
     fun readAppListPackages(): Set<String> {
@@ -380,7 +384,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistAppListPackages(value: Set<String>) {
-        preferences().edit(commit = true) { putStringSet(Config.KEY_APP_LIST_PACKAGES, value) }
+        preferences().edit { putStringSet(Config.KEY_APP_LIST_PACKAGES, value) }
     }
 
     fun readDesktopIconHidden(): Boolean {
@@ -426,7 +430,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     fun persistCloudSource(value: String) {
-        preferences().edit(commit = true) { putString(Config.KEY_CLOUD_SOURCE, value) }
+        preferences().edit { putString(Config.KEY_CLOUD_SOURCE, value) }
     }
 
     /**
@@ -479,7 +483,7 @@ class SettingsRepository(private val context: Context) {
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return -1
         val keys = root.optJSONObject("prefs") ?: return -1
         var applied = 0
-        preferences().edit(commit = true) {
+        preferences().edit {
             keys.keys().forEach { key ->
                 val entry = keys.optJSONObject(key) ?: return@forEach
                 when (entry.optString("t")) {
@@ -538,7 +542,15 @@ class SettingsRepository(private val context: Context) {
 @Volatile
 private var cachedPreferences: SharedPreferences? = null
 
-/** 全应用共用一份 SharedPreferences 句柄：仓库被 new 了几十次，不该每次都走一遍系统缓存查找。 */
+/**
+ * 全应用共用一份 SharedPreferences 句柄：仓库被 new 了几十次，不该每次都走一遍系统缓存查找。
+ *
+ * 落盘策略：默认 `edit { }`（即 `apply()`）。写设置基本都发生在 Compose 的点击回调里，
+ * `commit = true` 会在主线程同步 fsync，连拨几个开关就能看出停顿；而 apply 在内存里立即生效，
+ * 系统会在 onPause / 进程退出时刷盘，读侧拿到的仍是最新值（本应用没有跨进程直读 prefs 的地方）。
+ * 只有「写完必须立刻落盘」的两处例外保留 commit：桌面图标的显隐（组件状态是 prefs 的投影，
+ * 两者不能错开），以及一次性迁移写入。
+ */
 internal fun settingsPreferences(context: Context): SharedPreferences {
     cachedPreferences?.let { return it }
     synchronized(SettingsRepository::class.java) {

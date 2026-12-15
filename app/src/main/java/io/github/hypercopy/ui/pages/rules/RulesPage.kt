@@ -84,7 +84,6 @@ import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
-import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +95,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.unit.Dp
+
+/** 规则页写日志用的标签，集中一处免得每个调用点各写一遍字符串。 */
+private const val RulesLogTag = "RulesPage"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -245,7 +247,12 @@ fun RulesPage(
             if (config.groups.none { it.id == DefaultRuleGroups.NETDISK_CHAIN }) {
                 config = config.copy(
                     groups = listOf(
-                        RuleGroupDef(DefaultRuleGroups.NETDISK_CHAIN, "网盘", "netdisk", -1),
+                        RuleGroupDef(
+                            DefaultRuleGroups.NETDISK_CHAIN,
+                            context.getString(R.string.rule_group_netdisk_chain),
+                            "netdisk",
+                            -1,
+                        ),
                     ) + config.groups,
                 )
                 groupRepository.persist(config)
@@ -467,6 +474,37 @@ fun RulesPage(
         }
     }
 
+    /**
+     * 规则改动的统一入口：改动本体和随后的回读都在 IO 线程做完，再把新列表一次性交给界面。
+     *
+     * 之前「启用/停用、删除、改优先级、换目标包名、归组、导入合并」十几个入口各自写一遍
+     * `repository.xxx()` + `rules = repository.readRules()`：新增一个入口就得再抄一遍，抄漏了界面
+     * 会停在旧列表上；这些调用又都发生在点击回调里，等于把落盘和解析都压在主线程。
+     */
+    fun mutateRules(block: () -> Unit) {
+        scope.launch {
+            rules = withContext(Dispatchers.IO) {
+                runCatching { block() }
+                    .onFailure { HyperLog.d(RulesLogTag, "mutate rules failed", it) }
+                repository.readRules()
+            }
+        }
+    }
+
+    /** 需要拿改动结果的入口（「已设为第一优先级」「换了 3 条」这类提示）用这个：结果和回读一起回主线程。 */
+    fun <T> mutateRulesFor(block: () -> T, onError: (Throwable) -> Unit = {}, after: (T) -> Unit) {
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) { runCatching { block() } }
+            rules = withContext(Dispatchers.IO) { repository.readRules() }
+            outcome
+                .onSuccess(after)
+                .onFailure {
+                    HyperLog.d(RulesLogTag, "mutate rules failed", it)
+                    onError(it)
+                }
+        }
+    }
+
     fun moveSortingRule(ruleId: String, direction: Int): Boolean {
         val currentRules = sortedCategoryRules ?: categoryRules
         val fromIndex = currentRules.indexOfFirst { it.id == ruleId }
@@ -494,27 +532,30 @@ fun RulesPage(
     }
 
     fun persistSorting() {
-        val sortedRules = sortedCategoryRules ?: return
-        repository.reorderRules(selectedCategory.ruleCategories(), sortedRules.map { it.id })
-        rules = repository.readRules()
-        sortedCategoryRules = rules.filter { it.category in selectedCategory.ruleCategories() }
+        val orderedIds = sortedCategoryRules?.map { it.id } ?: return
+        val categories = selectedCategory.ruleCategories()
+        scope.launch {
+            val next = withContext(Dispatchers.IO) {
+                repository.reorderRules(categories, orderedIds)
+                repository.readRules()
+            }
+            rules = next
+            sortedCategoryRules = next.filter { it.category in categories }
+        }
     }
 
     fun loadSystemLinks() {
         systemLinkLoading = true
-        thread(name = "HyperCopySystemLinks") {
-            val apps = runCatching { systemLinkRepository.readApps(systemLinkUserId) }
-                .getOrElse { throwable ->
-                    HyperLog.d("HyperCopy", "load system links failed", throwable)
-                    (context as? android.app.Activity)?.runOnUiThread {
-                        context.toast(context.getString(R.string.rule_system_load_failed, throwable.message.orEmpty()))
-                    }
-                    emptyList()
-                }
-            (context as? android.app.Activity)?.runOnUiThread {
-                systemLinkApps = apps
-                systemLinkLoading = false
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { systemLinkRepository.readApps(systemLinkUserId) }
             }
+            result.onSuccess { systemLinkApps = it }
+                .onFailure {
+                    HyperLog.d(RulesLogTag, "load system links failed", it)
+                    context.toast(context.getString(R.string.rule_system_load_failed, it.message.orEmpty()))
+                }
+            systemLinkLoading = false
         }
     }
 
@@ -568,9 +609,9 @@ fun RulesPage(
                     },
                     onSetEnabledClick = { enabled ->
                         if (selectedRuleIds.isNotEmpty()) {
-                            repository.setRulesEnabled(selectedRuleIds, enabled)
+                            val ids = selectedRuleIds
                             selectedRuleIds = emptySet()
-                            rules = repository.readRules()
+                            mutateRules { repository.setRulesEnabled(ids, enabled) }
                         }
                     },
                     onShareClick = {
@@ -703,8 +744,13 @@ fun RulesPage(
                                 )
                             },
                             onAppEnabledChange = { enabled ->
-                                toggleSystemLinkApp(context, systemLinkRepository, systemLinkUserId, app, enabled) { apps ->
-                                    systemLinkApps = apps
+                                scope.launch {
+                                    systemLinkApps = toggleSystemLinkApp(
+                                        repository = systemLinkRepository,
+                                        userId = systemLinkUserId,
+                                        app = app,
+                                        enabled = enabled,
+                                    )
                                 }
                             },
                         )
@@ -766,9 +812,12 @@ fun RulesPage(
                             val cells = buildAppCells(groupRules, tiers) { rule -> appLabel(context, rule) }
                             val tierCount = cells.map { it.tier }.distinct().size
                             val firstTierCells = cells.filter { it.tier == 1 }
-                            val firstTierLabel = buildString {
-                                append(firstTierCells.take(2).joinToString("、") { it.label })
-                                if (firstTierCells.size > 2) append(" 等 ").append(firstTierCells.size).append(" 个")
+                            // 「夸克、115 等 3 个」：清单本身用顿号，超出两个就补一句省略说明
+                            val listedApps = firstTierCells.take(2).joinToString("、") { it.label }
+                            val firstTierLabel = if (firstTierCells.size > 2) {
+                                context.getString(R.string.rule_first_tier_more, listedApps, firstTierCells.size)
+                            } else {
+                                listedApps
                             }
                             val singleApp = tierCount == 1 && cells.size == 1
                             item(key = "blk_${group.id}") {
@@ -845,8 +894,9 @@ fun RulesPage(
                                                     },
                                                     onOpenRule = { rule -> openRuleEditor(context, rule) },
                                                     onEnabledRulesChange = { targetRules, enabled ->
-                                                        targetRules.forEach { repository.setRuleEnabled(it.id, enabled) }
-                                                        rules = repository.readRules()
+                                                        mutateRules {
+                                                            targetRules.forEach { repository.setRuleEnabled(it.id, enabled) }
+                                                        }
                                                     },
                                                 )
                                             }
@@ -878,8 +928,7 @@ fun RulesPage(
                             }
                             .let { cardModifier -> if (draggingRuleId == rule.id) cardModifier else cardModifier.animateItem() },
                         onEnabledChange = { enabled ->
-                            repository.setRuleEnabled(rule.id, enabled)
-                            rules = repository.readRules()
+                            mutateRules { repository.setRuleEnabled(rule.id, enabled) }
                         },
                         onEditClick = {
                             context.startActivity(
@@ -940,19 +989,18 @@ fun RulesPage(
             onPickCell = { cell ->
                 val groupId = priorityGroupId
                 if (groupId != null) {
-                    val changed = repository.setAppFirstPriority(groupId, cell.packageName)
-                    rules = repository.readRules()
-                    context.toast(
-                        context.getString(
-                            if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
-                            cell.label,
-                        ),
-                    )
+                    mutateRulesFor({ repository.setAppFirstPriority(groupId, cell.packageName) }) { changed ->
+                        context.toast(
+                            context.getString(
+                                if (changed) R.string.rule_toast_priority_set else R.string.rule_toast_priority_already,
+                                cell.label,
+                            ),
+                        )
+                    }
                 }
             },
             onToggleCell = { cell, checked ->
-                cell.rules.forEach { repository.setRuleEnabled(it.id, checked) }
-                rules = repository.readRules()
+                mutateRules { cell.rules.forEach { repository.setRuleEnabled(it.id, checked) } }
             },
             onAddVariant = {
                 addingVariantForGroupId = priorityGroupId
@@ -999,10 +1047,10 @@ fun RulesPage(
             count = selectedRuleIds.size,
             onDismiss = { showDeleteDialog = false },
             onConfirm = {
-                repository.deleteRules(selectedRuleIds)
+                val ids = selectedRuleIds
                 selectedRuleIds = emptySet()
-                rules = repository.readRules()
                 showDeleteDialog = false
+                mutateRules { repository.deleteRules(ids) }
             },
         )
 
@@ -1013,14 +1061,18 @@ fun RulesPage(
             onDismiss = { showClearRulesDialog = false },
             onConfirm = {
                 val cleared = rules.size
-                // 先把整库抄一份快照再删：删错了还能从「更多 → 恢复上次清空」拿回来
-                repository.snapshotBeforeClear()
-                repository.deleteRules(rules.map { it.id }.toSet())
+                val ids = rules.map { it.id }.toSet()
                 selectedRuleIds = emptySet()
-                rules = repository.readRules()
-                onClearSnapshotAvailableChange(repository.clearSnapshotSize() > 0)
                 showClearRulesDialog = false
-                context.toast(context.getString(R.string.rule_clear_done_undoable, cleared))
+                // 先把整库抄一份快照再删：删错了还能从「更多 → 恢复上次清空」拿回来
+                mutateRulesFor({
+                    repository.snapshotBeforeClear()
+                    repository.deleteRules(ids)
+                    repository.clearSnapshotSize() > 0
+                }) { canRestore ->
+                    onClearSnapshotAvailableChange(canRestore)
+                    context.toast(context.getString(R.string.rule_clear_done_undoable, cleared))
+                }
             },
         )
 
@@ -1032,14 +1084,18 @@ fun RulesPage(
             onDismiss = { showClearDisabledDialog = false },
             onConfirm = {
                 val cleared = disabledRules.size
-                // 停用的规则也许是「留着待用」的，删前同样留一份快照
-                repository.snapshotBeforeClear()
-                repository.deleteRules(disabledRules.map { it.id }.toSet())
+                val ids = disabledRules.map { it.id }.toSet()
                 selectedRuleIds = emptySet()
-                rules = repository.readRules()
-                onClearSnapshotAvailableChange(repository.clearSnapshotSize() > 0)
                 showClearDisabledDialog = false
-                context.toast(context.getString(R.string.rule_clear_disabled_done, cleared))
+                // 停用的规则也许是「留着待用」的，删前同样留一份快照
+                mutateRulesFor({
+                    repository.snapshotBeforeClear()
+                    repository.deleteRules(ids)
+                    repository.clearSnapshotSize() > 0
+                }) { canRestore ->
+                    onClearSnapshotAvailableChange(canRestore)
+                    context.toast(context.getString(R.string.rule_clear_disabled_done, cleared))
+                }
             },
             titleRes = R.string.rule_dialog_clear_disabled_title,
             summaryRes = R.string.rule_dialog_clear_disabled_summary,
@@ -1064,23 +1120,31 @@ fun RulesPage(
                     val groupName = groupConfig.groups.firstOrNull { it.id == variantGroupId }?.name.orEmpty()
                     val shortPackage = pickedPackage.substringAfterLast('.')
                     val variantName = if (groupName.isBlank()) shortPackage else "$groupName（$shortPackage）"
-                    val variant = repository.addGroupVariant(variantGroupId, pickedPackage, variantName)
-                    rules = repository.readRules()
-                    priorityGroupId = variantGroupId
-                    showPriorityDialog = variant != null
-                    context.toast(context.getString(
-                            if (variant != null) R.string.rule_toast_variant_added else R.string.rule_toast_variant_exists,
-                            pickedPackage,
-                        ))
-                } else {
-                    val changed = if (groupId != null) {
-                        repository.replacePackageByGroup(groupId, pickedPackage)
-                    } else {
-                        repository.replaceTargetPackage(selectedRuleIds, pickedPackage)
+                    mutateRulesFor({
+                        repository.addGroupVariant(variantGroupId, pickedPackage, variantName)
+                    }) { variant ->
+                        priorityGroupId = variantGroupId
+                        showPriorityDialog = variant != null
+                        context.toast(
+                            context.getString(
+                                if (variant != null) R.string.rule_toast_variant_added else R.string.rule_toast_variant_exists,
+                                pickedPackage,
+                            ),
+                        )
                     }
-                    rules = repository.readRules()
-                    selectedRuleIds = emptySet()
-                    context.toast(context.getString(R.string.rule_toast_package_replaced, changed))
+                } else {
+                    // 先把要改的这批 id 固定下来：改动在 IO 上跑，不能等它执行时再读 selectedRuleIds
+                    val ids = selectedRuleIds
+                    mutateRulesFor({
+                        if (groupId != null) {
+                            repository.replacePackageByGroup(groupId, pickedPackage)
+                        } else {
+                            repository.replaceTargetPackage(ids, pickedPackage)
+                        }
+                    }) { changed ->
+                        selectedRuleIds = emptySet()
+                        context.toast(context.getString(R.string.rule_toast_package_replaced, changed))
+                    }
                 }
             },
         )
@@ -1095,10 +1159,10 @@ fun RulesPage(
             onDismiss = { showMoveGroupDialog = false },
             onApply = { targetId ->
                 val targetName = groupConfig.groups.firstOrNull { it.id == targetId }?.name.orEmpty()
-                repository.assignGroup(selectedRuleIds, targetId)
-                rules = repository.readRules()
+                val ids = selectedRuleIds
                 selectedRuleIds = emptySet()
                 showMoveGroupDialog = false
+                mutateRules { repository.assignGroup(ids, targetId) }
                 context.toast(context.getString(R.string.rule_toast_group_moved, targetName))
             },
             onCreateGroup = { categoryId, name ->
@@ -1121,11 +1185,11 @@ fun RulesPage(
                     )
                     groupRepository.persist(updated)
                     groupConfig = updated
-                    repository.assignGroup(selectedRuleIds, groupId)
-                    rules = repository.readRules()
+                    val ids = selectedRuleIds
                     selectedRuleIds = emptySet()
                     newGroupName = ""
                     showMoveGroupDialog = false
+                    mutateRules { repository.assignGroup(ids, groupId) }
                 }
             },
         )
@@ -1141,21 +1205,29 @@ fun RulesPage(
             )
         },
         onImport = {
-            runCatching {
-                val plan = RuleTransfer.planImport(importText, context)
-                if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
-                val counts = RuleTransfer.countImport(plan, repository.readRules())
-                // 一条都不需要改的时候不用再弹一次确认，直接用一句提示收尾
-                if (counts.added == 0 && counts.updated == 0) {
-                    context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
-                    return@runCatching
+            // 解析规则包是纯 CPU + 文件读取，放主线程上粘一大段 JSON 会直接卡住输入法焦点
+            val text = importText
+            scope.launch {
+                val outcome = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val plan = RuleTransfer.planImport(text, context)
+                        if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
+                        plan to RuleTransfer.countImport(plan, repository.readRules())
+                    }
                 }
-                pendingImportPlan = plan
-                pendingImportCounts = counts
-                // 输入框里的内容留着：确认框点了取消，重新打开导入还能接着用
-                onDismissImportDialog()
-            }.onFailure {
-                context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
+                outcome.onSuccess { (plan, counts) ->
+                    // 一条都不需要改的时候不用再弹一次确认，直接用一句提示收尾
+                    if (counts.added == 0 && counts.updated == 0) {
+                        context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
+                    } else {
+                        pendingImportPlan = plan
+                        pendingImportCounts = counts
+                        // 输入框里的内容留着：确认框点了取消，重新打开导入还能接着用
+                        onDismissImportDialog()
+                    }
+                }.onFailure {
+                    context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
+                }
             }
         },
     )
@@ -1172,37 +1244,37 @@ fun RulesPage(
                 pendingImportCounts = null
             },
             onConfirm = {
-                runCatching { repository.importRules(importPlan.rules) }
-                    .onSuccess { result ->
-                        rules = repository.readRules()
-                        importText = ""
-                        pendingImportPlan = null
-                        pendingImportCounts = null
-                        val message = if (importPlan.skipped.isEmpty()) {
-                            context.getString(
-                                R.string.rule_toast_import_summary,
-                                result.added,
-                                result.updated,
-                                result.unchanged,
-                            )
-                        } else {
-                            context.getString(
-                                R.string.rule_toast_import_summary_skipped,
-                                result.added,
-                                result.updated,
-                                result.unchanged,
-                                importPlan.skipped.size,
-                            )
-                        }
-                        context.toastLong(message)
-                    }
-                    .onFailure {
+                mutateRulesFor(
+                    block = { repository.importRules(importPlan.rules) },
+                    onError = { throwable ->
                         pendingImportPlan = null
                         pendingImportCounts = null
                         context.toast(
-                            context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()),
+                            context.getString(R.string.rule_toast_import_failed, throwable.message.orEmpty()),
+                        )
+                    },
+                ) { result ->
+                    importText = ""
+                    pendingImportPlan = null
+                    pendingImportCounts = null
+                    val message = if (importPlan.skipped.isEmpty()) {
+                        context.getString(
+                            R.string.rule_toast_import_summary,
+                            result.added,
+                            result.updated,
+                            result.unchanged,
+                        )
+                    } else {
+                        context.getString(
+                            R.string.rule_toast_import_summary_skipped,
+                            result.added,
+                            result.updated,
+                            result.unchanged,
+                            importPlan.skipped.size,
                         )
                     }
+                    context.toastLong(message)
+                }
             },
         )
     }

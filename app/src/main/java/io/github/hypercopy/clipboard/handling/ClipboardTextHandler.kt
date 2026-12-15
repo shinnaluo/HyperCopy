@@ -21,7 +21,8 @@ import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
 import io.github.hypercopy.data.rules.resolveRuleCandidates
-import kotlin.concurrent.thread
+import io.github.hypercopy.data.AppIoScope
+import kotlinx.coroutines.launch
 
 object ClipboardTextHandler {
     private const val TAG = "HyperCopy"
@@ -212,7 +213,7 @@ object ClipboardTextHandler {
             rawUrl
         }
         if (rule.parseAfterRedirect) {
-            thread(name = "HyperCopyRedirectResolve") {
+            AppIoScope.launch {
                 val redirectedUrl = OneRedirectResolver.resolve(resolveUrl)
                 HyperLog.d(TAG, "redirect parse url: $redirectedUrl")
                 val intent = rule.parseIntent(
@@ -221,7 +222,7 @@ object ClipboardTextHandler {
                     extraParameters = mapOf("input" to input, "redirectUrl" to redirectedUrl),
                 ) ?: run {
                     HyperLog.d(TAG, "redirect parse no parameters: $redirectedUrl")
-                    return@thread
+                    return@launch
                 }
                 val targetPackageName = jumpPackageName(context, rule.target.packageName, intent)
                 submitJump(

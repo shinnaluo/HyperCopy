@@ -641,4 +641,10 @@
     <string name="update_check_failed">Update check failed</string>
     <string name="system_link_error_empty">Link is empty</string>
     <string name="system_link_error_am_exit">am exit code %1$d</string>
+    <string name="age_just_now">less than a minute</string>
+    <string name="age_minutes">%1$d min</string>
+    <string name="age_hours">%1$d h</string>
+    <string name="age_days">%1$d d</string>
+    <string name="rule_first_tier_more">%1$s and %2$d more</string>
+    <string name="rule_group_netdisk_chain">Cloud drives</string>
 </resources>
