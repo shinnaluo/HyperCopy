@@ -130,10 +130,11 @@ fun AppScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {}
-    // 短信权限只是兜底通道：不授予也能靠 system_server 那条路工作，所以回调里不做任何回滚
+    // 短信权限只是兜底通道：不授予也能靠 system_server 那条路工作，所以回调里不做任何回滚；
+// 但还是提示一句，免得用户以为开关已经生效
     val smsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) {}
+    ) { granted -> if (!granted) context.toastLong(R.string.permission_sms_denied) }
     val shizukuNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {

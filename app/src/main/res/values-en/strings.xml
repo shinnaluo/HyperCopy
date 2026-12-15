@@ -141,7 +141,6 @@
     <string name="rule_selection_hint">Tap rules to batch edit</string>
     <string name="rule_action_enable">Enable</string>
     <string name="rule_action_disable">Disable</string>
-    <string name="rule_action_change_package_short">App</string>
     <string name="rule_action_change_package_batch">App for all</string>
     <string name="rule_action_move_group_short">Move</string>
     <string name="rule_add_dialog_summary">Pick the kind of rule to create</string>
@@ -184,7 +183,7 @@
     <string name="rule_import_confirm_note">Import merges incrementally: only rules that actually changed in the file are rewritten. Other local rules are untouched and nothing gets deleted.</string>
     <string name="rule_import_confirm_action">Import</string>
     <string name="rule_import_all_same">All %1$d rules already exist unchanged, nothing to import</string>
-    <string name="rule_hit_count">Hit %1$d times</string>
+    <string name="rule_hit_count">%1$d hits so far</string>
     <string name="rule_conflict_badge">Duplicate</string>
     <string name="rule_transfer_stream_failed">Cannot access the selected file</string>
     <string name="rule_dialog_delete_title">Delete rules</string>
@@ -370,6 +369,8 @@
     <string name="rule_toast_priority_set">%1$s is now first priority</string>
     <string name="rule_toast_priority_already">%1$s is already primary</string>
     <string name="requirement_tap_to_grant">Tap to request again</string>
+    <string name="requirement_sms">SMS permission</string>
+    <string name="permission_sms_denied">SMS permission denied; codes may not arrive on some ROMs</string>
     <string name="home_events_empty">Nothing yet</string>
     <string name="home_events_summary">Last %1$s · %2$s</string>
     <string name="home_events_summary_count">%1$d records</string>

@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.Config
-import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.effectivePriorities
 import io.github.hypercopy.data.rules.RuleCategory
@@ -56,6 +55,7 @@ import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
+import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -146,7 +146,8 @@ fun RulesPage(
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
     var rules by remember { mutableStateOf(repository.readRules()) }
     // 命中次数和主页活动记录同源：数的是活动记录里的 Matched 事件，进页面取一次、回到前台再取一次就够
-    var hitCounts by remember { mutableStateOf(EventLogRepository.matchedCounts(context.applicationContext)) }
+    // 命中次数统一读 RuleUsageStore 的累计值：诊断页的「重置使用频率」和「按使用频率排序」用的都是这张表
+    var hitCounts by remember { mutableStateOf(RuleUsageStore.counts(context.applicationContext)) }
     var systemLinkHandling by remember { mutableStateOf(settingsRepository.readSystemLinkHandling()) }
     var systemLinkClearClipboardAfterJump by remember { mutableStateOf(settingsRepository.readSystemLinkClearClipboardAfterJump()) }
     var selectedCategory by remember { mutableStateOf(RulePageCategory.Detail) }
@@ -286,7 +287,7 @@ fun RulesPage(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 rules = repository.readRules()
-                hitCounts = EventLogRepository.matchedCounts(context.applicationContext)
+                hitCounts = RuleUsageStore.counts(context.applicationContext)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

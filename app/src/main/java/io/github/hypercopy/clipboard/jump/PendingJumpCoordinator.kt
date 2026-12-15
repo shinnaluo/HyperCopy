@@ -290,7 +290,7 @@ object PendingJumpCoordinator {
             else -> EXPIRE_MILLIS
         }
         val builder = NotificationCompat.Builder(context, channelId(notificationMode))
-            .setSmallIcon(android.R.drawable.ic_menu_upload)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(content)
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.notification_jump_text)))

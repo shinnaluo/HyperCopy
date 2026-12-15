@@ -30,8 +30,6 @@ private object PackageLabelCache {
         entries[packageName] = Entry(resolved, System.currentTimeMillis())
         return resolved
     }
-
-    fun clear() = entries.clear()
 }
 
 /** 查得到就返回系统标签，没装返回 null —— 调用方自己决定退回什么。 */
@@ -43,6 +41,3 @@ internal fun Context.packageLabelOrNull(packageName: String): String? {
 /** 目标 App 的显示名：装了就用系统标签，查不到退回包名。 */
 internal fun Context.packageLabel(packageName: String): String =
     packageLabelOrNull(packageName) ?: packageName
-
-/** 装/卸应用后清一次，免得旧名字挂到新一轮规则上。 */
-internal fun clearPackageLabelCache() = PackageLabelCache.clear()

@@ -21,6 +21,9 @@ object AppTimeText {
     /** 跨年份也要看清的场合（备份文件是什么时候导的）：2026-12-11 14:32 */
     fun dateTime(millis: Long): String = format("yyyy-MM-dd HH:mm", millis)
 
+    /** 要秒的场合（剪贴板链路探针：两次复制差几秒是判断依据）：09-21 14:32:07 */
+    fun stampSeconds(millis: Long): String = format("MM-dd HH:mm:ss", millis)
+
     private fun format(pattern: String, millis: Long): String =
         SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
 }

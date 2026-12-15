@@ -234,7 +234,7 @@ object MailCodePoller {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, AppNotificationChannels.MAIL_CODE)
-            .setSmallIcon(android.R.drawable.ic_menu_upload)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.mail_code_auth_failed_title))
             .setContentText(context.getString(R.string.mail_code_auth_failed_text))
             .setStyle(

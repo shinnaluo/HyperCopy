@@ -2,9 +2,7 @@ package io.github.hypercopy.clipboard.handling
 
 import android.content.Context
 import android.content.SharedPreferences
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import io.github.hypercopy.ui.framework.AppTimeText
 
 /**
  * 最近一次从系统进程收到剪贴板文本的时间、来源和长度。
@@ -22,7 +20,7 @@ object ClipboardEventProbe {
 
     data class Event(val at: Long, val source: String, val length: Int) {
         fun display(): String =
-            SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(at)) + " · " + source + " · " + length + " 字"
+            AppTimeText.stampSeconds(at) + " · " + source + " · " + length + " 字"
     }
 
     fun record(context: Context, source: String, length: Int) {

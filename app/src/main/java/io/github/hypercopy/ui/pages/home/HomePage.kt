@@ -1,8 +1,12 @@
 package io.github.hypercopy.ui.pages.home
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.PowerManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -80,6 +85,7 @@ import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.StatCardHeight
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.ui.framework.WideLayoutBreakpoint
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +131,17 @@ fun HomePage(
     // 邮箱验证码开着、但 QQ 邮箱 App 自己的通知关着时，才在权限栏里提醒一句：
     // 通知监听收不到通知就等于这条主通道断了
     var qqMailNotifyBlocked by remember { mutableStateOf(false) }
+    // 短信验证码开着、RECEIVE_SMS 却没授：以前这时首页一声不响，用户只会在收不到码时
+    // 去翻设置，把开关开到关闭再打开才重新弹一次系统授权框
+    var smsPermissionNeeded by remember { mutableStateOf(false) }
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        smsPermissionNeeded = settingsRepository.readSmsCodeEnabled() &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) context.toastLong(R.string.permission_sms_denied)
+    }
     var latestEvent by remember { mutableStateOf<EventEntry?>(null) }
     var eventCount by remember { mutableIntStateOf(0) }
     var latestCode by remember { mutableStateOf<EventEntry?>(null) }
@@ -138,6 +155,10 @@ fun HomePage(
         // 没开邮箱验证码就整条不显示：用户没在用这个功能，不该被一条无关的权限提醒占据版面
         qqMailNotifyBlocked = settingsRepository.readMailCodeEnabled() &&
             MailCodeAccess.qqMailNotificationsBlocked(context) == true
+        // 同理，短信开关开着才提醒；没这个权限时只有 system_server 那条兜底通道，部分机型收不到码
+        smsPermissionNeeded = settingsRepository.readSmsCodeEnabled() &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) !=
+            PackageManager.PERMISSION_GRANTED
         val events = EventLogRepository.read(context)
         latestEvent = events.firstOrNull()
         eventCount = events.size
@@ -216,6 +237,8 @@ fun HomePage(
                 xposedService = xposedService,
                 jumpNotificationMode = jumpNotificationMode,
                 showQqMailNotifyReminder = qqMailNotifyBlocked,
+                showSmsPermissionReminder = smsPermissionNeeded,
+                onRequestSmsPermission = { smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS) },
             )
         }
         // 最近一条码和活动记录指向同一份历史，合成一张卡：上面点一下复制，下面进列表
@@ -517,6 +540,8 @@ private fun RequirementCard(
     xposedService: XposedService?,
     jumpNotificationMode: String,
     showQqMailNotifyReminder: Boolean,
+    showSmsPermissionReminder: Boolean,
+    onRequestSmsPermission: () -> Unit,
 ) {
     val context = LocalContext.current
     Card {
@@ -562,6 +587,16 @@ private fun RequirementCard(
                     content = stringResource(R.string.mail_code_qq_app_notify_blocked),
                     ready = false,
                     onClick = { MailCodeAccess.openMailAppNotificationSettings(context) },
+                )
+            }
+
+            // 短信验证码开着、短信权限却没授：这里给一个能点的入口，别只让用户去开关上重来一遍
+            if (showSmsPermissionReminder) {
+                RequirementRow(
+                    title = stringResource(R.string.requirement_sms),
+                    content = stringResource(R.string.requirement_tap_to_grant),
+                    ready = false,
+                    onClick = onRequestSmsPermission,
                 )
             }
 

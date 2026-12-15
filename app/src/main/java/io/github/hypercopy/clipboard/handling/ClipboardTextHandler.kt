@@ -130,7 +130,8 @@ object ClipboardTextHandler {
             return
         }
         val rule = resolved.rule
-        RuleUsageStore.record(appContext, rule.id)
+        // 命中计数只在「真的要跳」时才加（见下面三个分支）：以前在这里无条件 +1，
+        // 「命中但被忽略跳回来源 App」也算一次，计数比真实用得多，规则页的排序就失真了
         when (rule.actionMode) {
             RuleActionMode.ParseAndOpen -> {
                 // 命中规则却算不出跳转参数：以前这里直接 return，记录里什么都不留，
@@ -147,6 +148,7 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(targetPackageName))
                     return
                 }
+                RuleUsageStore.record(appContext, rule.id)
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(targetPackageName), ruleId = rule.id)
                 submitJump(
                     appContext,
@@ -169,6 +171,7 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(targetPackageName))
                     return
                 }
+                RuleUsageStore.record(appContext, rule.id)
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(targetPackageName), ruleId = rule.id)
                 submitJump(
                     appContext,
@@ -187,6 +190,7 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(rule.target.packageName))
                     return
                 }
+                RuleUsageStore.record(appContext, rule.id)
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(rule.target.packageName), ruleId = rule.id)
                 startWebViewResolve(appContext, rule, input, settings.stripTrackingParams)
             }

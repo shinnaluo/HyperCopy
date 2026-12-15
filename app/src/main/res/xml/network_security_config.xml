@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  以前是 usesCleartextTraffic="true"：整个 App 对所有域名都允许明文 HTTP。
+  实际需要明文的只有「用户复制来的老式 http 短链要跟一次 301」这一种情况，
+  所以收成「默认禁止、只给常见短链域名开口子」。
+  白名单外的 http 短链解析会失败，但失败是安全的：解析器拿不到结果就把原始链接
+  交给目标 App，仍然能跳，只是少跟一跳。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- 微博短链 -->
+        <domain includeSubdomains="true">t.cn</domain>
+        <!-- 百度短链 -->
+        <domain includeSubdomains="true">dwz.cn</domain>
+        <!-- 腾讯短链 -->
+        <domain includeSubdomains="true">url.cn</domain>
+        <!-- 淘宝短链 -->
+        <domain includeSubdomains="true">m.tb.cn</domain>
+        <domain includeSubdomains="true">s.click.taobao.com</domain>
+    </domain-config>
+</network-security-config>

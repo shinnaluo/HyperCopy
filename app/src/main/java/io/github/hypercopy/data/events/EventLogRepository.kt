@@ -136,20 +136,6 @@ object EventLogRepository {
         }
     }
 
-    /**
-     * 每条规则在这份活动记录里命中了几次。
-     *
-     * 规则页只展示这个数，不再读 RuleUsageStore：那张表是累计值、还会给「被跳过」的命中记数，
-     * 和用户在活动记录里看到的条数天然不一致。这里按 Matched 事件数，两边永远对得上。
-     */
-    fun matchedCounts(context: Context): Map<String, Int> =
-        read(context)
-            .asSequence()
-            .filter { it.kind == EventKind.Matched }
-            .mapNotNull { it.ruleId }
-            .groupingBy { it }
-            .eachCount()
-
     fun clear(context: Context) {
         val appContext = context.applicationContext
         synchronized(lock) {

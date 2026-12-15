@@ -113,7 +113,7 @@ class ClipboardMonitorForegroundService : Service() {
             getString(status.textResource())
         }
         val notification = NotificationCompat.Builder(this, AppNotificationChannels.FOREGROUND_SERVICE)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.notification_foreground_service_title))
             .setContentText(text)
             .setContentIntent(contentIntent)

@@ -156,7 +156,6 @@
     <string name="rule_selection_hint">点选规则，可批量处理</string>
     <string name="rule_action_enable">启用</string>
     <string name="rule_action_disable">停用</string>
-    <string name="rule_action_change_package_short">改应用</string>
     <string name="rule_action_change_package_batch">批量换应用</string>
     <string name="rule_action_move_group_short">移动</string>
     <string name="rule_add_dialog_summary">选择要新建的规则类型</string>
@@ -200,7 +199,7 @@
     <string name="rule_import_confirm_note">导入是增量合并：只更新文件里有变化的规则，本地其它规则不会被动到，也不会删除任何规则。</string>
     <string name="rule_import_confirm_action">确认导入</string>
     <string name="rule_import_all_same">这 %1$d 条规则都已存在且没有变化，无需导入</string>
-    <string name="rule_hit_count">命中 %1$d 次</string>
+    <string name="rule_hit_count">累计命中 %1$d 次</string>
     <string name="rule_conflict_badge">重复</string>
     <string name="rule_transfer_stream_failed">无法访问所选文件</string>
     <string name="rule_dialog_delete_title">删除规则</string>
@@ -398,7 +397,7 @@
     <string name="settings_strip_tracking">去除链接跟踪参数</string>
     <string name="settings_strip_tracking_summary">打开前摘掉 utm_source、spm 这类分享统计参数，业务参数一律不动</string>
     <string name="settings_usage_ordering">同层候选按使用频率排序</string>
-    <string name="settings_usage_ordering_summary">同一优先级里命中次数多的排前面，优先级层次本身不变</string>
+    <string name="settings_usage_ordering_summary">同一优先级里累计命中多的排前面，优先级层次本身不变；计数在诊断页可以清零</string>
     <string name="diagnostics_input_hint">粘贴链接或分享文案</string>
     <string name="diagnostics_idle">输入内容后自动开始诊断</string>
     <string name="diagnostics_no_rules">规则库还是空的，先导入规则再诊断</string>
@@ -422,6 +421,8 @@
     <string name="diagnostics_log_exported">日志已导出</string>
     <string name="diagnostics_log_level_raised">日志级别已切到调试：请复现一次那个操作，再导出一次日志</string>
     <string name="requirement_tap_to_grant">点按重新申请</string>
+    <string name="requirement_sms">短信权限</string>
+    <string name="permission_sms_denied">未授予短信权限，部分机型收不到短信验证码</string>
     <string name="home_events_empty">暂无记录</string>
     <string name="home_events_summary">最近 %1$s · %2$s</string>
     <string name="home_events_summary_count">共 %1$d 条</string>
