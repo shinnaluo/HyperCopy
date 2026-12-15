@@ -80,6 +80,7 @@ private fun nameKeyOf(name: String, packageName: String): String =
 internal fun CloudRule.ruleNameKey(): String = nameKeyOf(name, packageName)
 
 internal fun RuleConfig.ruleNameKey(): String = nameKeyOf(name, target.packageName)
+
 /**
  * 一条云端规则在本地状态的快照。
  *
@@ -96,10 +97,8 @@ internal data class CloudRuleView(
 )
 
 internal fun CloudRule.view(state: CloudInstallState): CloudRuleView {
-    val id = stableId()
-    val sms = isSmsPack()
-    if (sms) {
-        val pack = state.smsPacks[id]
+    if (isSmsPack()) {
+        val pack = state.smsPacks[stableId()]
         return CloudRuleView(
             // 短信包的「装上没」就是关键词账本里有没有这一包，和规则账本无关
             installed = pack != null,
@@ -108,19 +107,12 @@ internal fun CloudRule.view(state: CloudInstallState): CloudRuleView {
             pending = pack == null,
         )
     }
-    val key = ruleNameKey()
-    val downloaded = id in state.downloadedIds
-    val installed = downloaded || key in state.installedKeys
-    val outdated = hash.isNotBlank() && downloaded && state.installedHashes[id]?.let { it != hash } == true
-    val disabledLocally = when {
-        downloaded -> id !in state.enabledIds
-        key in state.installedKeys -> key !in state.enabledKeys
-        else -> false
-    }
+    // 四个判据统一走上面那几个函数：以前这里把条件抄了一遍，改一处忘一处就会
+    // 出现「卡片显示已安装、按钮提示还能装」这种同一张卡自相矛盾的画面
     return CloudRuleView(
-        installed = installed,
-        outdated = outdated,
-        disabledLocally = disabledLocally,
-        pending = !installed || outdated,
+        installed = isInstalledIn(state),
+        outdated = isOutdatedIn(state),
+        disabledLocally = isDisabledLocallyIn(state),
+        pending = isPendingIn(state),
     )
 }

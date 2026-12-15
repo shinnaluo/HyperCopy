@@ -4,14 +4,18 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.clipboard.AppClipboard
+import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.events.EventLogRepository
+import io.github.hypercopy.data.history.JumpHistoryEntry
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.HyperCopyTheme
@@ -19,6 +23,14 @@ import io.github.hypercopy.ui.framework.PageTopInset
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.pages.history.JumpHistoryPage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** 活动记录页的一次读盘结果：链接明细 + 最近事件，两个文件一起读、一起上屏。 */
+private data class HistorySnapshot(
+    val entries: List<JumpHistoryEntry>,
+    val events: List<EventEntry>,
+)
 
 /**
  * 活动记录页。
@@ -32,8 +44,17 @@ class JumpHistoryActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             val historyRepository = remember { JumpHistoryRepository(applicationContext) }
-            val entries = remember { historyRepository.read() }
-            val events = remember { EventLogRepository.read(applicationContext) }
+            // 两份记录都是整文件读 + JSON 解析，几天的量就是几千行；放在组合里同步读，
+            // 这一页冷启动首帧就要等磁盘。改成进页面先摆骨架、读完再填。
+            var snapshot by remember { mutableStateOf<HistorySnapshot?>(null) }
+            LaunchedEffect(historyRepository) {
+                snapshot = withContext(Dispatchers.IO) {
+                    HistorySnapshot(
+                        entries = historyRepository.read(),
+                        events = EventLogRepository.read(applicationContext),
+                    )
+                }
+            }
 
             HyperCopyTheme(registryOwner = this@JumpHistoryActivity) {
                 SecondaryPageScaffold(
@@ -41,8 +62,9 @@ class JumpHistoryActivity : ComponentActivity() {
                     onBack = ::finish,
                 ) { paddingValues, scrollModifier ->
                     JumpHistoryPage(
-                        entries = entries,
-                        events = events,
+                        entries = snapshot?.entries.orEmpty(),
+                        events = snapshot?.events.orEmpty(),
+                        loading = snapshot == null,
                         modifier = scrollModifier,
                         topContentPadding = paddingValues.calculateTopPadding() + PageTopInset,
                         bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,

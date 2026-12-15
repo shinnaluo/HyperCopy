@@ -12,6 +12,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingXs
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -62,10 +63,12 @@ fun EmptyTextBlock(
         )
     }
     if (actionLabel != null && onAction != null) {
+        // 用主色：空态里的这颗按钮是这一屏唯一能做的事，跟其它确认框的主按钮保持同一档
         TextButton(
             text = actionLabel,
             onClick = onAction,
             modifier = Modifier.padding(top = SpacingXs).fillMaxWidth(),
+            colors = ButtonDefaults.textButtonColorsPrimary(),
         )
     }
 }

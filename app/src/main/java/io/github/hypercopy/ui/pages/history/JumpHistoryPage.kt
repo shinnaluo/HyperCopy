@@ -50,6 +50,7 @@ import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -66,12 +67,23 @@ import androidx.compose.ui.unit.dp
 fun JumpHistoryPage(
     entries: List<JumpHistoryEntry>,
     events: List<EventEntry>,
+    /** 两份记录还在盘上读：先摆一个转圈，别让「没有记录」抢先闪一下。 */
+    loading: Boolean = false,
     modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
     onEntryClick: (JumpHistoryEntry) -> Unit = {},
     onEventClick: (EventEntry) -> Unit = {},
 ) {
+    if (loading && entries.isEmpty() && events.isEmpty()) {
+        Box(
+            modifier = modifier.fillMaxSize().padding(top = topContentPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
     if (entries.isEmpty() && events.isEmpty()) {
         EmptyPage(
             title = stringResource(R.string.events_empty),

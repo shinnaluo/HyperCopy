@@ -404,13 +404,13 @@ object PendingJumpCoordinator {
         return listOf(JumpAction(context.getString(R.string.action_jump), confirmPendingIntent(context, entry.id, null, 0)))
     }
 
-        /** 候选按钮上的字：优先目标应用名，拿不到名字就退回规则名，再不行就「跳转」。 */
+    /** 候选按钮上的字：优先目标应用名，拿不到名字就退回规则名，再不行就「跳转」。 */
     private fun candidateLabel(context: Context, jump: PendingJump, index: Int): String {
-            val app = context.packageLabel(jump.packageName)
+        val app = context.packageLabel(jump.packageName)
         if (app.isNotBlank()) return app
         if (jump.title.isNotBlank()) return jump.title
         return if (index == 0) context.getString(R.string.action_jump) else context.getString(R.string.action_jump_other)
-        }
+    }
 
     private fun userActionTitle(context: Context, userId: Int, users: List<AndroidUser>): String {
         if (userId == 0) return context.getString(R.string.action_jump_main_user)
