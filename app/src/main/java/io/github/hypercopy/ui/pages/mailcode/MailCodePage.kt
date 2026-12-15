@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.pages.mailcode
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,46 +56,32 @@ fun MailCodePage(
     val coroutineScope = rememberCoroutineScope()
     val settingsRepository = remember { SettingsRepository(context.applicationContext) }
 
-    var notificationGranted by remember { mutableStateOf(MailCodeAccess.isGranted(context)) }
-    // null = 没装 QQ 邮箱；true = 通知被关掉；false = 正常
-    var qqMailBlocked by remember { mutableStateOf(MailCodeAccess.qqMailNotificationsBlocked(context)) }
-    var address by remember { mutableStateOf(settingsRepository.readMailQqAddress()) }
-    var authCode by remember { mutableStateOf(settingsRepository.readMailQqAuthCode()) }
-    var status by remember { mutableStateOf(settingsRepository.readMailStatus()) }
-    var statusAt by remember { mutableStateOf(settingsRepository.readMailStatusAt()) }
-    var lastPollAt by remember { mutableStateOf(settingsRepository.readMailLastPollAt()) }
+    // 整页要的十项状态一次读齐：以前是 9 个 remember 各读一遍 prefs，回前台再读 9 遍，
+    // 其中两项还要问 PackageManager / AppOps
+    var info by remember { mutableStateOf(readMailCodeInfo(settingsRepository, context)) }
     var checking by remember { mutableStateOf(false) }
     var showAddressDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
-    var ocrEnabled by remember { mutableStateOf(settingsRepository.readMailOcrEnabled()) }
-    // 直接存原始字符串，解析交给 MailPackages，省得两处各写一遍规则
-    var extraPackages by remember { mutableStateOf(settingsRepository.readMailExtraPackages()) }
     var showPackagesDialog by remember { mutableStateOf(false) }
 
-    fun refresh() {
-        notificationGranted = MailCodeAccess.isGranted(context)
-        qqMailBlocked = MailCodeAccess.qqMailNotificationsBlocked(context)
-        address = settingsRepository.readMailQqAddress()
-        authCode = settingsRepository.readMailQqAuthCode()
-        status = settingsRepository.readMailStatus()
-        statusAt = settingsRepository.readMailStatusAt()
-        lastPollAt = settingsRepository.readMailLastPollAt()
-        ocrEnabled = settingsRepository.readMailOcrEnabled()
-        extraPackages = settingsRepository.readMailExtraPackages()
+    // 回前台时读的这一批都问系统（PackageManager / AppOps / prefs），放 IO 上跑：
+    // 从系统设置页回来正好是页面第一帧，主线程上做这些能看见掉帧
+    suspend fun refresh() {
+        info = withContext(Dispatchers.IO) { readMailCodeInfo(settingsRepository, context) }
     }
 
     // 从系统设置里回来（授权、开关通知）要立刻反映出来，和首页那几行权限提示同一个道理
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refresh()
+            if (event == Lifecycle.Event.ON_RESUME) coroutineScope.launch { refresh() }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val statusReady = status == Config.MAIL_STATUS_OK
+    val statusReady = info.status == Config.MAIL_STATUS_OK
     val statusText = stringResource(
-        when (status) {
+        when (info.status) {
             Config.MAIL_STATUS_OK -> R.string.mail_code_progress_status_ok
             Config.MAIL_STATUS_AUTH -> R.string.mail_code_progress_status_auth
             Config.MAIL_STATUS_NETWORK -> R.string.mail_code_progress_status_network
@@ -115,18 +102,19 @@ fun MailCodePage(
         item { GroupHeader(stringResource(R.string.mail_code_qq_title)) }
         item {
             MailQqCard(
-                notificationGranted = notificationGranted,
-                qqMailBlocked = qqMailBlocked,
-                address = address,
-                authCode = authCode,
-                ocrEnabled = ocrEnabled,
+                notificationGranted = info.notificationGranted,
+                qqMailBlocked = info.qqMailBlocked,
+                address = info.address,
+                authCode = info.authCode,
+                ocrEnabled = info.ocrEnabled,
                 onOpenNotificationAccess = onOpenNotificationAccess,
                 onOpenMailAppNotifications = onOpenMailAppNotifications,
                 onEditAddress = { showAddressDialog = true },
                 onEditAuth = { showAuthDialog = true },
                 onToggleOcr = {
-                    ocrEnabled = !ocrEnabled
-                    settingsRepository.persistMailOcrEnabled(ocrEnabled)
+                    val next = !info.ocrEnabled
+                    info = info.copy(ocrEnabled = next)
+                    settingsRepository.persistMailOcrEnabled(next)
                 },
             )
         }
@@ -135,8 +123,8 @@ fun MailCodePage(
             MailProgressCard(
                 statusText = statusText,
                 statusReady = statusReady,
-                statusAt = statusAt,
-                lastPollAt = lastPollAt,
+                statusAt = info.statusAt,
+                lastPollAt = info.lastPollAt,
                 checking = checking,
                 onCheckNow = {
                     if (!checking) {
@@ -155,7 +143,7 @@ fun MailCodePage(
         item { GroupHeader(stringResource(R.string.mail_code_others_title)) }
         item { MailOthersCard() }
         item { GroupHeader(stringResource(R.string.mail_clients_title)) }
-        item { MailClientsCard(extraPackages = extraPackages, onEditPackages = { showPackagesDialog = true }) }
+        item { MailClientsCard(extraPackages = info.extraPackages, onEditPackages = { showPackagesDialog = true }) }
         item { MailFootnote() }
     }
 
@@ -163,13 +151,14 @@ fun MailCodePage(
         show = showAddressDialog,
         title = stringResource(R.string.mail_code_address),
         summary = stringResource(R.string.mail_code_address_dialog_summary),
-        initial = address,
+        initial = info.address,
         placeholder = stringResource(R.string.mail_code_address_hint),
         singleLine = true,
         onDismissRequest = { showAddressDialog = false },
         onSave = { value ->
             showAddressDialog = false
-            address = value.trim()
+            val address = value.trim()
+            info = info.copy(address = address)
             settingsRepository.persistMailQqAddress(address)
             // 账号变了，游标跟着清零：否则新账号里 UID 小于旧游标的邮件会被跳过
             settingsRepository.persistMailLastUid(0L)
@@ -182,14 +171,15 @@ fun MailCodePage(
         show = showAuthDialog,
         title = stringResource(R.string.mail_code_auth),
         summary = stringResource(R.string.mail_code_auth_dialog_summary),
-        initial = authCode,
+        initial = info.authCode,
         placeholder = stringResource(R.string.mail_code_auth_hint),
         singleLine = true,
         onDismissRequest = { showAuthDialog = false },
         onSave = { value ->
             showAuthDialog = false
-            authCode = value.trim()
-            settingsRepository.persistMailQqAuthCode(authCode)
+            val code = value.trim()
+            info = info.copy(authCode = code)
+            settingsRepository.persistMailQqAuthCode(code)
             settingsRepository.persistMailStatus(Config.MAIL_STATUS_NONE, 0L)
             // 换了授权码：上次是「认证失败」的结论和退避都不该带进新一轮
             MailCodePoller.resetBackoff(context.applicationContext)
@@ -200,15 +190,49 @@ fun MailCodePage(
         show = showPackagesDialog,
         title = stringResource(R.string.mail_extra_packages_title),
         summary = stringResource(R.string.mail_extra_packages_dialog_summary),
-        initial = MailPackages.parse(extraPackages).joinToString("\n"),
+        initial = MailPackages.parse(info.extraPackages).joinToString("\n"),
         placeholder = stringResource(R.string.mail_extra_packages_hint),
         singleLine = false,
         onDismissRequest = { showPackagesDialog = false },
         onSave = { value ->
             showPackagesDialog = false
             // 解析交给 MailPackages：按逗号/换行切开、去重、去空白
-            extraPackages = MailPackages.parse(value).joinToString("\n")
-            settingsRepository.persistMailExtraPackages(extraPackages)
+            val merged = MailPackages.parse(value).joinToString("\n")
+            info = info.copy(extraPackages = merged)
+            settingsRepository.persistMailExtraPackages(merged)
         },
     )
 }
+
+/** 这一页要显示的全部状态，一次读齐：省得 9 个 remember 各读一遍 prefs。 */
+internal data class MailCodeInfo(
+    val notificationGranted: Boolean = false,
+    /** null = 没装 QQ 邮箱；true = 通知被关掉；false = 正常 */
+    val qqMailBlocked: Boolean? = null,
+    val address: String = "",
+    val authCode: String = "",
+    val status: String = Config.MAIL_STATUS_NONE,
+    val statusAt: Long = 0L,
+    val lastPollAt: Long = 0L,
+    val ocrEnabled: Boolean = false,
+    val extraPackages: String = "",
+)
+
+/**
+ * 读一次页面状态。
+ *
+ * 这些字段读坏了只影响自己那一栏：以前任何一个抛异常整页就打不开，
+ * 现在各自兜底，坏配置当默认值用。
+ */
+internal fun readMailCodeInfo(settings: SettingsRepository, context: Context): MailCodeInfo = MailCodeInfo(
+    notificationGranted = runCatching { MailCodeAccess.isGranted(context) }.getOrDefault(false),
+    qqMailBlocked = runCatching { MailCodeAccess.qqMailNotificationsBlocked(context) }.getOrNull(),
+    address = runCatching { settings.readMailQqAddress() }.getOrDefault(""),
+    authCode = runCatching { settings.readMailQqAuthCode() }.getOrDefault(""),
+    status = runCatching { settings.readMailStatus() }.getOrDefault(Config.MAIL_STATUS_NONE),
+    statusAt = runCatching { settings.readMailStatusAt() }.getOrDefault(0L),
+    lastPollAt = runCatching { settings.readMailLastPollAt() }.getOrDefault(0L),
+    ocrEnabled = runCatching { settings.readMailOcrEnabled() }.getOrDefault(false),
+    // 直接存原始字符串，解析交给 MailPackages，省得两处各写一遍规则
+    extraPackages = runCatching { settings.readMailExtraPackages() }.getOrDefault(""),
+)

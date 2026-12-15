@@ -3,6 +3,7 @@ package io.github.hypercopy.ui.pages.rules
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -96,10 +97,14 @@ internal fun RuleListDialogsHost(
 
     // 首选应用 / 优先级目录：同一优先级可以放多个 App（含同一个 App 的多条正则），点一下就能提到第一优先级
     val priorityGroupId = state.priorityGroupId
-    val priorityGroup = priorityGroupId?.let { id -> groupConfig.groups.firstOrNull { it.id == id } }
-    val priorityRules = priorityGroupId?.let { id -> rules.filter { it.groupKey == id } }.orEmpty()
-    val priorityCells = buildAppCells(priorityRules, priorityRules.effectivePriorities()) { rule ->
-        appLabel(context, rule)
+    val priorityGroup = remember(groupConfig.groups, priorityGroupId) {
+        priorityGroupId?.let { id -> groupConfig.groups.firstOrNull { it.id == id } }
+    }
+    // 这两个值必须 remember：appLabel 要查 PackageManager，而规则页在搜索输入、勾选、
+    // 拖动排序时都会重组；priorityGroupId 在弹窗关掉后并不清空，不缓存就等于每帧都去查一遍包名
+    val priorityCells = remember(rules, priorityGroupId) {
+        val groupRules = priorityGroupId?.let { id -> rules.filter { it.groupKey == id } }.orEmpty()
+        buildAppCells(groupRules, groupRules.effectivePriorities()) { rule -> appLabel(context, rule) }
     }
     PriorityDialog(
         show = state.showPriority,

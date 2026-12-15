@@ -33,6 +33,7 @@ import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXxs
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +51,7 @@ fun AppListPage(
     modifier: Modifier = Modifier,
     selectedPackages: Set<String>,
     onPackageCheckedChange: (String, Boolean) -> Unit,
-    topContentPadding: Dp = 12.dp,
+    topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
 ) {
     val context = LocalContext.current.applicationContext

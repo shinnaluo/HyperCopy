@@ -18,6 +18,8 @@ internal data class CloudInstallState(
     val installedKeys: Set<String> = emptySet(),
     val installedHashes: Map<String, String> = emptyMap(),
     val smsPacks: Map<String, SmsPack> = emptyMap(),
+    /** 本地处于启用状态的规则 id：云端列表据此标出「装过但被停用」。 */
+    val enabledIds: Set<String> = emptySet(),
 ) {
     /** 短信关键词包没有「已安装规则」可对，单独记一本账。 */
     fun hasSmsPack(rule: CloudRule): Boolean = rule.stableId() in smsPacks
@@ -31,9 +33,23 @@ internal fun CloudRule.isSmsPack(): Boolean = folder == RulePageCategory.Sms.fol
 internal fun CloudRule.isInstalledIn(state: CloudInstallState): Boolean =
     stableId() in state.downloadedIds || ruleNameKey() in state.installedKeys
 
-/** 远端 hash 和本地记的不一致 = 这条规则仓库里改过了。 */
-internal fun CloudRule.isOutdatedIn(state: CloudInstallState): Boolean =
-    hash.isNotBlank() && stableId() in state.downloadedIds && state.installedHashes[stableId()] != hash
+/** 本地装了这条、但那条是停用状态：云端显示「已安装」会让人以为它在生效。 */
+internal fun CloudRule.isDisabledLocallyIn(state: CloudInstallState): Boolean =
+    stableId() in state.downloadedIds && stableId() !in state.enabledIds
+
+/**
+ * 远端 hash 和本地记的不一致 = 这条规则仓库里改过了。
+ *
+ * 本地账本里没有这条的 hash 时按「没改过」算：老版本下载的规则没记过 hash，
+ * 一律当成过期会让整个列表常年挂着「有更新」，比漏一次更新更烦人。
+ */
+internal fun CloudRule.isOutdatedIn(state: CloudInstallState): Boolean {
+    if (hash.isBlank()) return false
+    val id = stableId()
+    if (id !in state.downloadedIds) return false
+    val localHash = state.installedHashes[id] ?: return false
+    return localHash != hash
+}
 
 /** 还没装，或者装了但远端改过——两种都算「点一下有活干」。 */
 internal fun CloudRule.isPendingIn(state: CloudInstallState): Boolean =

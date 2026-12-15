@@ -307,7 +307,8 @@ internal fun LazyListScope.ruleCardItems(
 internal fun LazyListScope.ruleFilterItems(
     searchText: String,
     quickFilter: RuleQuickFilter,
-    duplicateCount: Int,
+    duplicateGroupCount: Int,
+    duplicateExtraCount: Int,
     onSearchChange: (String) -> Unit,
     onQuickFilterChange: (RuleQuickFilter) -> Unit,
 ) {
@@ -322,11 +323,13 @@ internal fun LazyListScope.ruleFilterItems(
     item {
         QuickFilterRow(selected = quickFilter, onSelect = onQuickFilterChange)
     }
-    // 重复项在这里只标出来，处理统一去诊断页的「规则库体检」——出口只有一个
-    if (quickFilter == RuleQuickFilter.Duplicated && duplicateCount > 0) {
+    // 重复项在这里只标出来，处理统一去诊断页的「规则库体检」——出口只有一个。
+    // 筛出来的条数（含每组保留的那条）和「多余几条」不是一个数，两个都要说清楚，
+    // 否则用户看到筛出 5 条、提示「3 条重复」会以为筛错了。
+    if (quickFilter == RuleQuickFilter.Duplicated && duplicateGroupCount > 0) {
         item {
             Text(
-                text = stringResource(R.string.rule_duplicate_hint, duplicateCount),
+                text = stringResource(R.string.rule_duplicate_hint, duplicateGroupCount, duplicateExtraCount),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )

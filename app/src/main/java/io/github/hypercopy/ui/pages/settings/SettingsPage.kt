@@ -117,7 +117,7 @@ fun SettingsPage(
     onOpenAppList: () -> Unit,
     /** 导入备份后让上层把各开关的 remember 状态重新读一遍，不需要重建 Activity。 */
     onSettingsImported: () -> Unit = {},
-    topContentPadding: Dp = 12.dp,
+    topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
 ) {
     val context = LocalContext.current

@@ -122,6 +122,7 @@ internal fun CloudRulesListBody(
                         rule = rule,
                         downloaded = rule.isInstalledIn(installState),
                         outdated = rule.isOutdatedIn(installState),
+                        disabledLocally = rule.isDisabledLocallyIn(installState),
                         downloading = downloadingIds[rule.fileName] == true,
                         onDownload = { onDownload(rule) },
                     )

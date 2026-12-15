@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.Dp
 @Composable
 fun CloudRulesPage(
     modifier: Modifier = Modifier,
-    topContentPadding: Dp = 12.dp,
+    topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
     showInstalledOnly: Boolean = false,
     cloudSource: String = Config.CLOUD_SOURCE_ACCELERATED,
@@ -102,17 +102,23 @@ fun CloudRulesPage(
     val rulesCache = remember { mutableStateMapOf<RulePageCategory, List<CloudRule>>() }
     val downloadingIds = remember { mutableStateMapOf<String, Boolean>() }
 
-    fun refreshDownloadedIds() {
-        val localRules = localRepository.readRules()
-        installState = CloudInstallState(
-            downloadedIds = localRules.map { it.id }.toSet(),
-            // 本地规则的「包名 + 名字主干」：从规则包导入的规则 id 不是 cloud_ 开头，
-            // 只比 id 会把它判成没装，下载一次就又存一份一模一样的
-            installedKeys = localRules.map { it.ruleNameKey() }.toSet(),
-            // stableId -> 下载时的远端 hash；和列表里的 hash 不一致就是「远端改过了」
-            installedHashes = versionStore.read(),
-            smsPacks = packStore.read(),
-        )
+    // 读的是规则文件（首解析要解一遍 JSON）加两本账，全部走 IO：
+    // 之前这段直接在 ON_RESUME 观察者里同步跑，规则一多回前台会顿一下
+    suspend fun refreshDownloadedIds() {
+        installState = withContext(Dispatchers.IO) {
+            val localRules = localRepository.readRules()
+            CloudInstallState(
+                downloadedIds = localRules.map { it.id }.toSet(),
+                // 本地规则的「包名 + 名字主干」：从规则包导入的规则 id 不是 cloud_ 开头，
+                // 只比 id 会把它判成没装，下载一次就又存一份一模一样的
+                installedKeys = localRules.map { it.ruleNameKey() }.toSet(),
+                // stableId -> 下载时的远端 hash；和列表里的 hash 不一致就是「远端改过了」
+                installedHashes = versionStore.read(),
+                smsPacks = packStore.read(),
+                // 云端列表要知道「本地这条被停用了」，否则下载过但停用的规则看着像在生效
+                enabledIds = localRules.filter { it.enabled }.map { it.id }.toSet(),
+            )
+        }
     }
 
     fun loadRules(category: RulePageCategory, forceRefresh: Boolean = false, showSuccessToast: Boolean = false) {
@@ -120,7 +126,7 @@ fun CloudRulesPage(
             rulesCache[category]?.let {
                 cloudRules = it
                 error = null
-                refreshDownloadedIds()
+                scope.launch { refreshDownloadedIds() }
                 return
             }
         }
@@ -195,7 +201,7 @@ fun CloudRulesPage(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refreshDownloadedIds()
+            if (event == Lifecycle.Event.ON_RESUME) scope.launch { refreshDownloadedIds() }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -286,10 +292,13 @@ fun CloudRulesPage(
     /** 撤包：只回退这个包记下的词，用户自己手填的关键词不动。 */
     fun handleRemovePack(rule: CloudRule) {
         val pack = installState.smsPacks[rule.stableId()] ?: return
-        val removed = settingsRepository.removeSmsKeywords(pack.keywords)
-        packStore.remove(rule.stableId())
-        refreshDownloadedIds()
-        context.toast(context.getString(R.string.cloud_toast_sms_removed, rule.name, removed))
+        scope.launch {
+            val removed = withContext(Dispatchers.IO) {
+                settingsRepository.removeSmsKeywords(pack.keywords).also { packStore.remove(rule.stableId()) }
+            }
+            refreshDownloadedIds()
+            context.toast(context.getString(R.string.cloud_toast_sms_removed, rule.name, removed))
+        }
     }
 
     // 错误文案要非空才能画错误卡：先摘成局部 val，分支里就不用再断言
@@ -502,6 +511,7 @@ internal fun CloudRuleCard(
     rule: CloudRule,
     downloaded: Boolean,
     outdated: Boolean,
+    disabledLocally: Boolean = false,
     downloading: Boolean,
     onDownload: () -> Unit,
 ) {
@@ -511,10 +521,11 @@ internal fun CloudRuleCard(
     Card {
         SettingsRow(
             title = rule.name,
-            summary = if (outdated) {
-                stringResource(R.string.cloud_rule_outdated_summary, summaryText)
-            } else {
-                summaryText
+            // 「有新版本」比「已停用」更要紧：先提醒更新，更新完还是停用状态再说那一句
+            summary = when {
+                outdated -> stringResource(R.string.cloud_rule_outdated_summary, summaryText)
+                disabledLocally -> stringResource(R.string.cloud_rule_disabled_summary, summaryText)
+                else -> summaryText
             },
             leading = { PackageIcon(packageName = rule.packageName, modifier = Modifier.padding(end = SpacingMd)) },
             onClick = if (downloading) null else onDownload,

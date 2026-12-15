@@ -13,6 +13,7 @@ import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.framework.AppColorMode
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.extended.Tune
@@ -25,7 +26,7 @@ import androidx.compose.ui.unit.Dp
 fun ThemeSettingsPage(
     colorMode: AppColorMode,
     onColorModeChange: (AppColorMode) -> Unit,
-    topContentPadding: Dp = 12.dp,
+    topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
 ) {
     val colorModeOptions = colorModeOptions()

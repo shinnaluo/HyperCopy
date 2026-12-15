@@ -154,39 +154,33 @@ fun HomePage(
     var missSummary by remember { mutableStateOf(CodeMissSummary(0, 0)) }
 
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
-        batteryUnrestricted = isBatteryUnrestricted(context)
-        notificationsEnabled = areNotificationsEnabled(context)
-        jumpNotificationMode = jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode())
-        // 没开邮箱验证码就整条不显示：用户没在用这个功能，不该被一条无关的权限提醒占据版面
-        qqMailNotifyBlocked = settingsRepository.readMailCodeEnabled() &&
-            MailCodeAccess.qqMailNotificationsBlocked(context) == true
-        // 同理，短信开关开着才提醒；没这个权限时只有 system_server 那条兜底通道，部分机型收不到码
-        smsPermissionNeeded = settingsRepository.readSmsCodeEnabled() &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) !=
-            PackageManager.PERMISSION_GRANTED
-        val events = EventLogRepository.read(context)
-        latestEvent = events.firstOrNull()
-        eventCount = events.size
-        // 「最近一条码」直接从活动记录里挑，不再另存一张表：两边各留一份，清空时要靠调用方
-        // 记得同时清两处，一旦漏掉就是「记录清空了、首页还挂着一条」
-        latestCode = events.firstOrNull { it.kind == EventKind.SmsCode && !it.code.isNullOrBlank() }
-        missSummary = summarizeMisses(events)
+        // 这一批全要问系统：电池白名单、通知开关、AppOps、PackageManager、prefs。
+        // 以前直接写在 ON_RESUME 观察者里跑在主线程上，回首页时正好是第一帧，规则一多能看见掉帧。
         coroutineScope.launch {
+            val snapshot = withContext(Dispatchers.IO) { readHomeStatus(context, settingsRepository) }
+            batteryUnrestricted = snapshot.batteryUnrestricted
+            notificationsEnabled = snapshot.notificationsEnabled
+            jumpNotificationMode = snapshot.jumpNotificationMode
+            qqMailNotifyBlocked = snapshot.qqMailNotifyBlocked
+            smsPermissionNeeded = snapshot.smsPermissionNeeded
+            latestEvent = snapshot.latestEvent
+            eventCount = snapshot.eventCount
+            latestCode = snapshot.latestCode
+            missSummary = snapshot.missSummary
             val rules = withContext(Dispatchers.IO) { ruleRepository.readRules() }
             enabledRuleCount = rules.count { it.enabled }
-        }
-        if (isShizukuMode) {
-            ShizukuPermission.waitForAvailable { available ->
-                if (!available) {
-                    shizukuGranted = false
-                } else if (requestCurrentModePermission) {
-                    ShizukuPermission.requestIfNeeded { granted -> shizukuGranted = granted }
-                } else {
-                    shizukuGranted = ShizukuPermission.isGranted()
+            // 监控模式那两项（Shizuku / root）排在最后：它们可能弹授权框，不该挡住上面的状态先显示
+            if (isShizukuMode) {
+                ShizukuPermission.waitForAvailable { available ->
+                    if (!available) {
+                        shizukuGranted = false
+                    } else if (requestCurrentModePermission) {
+                        ShizukuPermission.requestIfNeeded { granted -> shizukuGranted = granted }
+                    } else {
+                        shizukuGranted = ShizukuPermission.isGranted()
+                    }
                 }
-            }
-        } else {
-            coroutineScope.launch {
+            } else {
                 rootGranted = withContext(Dispatchers.IO) {
                     if (requestCurrentModePermission) RootPermission.request() else RootPermission.isGranted()
                 }
@@ -709,3 +703,38 @@ private const val HOME_PAGE_URL = "https://github.com/shinnaluo/HyperCopy"
 private const val ORIGINAL_PROJECT_URL = "https://github.com/1812z/HyperCopy"
 private const val ORIGINAL_AUTHOR_NAME = "1812z"
 private const val CURRENT_MAINTAINER_NAME = "shinnaluo"
+
+/** 首页要显示的系统状态，一次问齐：以前散在 ON_RESUME 观察者里逐条调，全跑在主线程。 */
+internal data class HomeStatus(
+    val batteryUnrestricted: Boolean = false,
+    val notificationsEnabled: Boolean = false,
+    val jumpNotificationMode: JumpNotificationMode = JumpNotificationMode.None,
+    // 没开邮箱验证码就整条不显示：用户没在用这个功能，不该被一条无关的权限提醒占据版面
+    val qqMailNotifyBlocked: Boolean = false,
+    // 同理，短信开关开着才提醒；没这个权限时只有 system_server 那条兜底通道，部分机型收不到码
+    val smsPermissionNeeded: Boolean = false,
+    val latestEvent: EventEntry? = null,
+    val eventCount: Int = 0,
+    val latestCode: EventEntry? = null,
+    val missSummary: CodeMissSummary = CodeMissSummary(0, 0),
+)
+
+internal fun readHomeStatus(context: Context, settings: SettingsRepository): HomeStatus {
+    val events = runCatching { EventLogRepository.read(context) }.getOrDefault(emptyList())
+    return HomeStatus(
+        batteryUnrestricted = runCatching { isBatteryUnrestricted(context) }.getOrDefault(false),
+        notificationsEnabled = runCatching { areNotificationsEnabled(context) }.getOrDefault(false),
+        jumpNotificationMode = jumpNotificationModeFromValue(settings.readJumpNotificationMode()),
+        qqMailNotifyBlocked = settings.readMailCodeEnabled() &&
+            MailCodeAccess.qqMailNotificationsBlocked(context) == true,
+        smsPermissionNeeded = settings.readSmsCodeEnabled() &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) !=
+            PackageManager.PERMISSION_GRANTED,
+        latestEvent = events.firstOrNull(),
+        eventCount = events.size,
+        // 「最近一条码」直接从活动记录里挑，不再另存一张表：两边各留一份，清空时要靠调用方
+        // 记得同时清两处，一旦漏掉就是「记录清空了、首页还挂着一条」
+        latestCode = events.firstOrNull { it.kind == EventKind.SmsCode && !it.code.isNullOrBlank() },
+        missSummary = summarizeMisses(events),
+    )
+}

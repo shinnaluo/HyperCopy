@@ -39,12 +39,6 @@ object RootPermission {
     /** 主动请求：忽略缓存，真的起一次 `su`。用户点授权、或切换监控模式时走这里。 */
     fun request(): Boolean = probe()
 
-    /** 已知结论变了（比如用户在 KernelSU 里撤销了授权）时让缓存立刻失效。 */
-    fun invalidate() {
-        cachedAt = 0L
-        cachedGranted = false
-    }
-
     private fun probe(): Boolean {
         val granted = runCatching {
             val process = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()

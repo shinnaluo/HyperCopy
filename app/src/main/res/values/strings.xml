@@ -175,7 +175,7 @@
     <string name="rule_filter_all">全部</string>
     <string name="rule_filter_enabled">已启用</string>
     <string name="rule_filter_disabled">已停用</string>
-    <string name="rule_duplicate_hint">%1$d 条规则是重复的，每组只留最早一条</string>
+    <string name="rule_duplicate_hint">共 %1$d 条落在重复组里，其中 %2$d 条多余（每组只留最早一条）</string>
     <string name="rule_duplicate_disable">停用多余</string>
     <string name="rule_duplicate_delete">删除多余</string>
     <string name="rule_duplicate_disabled">已停用 %1$d 条重复规则</string>
@@ -303,6 +303,7 @@
     <string name="cloud_toast_already_present">本地已有相同规则：%1$s</string>
     <string name="cloud_toast_updated">已更新：%1$s</string>
     <string name="cloud_rule_outdated_summary">%1$s · 有新版本</string>
+    <string name="cloud_rule_disabled_summary">%1$s · 本地已停用</string>
     <string name="cloud_toast_batch_added">已添加 %1$d 条规则</string>
     <string name="cloud_toast_download_failed">下载失败：%1$s</string>
     <string name="cloud_sms_pack_summary">验证码关键词包</string>

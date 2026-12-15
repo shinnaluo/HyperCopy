@@ -85,7 +85,7 @@ fun RulesPage(
     editMode: Boolean = false,
     onEditModeChange: (Boolean) -> Unit = {},
     onRuleActionsAvailableChange: (Boolean) -> Unit = {},
-    topContentPadding: Dp = 12.dp,
+    topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
     systemLinkUserId: Int = 0,
     /** 上层在整包导入后加一，这里据此重读规则和分组，不用重启应用。 */
@@ -677,94 +677,95 @@ fun RulesPage(
                 ),
                 verticalArrangement = Arrangement.spacedBy(SpacingMd),
             ) {
-            if (selectedCategory == RulePageCategory.System) {
-                item {
-                    SystemLinkHandlingCard(
-                        checked = systemLinkHandling,
-                        clearClipboardAfterJump = systemLinkClearClipboardAfterJump,
-                        onCheckedChange = {
-                            systemLinkHandling = it
-                            settingsRepository.persistSystemLinkHandling(it)
-                        },
-                        onClearClipboardAfterJumpChange = {
-                            systemLinkClearClipboardAfterJump = it
-                            settingsRepository.persistSystemLinkClearClipboardAfterJump(it)
-                        },
-                    )
-                }
-            }
-            if (!sortMode && !batchMode) {
-                ruleFilterItems(
-                    searchText = searchText,
-                    quickFilter = quickFilter,
-                    duplicateCount = duplicateExtras.size,
-                    onSearchChange = { searchText = it },
-                    onQuickFilterChange = { quickFilter = it },
-                )
-            }
-            if (selectedCategory == RulePageCategory.System) {
-                systemLinkItems(
-                    apps = filteredSystemLinkApps,
-                    loading = systemLinkLoading,
-                    userId = systemLinkUserId,
-                    context = context,
-                    onAppEnabledChange = { app, enabled ->
-                        scope.launch {
-                            systemLinkApps = toggleSystemLinkApp(
-                                repository = systemLinkRepository,
-                                userId = systemLinkUserId,
-                                app = app,
-                                enabled = enabled,
-                            )
-                        }
-                    },
-                )
-            } else if (filteredCategoryRules.isEmpty()) {
-                item {
-                    // 空是因为「筛掉了」还是「本来没有」要分开说，否则像是规则丢了
-                    if (quickFilter == RuleQuickFilter.All) {
-                        EmptyRulesCard(selectedCategory)
-                    } else {
-                        EmptyTextBlock(
-                            title = stringResource(R.string.rule_filter_empty),
-                            summary = stringResource(R.string.rule_filter_empty_hint),
+                if (selectedCategory == RulePageCategory.System) {
+                    item {
+                        SystemLinkHandlingCard(
+                            checked = systemLinkHandling,
+                            clearClipboardAfterJump = systemLinkClearClipboardAfterJump,
+                            onCheckedChange = {
+                                systemLinkHandling = it
+                                settingsRepository.persistSystemLinkHandling(it)
+                            },
+                            onClearClipboardAfterJumpChange = {
+                                systemLinkClearClipboardAfterJump = it
+                                settingsRepository.persistSystemLinkClearClipboardAfterJump(it)
+                            },
                         )
                     }
                 }
-            } else if (!sortMode) {
-                // 分组视图：类别 → 平台分组 → 组内规则（组内顺序即优先级，第一条生效）
-                // 菜单栏模式下只渲染当前大类，其余情况按大类优先级依次平铺
-                groupedRuleItems(
-                    categories = if (groupMenuMode) listOfNotNull(activeGroupCategory) else sortedGroupCategories,
-                    groupConfig = groupConfig,
-                    groupBuckets = groupBuckets,
-                    categoryOrdinals = categoryOrdinals,
-                    context = context,
-                    groupMenuMode = groupMenuMode,
-                    hitCounts = hitCounts,
-                    conflictRuleIds = conflictRuleIds,
-                    batchMode = batchMode,
-                    selectedRuleIds = selectedRuleIds,
-                    expandedCellKey = expandedCellKey,
-                    callbacks = rowCallbacks,
-                )
-            } else {
-                ruleCardItems(
-                    rules = filteredCategoryRules,
-                    selectedRuleIds = selectedRuleIds,
-                    batchMode = batchMode,
-                    sortMode = sortMode,
-                    hitCounts = hitCounts,
-                    conflictRuleIds = conflictRuleIds,
-                    draggingRuleId = draggingRuleId,
-                    dragTotalOffsetY = dragTotalOffsetY,
-                    dragMovedSteps = dragMovedSteps,
-                    ruleItemStepPx = ruleItemStepPx,
-                    fallbackRuleItemStepPx = fallbackRuleItemStepPx,
-                    itemSpacingPx = itemSpacingPx,
-                    callbacks = rowCallbacks,
-                )
-            }
+                if (!sortMode && !batchMode) {
+                    ruleFilterItems(
+                        searchText = searchText,
+                        quickFilter = quickFilter,
+                        duplicateGroupCount = conflictRuleIds.size,
+                        duplicateExtraCount = duplicateExtras.size,
+                        onSearchChange = { searchText = it },
+                        onQuickFilterChange = { quickFilter = it },
+                    )
+                }
+                if (selectedCategory == RulePageCategory.System) {
+                    systemLinkItems(
+                        apps = filteredSystemLinkApps,
+                        loading = systemLinkLoading,
+                        userId = systemLinkUserId,
+                        context = context,
+                        onAppEnabledChange = { app, enabled ->
+                            scope.launch {
+                                systemLinkApps = toggleSystemLinkApp(
+                                    repository = systemLinkRepository,
+                                    userId = systemLinkUserId,
+                                    app = app,
+                                    enabled = enabled,
+                                )
+                            }
+                        },
+                    )
+                } else if (filteredCategoryRules.isEmpty()) {
+                    item {
+                        // 空是因为「筛掉了」还是「本来没有」要分开说，否则像是规则丢了
+                        if (quickFilter == RuleQuickFilter.All) {
+                            EmptyRulesCard(selectedCategory)
+                        } else {
+                            EmptyTextBlock(
+                                title = stringResource(R.string.rule_filter_empty),
+                                summary = stringResource(R.string.rule_filter_empty_hint),
+                            )
+                        }
+                    }
+                } else if (!sortMode) {
+                    // 分组视图：类别 → 平台分组 → 组内规则（组内顺序即优先级，第一条生效）
+                    // 菜单栏模式下只渲染当前大类，其余情况按大类优先级依次平铺
+                    groupedRuleItems(
+                        categories = if (groupMenuMode) listOfNotNull(activeGroupCategory) else sortedGroupCategories,
+                        groupConfig = groupConfig,
+                        groupBuckets = groupBuckets,
+                        categoryOrdinals = categoryOrdinals,
+                        context = context,
+                        groupMenuMode = groupMenuMode,
+                        hitCounts = hitCounts,
+                        conflictRuleIds = conflictRuleIds,
+                        batchMode = batchMode,
+                        selectedRuleIds = selectedRuleIds,
+                        expandedCellKey = expandedCellKey,
+                        callbacks = rowCallbacks,
+                    )
+                } else {
+                    ruleCardItems(
+                        rules = filteredCategoryRules,
+                        selectedRuleIds = selectedRuleIds,
+                        batchMode = batchMode,
+                        sortMode = sortMode,
+                        hitCounts = hitCounts,
+                        conflictRuleIds = conflictRuleIds,
+                        draggingRuleId = draggingRuleId,
+                        dragTotalOffsetY = dragTotalOffsetY,
+                        dragMovedSteps = dragMovedSteps,
+                        ruleItemStepPx = ruleItemStepPx,
+                        fallbackRuleItemStepPx = fallbackRuleItemStepPx,
+                        itemSpacingPx = itemSpacingPx,
+                        callbacks = rowCallbacks,
+                    )
+                }
             }
         }
 

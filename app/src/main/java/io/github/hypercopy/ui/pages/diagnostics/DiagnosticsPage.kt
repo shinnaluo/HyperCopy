@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.Dp
 @Composable
 fun DiagnosticsPage(
     modifier: Modifier = Modifier,
-    topContentPadding: Dp = 12.dp,
+    topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
 ) {
     val context = LocalContext.current.applicationContext

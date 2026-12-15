@@ -159,7 +159,7 @@
     <string name="rule_filter_all">All</string>
     <string name="rule_filter_enabled">Enabled</string>
     <string name="rule_filter_disabled">Disabled</string>
-    <string name="rule_duplicate_hint">%1$d rules are duplicates; keeping the oldest in each group</string>
+    <string name="rule_duplicate_hint">%1$d rules sit in duplicate groups, %2$d of them redundant (oldest kept)</string>
     <string name="rule_duplicate_disable">Disable extras</string>
     <string name="rule_duplicate_delete">Delete extras</string>
     <string name="rule_duplicate_disabled">Disabled %1$d duplicate rules</string>
@@ -281,6 +281,7 @@
     <string name="cloud_toast_already_present">Already present locally: %1$s</string>
     <string name="cloud_toast_updated">Updated: %1$s</string>
     <string name="cloud_rule_outdated_summary">%1$s · Update available</string>
+    <string name="cloud_rule_disabled_summary">%1$s · Disabled locally</string>
     <string name="cloud_toast_batch_added">Added %1$d rules</string>
     <string name="cloud_toast_download_failed">Download failed: %1$s</string>
     <string name="cloud_sms_pack_summary">Verification keyword pack</string>
