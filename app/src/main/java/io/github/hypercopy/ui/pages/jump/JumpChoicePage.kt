@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.jump.PendingJumpCoordinator
 import io.github.hypercopy.ui.components.EmptyPage

@@ -139,12 +139,26 @@ object DefaultRuleGroups {
     private val packageOrders: Map<String, List<String>> = mapOf(
         "media.bilibili" to listOf("com.example.piliplus", "tv.danmaku.bili", "com.bilibili.app.in"),
         "media.douyin" to listOf("com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite"),
+        // 磁力/电驴是自己一条三层链：115 → 云取 → 迅雷。以前这条链只认规则里存下来的 priority，
+        // 规则包不带 priority（手写、别人给的）就整组塌成并列，跳转顺序全看数组谁在前
+        "tool.magnet" to listOf(IRON_PACKAGE, YUNGET_PACKAGE, XUNLEI_PACKAGE),
     )
 
     fun priorityOrderOf(groupKey: String?): List<String> = groupKey?.let { packageOrders[it] }.orEmpty()
 
+    private const val IRON_PACKAGE = "com.ylmf.androidclient"
     private const val YUNGET_PACKAGE = "com.yunget.app"
+    private const val XUNLEI_PACKAGE = "com.xunlei.downloadprovider"
     private val BROWSER_PACKAGES = setOf("com.microsoft.emmx", "com.android.chrome")
+
+    /**
+     * 「云取」这层聚合解析 App 认两种写法：包名，或者规则名里带「云取」。
+     *
+     * 两处判定（内置层推导、网盘链合并）以前各抄一份，改一处漏一处就会出现
+     * 「列表说它在第二层、合并时又当成第一层」。统一收到这里。
+     */
+    fun isCloudFetchRule(rule: RuleConfig): Boolean =
+        rule.target.packageName == YUNGET_PACKAGE || rule.name.contains("云取")
 
     /**
      * 内置优先级层：不看规则文件里存的 priority，纯按「组 + 包名」推导，导入/重装后也能自愈。
@@ -162,7 +176,7 @@ object DefaultRuleGroups {
         if (!isNetdisk) return 0
         val packageName = rule.target.packageName
         return when {
-            packageName == YUNGET_PACKAGE || rule.name.contains("云取") -> 1
+            isCloudFetchRule(rule) -> 1
             packageName in BROWSER_PACKAGES ||
                 rule.name.contains("浏览器") ||
                 rule.name.contains("Edge", ignoreCase = true) -> 3

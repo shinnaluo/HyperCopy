@@ -54,22 +54,6 @@ import io.github.hypercopy.ui.framework.RuleGroupTitleSize
 import io.github.hypercopy.ui.framework.RuleTitleSize
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingSm
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingXs
-import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.TocRowVerticalPadding
@@ -250,8 +234,10 @@ internal fun RuleSelectionBar(
                         )
                     }
                     if (onChangePackageClick != null) {
+                        // 批量条里写「批量换应用」：单条规则卡上的「改应用」和组标题的「换首选」都是同一件事，
+                        // 但作用范围不同，按钮文案得跟着范围走，否则用户点下去不知道会改一条还是一批
                         TextButton(
-                            text = stringResource(R.string.rule_action_change_package_short),
+                            text = stringResource(R.string.rule_action_change_package_batch),
                             onClick = onChangePackageClick,
                             modifier = Modifier.weight(1f),
                         )
@@ -609,9 +595,11 @@ internal fun RuleGroupHeader(
         Column(modifier = Modifier.weight(1f)) {
             // 组标题要比规则行标题略大一号，否则两者同字号，页面看起来是一堆平铺的黑字
             Text(text = name, fontSize = RuleGroupTitleSize, fontWeight = FontWeight.SemiBold)
+            // 组标题只写一句：首选 App 已经在下面第一行（编号 1）写着，再来一遍就是把同样的字印两遍。
+            // 所以只有「首选那一层不止一个候选」时，标题才需要点明首选是谁；否则只报候选数。
             Text(
                 text = if (effectivePackage.isBlank()) {
-                    count.toString()
+                    stringResource(R.string.rule_group_candidate_count, count)
                 } else {
                     stringResource(
                         R.string.rule_group_primary_summary,

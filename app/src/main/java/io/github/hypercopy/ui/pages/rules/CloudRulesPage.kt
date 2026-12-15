@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.CloudRuleException

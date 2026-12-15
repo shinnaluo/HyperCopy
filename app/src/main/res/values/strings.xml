@@ -157,6 +157,7 @@
     <string name="rule_action_enable">启用</string>
     <string name="rule_action_disable">停用</string>
     <string name="rule_action_change_package_short">改应用</string>
+    <string name="rule_action_change_package_batch">批量换应用</string>
     <string name="rule_action_move_group_short">移动</string>
     <string name="rule_add_dialog_summary">选择要新建的规则类型</string>
     <string name="rule_menu_browser">模拟浏览器</string>
@@ -205,11 +206,14 @@
     <string name="rule_dialog_delete_title">删除规则</string>
     <string name="rule_dialog_delete_summary">确定删除已选择的 %1$d 项规则？</string>
     <string name="rule_dialog_clear_title">清空规则库</string>
-    <string name="rule_dialog_clear_summary">将删除全部 %1$d 条规则，含已停用的，分组配置保留。清空后可以重新导入规则包或从云规则下载，这一步不可撤销。</string>
-    <string name="rule_clear_done">已清空 %1$d 条规则</string>
+    <string name="rule_dialog_clear_summary">将删除全部 %1$d 条规则，含已停用的，分组配置保留。删除前会自动存一份快照，需要时可在「更多」里恢复上次清空。</string>
+    <string name="rule_clear_done_undoable">已清空 %1$d 条规则，「更多」里可以恢复</string>
+    <string name="rule_restore_done">已恢复 %1$d 条规则</string>
+    <string name="rule_restore_none">没有可恢复的快照</string>
+    <string name="action_restore_cleared_rules">恢复上次清空</string>
 <string name="action_clear_disabled_rules">清理已停用规则</string>
 <string name="rule_dialog_clear_disabled_title">清理已停用规则</string>
-<string name="rule_dialog_clear_disabled_summary">将删除 %1$d 条已停用的规则，正在启用的不受影响。这一步不可撤销。</string>
+<string name="rule_dialog_clear_disabled_summary">将删除 %1$d 条已停用的规则，正在启用的不受影响。删除前会自动存一份快照，可在「更多」里恢复。</string>
 <string name="rule_clear_disabled_done">已清理 %1$d 条停用规则</string>
     <string name="rule_action_parse_and_open">解析参数打开</string>
     <string name="rule_action_direct_open_app">直接打开 App</string>
@@ -367,13 +371,13 @@
 <string name="rule_share_chooser">分享规则</string>
 <string name="rule_share_subject">HyperCopy 规则 %1$d 条</string>
     <string name="rule_group_primary_summary">首选 %1$s · %2$s</string>
-    <string name="rule_group_switch_primary">切换</string>
+    <string name="rule_group_candidate_count">共 %1$d 个候选</string>
+    <string name="rule_group_switch_primary">换首选</string>
     <string name="rule_priority_title">首选应用</string>
     <string name="rule_priority_summary">%1$s · 按顺序探测，没装的自动跳过</string>
     <string name="rule_priority_hint">同一优先级可以放多个 App，前一个没装才用下一个</string>
     <string name="rule_priority_tier">第%1$s优先级</string>
     <string name="rule_priority_tier_candidates">%1$d 个候选</string>
-    <string name="rule_tier_alternates">备选</string>
     <string name="rule_priority_current">首选</string>
     <string name="rule_app_rules_count">%1$s · %2$d 条规则</string>
     <string name="jump_history_copied">已复制链接</string>
@@ -498,11 +502,6 @@
     <string name="settings_sms_code_pattern">验证码正则</string>
     <string name="settings_sms_code_pattern_summary">留空用内置的 4–8 位规则；填错会自动退回内置，不影响提取</string>
     <string name="sms_code_pattern_hint">例如：\\d{6}</string>
-    <string name="settings_sms_code_test">验证码测试</string>
-    <string name="settings_sms_code_test_summary">贴一条真实短信，看当前规则能不能认出来</string>
-    <string name="sms_code_test_summary">用的是你现在设的关键词和正则</string>
-    <string name="sms_code_test_hint">粘贴短信内容</string>
-    <string name="sms_code_test_run">测试</string>
     <string name="sms_code_test_hit">识别到：%1$s</string>
     <string name="sms_code_test_miss">没有识别到验证码</string>
     <string name="settings_sms_code_notify_minutes">通知保留</string>
@@ -608,8 +607,11 @@
     <string name="diagnostics_chain_hint">刚复制完这行时间没变：要么模块没生效 / 被系统限制，要么 hook 的粗筛把这段丢了（启用规则的触发正则一条都没命中）。时间变了却没弹岛，看下面的规则与测试。</string>
     <string name="diagnostics_chain_hint_shizuku">Shizuku 方案是自己在 App 内读剪贴板：刚复制完这行时间没变，说明没轮到读（监听服务没起来，看首页的权限与监听状态）；时间变了却没弹岛，看下面的规则与测试。</string>
     <string name="diagnostics_chain_refresh">刷新</string>
-    <string name="diagnostics_chain_probe_summary">最近一次复制的去向</string>
     <string name="diagnostics_copy_report">复制诊断报告</string>
+    <string name="diagnostics_share_report">分享诊断报告</string>
+    <string name="diagnostics_report_title">HyperCopy 诊断报告 %1$s</string>
+    <string name="diagnostics_report_stats">规则库 %1$d 条 · 命中 %2$d 条 · 静态问题 %3$d 项</string>
+    <string name="toast_share_failed">没有可用的分享入口</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string>    <string name="settings_search_hint">搜索设置</string>
     <string name="settings_search_empty">没有匹配的设置项</string>    <string name="settings_backup_not_ours">这不是 HyperCopy 的备份文件</string>

@@ -41,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.Config
@@ -127,6 +126,10 @@ fun RulesPage(
     clearAllRulesRequest: Int = 0,
     /** 顶栏「更多 → 清理已停用规则」加一，这里弹出清理确认框。 */
     clearDisabledRulesRequest: Int = 0,
+    /** 顶栏「更多 → 恢复上次清空」加一，这里把清空前的快照合并回来。 */
+    restoreClearedRulesRequest: Int = 0,
+    /** 清空/清理/恢复之后告诉上层「现在还有没有可恢复的快照」，顶栏据此决定要不要显示恢复入口。 */
+    onClearSnapshotAvailableChange: (Boolean) -> Unit = {},
     /** 云规则分区的数据源、刷新与批量下载开关，都由上层顶栏菜单驱动。 */
     cloudSource: String = Config.CLOUD_SOURCE_ACCELERATED,
     cloudRefreshTrigger: Int = 0,
@@ -200,6 +203,26 @@ fun RulesPage(
     LaunchedEffect(clearDisabledRulesRequest) {
         if (clearDisabledRulesRequest == 0) return@LaunchedEffect
         if (rules.any { !it.enabled }) showClearDisabledDialog = true
+    }
+
+    // 恢复上次清空：把快照增量合并回规则库，恢复完删快照，避免「再恢复一次」把删掉的又加一遍
+    LaunchedEffect(restoreClearedRulesRequest) {
+        if (restoreClearedRulesRequest == 0) return@LaunchedEffect
+        val restored = withContext(Dispatchers.IO) { repository.restoreClearSnapshot() }
+        rules = withContext(Dispatchers.IO) { repository.readRules() }
+        onClearSnapshotAvailableChange(repository.clearSnapshotSize() > 0)
+        context.toast(
+            context.getString(
+                if (restored > 0) R.string.rule_restore_done else R.string.rule_restore_none,
+                restored,
+            ),
+        )
+    }
+
+    // 首次进页面同步一次「有没有可恢复的快照」：上次清空后重启应用，恢复入口还得在
+    LaunchedEffect(Unit) {
+        val available = withContext(Dispatchers.IO) { repository.clearSnapshotSize() > 0 }
+        onClearSnapshotAvailableChange(available)
     }
 
     // 整包导入会从外部改写规则和分组文件，这里跟着重读一次，别让用户看到导入前的列表
@@ -725,12 +748,19 @@ fun RulesPage(
                                     Card {
                                         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = SpacingSm)) {
                                             if (!singleApp) {
+                                                // 第一层只有一个候选时，下面第 1 行已经写着它的名字和包名，
+                                                // 标题再报一次「首选 xxx」纯属重复，只留候选数
+                                                val firstTierIsSole = firstTierCells.size == 1
                                                 RuleGroupHeader(
                                                     number = null,
                                                     name = group.name,
                                                     count = cells.size,
-                                                    firstTargetLabel = firstTierLabel,
-                                                    effectivePackage = firstTierCells.firstOrNull()?.packageName.orEmpty(),
+                                                    firstTargetLabel = if (firstTierIsSole) "" else firstTierLabel,
+                                                    effectivePackage = if (firstTierIsSole) {
+                                                        ""
+                                                    } else {
+                                                        firstTierCells.firstOrNull()?.packageName.orEmpty()
+                                                    },
                                                     onChangeAppClick = {
                                                         priorityGroupId = group.id
                                                         showPriorityDialog = true
@@ -951,11 +981,14 @@ fun RulesPage(
             onDismiss = { showClearRulesDialog = false },
             onConfirm = {
                 val cleared = rules.size
+                // 先把整库抄一份快照再删：删错了还能从「更多 → 恢复上次清空」拿回来
+                repository.snapshotBeforeClear()
                 repository.deleteRules(rules.map { it.id }.toSet())
                 selectedRuleIds = emptySet()
                 rules = repository.readRules()
+                onClearSnapshotAvailableChange(repository.clearSnapshotSize() > 0)
                 showClearRulesDialog = false
-                context.toast(context.getString(R.string.rule_clear_done, cleared))
+                context.toast(context.getString(R.string.rule_clear_done_undoable, cleared))
             },
         )
 
@@ -967,9 +1000,12 @@ fun RulesPage(
             onDismiss = { showClearDisabledDialog = false },
             onConfirm = {
                 val cleared = disabledRules.size
+                // 停用的规则也许是「留着待用」的，删前同样留一份快照
+                repository.snapshotBeforeClear()
                 repository.deleteRules(disabledRules.map { it.id }.toSet())
                 selectedRuleIds = emptySet()
                 rules = repository.readRules()
+                onClearSnapshotAvailableChange(repository.clearSnapshotSize() > 0)
                 showClearDisabledDialog = false
                 context.toast(context.getString(R.string.rule_clear_disabled_done, cleared))
             },

@@ -339,6 +339,9 @@ fun AppScreen(
                         // 清空规则库：和新建一样只发信号，确认框与写盘都在规则页里
                         var clearAllRulesRequest by remember { mutableIntStateOf(0) }
                         var clearDisabledRulesRequest by remember { mutableIntStateOf(0) }
+                        // 清空/清理前会留一份快照，有快照时才在「更多」里露出「恢复上次清空」
+                        var restoreClearedRulesRequest by remember { mutableIntStateOf(0) }
+                        var clearSnapshotAvailable by remember { mutableStateOf(false) }
                         var systemLinkUserId by remember { mutableStateOf(settingsRepository.readSystemLinkUserId()) }
                         // 云规则已经是规则页里的一个分区：状态留在这里，只给顶栏菜单用
                         var cloudActive by remember { mutableStateOf(false) }
@@ -499,6 +502,17 @@ fun AppScreen(
                                                                         clearDisabledRulesRequest++
                                                                     },
                                                                 ),
+                                                                // 清空是不可逆动作，误点后至少还能从这份快照把整库捞回来
+                                                                if (clearSnapshotAvailable) {
+                                                                    DropdownItem(
+                                                                        text = stringResource(R.string.action_restore_cleared_rules),
+                                                                        selected = false,
+                                                                        onClick = {
+                                                                            showRulesMenu = false
+                                                                            restoreClearedRulesRequest++
+                                                                        },
+                                                                    )
+                                                                },
                                                                 // 诊断页原来只挂在设置里，用户排查「为什么不跳」时在规则页翻规则，
                                                                 // 顺手从这里直接进去，比退出去找设置少两步
                                                                 DropdownItem(
@@ -578,6 +592,8 @@ fun AppScreen(
                                 addRuleRequest = addRuleRequest,
                                 clearAllRulesRequest = clearAllRulesRequest,
                                 clearDisabledRulesRequest = clearDisabledRulesRequest,
+                                restoreClearedRulesRequest = restoreClearedRulesRequest,
+                                onClearSnapshotAvailableChange = { clearSnapshotAvailable = it },
                                 topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
                                 systemLinkUserId = systemLinkUserId,

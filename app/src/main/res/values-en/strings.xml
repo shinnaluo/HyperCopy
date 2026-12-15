@@ -142,6 +142,7 @@
     <string name="rule_action_enable">Enable</string>
     <string name="rule_action_disable">Disable</string>
     <string name="rule_action_change_package_short">App</string>
+    <string name="rule_action_change_package_batch">App for all</string>
     <string name="rule_action_move_group_short">Move</string>
     <string name="rule_add_dialog_summary">Pick the kind of rule to create</string>
     <string name="rule_menu_browser">Simulated browser</string>
@@ -189,11 +190,14 @@
     <string name="rule_dialog_delete_title">Delete rules</string>
     <string name="rule_dialog_delete_summary">Delete the selected %1$d rules?</string>
     <string name="rule_dialog_clear_title">Clear all rules</string>
-    <string name="rule_dialog_clear_summary">This deletes all %1$d rules, including disabled ones. Group settings are kept. You can import a rule pack or download cloud rules afterwards; it cannot be undone.</string>
-    <string name="rule_clear_done">Cleared %1$d rules</string>
+    <string name="rule_dialog_clear_summary">This deletes all %1$d rules, including disabled ones. Group settings are kept. A snapshot is saved first, so you can restore it from More.</string>
+    <string name="rule_clear_done_undoable">Cleared %1$d rules — restorable from More</string>
+    <string name="rule_restore_done">Restored %1$d rules</string>
+    <string name="rule_restore_none">Nothing to restore</string>
+    <string name="action_restore_cleared_rules">Restore last clear</string>
 <string name="action_clear_disabled_rules">Clear disabled rules</string>
 <string name="rule_dialog_clear_disabled_title">Clear disabled rules</string>
-<string name="rule_dialog_clear_disabled_summary">This deletes %1$d disabled rules. Enabled rules are not affected. It cannot be undone.</string>
+<string name="rule_dialog_clear_disabled_summary">This deletes %1$d disabled rules. Enabled rules are not affected. A snapshot is saved first, restorable from More.</string>
 <string name="rule_clear_disabled_done">Cleared %1$d disabled rules</string>
     <string name="rule_action_parse_and_open">Parse parameter and open</string>
     <string name="rule_action_direct_open_app">Open app directly</string>
@@ -343,13 +347,13 @@
 <string name="rule_share_chooser">Share rules</string>
 <string name="rule_share_subject">HyperCopy rules: %1$d</string>
     <string name="rule_group_primary_summary">Primary %1$s · %2$s</string>
-    <string name="rule_group_switch_primary">Switch</string>
+    <string name="rule_group_candidate_count">%1$d candidates</string>
+    <string name="rule_group_switch_primary">Change</string>
     <string name="rule_priority_title">Primary app</string>
     <string name="rule_priority_summary">%1$s · probed in order, missing apps are skipped</string>
     <string name="rule_priority_hint">One priority can hold several apps; the next one is used only when the previous is missing</string>
     <string name="rule_priority_tier">Priority %1$s</string>
     <string name="rule_priority_tier_candidates">%1$d candidates</string>
-    <string name="rule_tier_alternates">Alternates</string>
     <string name="rule_priority_current">Primary</string>
     <string name="rule_app_rules_count">%1$s · %2$d rules</string>
     <string name="jump_history_code_copied">Code copied</string>
@@ -445,11 +449,6 @@
     <string name="settings_sms_code_pattern">Code regex</string>
     <string name="settings_sms_code_pattern_summary">Leave empty for the built-in 4-8 char rule; an invalid one falls back automatically</string>
     <string name="sms_code_pattern_hint">e.g. \\d{6}</string>
-    <string name="settings_sms_code_test">Code test</string>
-    <string name="settings_sms_code_test_summary">Paste a real SMS and check whether your rules catch it</string>
-    <string name="sms_code_test_summary">Uses your current keywords and regex</string>
-    <string name="sms_code_test_hint">Paste SMS content</string>
-    <string name="sms_code_test_run">Test</string>
     <string name="sms_code_test_hit">Detected: %1$s</string>
     <string name="sms_code_test_miss">No code detected</string>
     <string name="settings_sms_code_notify_minutes">Notification lifetime</string>
@@ -571,6 +570,10 @@
     <string name="diagnostics_island_blocked">Blocked by the system; the network bypass is used instead</string>
     <string name="diagnostics_island_ok">Fine, nothing blocked it</string>
     <string name="diagnostics_copy_report">Copy report</string>
+    <string name="diagnostics_share_report">Share report</string>
+    <string name="diagnostics_report_title">HyperCopy diagnostics %1$s</string>
+    <string name="diagnostics_report_stats">%1$d rules · %2$d matched · %3$d issues</string>
+    <string name="toast_share_failed">No app to share with</string>
     <string name="settings_about">About</string>
     <string name="settings_about_summary">Version %1$s · original author 1812z</string>    <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No matching settings</string>    <string name="settings_backup_not_ours">This is not a HyperCopy backup file</string>

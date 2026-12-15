@@ -90,16 +90,15 @@ internal fun buildAppCells(
     return cells.values.sortedBy { it.tier }
 }
 
-/** App 显示名：装了就用系统标签，没装先查内置包名表，最后才退回规则名里的别名（「百度网盘（云取）」→「云取」）。 */
+/**
+ * App 显示名：装了就用系统标签，没装先查内置包名表，最后才退回规则名里的别名（「百度网盘（云取）」→「云取」）。
+ *
+ * 系统标签走 [io.github.hypercopy.data.packageLabelOrNull] 的进程内缓存，组合期反复调用不再每次都查 PackageManager。
+ */
 internal fun appLabel(context: android.content.Context, rule: RuleConfig): String {
     val packageName = rule.target.packageName
     if (packageName.isBlank()) return rule.name
-    val packageManager = context.packageManager
-    val info = runCatching { packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
-    if (info != null) {
-        val label = runCatching { packageManager.getApplicationLabel(info).toString() }.getOrNull()
-        if (!label.isNullOrBlank()) return label
-    }
+    io.github.hypercopy.data.packageLabelOrNull(packageName)?.let { return it }
     DefaultRuleGroups.displayNameForPackage(packageName)?.let { return it }
     val alias = rule.name.substringAfter("（", "").substringBefore("）", "")
     if (alias.isNotBlank()) return alias

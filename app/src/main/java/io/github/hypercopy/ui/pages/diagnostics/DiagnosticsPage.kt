@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.handling.ClipboardEventProbe
 import io.github.hypercopy.Config
@@ -335,7 +334,14 @@ fun DiagnosticsPage(
                 return@LazyColumn
             }
     
-            item { ResultCard(report = current, stripTracking = stripTracking) }
+            item {
+                ResultCard(
+                    report = current,
+                    stripTracking = stripTracking,
+                    ruleCount = ruleCount,
+                    auditIssueCount = auditIssues.size,
+                )
+            }
     
             if (systemLinkHandling || stripTracking) {
                 item {
@@ -459,7 +465,12 @@ private fun ClipboardChainCard() {
 }
 
 @Composable
-private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
+private fun ResultCard(
+    report: DiagnosticsReport,
+    stripTracking: Boolean,
+    ruleCount: Int = 0,
+    auditIssueCount: Int = 0,
+) {
     val context = LocalContext.current
     val chosen = report.chosen
     Card {
@@ -520,12 +531,37 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
                     )
                 }
             }
-            // 排查问题要贴给别人看，逐条截图太费劲
+            // 排查问题要贴给别人看，逐条截图太费劲：复制到剪贴板，或直接发到聊天/笔记里
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                val reportText = {
+                    buildReportText(
+                        context = context,
+                        report = report,
+                        ruleCount = ruleCount,
+                        auditIssueCount = auditIssueCount,
+                    )
+                }
+                TextButton(
+                    text = stringResource(R.string.diagnostics_share_report),
+                    onClick = {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, reportText())
+                        }
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent.createChooser(
+                                    send,
+                                    context.getString(R.string.diagnostics_share_report),
+                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }.onFailure { context.toast(context.getString(R.string.toast_share_failed)) }
+                    },
+                )
                 TextButton(
                     text = stringResource(R.string.diagnostics_copy_report),
                     onClick = {
-                        val copied = AppClipboard.copyVerified(context, buildReportText(context, report))
+                        val copied = AppClipboard.copyVerified(context, reportText())
                         context.toast(
                             context.getString(
                                 if (copied) R.string.action_copied else R.string.clipboard_copy_failed,
@@ -538,8 +574,32 @@ private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
     }
 }
     
-private fun buildReportText(context: Context, report: DiagnosticsReport): String {
+/**
+ * 拼一份能直接贴出去的诊断报告：先给结论和环境，再列每条规则的判定。
+ *
+ * 只复制「命中哪条、哪几条没过」太薄，对方拿到手第一句往往是「你版本多少、规则库几条」，
+ * 一起带上省一轮来回。
+ */
+private fun buildReportText(
+    context: Context,
+    report: DiagnosticsReport,
+    ruleCount: Int = 0,
+    auditIssueCount: Int = 0,
+): String {
     val sb = StringBuilder()
+    // 版本号走 PackageManager 读，工程没开 buildConfig，拿不到 BuildConfig.VERSION_NAME
+    val versionName = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull().orEmpty()
+    sb.appendLine(context.getString(R.string.diagnostics_report_title, versionName))
+    sb.appendLine(
+        context.getString(
+            R.string.diagnostics_report_stats,
+            ruleCount,
+            report.items.count { it.verdict == RuleVerdict.Matched },
+            auditIssueCount,
+        ),
+    )
     val chosen = report.chosen
     if (chosen == null) {
         sb.appendLine(context.getString(R.string.diagnostics_hit_none))

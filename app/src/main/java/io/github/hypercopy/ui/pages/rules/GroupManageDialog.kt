@@ -22,7 +22,6 @@ import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.DialogListMaxHeight
-import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.StatusColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text

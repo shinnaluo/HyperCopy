@@ -8,13 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.framework.AppColorMode
 import io.github.hypercopy.ui.framework.PagePadding
-import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingMd
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.extended.Tune

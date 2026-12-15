@@ -48,14 +48,6 @@ object MailPackages {
         BUILT_IN[packageName]?.let { return it }
         val extra = parse(SettingsRepository(context).readMailExtraPackages())
         if (extra.none { it == packageName }) return null
-        return appLabel(context, packageName) ?: packageName
-    }
-
-    private fun appLabel(context: Context, packageName: String): String? {
-        val packageManager = context.packageManager
-        return runCatching {
-            val info = packageManager.getApplicationInfo(packageName, 0)
-            packageManager.getApplicationLabel(info).toString()
-        }.getOrNull()?.takeIf { it.isNotBlank() }
+        return io.github.hypercopy.data.packageLabelOrNull(context, packageName) ?: packageName
     }
 }

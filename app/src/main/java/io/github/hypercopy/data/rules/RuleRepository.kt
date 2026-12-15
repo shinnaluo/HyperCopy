@@ -135,7 +135,55 @@ class RuleRepository(private val context: Context) {
 
     fun deleteRules(ruleIds: Set<String>) {
         if (ruleIds.isEmpty()) return
-        persistRules(readRules().filterNot { it.id in ruleIds })
+        // 删完顺手压实层号：删掉第一层的那个 App 之后，剩下的应该顺位回到第一优先级
+        persistCompacted(readRules().filterNot { it.id in ruleIds })
+    }
+
+    /**
+     * 清空/批量删除之前把当前整库留一份快照，出错了能一键还原。
+     *
+     * 「清空规则库」是不可逆动作，之前点确定就直接没了；这里在写盘前把整库抄到
+     * filesDir 下的一份 JSON 里（覆盖上一份，只留最近一次），再从「更多」里恢复。
+     * 同步写：文件就几十 KB，且必须在清空之前落盘，异步排队反而可能顺序反了。
+     *
+     * @return 快照里的规则条数，0 表示当时本来就没规则，没留快照。
+     */
+    fun snapshotBeforeClear(): Int {
+        val current = readRules()
+        if (current.isEmpty()) return 0
+        val written = runCatching {
+            snapshotFile().writeText(rulesToJson(current))
+        }.isSuccess
+        if (!written) {
+            HyperLog.d("RuleRepository", "write clear snapshot failed")
+            return 0
+        }
+        return current.size
+    }
+
+    /** 最近一次清空前的快照条数；0 表示没有可恢复的内容。 */
+    fun clearSnapshotSize(): Int {
+        val file = snapshotFile()
+        if (!file.exists()) return 0
+        return runCatching { rulesFromJson(file.readText()).size }.getOrDefault(0)
+    }
+
+    /**
+     * 把快照里的规则合并回来（增量，不覆盖现在的规则），成功后删掉快照，避免重复恢复。
+     *
+     * @return 恢复的条数，0 表示快照不存在或已经一样了。
+     */
+    fun restoreClearSnapshot(): Int {
+        val file = snapshotFile()
+        if (!file.exists()) return 0
+        val restored = runCatching { rulesFromJson(file.readText()) }.getOrDefault(emptyList())
+        if (restored.isEmpty()) {
+            file.delete()
+            return 0
+        }
+        val result = importRules(restored)
+        file.delete()
+        return result.added + result.updated
     }
 
     /**
@@ -272,7 +320,8 @@ class RuleRepository(private val context: Context) {
         val rules = currentRules.map { rule ->
             if (rule.category in categories && categoryIterator.hasNext()) categoryIterator.next() else rule
         }
-        persistRules(rules)
+        // 拖动改的是数组顺序，层号得跟着重排，否则下次启动按旧 priority 一归位，用户白拖
+        persistCompacted(rules)
     }
 
     /**
@@ -296,7 +345,7 @@ class RuleRepository(private val context: Context) {
         if (legacy.isEmpty()) return current
 
         fun tierOf(rule: RuleConfig): Int = when {
-            rule.target.packageName == YUNGET_PACKAGE || rule.name.contains("云取") -> 1
+            DefaultRuleGroups.isCloudFetchRule(rule) -> 1
             rule.target.packageName in BROWSER_PACKAGES ||
                 rule.name.contains("浏览器") || rule.name.contains("Edge", ignoreCase = true) -> 3
             else -> 2
@@ -328,18 +377,11 @@ class RuleRepository(private val context: Context) {
 
     /**
      * 按内置层级（[DefaultRuleGroups.inferTier]）把每组规则的层号落盘并按层排序：
-     * 网盘链 = 云取 → 官方网盘 → 浏览器；B站 = PiliPlus → 官方 → 国际版；抖音 = 抖音 → 极速版。
+     * 网盘链 = 云取 → 官方网盘 → 浏览器；B站 = PiliPlus → 官方 → 国际版；抖音 = 抖音 → 极速版；
+     * 磁力/电驴 = 115 → 云取 → 迅雷。
      * 手点过 priority 的规则保留自己的层，不会被覆盖；导入后 priority 归零的规则也能立刻补回层号。
+     * 只由导入合并和启动归一调用，没有独立入口 —— 原来那个 public 包装没人用，删掉免得又跑出第二条真源。
      */
-    fun applyPackageOrdering(): Boolean {
-        val current = readRules()
-        val ordered = applyPackageOrderingIn(current)
-        if (ordered == current) return false
-        persistRules(ordered)
-        return true
-    }
-
-    /** [applyPackageOrdering] 的纯函数版本，同上：没变化返回原列表。 */
     private fun applyPackageOrderingIn(current: List<RuleConfig>): List<RuleConfig> {
         val result = current.toMutableList()
         var changed = false
@@ -363,8 +405,49 @@ class RuleRepository(private val context: Context) {
                 }
             }
         }
+        val compacted = compactPriorities(result, groupKeys)
+        if (compacted !== result) changed = true
         if (!changed) return current
-        return result
+        return compacted
+    }
+
+    /**
+     * 把每组的层号按数组顺序压实成 1、2、3…
+     *
+     * 运行时是顺着数组命中第一条就走，priority 只给界面分层用。两者一旦不一致，
+     * 界面标「第三优先级」的那条可能反而是第一个被跳的。这里以数组顺序为准重编号，
+     * 同层连续的多条仍然共用一层（网盘链里云取那几条就是并列候选）。
+     *
+     * 顺带修掉「删掉第一层后整组还叫第二、第三优先级、组标题的首选空着」：
+     * 压实之后第一条自然回到第一优先级。
+     */
+    private fun compactPriorities(rules: List<RuleConfig>, groupKeys: List<String>): List<RuleConfig> {
+        if (rules.isEmpty()) return rules
+        val result = rules.toMutableList()
+        var changed = false
+        for (groupKey in groupKeys) {
+            val indices = result.indices.filter { result[it].groupKey == groupKey }
+            if (indices.isEmpty()) continue
+            var tier = 1
+            var lastOld = -1
+            for (index in indices) {
+                val rule = result[index]
+                val old = rule.priority
+                // 只在「明确换了一层」时进位；没写过 priority(0) 的跟着当前层走
+                if (lastOld > 0 && old > 0 && old != lastOld) tier++
+                lastOld = old
+                if (rule.priority != tier) {
+                    result[index] = rule.copy(priority = tier)
+                    changed = true
+                }
+            }
+        }
+        return if (changed) result else rules
+    }
+
+    /** 按当前数组顺序压实层号并落盘；没变化不写文件。 */
+    private fun persistCompacted(rules: List<RuleConfig>) {
+        persistRules(compactPriorities(rules, rules.mapNotNull { it.groupKey }.distinct()))
     }
 
     /**
@@ -412,7 +495,7 @@ class RuleRepository(private val context: Context) {
             if (insertAt < 0) mutable.size else insertAt,
             moving.map { it.copy(priority = 1) },
         )
-        persistRules(mutable)
+        persistCompacted(mutable)
         return true
     }
 
@@ -441,7 +524,7 @@ class RuleRepository(private val context: Context) {
         val tail = remaining.lastOrNull { it.priority == 1 }
         val insertIndex = if (tail != null) mutable.indexOfFirst { it.id == tail.id } + 1 else mutable.indexOfFirst { it.groupKey == groupKey }
         mutable.add(insertIndex.coerceIn(0, mutable.size), variant)
-        persistRules(mutable)
+        persistCompacted(mutable)
         return variant
     }
 
@@ -478,6 +561,9 @@ class RuleRepository(private val context: Context) {
 
     private fun rulesFile() = context.filesDir.resolve(RULES_FILE_NAME)
 
+    /** 清空前的快照：只留最近一份，恢复一次就删掉。 */
+    private fun snapshotFile() = context.filesDir.resolve(CLEAR_SNAPSHOT_FILE_NAME)
+
     private data class RulesCache(
         val modified: Long,
         val length: Long,
@@ -509,5 +595,8 @@ class RuleRepository(private val context: Context) {
         private var cachedRules: RulesCache? = null
 
         const val RULES_FILE_NAME = "rules.json"
+
+        /** 清空/清理已停用之前的整库快照，只在 filesDir 里，不进备份包。 */
+        const val CLEAR_SNAPSHOT_FILE_NAME = "rules_before_clear.json"
     }
 }
