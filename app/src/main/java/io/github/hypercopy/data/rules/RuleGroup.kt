@@ -121,6 +121,18 @@ object DefaultRuleGroups {
     }
 
     /**
+     * 包名 → 内置中文名，只用于「应用没装」时的界面显示。
+     *
+     * 以前没装就退回规则名括号里的内容，可括号里经常写的是「（第二优先级）」这种备注，
+     * 结果列表上直接显示成「第三优先级」。这里先按内置表兜底，括号别名只当最后手段。
+     */
+    fun displayNameForPackage(packageName: String): String? {
+        if (packageName.isBlank()) return null
+        val pattern = patterns.firstOrNull { packageName in it.packages } ?: return null
+        return pattern.name.ifBlank { null }
+    }
+
+    /**
      * 组内按 App 分层的固定顺序，靠前的就是第一优先级。
      * 例：B站 = PiliPlus → 官方 → 国际版；抖音 = 抖音 → 抖音极速版。
      */

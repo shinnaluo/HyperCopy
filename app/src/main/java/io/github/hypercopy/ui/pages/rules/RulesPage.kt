@@ -742,8 +742,10 @@ fun RulesPage(
                                                     lastTier = tier
                                                     if (tier > 1) {
                                                         val sameTierCount = cells.count { it.tier == tier }
+                                                        // 以前这里一律写「备选」，三层链就会连着冒出两个「备选」，
+                                                        // 看不出谁在谁后面。层号本身就是信息，直接写「第二优先级」。
                                                         RuleTierHeader(
-                                                            label = stringResource(R.string.rule_tier_alternates),
+                                                            label = priorityTierLabel(tier),
                                                             detail = if (sameTierCount > 1) {
                                                                 stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
                                                             } else {

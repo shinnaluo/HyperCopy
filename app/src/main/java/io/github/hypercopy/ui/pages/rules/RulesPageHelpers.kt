@@ -2,6 +2,7 @@ package io.github.hypercopy.ui.pages.rules
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.systemlink.SystemLinkApp
@@ -89,7 +90,7 @@ internal fun buildAppCells(
     return cells.values.sortedBy { it.tier }
 }
 
-/** App 显示名：装了就用系统标签，没装退回规则名里的别名（「百度网盘（云取）」→「云取」）。 */
+/** App 显示名：装了就用系统标签，没装先查内置包名表，最后才退回规则名里的别名（「百度网盘（云取）」→「云取」）。 */
 internal fun appLabel(context: android.content.Context, rule: RuleConfig): String {
     val packageName = rule.target.packageName
     if (packageName.isBlank()) return rule.name
@@ -99,6 +100,7 @@ internal fun appLabel(context: android.content.Context, rule: RuleConfig): Strin
         val label = runCatching { packageManager.getApplicationLabel(info).toString() }.getOrNull()
         if (!label.isNullOrBlank()) return label
     }
+    DefaultRuleGroups.displayNameForPackage(packageName)?.let { return it }
     val alias = rule.name.substringAfter("（", "").substringBefore("）", "")
     if (alias.isNotBlank()) return alias
     return rule.name.substringBefore("（")
