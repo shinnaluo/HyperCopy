@@ -63,60 +63,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
-fun SettingsPage(
-    modifier: Modifier = Modifier,
-    logLevel: Int,
-    autoCheckUpdate: Boolean,
-    hideFromRecents: Boolean,
-    desktopIconHidden: Boolean,
-    detectClonedApp: Boolean,
-    clonedAppUserId: Int,
-    clonedAppUsers: List<AndroidUser>,
-    miuiIslandBypassRestriction: Boolean,
-    clipboardMonitorMode: ClipboardMonitorMode,
-    onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
-    jumpNotificationMode: JumpNotificationMode,
-    stripTrackingParams: Boolean,
-    usageOrdering: Boolean,
-    smsCodeEnabled: Boolean,
-    smsCodeAutoFill: Boolean,
-    smsCodeClipboard: Boolean,
-    smsCodeIsland: Boolean,
-    smsCodeFillDelay: Int,
-    smsCodeKeywords: String,
-    smsCodePattern: String,
-    smsCodeBlockedApps: Set<String>,
-    smsCodeNotifyMinutes: Int,
-    smsCodeNotifyGranted: Boolean,
-    mailCodeEnabled: Boolean,
-    onLogLevelChange: (Int) -> Unit,
-    onAutoCheckUpdateChange: (Boolean) -> Unit,
-    onHideFromRecentsChange: (Boolean) -> Unit,
-    onDesktopIconHiddenChange: (Boolean) -> Unit,
-    onDetectClonedAppChange: (Boolean) -> Unit,
-    onClonedAppUserIdChange: (Int) -> Unit,
-    onMiuiIslandBypassRestrictionChange: (Boolean) -> Unit,
-    onJumpNotificationModeChange: (JumpNotificationMode) -> Unit,
-    onStripTrackingParamsChange: (Boolean) -> Unit,
-    onUsageOrderingChange: (Boolean) -> Unit,
-    onSmsCodeEnabledChange: (Boolean) -> Unit,
-    onSmsCodeAutoFillChange: (Boolean) -> Unit,
-    onSmsCodeClipboardChange: (Boolean) -> Unit,
-    onSmsCodeIslandChange: (Boolean) -> Unit,
-    onSmsCodeFillDelayChange: (Int) -> Unit,
-    onSmsCodeKeywordsChange: (String) -> Unit,
-    onSmsCodePatternChange: (String) -> Unit,
-    onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,
-    onSmsCodeNotifyMinutesChange: (Int) -> Unit,
-    onRequestSmsCodeNotifyPermission: () -> Unit,
-    onMailCodeEnabledChange: (Boolean) -> Unit,
-    onOpenMailCode: () -> Unit,
-    onOpenSmsCodeGuard: () -> Unit,
-    onOpenDiagnostics: () -> Unit,
-    onOpenTheme: () -> Unit,
-    onOpenAppList: () -> Unit,
+internal fun SettingsPage(
+    values: SettingsValues,
+    callbacks: SettingsCallbacks,
     /** 导入备份后让上层把各开关的 remember 状态重新读一遍，不需要重建 Activity。 */
     onSettingsImported: () -> Unit = {},
+    modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
 ) {
@@ -132,7 +84,7 @@ fun SettingsPage(
     }
     val logLevelOptions = logLevelOptions()
     val jumpNotificationModeOptions = jumpNotificationModeOptions()
-    val clonedAppUserOptions = clonedAppUserOptions(clonedAppUsers)
+    val clonedAppUserOptions = clonedAppUserOptions(values.clonedAppUsers)
     val fillDelayOptions = smsFillDelayOptions()
     val notifyMinutesOptions = smsNotifyMinutesOptions()
     val monitorModeOptions = clipboardMonitorModeOptions()
@@ -265,12 +217,12 @@ fun SettingsPage(
             item { GroupHeader(stringResource(R.string.settings_section_notify)) }
             item {
                 NotifySettingsCard(
-                    jumpNotificationMode = jumpNotificationMode,
+                    jumpNotificationMode = values.jumpNotificationMode,
                     jumpNotificationModeOptions = jumpNotificationModeOptions,
-                    onJumpNotificationModeChange = onJumpNotificationModeChange,
-                    clipboardMonitorMode = clipboardMonitorMode,
-                    miuiIslandBypassRestriction = miuiIslandBypassRestriction,
-                    onMiuiIslandBypassRestrictionChange = onMiuiIslandBypassRestrictionChange,
+                    onJumpNotificationModeChange = callbacks.onJumpNotificationModeChange,
+                    clipboardMonitorMode = values.clipboardMonitorMode,
+                    miuiIslandBypassRestriction = values.miuiIslandBypassRestriction,
+                    onMiuiIslandBypassRestrictionChange = callbacks.onMiuiIslandBypassRestrictionChange,
                 )
             }
         }
@@ -278,37 +230,37 @@ fun SettingsPage(
             // ---- 短信验证码 ----
             item {
                 SmsSettingsCard(
-                    smsCodeEnabled = smsCodeEnabled,
-                    smsCodeNotifyGranted = smsCodeNotifyGranted,
-                    smsCodeClipboard = smsCodeClipboard,
-                    smsCodeIsland = smsCodeIsland,
+                    smsCodeEnabled = values.smsCodeEnabled,
+                    smsCodeNotifyGranted = values.smsCodeNotifyGranted,
+                    smsCodeClipboard = values.smsCodeClipboard,
+                    smsCodeIsland = values.smsCodeIsland,
                     miuiIslandSupported = miuiIslandSupported,
-                    smsCodeAutoFill = smsCodeAutoFill,
-                    smsCodeFillDelay = smsCodeFillDelay,
+                    smsCodeAutoFill = values.smsCodeAutoFill,
+                    smsCodeFillDelay = values.smsCodeFillDelay,
                     fillDelayOptions = fillDelayOptions,
-                    smsCodeBlockedApps = smsCodeBlockedApps,
-                    smsCodeKeywords = smsCodeKeywords,
-                    smsCodeNotifyMinutes = smsCodeNotifyMinutes,
+                    smsCodeBlockedApps = values.smsCodeBlockedApps,
+                    smsCodeKeywords = values.smsCodeKeywords,
+                    smsCodeNotifyMinutes = values.smsCodeNotifyMinutes,
                     notifyMinutesOptions = notifyMinutesOptions,
-                    onSmsCodeEnabledChange = onSmsCodeEnabledChange,
-                    onRequestSmsCodeNotifyPermission = onRequestSmsCodeNotifyPermission,
-                    onSmsCodeClipboardChange = onSmsCodeClipboardChange,
-                    onSmsCodeIslandChange = onSmsCodeIslandChange,
-                    onSmsCodeAutoFillChange = onSmsCodeAutoFillChange,
-                    onSmsCodeFillDelayChange = onSmsCodeFillDelayChange,
-                    onSmsCodeNotifyMinutesChange = onSmsCodeNotifyMinutesChange,
+                    onSmsCodeEnabledChange = callbacks.onSmsCodeEnabledChange,
+                    onRequestSmsCodeNotifyPermission = callbacks.onRequestSmsCodeNotifyPermission,
+                    onSmsCodeClipboardChange = callbacks.onSmsCodeClipboardChange,
+                    onSmsCodeIslandChange = callbacks.onSmsCodeIslandChange,
+                    onSmsCodeAutoFillChange = callbacks.onSmsCodeAutoFillChange,
+                    onSmsCodeFillDelayChange = callbacks.onSmsCodeFillDelayChange,
+                    onSmsCodeNotifyMinutesChange = callbacks.onSmsCodeNotifyMinutesChange,
                     onOpenBlockedPicker = { showBlockedPicker = true },
                     onOpenKeywordsDialog = { showKeywordsDialog = true },
                     onOpenPatternDialog = { showPatternDialog = true },
-                    onOpenSmsCodeGuard = onOpenSmsCodeGuard,
+                    onOpenSmsCodeGuard = callbacks.onOpenSmsCodeGuard,
                 )
             }
             // ---- 邮箱验证码：独立卡片，短信关着也在 ----
             item {
                 MailCodeSettingsCard(
-                    mailCodeEnabled = mailCodeEnabled,
-                    onMailCodeEnabledChange = onMailCodeEnabledChange,
-                    onOpenMailCode = onOpenMailCode,
+                    mailCodeEnabled = values.mailCodeEnabled,
+                    onMailCodeEnabledChange = callbacks.onMailCodeEnabledChange,
+                    onOpenMailCode = callbacks.onOpenMailCode,
                 )
             }
         }
@@ -317,19 +269,19 @@ fun SettingsPage(
             item { GroupHeader(stringResource(R.string.settings_section_behaviour)) }
             item {
                 JumpSettingsCard(
-                    clipboardMonitorMode = clipboardMonitorMode,
+                    clipboardMonitorMode = values.clipboardMonitorMode,
                     monitorModeOptions = monitorModeOptions,
-                    onClipboardMonitorModeChange = onClipboardMonitorModeChange,
-                    stripTrackingParams = stripTrackingParams,
-                    onStripTrackingParamsChange = onStripTrackingParamsChange,
-                    usageOrdering = usageOrdering,
-                    onUsageOrderingChange = onUsageOrderingChange,
-                    detectClonedApp = detectClonedApp,
-                    onDetectClonedAppChange = onDetectClonedAppChange,
-                    clonedAppUserId = clonedAppUserId,
+                    onClipboardMonitorModeChange = callbacks.onClipboardMonitorModeChange,
+                    stripTrackingParams = values.stripTrackingParams,
+                    onStripTrackingParamsChange = callbacks.onStripTrackingParamsChange,
+                    usageOrdering = values.usageOrdering,
+                    onUsageOrderingChange = callbacks.onUsageOrderingChange,
+                    detectClonedApp = values.detectClonedApp,
+                    onDetectClonedAppChange = callbacks.onDetectClonedAppChange,
+                    clonedAppUserId = values.clonedAppUserId,
                     clonedAppUserOptions = clonedAppUserOptions,
-                    onClonedAppUserIdChange = onClonedAppUserIdChange,
-                    onOpenAppList = onOpenAppList,
+                    onClonedAppUserIdChange = callbacks.onClonedAppUserIdChange,
+                    onOpenAppList = callbacks.onOpenAppList,
                 )
             }
         }
@@ -338,11 +290,11 @@ fun SettingsPage(
             item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
             item {
                 AppearanceSettingsCard(
-                    onOpenTheme = onOpenTheme,
-                    hideFromRecents = hideFromRecents,
-                    onHideFromRecentsChange = onHideFromRecentsChange,
-                    desktopIconHidden = desktopIconHidden,
-                    onDesktopIconHiddenChange = onDesktopIconHiddenChange,
+                    onOpenTheme = callbacks.onOpenTheme,
+                    hideFromRecents = values.hideFromRecents,
+                    onHideFromRecentsChange = callbacks.onHideFromRecentsChange,
+                    desktopIconHidden = values.desktopIconHidden,
+                    onDesktopIconHiddenChange = callbacks.onDesktopIconHiddenChange,
                 )
             }
         }
@@ -351,12 +303,12 @@ fun SettingsPage(
             item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
             item {
                 MaintenanceSettingsCard(
-                    onOpenDiagnostics = onOpenDiagnostics,
-                    logLevel = logLevel,
+                    onOpenDiagnostics = callbacks.onOpenDiagnostics,
+                    logLevel = values.logLevel,
                     logLevelOptions = logLevelOptions,
-                    onLogLevelChange = onLogLevelChange,
-                    autoCheckUpdate = autoCheckUpdate,
-                    onAutoCheckUpdateChange = onAutoCheckUpdateChange,
+                    onLogLevelChange = callbacks.onLogLevelChange,
+                    autoCheckUpdate = values.autoCheckUpdate,
+                    onAutoCheckUpdateChange = callbacks.onAutoCheckUpdateChange,
                     versionLabel = versionLabel,
                     onOpenAbout = { uriHandler.openUri(ABOUT_PROJECT_URL) },
                 )
@@ -388,12 +340,12 @@ fun SettingsPage(
         show = showKeywordsDialog,
         title = stringResource(R.string.settings_sms_code_keywords),
         summary = stringResource(R.string.settings_sms_code_keywords_summary),
-        initial = smsCodeKeywords,
+        initial = values.smsCodeKeywords,
         placeholder = stringResource(R.string.sms_code_keywords_hint),
         singleLine = false,
         onDismissRequest = { showKeywordsDialog = false },
         onSave = {
-            onSmsCodeKeywordsChange(it)
+            callbacks.onSmsCodeKeywordsChange(it)
             showKeywordsDialog = false
         },
     )
@@ -401,12 +353,12 @@ fun SettingsPage(
         show = showPatternDialog,
         title = stringResource(R.string.settings_sms_code_pattern),
         summary = stringResource(R.string.settings_sms_code_pattern_summary),
-        initial = smsCodePattern,
+        initial = values.smsCodePattern,
         placeholder = stringResource(R.string.sms_code_pattern_hint),
         singleLine = true,
         onDismissRequest = { showPatternDialog = false },
         onSave = {
-            onSmsCodePatternChange(it)
+            callbacks.onSmsCodePatternChange(it)
             showPatternDialog = false
         },
     )
@@ -416,11 +368,11 @@ fun SettingsPage(
         onDismissRequest = { showBlockedPicker = false },
         onPick = { packageName ->
             // 同一个应用再点一次就是取消排除，省一个删除入口
-            onSmsCodeBlockedAppsChange(
-                if (smsCodeBlockedApps.contains(packageName)) {
-                    smsCodeBlockedApps - packageName
+            callbacks.onSmsCodeBlockedAppsChange(
+                if (values.smsCodeBlockedApps.contains(packageName)) {
+                    values.smsCodeBlockedApps - packageName
                 } else {
-                    smsCodeBlockedApps + packageName
+                    values.smsCodeBlockedApps + packageName
                 },
             )
             showBlockedPicker = false
@@ -608,3 +560,70 @@ private fun BackupStampLine(exportedAt: Long): String =
     } else {
         "\n" + stringResource(R.string.settings_backup_exported_at, AppTimeText.dateTime(exportedAt))
     }
+/**
+ * 设置页要显示的三十来个开关值。
+ *
+ * 以前这些是 `SettingsPage` 的 26 个参数，每加一个设置项就要在「主屏 → 设置页」两处
+ * 各改一行签名；收成一个不可变快照之后，加项只动这里和 `AppSettingsState`。
+ */
+internal data class SettingsValues(
+    val logLevel: Int,
+    val autoCheckUpdate: Boolean,
+    val hideFromRecents: Boolean,
+    val desktopIconHidden: Boolean,
+    val detectClonedApp: Boolean,
+    val clonedAppUserId: Int,
+    val clonedAppUsers: List<AndroidUser>,
+    val miuiIslandBypassRestriction: Boolean,
+    val clipboardMonitorMode: ClipboardMonitorMode,
+    val jumpNotificationMode: JumpNotificationMode,
+    val stripTrackingParams: Boolean,
+    val usageOrdering: Boolean,
+    val smsCodeEnabled: Boolean,
+    val smsCodeAutoFill: Boolean,
+    val smsCodeClipboard: Boolean,
+    val smsCodeIsland: Boolean,
+    val smsCodeFillDelay: Int,
+    val smsCodeKeywords: String,
+    val smsCodePattern: String,
+    val smsCodeBlockedApps: Set<String>,
+    val smsCodeNotifyMinutes: Int,
+    val smsCodeNotifyGranted: Boolean,
+    val mailCodeEnabled: Boolean,
+)
+
+/**
+ * 设置页回调的集合，与 [SettingsValues] 一一对应。
+ *
+ * 分成两个类而不是一个大包：改值的人只关心值，接回调的人只关心回调，
+ * 也方便以后把某一组（比如短信验证码那一摞）整块搬到子页面去。
+ */
+internal data class SettingsCallbacks(
+    val onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
+    val onLogLevelChange: (Int) -> Unit,
+    val onAutoCheckUpdateChange: (Boolean) -> Unit,
+    val onHideFromRecentsChange: (Boolean) -> Unit,
+    val onDesktopIconHiddenChange: (Boolean) -> Unit,
+    val onDetectClonedAppChange: (Boolean) -> Unit,
+    val onClonedAppUserIdChange: (Int) -> Unit,
+    val onMiuiIslandBypassRestrictionChange: (Boolean) -> Unit,
+    val onJumpNotificationModeChange: (JumpNotificationMode) -> Unit,
+    val onStripTrackingParamsChange: (Boolean) -> Unit,
+    val onUsageOrderingChange: (Boolean) -> Unit,
+    val onSmsCodeEnabledChange: (Boolean) -> Unit,
+    val onSmsCodeAutoFillChange: (Boolean) -> Unit,
+    val onSmsCodeClipboardChange: (Boolean) -> Unit,
+    val onSmsCodeIslandChange: (Boolean) -> Unit,
+    val onSmsCodeFillDelayChange: (Int) -> Unit,
+    val onSmsCodeKeywordsChange: (String) -> Unit,
+    val onSmsCodePatternChange: (String) -> Unit,
+    val onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,
+    val onSmsCodeNotifyMinutesChange: (Int) -> Unit,
+    val onRequestSmsCodeNotifyPermission: () -> Unit,
+    val onMailCodeEnabledChange: (Boolean) -> Unit,
+    val onOpenMailCode: () -> Unit,
+    val onOpenSmsCodeGuard: () -> Unit,
+    val onOpenDiagnostics: () -> Unit,
+    val onOpenTheme: () -> Unit,
+    val onOpenAppList: () -> Unit,
+)

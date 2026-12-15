@@ -274,29 +274,32 @@ object PendingJumpCoordinator {
     private fun postNotification(context: Context, entry: Entry, mode: JumpNotificationMode) {
         if (pending?.id != entry.id) return
         val collapsed = entry.collapsed && entry.choices.size > 1
+        val settingsRepository = SettingsRepository(context)
+        val layout = jumpNotificationContent(
+            appLabel = context.packageLabel(entry.jump.packageName),
+            jumpTitle = entry.jump.title,
+            choiceCount = entry.choices.size,
+            collapsed = collapsed,
+            fallbackTitle = context.getString(R.string.notification_jump_title),
+            fallbackText = context.getString(R.string.notification_jump_text),
+            moreSuffix = if (entry.choices.size > 1) {
+                context.getString(R.string.notification_jump_more, entry.choices.size)
+            } else {
+                ""
+            },
+            expireMillis = EXPIRE_MILLIS,
+            smallExpireMillis = SMALL_EXPIRE_MILLIS,
+            choiceExpireMillis = CHOICE_EXPIRE_MILLIS,
+        )
         // 收成小岛时不再挂按钮：小岛上本来也没地方放，留着反而又撑成大岛
-        val actions = if (collapsed) emptyList() else jumpActions(context, entry)
+        val actions = if (collapsed) emptyList() else jumpActions(context, entry, settingsRepository)
         HyperLog.d(TAG, "jump notification actions target=${entry.jump.packageName} count=${actions.size} collapsed=$collapsed titles=${actions.joinToString { it.title }}")
         if (pending?.id != entry.id) return
-        val title = context.packageLabel(entry.jump.packageName).ifBlank { context.getString(R.string.notification_jump_title) }
-        // 有候选时把条数点出来：岛上两个按钮可能被「主用户 / 分身」占满（见 jumpActions），
-        // 不写这一句，用户根本不知道还能换目标
-        val content = buildString {
-            append(entry.jump.title.ifBlank { context.getString(R.string.notification_jump_text) })
-            if (entry.choices.size > 1) append(context.getString(R.string.notification_jump_more, entry.choices.size))
-        }
         val appIcon = AppIconCache.loadNow(context, entry.jump.packageName)
-        // 通知自己的超时也要跟着阶段走：小岛只留 5 秒，大岛留 8 秒（单候选还是 5 秒）。
-        // 多留 1 秒余量：收成小岛/展开都是重新发同一条通知，别让系统抢在重发前把它撤掉闪一下。
-        val window = when {
-            collapsed -> SMALL_EXPIRE_MILLIS + 1_000L
-            entry.choices.size > 1 -> CHOICE_EXPIRE_MILLIS + 1_000L
-            else -> EXPIRE_MILLIS
-        }
         val builder = NotificationCompat.Builder(context, channelId(mode))
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(content)
+            .setContentTitle(layout.title)
+            .setContentText(layout.content)
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.notification_jump_text)))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -304,7 +307,7 @@ object PendingJumpCoordinator {
             .setAutoCancel(false)
             .setShowWhen(false)
             .setOnlyAlertOnce(true)
-            .setTimeoutAfter(window)
+            .setTimeoutAfter(layout.windowMillis)
         if (appIcon != null) builder.setLargeIcon(appIcon)
         // Live notification mode: request Android promoted ongoing behavior.
         if (mode == JumpNotificationMode.Live) {
@@ -328,8 +331,8 @@ object PendingJumpCoordinator {
                 MiuiSuperIslandNotification.applySmall(
                     context = context,
                     notification = notification,
-                    title = title,
-                    content = content,
+                    title = layout.title,
+                    content = layout.content,
                     packageName = entry.jump.packageName,
                     ticker = context.getString(R.string.action_jump),
                 )
@@ -337,8 +340,8 @@ object PendingJumpCoordinator {
                 MiuiSuperIslandNotification.apply(
                     context = context,
                     notification = notification,
-                    title = title,
-                    content = content,
+                    title = layout.title,
+                    content = layout.content,
                     packageName = entry.jump.packageName,
                     jumpActions = actions,
                     ticker = context.getString(R.string.action_jump),
@@ -348,7 +351,6 @@ object PendingJumpCoordinator {
         }
         // Normal notification mode reaches notify() below without live or MIUI extras.
         val notificationManager = NotificationManagerCompat.from(context)
-        val settingsRepository = SettingsRepository(context)
         val shouldBypassMiuiIslandRestriction = mode == JumpNotificationMode.MiuiIsland &&
             settingsRepository.isShizukuMode() &&
             settingsRepository.readMiuiIslandBypassRestriction()
@@ -368,9 +370,12 @@ object PendingJumpCoordinator {
      * 没有分身歧义时才轮到候选：两个按钮写目标 App 名（「云取」「115」），比一个
      * 笼统的「跳转」加一个「其他」更省一次点击，也不会让人猜「其他」里有什么。
      */
-    private fun jumpActions(context: Context, entry: Entry): List<JumpAction> {
+    private fun jumpActions(
+        context: Context,
+        entry: Entry,
+        settingsRepository: SettingsRepository,
+    ): List<JumpAction> {
         val jump = entry.jump
-        val settingsRepository = SettingsRepository(context)
         val detectClonedApp = jump.packageName.isNotBlank() && settingsRepository.readDetectClonedApp()
         // 只有开着分身检测时才去问包管理器：这一步要走 system_server，普通跳转不该为它付时间
         var users = emptyList<Int>()
