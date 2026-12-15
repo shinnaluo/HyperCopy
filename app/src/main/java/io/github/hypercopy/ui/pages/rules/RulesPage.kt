@@ -7,21 +7,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -38,8 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -93,14 +87,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 import androidx.compose.ui.unit.Dp
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1055,292 +1045,125 @@ fun RulesPage(
             },
         )
         }
-
-        WindowDialog(
-            title = stringResource(R.string.rule_dialog_move_group_title),
-            summary = stringResource(R.string.rule_dialog_move_group_summary, selectedRuleIds.size),
+        RuleMoveGroupDialog(
             show = showMoveGroupDialog,
-            onDismissRequest = { showMoveGroupDialog = false },
-        ) {
-            val dialogCategories = remember(groupConfig) {
-                groupConfig.categories.sortedBy { it.sort }.filter { category ->
-                    groupConfig.groups.any { it.categoryId == category.id }
-                }
-            }
-            // 一级选分类，二级选分组；两级都要有可见的选中反馈，不能点的东西保持匿名文本
-            var pickedCategoryId by remember(showMoveGroupDialog) {
-                mutableStateOf(dialogCategories.firstOrNull()?.id)
-            }
-            var pickedGroupId by remember(showMoveGroupDialog) { mutableStateOf<String?>(null) }
-            val pickedGroups = groupConfig.groups
-                .filter { it.categoryId == pickedCategoryId }
-                .sortedBy { it.sort }
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(SpacingSm),
-                ) {
-                    dialogCategories.forEach { category ->
-                        val picked = category.id == pickedCategoryId
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(ChipCornerRadius))
-                                .background(
-                                    if (picked) {
-                                        MiuixTheme.colorScheme.primary
-                                    } else {
-                                        MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
-                                    },
-                                )
-                                .clickable {
-                                    pickedCategoryId = category.id
-                                    pickedGroupId = null
-                                }
-                                .padding(horizontal = SpacingMd, vertical = 6.dp),
-                        ) {
-                            Text(
-                                text = category.name,
-                                style = MiuixTheme.textStyles.body2,
-                                color = if (picked) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.primary,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
-                    if (pickedGroups.isEmpty()) {
-                        item(key = "mv_empty") {
-                            Text(
-                                text = stringResource(R.string.rule_dialog_move_group_empty),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(start = SpacingXs, top = SpacingMd),
-                            )
-                        }
-                    }
-                    items(pickedGroups, key = { "mv_grp_${it.id}" }) { group ->
-                        val picked = group.id == pickedGroupId
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(RowHighlightRadius))
-                                .background(
-                                    if (picked) {
-                                        MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                )
-                                .clickable { pickedGroupId = if (picked) null else group.id }
-                                .padding(start = SpacingSm, end = SpacingXs, top = SpacingXs, bottom = SpacingXs),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = group.name,
-                                style = MiuixTheme.textStyles.headline1,
-                                color = MiuixTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Checkbox(
-                                state = if (picked) ToggleableState.On else ToggleableState.Off,
-                                onClick = { pickedGroupId = if (picked) null else group.id },
-                            )
-                        }
-                    }
-                }
-                TextButton(
-                    text = stringResource(R.string.rule_dialog_move_group_apply),
-                    onClick = {
-                        val targetId = pickedGroupId
-                        if (targetId != null) {
-                            val targetName = groupConfig.groups.firstOrNull { it.id == targetId }?.name.orEmpty()
-                            repository.assignGroup(selectedRuleIds, targetId)
-                            rules = repository.readRules()
-                            selectedRuleIds = emptySet()
-                            showMoveGroupDialog = false
-                            context.toast(context.getString(R.string.rule_toast_group_moved, targetName))
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextField(
-                    value = newGroupName,
-                    onValueChange = { newGroupName = it },
-                    label = stringResource(R.string.rule_dialog_new_group_hint),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = stringResource(R.string.rule_dialog_new_group_action),
-                    onClick = {
-                        val name = newGroupName.trim()
-                        if (name.isNotEmpty() && selectedRuleIds.isNotEmpty()) {
-                            val groupId = "custom.${System.currentTimeMillis()}"
-                            // 新建的分组归到当前选中的分类下，行为可预期
-                            val targetCategoryId = pickedCategoryId
-                                ?: groupConfig.categories.lastOrNull()?.id
-                                ?: "other"
-                            val maxSort = groupConfig.groups.filter { it.categoryId == targetCategoryId }
-                                .maxOfOrNull { it.sort } ?: 0
-                            val updated = groupConfig.copy(
-                                groups = groupConfig.groups + io.github.hypercopy.data.rules.RuleGroupDef(
-                                    id = groupId,
-                                    name = name,
-                                    categoryId = targetCategoryId,
-                                    sort = maxSort + 1,
-                                ),
-                            )
-                            groupRepository.persist(updated)
-                            groupConfig = updated
-                            repository.assignGroup(selectedRuleIds, groupId)
-                            rules = repository.readRules()
-                            selectedRuleIds = emptySet()
-                            newGroupName = ""
-                            showMoveGroupDialog = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = { showMoveGroupDialog = false },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-    WindowDialog(
-        title = stringResource(R.string.rule_dialog_import_title),
-        summary = stringResource(R.string.rule_dialog_import_summary),
-        show = showImportDialog,
-        onDismissRequest = onDismissImportDialog,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
-            TextField(
-                value = importText,
-                onValueChange = { importText = it },
-                label = stringResource(R.string.rule_dialog_import_hint),
-                maxLines = 15,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextButton(
-                text = stringResource(R.string.rule_dialog_import_pick_file),
-                onClick = {
-                    importFileLauncher.launch(
-                        arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"),
+            categories = groupConfig.categories,
+            groups = groupConfig.groups,
+            selectedCount = selectedRuleIds.size,
+            newGroupName = newGroupName,
+            onNewGroupNameChange = { newGroupName = it },
+            onDismiss = { showMoveGroupDialog = false },
+            onApply = { targetId ->
+                val targetName = groupConfig.groups.firstOrNull { it.id == targetId }?.name.orEmpty()
+                repository.assignGroup(selectedRuleIds, targetId)
+                rules = repository.readRules()
+                selectedRuleIds = emptySet()
+                showMoveGroupDialog = false
+                context.toast(context.getString(R.string.rule_toast_group_moved, targetName))
+            },
+            onCreateGroup = { categoryId, name ->
+                val trimmed = name.trim()
+                if (trimmed.isNotEmpty() && selectedRuleIds.isNotEmpty()) {
+                    val groupId = "custom.${System.currentTimeMillis()}"
+                    // 新建的分组归到当前选中的分类下，行为可预期
+                    val targetCategoryId = categoryId
+                        ?: groupConfig.categories.lastOrNull()?.id
+                        ?: "other"
+                    val maxSort = groupConfig.groups.filter { it.categoryId == targetCategoryId }
+                        .maxOfOrNull { it.sort } ?: 0
+                    val updated = groupConfig.copy(
+                        groups = groupConfig.groups + RuleGroupDef(
+                            id = groupId,
+                            name = trimmed,
+                            categoryId = targetCategoryId,
+                            sort = maxSort + 1,
+                        ),
                     )
-                },
-                modifier = Modifier.fillMaxWidth(),
+                    groupRepository.persist(updated)
+                    groupConfig = updated
+                    repository.assignGroup(selectedRuleIds, groupId)
+                    rules = repository.readRules()
+                    selectedRuleIds = emptySet()
+                    newGroupName = ""
+                    showMoveGroupDialog = false
+                }
+            },
+        )
+
+    RuleImportDialog(
+        show = showImportDialog,
+        importText = importText,
+        onImportTextChange = { importText = it },
+        onDismiss = onDismissImportDialog,
+        onPickFile = {
+            importFileLauncher.launch(
+                arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
-                TextButton(
-                    text = stringResource(R.string.action_cancel),
-                    onClick = onDismissImportDialog,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(R.string.action_import_rule),
-                    onClick = {
-                        runCatching {
-                            val plan = RuleTransfer.planImport(importText)
-                            if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
-                            val counts = RuleTransfer.countImport(plan, repository.readRules())
-                            // 一条都不需要改的时候不用再弹一次确认，直接用一句提示收尾
-                            if (counts.added == 0 && counts.updated == 0) {
-                                context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
-                                return@runCatching
-                            }
-                            pendingImportPlan = plan
-                            pendingImportCounts = counts
-                            // 输入框里的内容留着：确认框点了取消，重新打开导入还能接着用
-                            onDismissImportDialog()
-                        }.onFailure {
-                            context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
+        },
+        onImport = {
+            runCatching {
+                val plan = RuleTransfer.planImport(importText)
+                if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
+                val counts = RuleTransfer.countImport(plan, repository.readRules())
+                // 一条都不需要改的时候不用再弹一次确认，直接用一句提示收尾
+                if (counts.added == 0 && counts.updated == 0) {
+                    context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
+                    return@runCatching
+                }
+                pendingImportPlan = plan
+                pendingImportCounts = counts
+                // 输入框里的内容留着：确认框点了取消，重新打开导入还能接着用
+                onDismissImportDialog()
+            }.onFailure {
+                context.toast(context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()))
             }
-        }
-    }
+        },
+    )
 
     // 增量导入的确认框：把「覆盖 / 新增 / 不动」三个数字先摆出来，再让用户决定
     val importPlan = pendingImportPlan
     val importCounts = pendingImportCounts
     if (importPlan != null && importCounts != null) {
-        WindowDialog(
-            title = stringResource(R.string.rule_import_confirm_title),
-            summary = stringResource(
-                R.string.rule_import_confirm_summary,
-                importCounts.updated,
-                importCounts.added,
-                importCounts.unchanged,
-            ),
-            show = true,
-            onDismissRequest = {
+        RuleImportConfirmDialog(
+            plan = importPlan,
+            counts = importCounts,
+            onDismiss = {
                 pendingImportPlan = null
                 pendingImportCounts = null
             },
-        ) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
-                Text(
-                    text = stringResource(R.string.rule_import_confirm_note),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(
-                        text = stringResource(R.string.action_cancel),
-                        onClick = {
-                            pendingImportPlan = null
-                            pendingImportCounts = null
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.rule_import_confirm_action),
-                        onClick = {
-                            runCatching { repository.importRules(importPlan.rules) }
-                                .onSuccess { result ->
-                                    rules = repository.readRules()
-                                    importText = ""
-                                    pendingImportPlan = null
-                                    pendingImportCounts = null
-                                    val message = if (importPlan.skipped.isEmpty()) {
-                                        context.getString(
-                                            R.string.rule_toast_import_summary,
-                                            result.added,
-                                            result.updated,
-                                            result.unchanged,
-                                        )
-                                    } else {
-                                        context.getString(
-                                            R.string.rule_toast_import_summary_skipped,
-                                            result.added,
-                                            result.updated,
-                                            result.unchanged,
-                                            importPlan.skipped.size,
-                                        )
-                                    }
-                                    context.toastLong(message)
-                                }
-                                .onFailure {
-                                    pendingImportPlan = null
-                                    pendingImportCounts = null
-                                    context.toast(
-                                        context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()),
-                                    )
-                                }
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-            }
-        }
+            onConfirm = {
+                runCatching { repository.importRules(importPlan.rules) }
+                    .onSuccess { result ->
+                        rules = repository.readRules()
+                        importText = ""
+                        pendingImportPlan = null
+                        pendingImportCounts = null
+                        val message = if (importPlan.skipped.isEmpty()) {
+                            context.getString(
+                                R.string.rule_toast_import_summary,
+                                result.added,
+                                result.updated,
+                                result.unchanged,
+                            )
+                        } else {
+                            context.getString(
+                                R.string.rule_toast_import_summary_skipped,
+                                result.added,
+                                result.updated,
+                                result.unchanged,
+                                importPlan.skipped.size,
+                            )
+                        }
+                        context.toastLong(message)
+                    }
+                    .onFailure {
+                        pendingImportPlan = null
+                        pendingImportCounts = null
+                        context.toast(
+                            context.getString(R.string.rule_toast_import_failed, it.message.orEmpty()),
+                        )
+                    }
+            },
+        )
     }
-
 }

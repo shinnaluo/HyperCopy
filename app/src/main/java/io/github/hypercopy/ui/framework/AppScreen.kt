@@ -104,16 +104,6 @@ import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private enum class Tab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val labelRes: Int) {
-    Home(MiuixIcons.Backup, R.string.tab_home),
-    // 云规则不是独立 Tab 了，改成规则页里的一个分区（分类胶囊里的「云规则」）
-    Rules(MiuixIcons.AppRecording, R.string.tab_rules),
-    Settings(MiuixIcons.Settings, R.string.tab_settings),
-}
-
-/** 底部 Dock 的三个高频入口。 */
-private val DockTabs = listOf(Tab.Home, Tab.Rules, Tab.Settings)
-
 @Composable
 fun AppScreen(
     colorMode: AppColorMode = AppColorMode.System,
@@ -824,71 +814,6 @@ private data class UpdateDialogState(
     val showOpenButton: Boolean = false,
 )
 
-/** 悬浮玻璃底栏：半透明渐变 + 高光描边 + 投影，内容从它下面穿过去。 */
-@Composable
-private fun FloatingDock(
-    tabs: List<Tab>,
-    selectedTab: Tab,
-    onTabClick: (Tab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val dark = isSystemInDarkTheme()
-    val scheme = MiuixTheme.colorScheme
-    // 玻璃层太透，滚动时列表文字会与 Tab 标签叠印，观感很脏。
-    // 保留一点渐变质感，但把不透明度拉到接近实底。
-    val glassTop = if (dark) Color(0xFF303033).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f)
-    val glassBottom = if (dark) Color(0xFF161618).copy(alpha = 0.98f) else Color(0xFFF4F4F8).copy(alpha = 0.99f)
-    val borderTop = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.80f)
-    val borderBottom = if (dark) Color.White.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.22f)
-    val shape = RoundedCornerShape(DockCornerRadius)
-
-    Row(
-        modifier = modifier
-            .padding(start = SpacingLg, end = SpacingLg, top = SpacingSm, bottom = SpacingMd)
-            .fillMaxWidth()
-            .height(62.dp)
-            .shadow(
-                elevation = 12.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.14f),
-                spotColor = Color.Black.copy(alpha = 0.20f),
-            )
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(glassTop, glassBottom)))
-            .border(HairlineWidth, Brush.verticalGradient(listOf(borderTop, borderBottom)), shape)
-            .padding(horizontal = SpacingSm, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        tabs.forEach { tab ->
-            val selected = tab == selectedTab
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(DockTabCornerRadius))
-                    .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                    .clickable(role = Role.Tab) { onTabClick(tab) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = null,
-                    tint = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
-                    modifier = Modifier.size(IconSizeMd),
-                )
-                Text(
-                    text = stringResource(tab.labelRes),
-                    fontSize = TabLabelSize,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (selected) scheme.primary else scheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = SpacingXxs),
-                )
-            }
-        }
-    }
-}
-
 /**
  * 跳到本应用在系统里的权限页。
  *
@@ -919,12 +844,3 @@ private fun smsCodeNotifyAllowed(context: Context): Boolean {
     return areNotificationsEnabled(context)
 }
 
-@Composable
-fun appBackground(colorMode: AppColorMode = AppColorMode.System): Color {
-    val dark = when (colorMode) {
-        AppColorMode.System -> isSystemInDarkTheme()
-        AppColorMode.Dark -> true
-        AppColorMode.Light -> false
-    }
-    return if (dark) Color(0xFF101010) else Color(0xFFF5F5F7)
-}

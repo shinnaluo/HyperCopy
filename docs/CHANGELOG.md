@@ -2,6 +2,25 @@
 
 版本号与 Git tag 一致，正式版发布在本仓库 [Releases](https://github.com/shinnaluo/HyperCopy/releases)。
 
+## v1.109
+
+这一版只做结构，界面和逻辑一行没改：把两个最大的文件按「谁跟谁一起变」拆开，为后面改它们铺路。
+
+### 规则页：三个自绘对话框挪到 `RulesDialogs.kt`
+
+移动分组、导入、导入确认这三个弹窗原来直接写在 `RulesPage` 的列表渲染中间，和页面状态挤在同一个函数里——改一句弹窗文案，要往回翻几百行确认它依赖哪几个临时变量。现在它们只接受「值 + 回调」，状态和仓储调用仍留在页面，弹窗本身不碰数据。
+
+`RulesPage.kt` 从 1345 行降到 1169 行，`RulesDialogs.kt` 271 行。
+
+### 主框架：底栏与页面底色挪到 `AppDock.kt`
+
+`Tab` 枚举、`DockTabs`、`FloatingDock`、`appBackground` 都是纯展示、不碰页面状态的，搬到 `AppDock.kt`。`AppScreen.kt` 从 930 行降到 846 行。
+
+顺带清掉这次搬走后 `RulesPage.kt` 里 10 条失效的 import（`horizontalScroll`、`rememberScrollState`、`ToggleableState`、`TextOverflow`、`heightIn`、`RoundedCornerShape`、`Checkbox`、`TextField`、`WindowDialog`、`ButtonDefaults`）。
+
+### 行为变化
+
+没有。这一版不发新功能，装上去看不出区别，风险也只会来自「搬错东西」——构建通过即可认为等价。
 ## v1.108
 
 第二轮体检落地：口径、图标、权限、网络安全配置各修一处，没有新增入口。
