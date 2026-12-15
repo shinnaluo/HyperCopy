@@ -125,6 +125,8 @@ fun RulesPage(
     addRuleRequest: Int = 0,
     /** 顶栏「更多 → 清空规则库」加一，这里弹出清空确认框。 */
     clearAllRulesRequest: Int = 0,
+    /** 顶栏「更多 → 清理已停用规则」加一，这里弹出清理确认框。 */
+    clearDisabledRulesRequest: Int = 0,
     /** 云规则分区的数据源、刷新与批量下载开关，都由上层顶栏菜单驱动。 */
     cloudSource: String = Config.CLOUD_SOURCE_ACCELERATED,
     cloudRefreshTrigger: Int = 0,
@@ -154,6 +156,7 @@ fun RulesPage(
     var selectedRuleIds by remember { mutableStateOf(emptySet<String>()) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showClearRulesDialog by remember { mutableStateOf(false) }
+    var showClearDisabledDialog by remember { mutableStateOf(false) }
     var showPackagePicker by remember { mutableStateOf(false) }
     var showGroupManage by remember { mutableStateOf(false) }
     val groupRepository = remember { RuleGroupRepository(context.applicationContext) }
@@ -191,6 +194,12 @@ fun RulesPage(
     LaunchedEffect(clearAllRulesRequest) {
         if (clearAllRulesRequest == 0) return@LaunchedEffect
         if (rules.isNotEmpty()) showClearRulesDialog = true
+    }
+
+    // 只删停用的那批：一条停用规则都没有时不弹框，免得弹一个「删除 0 条」
+    LaunchedEffect(clearDisabledRulesRequest) {
+        if (clearDisabledRulesRequest == 0) return@LaunchedEffect
+        if (rules.any { !it.enabled }) showClearDisabledDialog = true
     }
 
     // 整包导入会从外部改写规则和分组文件，这里跟着重读一次，别让用户看到导入前的列表
@@ -948,6 +957,25 @@ fun RulesPage(
                 showClearRulesDialog = false
                 context.toast(context.getString(R.string.rule_clear_done, cleared))
             },
+        )
+
+        // 停用的那批通常就是「留着没用的」：只删它们，启用中的一条都不动
+        val disabledRules = rules.filter { !it.enabled }
+        ClearRulesDialog(
+            show = showClearDisabledDialog,
+            count = disabledRules.size,
+            onDismiss = { showClearDisabledDialog = false },
+            onConfirm = {
+                val cleared = disabledRules.size
+                repository.deleteRules(disabledRules.map { it.id }.toSet())
+                selectedRuleIds = emptySet()
+                rules = repository.readRules()
+                showClearDisabledDialog = false
+                context.toast(context.getString(R.string.rule_clear_disabled_done, cleared))
+            },
+            titleRes = R.string.rule_dialog_clear_disabled_title,
+            summaryRes = R.string.rule_dialog_clear_disabled_summary,
+            confirmRes = R.string.action_clear,
         )
 
         PackagePickerDialog(

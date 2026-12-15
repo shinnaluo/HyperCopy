@@ -191,6 +191,10 @@
     <string name="rule_dialog_clear_title">Clear all rules</string>
     <string name="rule_dialog_clear_summary">This deletes all %1$d rules, including disabled ones. Group settings are kept. You can import a rule pack or download cloud rules afterwards; it cannot be undone.</string>
     <string name="rule_clear_done">Cleared %1$d rules</string>
+<string name="action_clear_disabled_rules">Clear disabled rules</string>
+<string name="rule_dialog_clear_disabled_title">Clear disabled rules</string>
+<string name="rule_dialog_clear_disabled_summary">This deletes %1$d disabled rules. Enabled rules are not affected. It cannot be undone.</string>
+<string name="rule_clear_disabled_done">Cleared %1$d disabled rules</string>
     <string name="rule_action_parse_and_open">Parse parameter and open</string>
     <string name="rule_action_direct_open_app">Open app directly</string>
     <string name="rule_action_webview_open">Simulate with WebView</string>

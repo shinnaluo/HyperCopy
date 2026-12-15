@@ -39,6 +39,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.systemlink.SystemLinkApp
@@ -722,6 +723,22 @@ internal fun RuleTocRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 180.dp),
                 )
+                // 停用状态原来只靠文字变淡和右侧开关的关态，一进多选态开关换成勾选框就彻底看不出来了，
+                // 这里补一枚小标签，两种状态都一直显示
+                if (!enabled) {
+                    Text(
+                        text = stringResource(R.string.rule_filter_disabled),
+                        style = MiuixTheme.textStyles.body2,
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .padding(start = SpacingXs)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.12f))
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                }
                 // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
                 if (expandable) {
                     Text(

@@ -238,10 +238,13 @@ internal fun ClearRulesDialog(
     count: Int,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    titleRes: Int = R.string.rule_dialog_clear_title,
+    summaryRes: Int = R.string.rule_dialog_clear_summary,
+    confirmRes: Int = R.string.action_clear,
 ) {
     WindowDialog(
-        title = stringResource(R.string.rule_dialog_clear_title),
-        summary = stringResource(R.string.rule_dialog_clear_summary, count),
+        title = stringResource(titleRes),
+        summary = stringResource(summaryRes, count),
         show = show,
         onDismissRequest = onDismiss,
     ) {
@@ -252,7 +255,7 @@ internal fun ClearRulesDialog(
                 modifier = Modifier.weight(1f),
             )
             TextButton(
-                text = stringResource(R.string.action_clear),
+                text = stringResource(confirmRes),
                 onClick = onConfirm,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),

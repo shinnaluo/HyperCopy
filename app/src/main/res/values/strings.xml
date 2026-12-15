@@ -207,6 +207,10 @@
     <string name="rule_dialog_clear_title">清空规则库</string>
     <string name="rule_dialog_clear_summary">将删除全部 %1$d 条规则，含已停用的，分组配置保留。清空后可以重新导入规则包或从云规则下载，这一步不可撤销。</string>
     <string name="rule_clear_done">已清空 %1$d 条规则</string>
+<string name="action_clear_disabled_rules">清理已停用规则</string>
+<string name="rule_dialog_clear_disabled_title">清理已停用规则</string>
+<string name="rule_dialog_clear_disabled_summary">将删除 %1$d 条已停用的规则，正在启用的不受影响。这一步不可撤销。</string>
+<string name="rule_clear_disabled_done">已清理 %1$d 条停用规则</string>
     <string name="rule_action_parse_and_open">解析参数打开</string>
     <string name="rule_action_direct_open_app">直接打开 App</string>
     <string name="rule_action_webview_open">WebView 模拟打开</string>

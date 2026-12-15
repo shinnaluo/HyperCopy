@@ -338,6 +338,7 @@ fun AppScreen(
                         var addRuleRequest by remember { mutableIntStateOf(0) }
                         // 清空规则库：和新建一样只发信号，确认框与写盘都在规则页里
                         var clearAllRulesRequest by remember { mutableIntStateOf(0) }
+                        var clearDisabledRulesRequest by remember { mutableIntStateOf(0) }
                         var systemLinkUserId by remember { mutableStateOf(settingsRepository.readSystemLinkUserId()) }
                         // 云规则已经是规则页里的一个分区：状态留在这里，只给顶栏菜单用
                         var cloudActive by remember { mutableStateOf(false) }
@@ -489,6 +490,15 @@ fun AppScreen(
                                                                         clearAllRulesRequest++
                                                                     },
                                                                 ),
+                                                                // 更常用的是「停用的那批不想留了」，单独给一项，删完启用的一条不少
+                                                                DropdownItem(
+                                                                    text = stringResource(R.string.action_clear_disabled_rules),
+                                                                    selected = false,
+                                                                    onClick = {
+                                                                        showRulesMenu = false
+                                                                        clearDisabledRulesRequest++
+                                                                    },
+                                                                ),
                                                                 // 诊断页原来只挂在设置里，用户排查「为什么不跳」时在规则页翻规则，
                                                                 // 顺手从这里直接进去，比退出去找设置少两步
                                                                 DropdownItem(
@@ -567,6 +577,7 @@ fun AppScreen(
                                 onRuleActionsAvailableChange = { ruleActionsAvailable = it },
                                 addRuleRequest = addRuleRequest,
                                 clearAllRulesRequest = clearAllRulesRequest,
+                                clearDisabledRulesRequest = clearDisabledRulesRequest,
                                 topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
                                 systemLinkUserId = systemLinkUserId,
