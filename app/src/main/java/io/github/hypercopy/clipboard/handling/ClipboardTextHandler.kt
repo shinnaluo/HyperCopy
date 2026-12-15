@@ -122,7 +122,13 @@ object ClipboardTextHandler {
         RuleUsageStore.record(appContext, rule.id)
         when (rule.actionMode) {
             RuleActionMode.ParseAndOpen -> {
-                val match = resolved.match ?: return
+                // 命中规则却算不出跳转参数：以前这里直接 return，记录里什么都不留，
+                // 用户看到的就是「复制了一下，没反应，也没有任何记录」
+                val match = resolved.match ?: run {
+                    HyperLog.d(TAG, "matched rule produced no parameters: ${rule.name}")
+                    record(appContext, EventKind.NoMatch, R.string.event_detail_no_match, source.ifBlank { preview(input) })
+                    return
+                }
                 val intent = if (settings.stripTrackingParams) match.intent.stripTrackingParamsOrSelf() else match.intent
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
@@ -166,7 +172,10 @@ object ClipboardTextHandler {
                 )
             }
             RuleActionMode.WebViewResolveAndOpen -> {
-                if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) return
+                if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) {
+                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(rule.target.packageName))
+                    return
+                }
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(rule.target.packageName), ruleId = rule.id)
                 startWebViewResolve(appContext, rule, input, settings.stripTrackingParams)
             }

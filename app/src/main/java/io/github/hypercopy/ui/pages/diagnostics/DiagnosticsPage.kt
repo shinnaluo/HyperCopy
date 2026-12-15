@@ -1,8 +1,6 @@
 package io.github.hypercopy.ui.pages.diagnostics
 
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.clipboard.AppClipboard
+import io.github.hypercopy.clipboard.handling.ClipboardEventProbe
+import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.auditRules
 import io.github.hypercopy.data.rules.diagnoseRules
 import io.github.hypercopy.data.rules.RuleAuditIssue
@@ -47,7 +47,6 @@ import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
-import io.github.hypercopy.ui.components.SmsCodeTestDialog
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -58,14 +57,11 @@ import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.extended.Carrier
-import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -93,7 +89,6 @@ fun DiagnosticsPage(
 
     // 一页到底，不再用「诊断 / 测试」两枚胶囊分区：两个分区都得先点一下才看得到东西，
     // 而这里本来就是「出问题才进来」，多用一次点击都是浪费。往下滑就能把所有功能试一遍。
-    var showSmsTest by remember { mutableStateOf(false) }
     // 这几项都是「读错了也只是这一栏难看」的配置：以前任何一个字段读崩，整页直接闪退，
     // 用户连诊断都进不去。现在各自兜底，坏配置当默认值用。
     val smsKeywords = remember { runCatching { settingsRepository.readSmsCodeKeywords() }.getOrDefault("") }
@@ -198,7 +193,7 @@ fun DiagnosticsPage(
             // 超级岛到底有没有被系统剥掉，以前只写日志；这里直接给结论，省得用户猜
             item {
                 Card {
-                    Column(modifier = Modifier.padding(DiagnosticsMargin)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin)) {
                         Text(
                             text = stringResource(R.string.diagnostics_island_probe),
                             style = MiuixTheme.textStyles.headline1,
@@ -216,6 +211,9 @@ fun DiagnosticsPage(
                     }
                 }
             }
+
+            // 复制了没反应，是 hook 没送来还是规则没命中？这行时间戳直接回答
+            item { ClipboardChainCard() }
     
 
             // 规则库体检：重复项以前只能在规则页筛出来再点清理，这里直接给结论和出口
@@ -312,18 +310,7 @@ fun DiagnosticsPage(
                 )
             }
 
-            item { RuleTestSection(userId = systemLinkUserId) }
-
-            item {
-                Card {
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.Carrier,
-                        title = stringResource(R.string.settings_sms_code_test),
-                        summary = stringResource(R.string.settings_sms_code_test_summary),
-                        onClick = { showSmsTest = true },
-                    )
-                }
-            }
+            item { RuleTestSection(userId = systemLinkUserId, smsKeywords = smsKeywords, smsPattern = smsPattern) }
 
             val current = report
             // 空态提示已经在输入框下面了，这里只负责不再往下画结果卡
@@ -390,17 +377,62 @@ fun DiagnosticsPage(
                 }
             }
         }
-        // 验证码测试放在测试分区里，弹窗本身必须留在 LazyColumn 之外：
-        // 列表项滚出屏幕会被回收，挂在项里的 Dialog 会跟着一起消失
-        SmsCodeTestDialog(
-            show = showSmsTest,
-            keywords = smsKeywords,
-            pattern = smsPattern,
-            onDismissRequest = { showSmsTest = false },
-        )
     }
 }
     
+/** 剪贴板链路：系统进程有没有把这段文本送到 App，看这一行时间戳就行。 */
+@Composable
+private fun ClipboardChainCard() {
+    val context = LocalContext.current.applicationContext
+    var mode by remember { mutableStateOf("") }
+    var event by remember { mutableStateOf<ClipboardEventProbe.Event?>(null) }
+    var tick by remember { mutableStateOf(0) }
+    // 用户往往是「复制一下、抬头看这一栏」，所以进页面时读一次，点一下也能手动刷
+    LaunchedEffect(tick) {
+        mode = runCatching { SettingsRepository(context).readClipboardMonitorMode() }.getOrDefault("")
+        event = ClipboardEventProbe.read(context)
+    }
+    Card {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
+            verticalArrangement = Arrangement.spacedBy(SpacingXxs),
+        ) {
+            Text(
+                text = stringResource(R.string.diagnostics_chain_probe),
+                style = MiuixTheme.textStyles.headline1,
+            )
+            Text(
+                text = stringResource(R.string.diagnostics_chain_mode, monitorModeLabel(mode)),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                text = event?.let { stringResource(R.string.diagnostics_chain_last, it.display()) }
+                    ?: stringResource(R.string.diagnostics_chain_never),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                text = stringResource(
+                    if (mode == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU) {
+                        R.string.diagnostics_chain_hint_shizuku
+                    } else {
+                        R.string.diagnostics_chain_hint
+                    },
+                ),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    text = stringResource(R.string.diagnostics_chain_refresh),
+                    onClick = { tick++ },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ResultCard(report: DiagnosticsReport, stripTracking: Boolean) {
     val context = LocalContext.current
@@ -595,6 +627,16 @@ private fun HintLine(text: String) {
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
 }
+
+/** 监听模式的显示名；只认两种值，读坏了按 LSPosed 显示。 */
+@Composable
+private fun monitorModeLabel(value: String): String = stringResource(
+    if (value == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU) {
+        R.string.clipboard_monitor_mode_shizuku
+    } else {
+        R.string.clipboard_monitor_mode_lsposed
+    },
+)
 
 /** 静态体检的预览条数：卡片里铺三条足够定位，再多就该去规则页逐条改了。 */
 private const val AUDIT_PREVIEW_LIMIT = 3

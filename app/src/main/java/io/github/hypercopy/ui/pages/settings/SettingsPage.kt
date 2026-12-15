@@ -892,7 +892,15 @@ fun SettingsPage(
                 text = stringResource(R.string.export_center_logs),
                 onClick = {
                     showExportCenter = false
-                    logExportLauncher.launch(FileStamp.fileName("hypercopy-log", "txt"))
+                    // 日志级别是「关闭」时导出的是一个空文件——以前就这么把用户打发了，
+                    // 他以为日志拿到了，其实一行没有。先替他切到调试并说清楚要复现一次。
+                    val settingsRepository = SettingsRepository(context.applicationContext)
+                    if (settingsRepository.readLogLevel() < Config.LOG_LEVEL_DEBUG) {
+                        settingsRepository.persistLogLevel(Config.LOG_LEVEL_DEBUG)
+                        context.toast(R.string.diagnostics_log_level_raised)
+                    } else {
+                        logExportLauncher.launch(FileStamp.fileName("hypercopy-log", "txt"))
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 
 private const val TAG = "HyperCopy"
@@ -17,6 +19,9 @@ class ClipboardTextReceiver : BroadcastReceiver() {
         // 广播是系统进程发来的前台广播，onReceive 有超时；读盘、判监听模式、跑规则、发通知全部挪到工作线程，
         // 主线程只做取 extra 这类纯内存操作，冷启动时不占主线程时间。
         val appContext = context.applicationContext
+        // 先记「收到了什么」：这段文本能不能走到规则判定是下一步的事，
+        // 但只要这里没打上时间，就说明 hook 压根没把文本送过来
+        ClipboardEventProbe.record(appContext, source, text.length)
         val pendingResult = goAsync()
         Thread({
             try {
@@ -28,6 +33,11 @@ class ClipboardTextReceiver : BroadcastReceiver() {
                 }
             } catch (throwable: Throwable) {
                 HyperLog.d(TAG, "handle clipboard text failed", throwable)
+                // 异常也得留一条：只写日志等于什么都不留，用户看到的就是「没反应」
+                val reason = throwable.javaClass.simpleName + ": " + (throwable.message ?: "").take(120)
+                runCatching {
+                    EventLogRepository.record(appContext, EventKind.Failed, reason)
+                }
             } finally {
                 runCatching { pendingResult.finish() }
             }

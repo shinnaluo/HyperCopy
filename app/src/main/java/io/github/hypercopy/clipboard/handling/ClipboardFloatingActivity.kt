@@ -58,6 +58,9 @@ class ClipboardFloatingActivity : Activity() {
         val text = readPrimaryText()
         finishWithoutAnimation()
         if (!text.isNullOrBlank()) {
+            // Shizuku 方案里文本是自己在 App 内读到的，同样记一笔，
+            // 这样诊断页那张卡在两种监听方式下含义一致：时间变了 = 文本已经交给处理侧
+            ClipboardEventProbe.record(applicationContext, PROBE_SOURCE_SHIZUKU, text.length)
             Handler(Looper.getMainLooper()).postDelayed({
                 ClipboardTextHandler.handle(applicationContext, text, source)
             }, HANDLE_AFTER_FINISH_DELAY_MILLIS)
@@ -96,5 +99,8 @@ class ClipboardFloatingActivity : Activity() {
 
     private companion object {
         const val HANDLE_AFTER_FINISH_DELAY_MILLIS = 120L
+
+        /** 探针里标识「这条是 Shizuku 方案自己读到的」，区别于广播送来的包名。 */
+        const val PROBE_SOURCE_SHIZUKU = "shizuku"
     }
 }

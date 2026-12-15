@@ -9,7 +9,7 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 
 - 仓库：`shinnaluo/HyperCopy`（fork 自 `1812z/HyperCopy`，独立维护）
 - 包名：`io.github.hypercopy`；`minSdk 33` / `targetSdk 36` / `compileSdk 37`；Kotlin + Compose（miuix 组件）
-- 当前版本：v1.100（`versionCode 101`），JVM 单测 114 条
+- 当前版本：v1.101（`versionCode 102`），JVM 单测 114 条
 
 ## 什么时候读哪份
 
@@ -60,5 +60,8 @@ gradle assembleRelease
 - 验证码这条线的可见性已经完整：首页「错过 N 条（图 M）」、3 天活动记录、「全部 / 未识别」筛选、过期跳过记账。
 - 功耗线（v1.97）：定时轮询按白天 15 分钟 / 夜间 1 小时 + 空查连击退避到 1 小时；亮屏补查 2–15 分钟；邮件通知先过意图词门再决定 OCR 和即时收信；OCR 按邮箱 App 60 秒冷却。改这些数值只动 `MailPollPolicy` / `MailIntent`，别把常量散回调用点。
 - 冲突线（v1.100）：规则优先于系统链接（`SystemLinkHandler.prefersSystemLink`，只有规则落到通用浏览器才让系统接手）；邮件同码 15 分钟只派发一次（`SmsCodeDeduplicator.MAIL_REPEAT_WINDOW_MILLIS`）；清空剪贴板前比对触发文本（`Config.EXTRA_CLIPBOARD_EXPECTED_TEXT`，比对在 hook 侧做）；跳转岛占焦点位时验证码岛排队（`FocusIslandSlot`，最多 13 秒后降级普通通知）。改这几处前先读 CHANGELOG 里写的代价。
+- 可观测性（v1.101）：`ClipboardEventProbe`（独立 prefs `hypercopy_clip_probe`）在 `ClipboardTextReceiver.goAsync()` 之前记下「时间 / 来源包 / 字数」，诊断页「剪贴板链路」卡读它。**排查「复制后没反应」先看这张卡**：时间不变 = 文本没进 App（hook、粗筛、自家回流判断），时间变了却没岛没记录 = 处理侧。`ClipboardTextHandler` 里不要再出现静默 return，一律先 `record(...)`。
+- 「导出日志」在级别低于调试时会先切调试并提示复现（`SettingsPage`），因为级别 0 导出的只有文件头，别把空文件当证据。
+- 诊断与测试只有一个入口：「测试」卡一次判四档（链接规则 / 文本规则 / 系统链接 / 验证码），不要再加独立测试入口或弹窗。
 - 还没做的（见 `docs/ROADMAP.md` 第 5 节）：网易 / Gmail / Outlook 的 IMAP 接入、QQ 广告邮件目录扫描（做成开关、默认关）。
 - 想提升提取率，最有效的是拿真实漏取的邮件原文补规则，而不是继续猜形态。

@@ -23,6 +23,7 @@ import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -37,15 +38,18 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 通用测试：一段内容，一次给出链接、文本、系统链接三档结论。
+ * 通用测试：一段内容，一次给出链接、文本、系统链接、验证码四档结论。
  *
  * 以前这里是「详情 / 文本 / 系统」三枚胶囊，同一句话要切三次、点三次测试才知道三档各自怎么判；
- * 现在一次输入就把三档都算完，哪一档判不了再单独说。
- * 三档判定都只读规则、不起 Activity，「交给系统打开」还是要用户自己点一下。
+ * 现在一次输入就把四档都算完，哪一档判不了再单独说。
+ * 四档判定都只读规则、不起 Activity，「交给系统打开」还是要用户自己点一下。
+ * 验证码原来是页面底部另一个入口、还要再开一个弹窗贴一次同样的文本，同样一段内容贴两次没人愿意干。
  */
 @Composable
 internal fun RuleTestSection(
     userId: Int = 0,
+    smsKeywords: String = "",
+    smsPattern: String = "",
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -53,10 +57,11 @@ internal fun RuleTestSection(
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
 
     var input by remember { mutableStateOf("") }
-    // 三行结论：链接 / 文本 / 系统链接，一开始都空着，点过测试才有内容
+    // 四行结论：链接 / 文本 / 系统链接 / 验证码，一开始都空着，点过测试才有内容
     var linkResult by remember { mutableStateOf("") }
     var textResult by remember { mutableStateOf("") }
     var systemResult by remember { mutableStateOf("") }
+    var smsResult by remember { mutableStateOf("") }
 
     fun judge(category: RulePageCategory, value: String): String {
         // 规则库里的正则、包名都是用户手填的：任何一条判崩了都只该让这一栏显示失败，
@@ -79,6 +84,20 @@ internal fun RuleTestSection(
         }
     }
 
+    fun judgeSms(value: String): String {
+        return runCatching {
+            val code = SmsCodeExtractor.test(value, smsKeywords, smsPattern)
+            if (code != null) {
+                context.getString(R.string.sms_code_test_hit, code)
+            } else {
+                context.getString(R.string.sms_code_test_miss)
+            }
+        }.getOrElse {
+            HyperLog.e("HyperCopy", "sms code test failed", it)
+            context.getString(R.string.rule_test_failed, it.message ?: it.javaClass.simpleName)
+        }
+    }
+
     fun runTest() {
         val value = input.trim()
         val emptyHint = context.getString(R.string.rule_test_input_required)
@@ -86,11 +105,13 @@ internal fun RuleTestSection(
             linkResult = emptyHint
             textResult = emptyHint
             systemResult = emptyHint
+            smsResult = emptyHint
             return
         }
         linkResult = judge(RulePageCategory.Detail, value)
         textResult = judge(RulePageCategory.Text, value)
         systemResult = context.getString(R.string.rule_test_system_ready, userId)
+        smsResult = judgeSms(value)
     }
 
     fun openWithSystem() {
@@ -127,6 +148,7 @@ internal fun RuleTestSection(
             )
             ResultLine(stringResource(R.string.rule_test_group_link), linkResult)
             ResultLine(stringResource(R.string.rule_test_group_text), textResult)
+            ResultLine(stringResource(R.string.rule_test_group_sms), smsResult)
             ResultLine(
                 label = stringResource(R.string.rule_test_group_system),
                 value = systemResult,

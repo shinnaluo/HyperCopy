@@ -133,9 +133,10 @@
     <string name="category_sms">短信</string>
 
     <!-- 规则页 -->
-    <string name="rule_test_hint">粘贴一段内容，三档一起判</string>
+    <string name="rule_test_hint">粘贴一段内容，四档一起判</string>
     <string name="rule_test_group_link">链接规则</string>
     <string name="rule_test_group_text">文本规则</string>
+    <string name="rule_test_group_sms">验证码</string>
     <string name="rule_test_group_system">系统链接</string>
     <string name="rule_test_no_rules">这一类还没有规则</string>
     <string name="rule_test_no_hit">没有命中</string>
@@ -404,6 +405,7 @@
     <string name="diagnostics_shadowed">前面已有规则命中，这条只是同层备选</string>
     <string name="diagnostics_show_key">只看关键几条</string>
     <string name="diagnostics_log_exported">日志已导出</string>
+    <string name="diagnostics_log_level_raised">日志级别已切到调试：请复现一次那个操作，再导出一次日志</string>
     <string name="requirement_tap_to_grant">点按重新申请</string>
     <string name="home_events_empty">暂无记录</string>
     <string name="home_events_summary">最近 %1$s · %2$s</string>
@@ -428,6 +430,7 @@
     <string name="event_monitor_restarted">监听已重建</string>
     <string name="event_monitor_stopped">监听已停止</string>
     <string name="event_permission_lost">权限失效</string>
+    <string name="event_failed">处理异常</string>
     <string name="event_detail_app_list">App 名单 · %1$s</string>
     <string name="event_detail_system_link">系统链接 · %1$s</string>
     <string name="event_detail_no_match">未识别链接 · %1$s</string>
@@ -583,6 +586,16 @@
     <string name="diagnostics_island_unknown">还没发出过验证码通知，暂时判断不了</string>
     <string name="diagnostics_island_blocked">会被系统拦，已自动改走断网绕过</string>
     <string name="diagnostics_island_ok">正常，没有被拦</string>
+
+    <!-- 剪贴板链路：复制了没反应时，靠这行时间戳分辨是 hook 没送来还是规则没命中 -->
+    <string name="diagnostics_chain_probe">剪贴板链路</string>
+    <string name="diagnostics_chain_mode">监听方式：%1$s</string>
+    <string name="diagnostics_chain_last">最近收到：%1$s</string>
+    <string name="diagnostics_chain_never">还没收到过系统送来的文本</string>
+    <string name="diagnostics_chain_hint">刚复制完这行时间没变：要么模块没生效 / 被系统限制，要么 hook 的粗筛把这段丢了（启用规则的触发正则一条都没命中）。时间变了却没弹岛，看下面的规则与测试。</string>
+    <string name="diagnostics_chain_hint_shizuku">Shizuku 方案是自己在 App 内读剪贴板：刚复制完这行时间没变，说明没轮到读（监听服务没起来，看首页的权限与监听状态）；时间变了却没弹岛，看下面的规则与测试。</string>
+    <string name="diagnostics_chain_refresh">刷新</string>
+    <string name="diagnostics_chain_probe_summary">最近一次复制的去向</string>
     <string name="diagnostics_copy_report">复制诊断报告</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string>    <string name="settings_search_hint">搜索设置</string>
