@@ -28,7 +28,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
-import io.github.hypercopy.data.rules.RuleCategory
+import io.github.hypercopy.data.rules.RuleCategoryDef
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
@@ -57,7 +57,7 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 @Composable
 internal fun RuleMoveGroupDialog(
     show: Boolean,
-    categories: List<RuleCategory>,
+    categories: List<RuleCategoryDef>,
     groups: List<RuleGroupDef>,
     selectedCount: Int,
     newGroupName: String,
