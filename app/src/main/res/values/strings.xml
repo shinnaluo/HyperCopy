@@ -116,6 +116,8 @@
     <string name="action_save_rule">保存规则</string>
     <string name="action_add_rule">添加规则</string>
     <string name="action_import_rule">导入规则</string>
+    <string name="action_clear_rules">清空规则库</string>
+    <string name="action_clear">清空</string>
     <string name="action_rule_diagnostics">规则诊断</string>
     <string name="action_export_rule">导出规则</string>
     <string name="action_share_rule">分享到云规则仓库</string>
@@ -202,6 +204,9 @@
     <string name="rule_transfer_stream_failed">无法访问所选文件</string>
     <string name="rule_dialog_delete_title">删除规则</string>
     <string name="rule_dialog_delete_summary">确定删除已选择的 %1$d 项规则？</string>
+    <string name="rule_dialog_clear_title">清空规则库</string>
+    <string name="rule_dialog_clear_summary">将删除全部 %1$d 条规则，含已停用的，分组配置保留。清空后可以重新导入规则包或从云规则下载，这一步不可撤销。</string>
+    <string name="rule_clear_done">已清空 %1$d 条规则</string>
     <string name="rule_action_parse_and_open">解析参数打开</string>
     <string name="rule_action_direct_open_app">直接打开 App</string>
     <string name="rule_action_webview_open">WebView 模拟打开</string>

@@ -225,3 +225,38 @@ internal fun DeleteRulesDialog(
         }
     }
 }
+
+/**
+ * 清空规则库的确认框。
+ *
+ * 批量删除要先勾选、再全选，规则一多就是几步；这里给一个「一条不留」的出口，
+ * 文案里写明含已停用、分组保留、事后可以再导入，避免误点后还要清数据。
+ */
+@Composable
+internal fun ClearRulesDialog(
+    show: Boolean,
+    count: Int,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    WindowDialog(
+        title = stringResource(R.string.rule_dialog_clear_title),
+        summary = stringResource(R.string.rule_dialog_clear_summary, count),
+        show = show,
+        onDismissRequest = onDismiss,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
+            TextButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                text = stringResource(R.string.action_clear),
+                onClick = onConfirm,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
+            )
+        }
+    }
+}

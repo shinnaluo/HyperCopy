@@ -105,6 +105,8 @@
     <string name="action_save_rule">Save rule</string>
     <string name="action_add_rule">Add rule</string>
     <string name="action_import_rule">Import rule</string>
+    <string name="action_clear_rules">Clear all rules</string>
+    <string name="action_clear">Clear</string>
     <string name="action_rule_diagnostics">Rule diagnostics</string>
     <string name="action_export_rule">Export rule</string>
     <string name="action_share_rule">Share to cloud rules</string>
@@ -186,6 +188,9 @@
     <string name="rule_transfer_stream_failed">Cannot access the selected file</string>
     <string name="rule_dialog_delete_title">Delete rules</string>
     <string name="rule_dialog_delete_summary">Delete the selected %1$d rules?</string>
+    <string name="rule_dialog_clear_title">Clear all rules</string>
+    <string name="rule_dialog_clear_summary">This deletes all %1$d rules, including disabled ones. Group settings are kept. You can import a rule pack or download cloud rules afterwards; it cannot be undone.</string>
+    <string name="rule_clear_done">Cleared %1$d rules</string>
     <string name="rule_action_parse_and_open">Parse parameter and open</string>
     <string name="rule_action_direct_open_app">Open app directly</string>
     <string name="rule_action_webview_open">Simulate with WebView</string>
