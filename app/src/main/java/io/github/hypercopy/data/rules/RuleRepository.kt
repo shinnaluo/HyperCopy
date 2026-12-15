@@ -330,17 +330,10 @@ class RuleRepository(private val context: Context) {
      * 把网盘类各平台组合并成一条统一优先级链：
      * 第一层「云取」这类聚合解析 App → 第二层各官方网盘 App → 第三层浏览器兜底。
      * 合并后组内顺序与原来的「组内退让」等价，只是从「每个 App 一条链」变成「整个网盘类一条链」。
+     *
+     * 只在读规则时顺手迁移一次（见 [loadRules]），没变化就把原列表原样返回，调用方靠 equals 判断。
      */
-    fun mergeNetdiskChain(): Boolean {
-        val current = readRules()
-        val merged = mergeNetdiskChainIn(current)
-        if (merged == current) return false
-        persistRules(merged)
-        return true
-    }
-
-    /** [mergeNetdiskChain] 的纯函数版本：没变化就把原列表原样返回，调用方靠 equals 判断。 */
-    private fun mergeNetdiskChainIn(current: List<RuleConfig>): List<RuleConfig> {
+    private fun mergeNetdiskChain(current: List<RuleConfig>): List<RuleConfig> {
         val chainId = DefaultRuleGroups.NETDISK_CHAIN
         val inside = current.filter { it.groupKey == chainId }
         val legacy = current.filter { it.groupKey?.startsWith("netdisk.") == true }
@@ -468,7 +461,7 @@ class RuleRepository(private val context: Context) {
         val grouped = retired.map { rule ->
             if (rule.groupKey.isNullOrBlank()) rule.copy(groupKey = inferGroup(rule)) else rule
         }
-        val merged = mergeNetdiskChainIn(grouped)
+        val merged = mergeNetdiskChain(grouped)
         val ordered = applyPackageOrderingIn(merged)
         if (ordered == current) return false
         persistRules(ordered)

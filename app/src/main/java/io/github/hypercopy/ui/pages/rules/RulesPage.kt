@@ -4,19 +4,14 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,9 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -58,28 +50,18 @@ import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.RuleEditorActivity
-import io.github.hypercopy.ui.activities.SystemLinkAppDetailActivity
+import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.ui.components.EmptyRulesCard
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.GroupCategoryMenuBar
-import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
-import io.github.hypercopy.ui.components.RuleCard
 import io.github.hypercopy.ui.components.ruleCategories
-import io.github.hypercopy.ui.components.RuleCategoryHeader
 import io.github.hypercopy.ui.components.RuleEditBar
-import io.github.hypercopy.ui.components.RuleGroupHeader
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleSelectionBar
-import io.github.hypercopy.ui.components.RuleTierHeader
-import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.SystemLinkHandlingCard
-import io.github.hypercopy.ui.framework.CardInnerPadding
-import io.github.hypercopy.ui.framework.ChipCornerRadius
 import io.github.hypercopy.ui.framework.PagePadding
-import io.github.hypercopy.ui.framework.RowHighlightRadius
 import io.github.hypercopy.ui.framework.SpacingMd
-import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.toast
@@ -89,11 +71,8 @@ import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.unit.Dp
 
 /** 规则页写日志用的标签，集中一处免得每个调用点各写一遍字符串。 */
@@ -544,6 +523,44 @@ fun RulesPage(
         }
     }
 
+    // 三个列表段要用到的写操作统一打包传下去：它们只负责渲染，状态还归页面
+    val rowCallbacks = RuleRowCallbacks(
+        onSelectionChange = { selectedRuleIds = it },
+        onToggleExpand = { expandedCellKey = it },
+        onRulesEnabledChange = { targetRules, enabled ->
+            mutateRules { targetRules.forEach { repository.setRuleEnabled(it.id, enabled) } }
+        },
+        onRuleEnabledChange = { ruleId, enabled ->
+            mutateRules { repository.setRuleEnabled(ruleId, enabled) }
+        },
+        // 长按同一条可取消，不再只加不减
+        onRuleSelectionToggle = { ruleId ->
+            selectedRuleIds = if (ruleId in selectedRuleIds) {
+                selectedRuleIds - ruleId
+            } else {
+                selectedRuleIds + ruleId
+            }
+        },
+        onEditRule = { rule -> openRuleEditor(context, rule) },
+        onChangeAppClick = { groupId ->
+            priorityGroupId = groupId
+            showPriorityDialog = true
+        },
+        onDragStart = { ruleId ->
+            draggingRuleId = ruleId
+            dragTotalOffsetY = 0f
+            dragMovedSteps = 0
+        },
+        onDrag = { ruleId, deltaY -> dragRule(ruleId, deltaY) },
+        onDragEnd = {
+            persistSorting()
+            draggingRuleId = null
+            dragTotalOffsetY = 0f
+            dragMovedSteps = 0
+        },
+        onItemHeightMeasured = { heightPx -> ruleItemStepPx = heightPx },
+    )
+
     fun loadSystemLinks() {
         systemLinkLoading = true
         scope.launch {
@@ -625,7 +642,7 @@ fun RulesPage(
             }
             if (categoryMenuMode) {
                 GroupCategoryMenuBar(
-                    categories = sortedGroupCategories.map { it.id to it.name },
+                    categories = sortedGroupCategories.map { it.id to categoryDisplayName(context, it) },
                     selectedId = activeGroupCategory?.id,
                     counts = groupCounts,
                     systemSelected = selectedCategory == RulePageCategory.System && !showCloud,
@@ -706,56 +723,31 @@ fun RulesPage(
                 }
             }
             if (!sortMode && !batchMode) {
-                item {
-                    HyperSearchBar(
-                        query = searchText,
-                        onQueryChange = { searchText = it },
-                        label = stringResource(R.string.rule_search_hint),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                item {
-                    QuickFilterRow(selected = quickFilter, onSelect = { quickFilter = it })
-                }
-                // 重复项在这里只标出来，处理统一去诊断页的「规则库体检」——出口只有一个
-                if (quickFilter == RuleQuickFilter.Duplicated && duplicateExtras.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.rule_duplicate_hint, duplicateExtras.size),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
+                ruleFilterItems(
+                    searchText = searchText,
+                    quickFilter = quickFilter,
+                    duplicateCount = duplicateExtras.size,
+                    onSearchChange = { searchText = it },
+                    onQuickFilterChange = { quickFilter = it },
+                )
             }
             if (selectedCategory == RulePageCategory.System) {
-                when {
-                    systemLinkLoading -> item { EmptyRulesCard(RulePageCategory.System) }
-                    filteredSystemLinkApps.isEmpty() -> item { EmptyRulesCard(RulePageCategory.System) }
-                    else -> items(filteredSystemLinkApps, key = { it.packageName }) { app ->
-                        SystemLinkAppListCard(
-                            app = app,
-                            onClick = {
-                                context.startActivity(
-                                    Intent(context, SystemLinkAppDetailActivity::class.java)
-                                        .putExtra(SystemLinkAppDetailActivity.EXTRA_PACKAGE_NAME, app.packageName)
-                                        .putExtra(SystemLinkAppDetailActivity.EXTRA_USER_ID, systemLinkUserId)
-                                        .putExtra(SystemLinkAppDetailActivity.EXTRA_APP_LABEL, app.label),
-                                )
-                            },
-                            onAppEnabledChange = { enabled ->
-                                scope.launch {
-                                    systemLinkApps = toggleSystemLinkApp(
-                                        repository = systemLinkRepository,
-                                        userId = systemLinkUserId,
-                                        app = app,
-                                        enabled = enabled,
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
+                systemLinkItems(
+                    apps = filteredSystemLinkApps,
+                    loading = systemLinkLoading,
+                    userId = systemLinkUserId,
+                    context = context,
+                    onAppEnabledChange = { app, enabled ->
+                        scope.launch {
+                            systemLinkApps = toggleSystemLinkApp(
+                                repository = systemLinkRepository,
+                                userId = systemLinkUserId,
+                                app = app,
+                                enabled = enabled,
+                            )
+                        }
+                    },
+                )
             } else if (filteredCategoryRules.isEmpty()) {
                 item {
                     // 空是因为「筛掉了」还是「本来没有」要分开说，否则像是规则丢了
@@ -771,201 +763,36 @@ fun RulesPage(
             } else if (!sortMode) {
                 // 分组视图：类别 → 平台分组 → 组内规则（组内顺序即优先级，第一条生效）
                 // 菜单栏模式下只渲染当前大类，其余情况按大类优先级依次平铺
-                val categoriesToRender = if (groupMenuMode) {
-                    listOfNotNull(activeGroupCategory)
-                } else {
-                    sortedGroupCategories
-                }
-                categoriesToRender.forEach { category ->
-                    val groupsHere = groupConfig.groups
-                        .filter { it.categoryId == category.id }
-                        .sortedBy { it.sort }
-                        .filter { groupBuckets[it.id]?.isNotEmpty() == true }
-                    if (groupsHere.isEmpty() && groupMenuMode) {
-                        item(key = "grp_menu_empty") {
-                            Text(
-                                text = stringResource(R.string.rule_group_empty),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                            )
-                        }
-                    }
-                    if (groupsHere.isNotEmpty()) {
-                        if (!groupMenuMode) {
-                            item(key = "cat_${category.id}") {
-                                RuleCategoryHeader(
-                                    name = (categoryOrdinals[category.id]?.let { "$it、" } ?: "") + category.name,
-                                )
-                            }
-                        }
-                        // 有优先级链的分组排在前面，单 App 的分组排在后面；
-                        // 每个分组占一张卡片，块与块之间留空隙，这样一屏里能看清「哪几行是一件事」
-                        val orderedGroups = groupsHere
-                            .map { group -> group to groupBuckets[group.id].orEmpty().effectivePriorities().size }
-                            .sortedByDescending { it.second }
-                            .map { it.first }
-                        orderedGroups.forEachIndexed { groupIndex, group ->
-                            val groupRules = groupBuckets[group.id].orEmpty()
-                            val tiers = groupRules.effectivePriorities()
-                            // 同一层里指向同一个 App 的多条正则规则合并成一条显示
-                            val cells = buildAppCells(groupRules, tiers) { rule -> appLabel(context, rule) }
-                            val tierCount = cells.map { it.tier }.distinct().size
-                            val firstTierCells = cells.filter { it.tier == 1 }
-                            // 「夸克、115 等 3 个」：清单本身用顿号，超出两个就补一句省略说明
-                            val listedApps = firstTierCells.take(2).joinToString("、") { it.label }
-                            val firstTierLabel = if (firstTierCells.size > 2) {
-                                context.getString(R.string.rule_first_tier_more, listedApps, firstTierCells.size)
-                            } else {
-                                listedApps
-                            }
-                            val singleApp = tierCount == 1 && cells.size == 1
-                            item(key = "blk_${group.id}") {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = if (groupIndex > 0) 10.dp else 0.dp),
-                                ) {
-                                    Card {
-                                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = CardInnerPadding, vertical = SpacingSm)) {
-                                            if (!singleApp) {
-                                                // 第一层只有一个候选时，下面第 1 行已经写着它的名字和包名，
-                                                // 标题再报一次「首选 xxx」纯属重复，只留候选数
-                                                val firstTierIsSole = firstTierCells.size == 1
-                                                RuleGroupHeader(
-                                                    number = null,
-                                                    name = group.name,
-                                                    count = cells.size,
-                                                    firstTargetLabel = if (firstTierIsSole) "" else firstTierLabel,
-                                                    effectivePackage = if (firstTierIsSole) {
-                                                        ""
-                                                    } else {
-                                                        firstTierCells.firstOrNull()?.packageName.orEmpty()
-                                                    },
-                                                    onChangeAppClick = {
-                                                        priorityGroupId = group.id
-                                                        showPriorityDialog = true
-                                                    },
-                                                )
-                                            }
-                                            var lastTier = -1
-                                            // 编号按「同层第几个候选」走：每进一个新优先级层就从 1 重新起，
-                                            // 否则备选里的第一条会是 2，用户看不出这一层才是这一层的首选
-                                            val tierOrdinals = mutableMapOf<Int, Int>()
-                                            cells.forEach { cell ->
-                                                val tier = cell.tier
-                                                val positionInTier = (tierOrdinals[tier] ?: 0) + 1
-                                                tierOrdinals[tier] = positionInTier
-                                                // 首选那层不再单独起标题：组标题已经写了「首选 云取」，
-                                                // 只需要在下面这批备选前面点一句，层级就够清楚
-                                                if (cells.size > 1 && tier != lastTier) {
-                                                    lastTier = tier
-                                                    if (tier > 1) {
-                                                        val sameTierCount = cells.count { it.tier == tier }
-                                                        // 以前这里一律写「备选」，三层链就会连着冒出两个「备选」，
-                                                        // 看不出谁在谁后面。层号本身就是信息，直接写「第二优先级」。
-                                                        RuleTierHeader(
-                                                            label = priorityTierLabel(tier),
-                                                            detail = if (sameTierCount > 1) {
-                                                                stringResource(R.string.rule_priority_tier_candidates, sameTierCount)
-                                                            } else {
-                                                                ""
-                                                            },
-                                                        )
-                                                    }
-                                                }
-                                                GroupCellRow(
-                                                    ordinal = positionInTier,
-                                                    cell = cell,
-                                                    tier = tier,
-                                                    hitCountOf = { target -> hitCounts[target.id] ?: 0 },
-                                                    conflictLabel = if (cell.rules.any { it.id in conflictRuleIds }) {
-                                                        stringResource(R.string.rule_conflict_badge)
-                                                    } else {
-                                                        ""
-                                                    },
-                                                    batchMode = batchMode,
-                                                    selectedIds = selectedRuleIds,
-                                                    expanded = expandedCellKey == groupCellKey(group.id, cell),
-                                                    onToggleSelection = { ids -> selectedRuleIds = toggleSelection(selectedRuleIds, ids) },
-                                                    onToggleExpand = {
-                                                        val cellKey = groupCellKey(group.id, cell)
-                                                        expandedCellKey = if (expandedCellKey == cellKey) "" else cellKey
-                                                    },
-                                                    onOpenRule = { rule -> openRuleEditor(context, rule) },
-                                                    onEnabledRulesChange = { targetRules, enabled ->
-                                                        mutateRules {
-                                                            targetRules.forEach { repository.setRuleEnabled(it.id, enabled) }
-                                                        }
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                groupedRuleItems(
+                    categories = if (groupMenuMode) listOfNotNull(activeGroupCategory) else sortedGroupCategories,
+                    groupConfig = groupConfig,
+                    groupBuckets = groupBuckets,
+                    categoryOrdinals = categoryOrdinals,
+                    context = context,
+                    groupMenuMode = groupMenuMode,
+                    hitCounts = hitCounts,
+                    conflictRuleIds = conflictRuleIds,
+                    batchMode = batchMode,
+                    selectedRuleIds = selectedRuleIds,
+                    expandedCellKey = expandedCellKey,
+                    callbacks = rowCallbacks,
+                )
             } else {
-                items(filteredCategoryRules, key = { it.id }) { rule ->
-                    RuleCard(
-                        rule = rule,
-                        selected = rule.id in selectedRuleIds,
-                        selectionMode = batchMode,
-                        sortMode = sortMode,
-                        hitCount = hitCounts[rule.id] ?: 0,
-                        badgeText = if (rule.id in conflictRuleIds) stringResource(R.string.rule_conflict_badge) else null,
-                        dragging = draggingRuleId == rule.id,
-                        dragOffsetY = if (draggingRuleId == rule.id) {
-                            dragTotalOffsetY - dragMovedSteps * (ruleItemStepPx.takeIf { it > 0f } ?: fallbackRuleItemStepPx)
-                        } else {
-                            0f
-                        },
-                        modifier = Modifier
-                            .onGloballyPositioned { coordinates ->
-                                if (coordinates.size.height > 0) ruleItemStepPx = coordinates.size.height + itemSpacingPx
-                            }
-                            .let { cardModifier -> if (draggingRuleId == rule.id) cardModifier else cardModifier.animateItem() },
-                        onEnabledChange = { enabled ->
-                            mutateRules { repository.setRuleEnabled(rule.id, enabled) }
-                        },
-                        onEditClick = {
-                            context.startActivity(
-                                Intent(context, RuleEditorActivity::class.java)
-                                    .putExtra(RuleEditorActivity.EXTRA_RULE_ID, rule.id)
-                                    .putExtra(RuleEditorActivity.EXTRA_CATEGORY, rule.category.value),
-                            )
-                        },
-                        onLongClick = {
-                            // 长按同一条可取消，不再只加不减
-                            selectedRuleIds = if (rule.id in selectedRuleIds) {
-                                selectedRuleIds - rule.id
-                            } else {
-                                selectedRuleIds + rule.id
-                            }
-                        },
-                        onSelectionToggle = {
-                            selectedRuleIds = if (rule.id in selectedRuleIds) {
-                                selectedRuleIds - rule.id
-                            } else {
-                                selectedRuleIds + rule.id
-                            }
-                        },
-                        onDragStart = {
-                            draggingRuleId = rule.id
-                            dragTotalOffsetY = 0f
-                            dragMovedSteps = 0
-                        },
-                        onDrag = { deltaY -> dragRule(rule.id, deltaY) },
-                        onDragEnd = {
-                            persistSorting()
-                            draggingRuleId = null
-                            dragTotalOffsetY = 0f
-                            dragMovedSteps = 0
-                        },
-                    )
-                }
+                ruleCardItems(
+                    rules = filteredCategoryRules,
+                    selectedRuleIds = selectedRuleIds,
+                    batchMode = batchMode,
+                    sortMode = sortMode,
+                    hitCounts = hitCounts,
+                    conflictRuleIds = conflictRuleIds,
+                    draggingRuleId = draggingRuleId,
+                    dragTotalOffsetY = dragTotalOffsetY,
+                    dragMovedSteps = dragMovedSteps,
+                    ruleItemStepPx = ruleItemStepPx,
+                    fallbackRuleItemStepPx = fallbackRuleItemStepPx,
+                    itemSpacingPx = itemSpacingPx,
+                    callbacks = rowCallbacks,
+                )
             }
             }
         }

@@ -115,6 +115,12 @@
     <string name="action_request_permission">Request permission</string>
     <string name="action_battery_settings">Open battery settings</string>
 
+    <string name="rule_category_netdisk">Cloud drives</string>
+    <string name="rule_category_media">Media</string>
+    <string name="rule_category_shopping">Shopping</string>
+    <string name="rule_category_social">Social</string>
+    <string name="rule_category_tool">Tools</string>
+    <string name="rule_category_other">Other</string>
     <string name="category_link">Link</string>
     <string name="category_system">System</string>
     <string name="category_text">Text</string>

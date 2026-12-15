@@ -77,3 +77,22 @@ internal fun ruleActionLabelRes(rule: io.github.hypercopy.data.rules.RuleConfig)
     }
     return rule.actionMode.labelRes()
 }
+
+/**
+ * 内置分类大类的显示名。
+ *
+ * `RuleCategoryDef.name` 是写死在数据层的中文常量（老配置里也存过中文），
+ * 直接上屏会让英文界面露出「网盘类」。这里按下发 id 换成本地化文案，
+ * 认不出的 id（以后新加的、或用户导入的旧配置）再退回原来存的名字。
+ */
+internal fun categoryDisplayName(context: android.content.Context, category: io.github.hypercopy.data.rules.RuleCategoryDef): String {
+    return when (category.id) {
+        "netdisk" -> context.getString(R.string.rule_category_netdisk)
+        "media" -> context.getString(R.string.rule_category_media)
+        "shopping" -> context.getString(R.string.rule_category_shopping)
+        "social" -> context.getString(R.string.rule_category_social)
+        "tool" -> context.getString(R.string.rule_category_tool)
+        "other" -> context.getString(R.string.rule_category_other)
+        else -> category.name
+    }
+}

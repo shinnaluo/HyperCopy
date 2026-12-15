@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleCategoryDef
+import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
@@ -72,6 +74,7 @@ internal fun RuleMoveGroupDialog(
         show = show,
         onDismissRequest = onDismiss,
     ) {
+        val context = LocalContext.current
         // 只列真的还有分组的分类：空分类点进去是一片空白，等于给用户挖坑
         val dialogCategories = remember(categories, groups) {
             categories.sortedBy { it.sort }.filter { category -> groups.any { it.categoryId == category.id } }
@@ -105,7 +108,7 @@ internal fun RuleMoveGroupDialog(
                             .padding(horizontal = SpacingMd, vertical = 6.dp),
                     ) {
                         Text(
-                            text = category.name,
+                            text = categoryDisplayName(context, category),
                             style = MiuixTheme.textStyles.body2,
                             color = if (picked) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.primary,
                             maxLines = 1,

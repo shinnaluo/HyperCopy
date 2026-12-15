@@ -54,20 +54,12 @@ internal fun compileRules(rules: List<RuleConfig>): List<CompiledRule> {
 }
 
 /**
- * 一次遍历同时完成「找规则」和「解析参数」：命中即返回，后面的规则不再碰。
- * 触发正则和提取正则都取自 compileRules()，规则没变就不会重新编译。
- */
-fun resolveRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): ResolvedRule? {
-    return resolveRuleCandidates(text, rules, packageManager, limit = 1).firstOrNull()
-}
-
-/**
  * 同一条链接的候选链：从命中规则往下继续试，凑出「还能跳去哪儿」。
  *
- * 运行时只要一条，[resolveRule] 命中就停；但用户常常知道「这次不想去云取，想去官方 App」，
+ * 运行时只要一条，[resolveRuleCandidates] 传 `limit = 1` 命中就停；但用户常常知道「这次不想去云取，想去官方 App」，
  * 而退让链只会在前一条不可用时自动往下走。这里把链摊开，交给岛上的两个按钮和候选页去选。
  *
- * 顺序、过滤条件与 [resolveRule] 完全一致（启用、触发命中、目标已安装、提取到参数），
+ * 顺序、过滤条件与「只要一条」的用法完全一致（启用、触发命中、目标已安装、提取到参数），
  * 只是不再提前返回；按目标包去重，一个 App 只出现一次，[limit] 限制条数避免白跑正则。
  *
  * [isGenericBrowser] 用来区分配置里的「浏览器兜底」规则：淘宝短链同时命中「淘宝短链」和

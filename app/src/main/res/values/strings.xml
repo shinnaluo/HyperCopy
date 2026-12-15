@@ -127,6 +127,13 @@
     <string name="action_battery_settings">打开省电设置</string>
 
     <!-- 规则分类 -->
+    <!-- 分组大类（网盘类 / 媒体类 …）：库里按中文存过，界面统一走这几条，英文界面才不会露出中文 -->
+    <string name="rule_category_netdisk">网盘类</string>
+    <string name="rule_category_media">媒体类</string>
+    <string name="rule_category_shopping">购物类</string>
+    <string name="rule_category_social">社交类</string>
+    <string name="rule_category_tool">工具类</string>
+    <string name="rule_category_other">其他</string>
     <string name="category_link">链接</string>
     <string name="category_system">系统</string>
     <string name="category_text">文本</string>

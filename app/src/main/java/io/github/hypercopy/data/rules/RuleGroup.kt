@@ -163,8 +163,8 @@ object DefaultRuleGroups {
     /**
      * 网盘链的「浏览器兜底」层：Chrome / Edge，或者规则名里写了浏览器。
      *
-     * 这个判定原来是两份：内置层推导 [inferTier] 里一份，[RuleRepository.mergeNetdiskChain]
-     * 合并旧分组时又抄一份。改一处漏一处就会让列表上的层号和合并后的顺序对不上，
+     * 这个判定原来是两份：内置层推导 [inferTier] 里一份，[RuleRepository] 读规则时
+     * 合并旧网盘分组又抄一份。改一处漏一处就会让列表上的层号和合并后的顺序对不上，
      * 所以和 [isCloudFetchRule] 一样统一收到这里。
      */
     fun isBrowserFallback(rule: RuleConfig): Boolean =

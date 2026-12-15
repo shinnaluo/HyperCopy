@@ -145,10 +145,13 @@ internal fun RuleCard(
                     Text(
                         text = rule.name,
                         style = MiuixTheme.textStyles.headline1,
+                        color = if (rule.enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.weight(1f, fill = false),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // 详情列表也要标停用：多选态里开关会换成勾选框，不标就完全看不出来
+                    if (!rule.enabled) DisabledTag()
                     if (!badgeText.isNullOrBlank()) {
                         Text(
                             text = badgeText,
@@ -363,20 +366,7 @@ internal fun RuleTocRow(
                 )
                 // 停用状态原来只靠文字变淡和右侧开关的关态，一进多选态开关换成勾选框就彻底看不出来了，
                 // 这里补一枚小标签，两种状态都一直显示
-                if (!enabled) {
-                    Text(
-                        text = stringResource(R.string.rule_filter_disabled),
-                        style = MiuixTheme.textStyles.body2,
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .padding(start = SpacingXs)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.12f))
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                }
+                if (!enabled) DisabledTag()
                 // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
                 if (expandable) {
                     Text(
@@ -455,4 +445,26 @@ internal fun RuleTierHeader(
             )
         }
     }
+}
+
+/**
+ * 「已停用」小标签。
+ *
+ * 规则页的两套行（详情卡片 RuleCard / 分组视图 RuleTocRow）都得挂这一枚：
+ * 多选态和排序态下开关被勾选框、拖拽把手顶掉，只看文字颜色分不清哪条停用了。
+ */
+@Composable
+internal fun DisabledTag(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(R.string.rule_filter_disabled),
+        style = MiuixTheme.textStyles.body2,
+        fontSize = 11.sp,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        maxLines = 1,
+        modifier = modifier
+            .padding(start = SpacingXs)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.12f))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
 }
