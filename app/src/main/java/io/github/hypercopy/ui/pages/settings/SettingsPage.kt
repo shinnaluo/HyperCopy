@@ -29,10 +29,8 @@ import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.FullBackup
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
-import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackagePickerDialog
-import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchRow
@@ -52,9 +50,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.File
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -121,67 +116,18 @@ internal fun SettingsPage(
     }
 
     var query by remember { mutableStateOf("") }
-    val trimmedQuery = query.trim()
 
-    // 按条目匹配，而不是只认分组的固定几个词：每一行用到的标题和说明都算关键词，
-    // 这样搜「导入」「延时」「冻结」这种只出现在说明里的词也能把整段拉出来。
-    fun sectionVisible(vararg keywords: Int): Boolean =
-        trimmedQuery.isEmpty() || keywords.any { context.getString(it).contains(trimmedQuery, ignoreCase = true) }
-
-    val showNotify = sectionVisible(
-        R.string.settings_section_notify,
-        R.string.jump_notification_mode,
-        R.string.jump_notification_mode_summary,
-        R.string.miui_island_bypass_restriction,
-        R.string.miui_island_bypass_restriction_summary,
-    )
-    val showSms = sectionVisible(
-        R.string.settings_sms_code,
-        R.string.settings_sms_code_summary,
-        R.string.settings_sms_code_notify_permission,
-        R.string.settings_sms_code_clipboard,
-        R.string.settings_sms_code_island,
-        R.string.settings_sms_code_auto_fill,
-        R.string.settings_sms_code_fill_delay,
-        R.string.settings_sms_code_blocked,
-        R.string.settings_sms_code_keywords,
-        R.string.settings_sms_code_pattern,
-        R.string.settings_sms_code_notify_minutes,
-        R.string.settings_sms_code_guard,
-        R.string.settings_mail_code,
-        R.string.settings_mail_code_granted,
-        R.string.settings_mail_code_summary,
-    )
-    val showJump = sectionVisible(
-        R.string.settings_section_behaviour,
-        R.string.clipboard_monitor_mode,
-        R.string.settings_strip_tracking,
-        R.string.settings_usage_ordering,
-        R.string.detect_cloned_app,
-        R.string.cloned_app_user,
-        R.string.app_list,
-    )
-    val showAppearance = sectionVisible(
-        R.string.settings_section_appearance,
-        R.string.theme,
-        R.string.hide_from_recents,
-        R.string.hide_desktop_icon,
-    )
-    val showMaintenance = sectionVisible(
-        R.string.settings_section_maintenance,
-        R.string.settings_diagnostics,
-        R.string.log_level,
-        R.string.auto_check_update,
-        R.string.settings_about,
-    )
-    // 备份以前挂在「维护」的开关上，搜「导入」命不中；现在它自己一份关键词
-    val showBackup = sectionVisible(
-        R.string.settings_export_center,
-        R.string.settings_export_center_summary,
-        R.string.settings_backup_import,
-        R.string.settings_backup_import_summary,
-    )
-    val anySectionVisible = showNotify || showSms || showJump || showAppearance || showMaintenance || showBackup
+    // 每段自己带关键词（见 SettingsPageSections.kt）：搜「导入」「延时」这种只出现在说明里的词，
+    // 也能把整段拉出来；分段有增删时，关键词和内容在同一个文件里，不容易漏。
+    val lookup: (Int) -> String = { context.getString(it) }
+    val visibleSections = listOf(
+        SettingsNotifyKeywords,
+        SettingsSmsKeywords,
+        SettingsJumpKeywords,
+        SettingsAppearanceKeywords,
+        SettingsMaintenanceKeywords,
+        SettingsBackupKeywords,
+    ).filter { settingsSectionMatches(it, query, lookup) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -201,134 +147,48 @@ internal fun SettingsPage(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (!anySectionVisible) {
+        if (visibleSections.isEmpty()) {
             item {
                 Card {
                     SettingsStatus(text = stringResource(R.string.settings_search_empty))
                 }
             }
         }
-        if (showNotify) {
-            // ---- 通知与提醒 ----
-            item { GroupHeader(stringResource(R.string.settings_section_notify)) }
-            item {
-                NotifySettingsCard(
-                    jumpNotificationMode = values.jumpNotificationMode,
-                    jumpNotificationModeOptions = jumpNotificationModeOptions,
-                    onJumpNotificationModeChange = callbacks.onJumpNotificationModeChange,
-                    clipboardMonitorMode = values.clipboardMonitorMode,
-                    miuiIslandBypassRestriction = values.miuiIslandBypassRestriction,
-                    onMiuiIslandBypassRestrictionChange = callbacks.onMiuiIslandBypassRestrictionChange,
-                )
-            }
+        if (SettingsNotifyKeywords in visibleSections) {
+            settingsNotifySection(values, callbacks, jumpNotificationModeOptions)
         }
-        if (showSms) {
-            // ---- 短信验证码 ----
-            item {
-                SmsSettingsCard(
-                    smsCodeEnabled = values.smsCodeEnabled,
-                    smsCodeNotifyGranted = values.smsCodeNotifyGranted,
-                    smsCodeClipboard = values.smsCodeClipboard,
-                    smsCodeIsland = values.smsCodeIsland,
-                    miuiIslandSupported = miuiIslandSupported,
-                    smsCodeAutoFill = values.smsCodeAutoFill,
-                    smsCodeFillDelay = values.smsCodeFillDelay,
-                    fillDelayOptions = fillDelayOptions,
-                    smsCodeBlockedApps = values.smsCodeBlockedApps,
-                    smsCodeKeywords = values.smsCodeKeywords,
-                    smsCodeNotifyMinutes = values.smsCodeNotifyMinutes,
-                    notifyMinutesOptions = notifyMinutesOptions,
-                    onSmsCodeEnabledChange = callbacks.onSmsCodeEnabledChange,
-                    onRequestSmsCodeNotifyPermission = callbacks.onRequestSmsCodeNotifyPermission,
-                    onSmsCodeClipboardChange = callbacks.onSmsCodeClipboardChange,
-                    onSmsCodeIslandChange = callbacks.onSmsCodeIslandChange,
-                    onSmsCodeAutoFillChange = callbacks.onSmsCodeAutoFillChange,
-                    onSmsCodeFillDelayChange = callbacks.onSmsCodeFillDelayChange,
-                    onSmsCodeNotifyMinutesChange = callbacks.onSmsCodeNotifyMinutesChange,
-                    onOpenBlockedPicker = { showBlockedPicker = true },
-                    onOpenKeywordsDialog = { showKeywordsDialog = true },
-                    onOpenPatternDialog = { showPatternDialog = true },
-                    onOpenSmsCodeGuard = callbacks.onOpenSmsCodeGuard,
-                )
-            }
-            // ---- 邮箱验证码：独立卡片，短信关着也在 ----
-            item {
-                MailCodeSettingsCard(
-                    mailCodeEnabled = values.mailCodeEnabled,
-                    onMailCodeEnabledChange = callbacks.onMailCodeEnabledChange,
-                    onOpenMailCode = callbacks.onOpenMailCode,
-                )
-            }
+        if (SettingsSmsKeywords in visibleSections) {
+            settingsSmsSection(
+                values = values,
+                callbacks = callbacks,
+                miuiIslandSupported = miuiIslandSupported,
+                fillDelayOptions = fillDelayOptions,
+                notifyMinutesOptions = notifyMinutesOptions,
+                onOpenBlockedPicker = { showBlockedPicker = true },
+                onOpenKeywordsDialog = { showKeywordsDialog = true },
+                onOpenPatternDialog = { showPatternDialog = true },
+            )
         }
-        if (showJump) {
-            // ---- 跳转行为 ----
-            item { GroupHeader(stringResource(R.string.settings_section_behaviour)) }
-            item {
-                JumpSettingsCard(
-                    clipboardMonitorMode = values.clipboardMonitorMode,
-                    monitorModeOptions = monitorModeOptions,
-                    onClipboardMonitorModeChange = callbacks.onClipboardMonitorModeChange,
-                    stripTrackingParams = values.stripTrackingParams,
-                    onStripTrackingParamsChange = callbacks.onStripTrackingParamsChange,
-                    usageOrdering = values.usageOrdering,
-                    onUsageOrderingChange = callbacks.onUsageOrderingChange,
-                    detectClonedApp = values.detectClonedApp,
-                    onDetectClonedAppChange = callbacks.onDetectClonedAppChange,
-                    clonedAppUserId = values.clonedAppUserId,
-                    clonedAppUserOptions = clonedAppUserOptions,
-                    onClonedAppUserIdChange = callbacks.onClonedAppUserIdChange,
-                    onOpenAppList = callbacks.onOpenAppList,
-                )
-            }
+        if (SettingsJumpKeywords in visibleSections) {
+            settingsJumpSection(values, callbacks, monitorModeOptions, clonedAppUserOptions)
         }
-        if (showAppearance) {
-            // ---- 界面与外观 ----
-            item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
-            item {
-                AppearanceSettingsCard(
-                    onOpenTheme = callbacks.onOpenTheme,
-                    hideFromRecents = values.hideFromRecents,
-                    onHideFromRecentsChange = callbacks.onHideFromRecentsChange,
-                    desktopIconHidden = values.desktopIconHidden,
-                    onDesktopIconHiddenChange = callbacks.onDesktopIconHiddenChange,
-                )
-            }
+        if (SettingsAppearanceKeywords in visibleSections) {
+            settingsAppearanceSection(values, callbacks)
         }
-        if (showMaintenance) {
-            // ---- 维护与诊断 ----
-            item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
-            item {
-                MaintenanceSettingsCard(
-                    onOpenDiagnostics = callbacks.onOpenDiagnostics,
-                    logLevel = values.logLevel,
-                    logLevelOptions = logLevelOptions,
-                    onLogLevelChange = callbacks.onLogLevelChange,
-                    autoCheckUpdate = values.autoCheckUpdate,
-                    onAutoCheckUpdateChange = callbacks.onAutoCheckUpdateChange,
-                    versionLabel = versionLabel,
-                    onOpenAbout = { uriHandler.openUri(ABOUT_PROJECT_URL) },
-                )
-            }
+        if (SettingsMaintenanceKeywords in visibleSections) {
+            settingsMaintenanceSection(
+                values = values,
+                callbacks = callbacks,
+                logLevelOptions = logLevelOptions,
+                versionLabel = versionLabel,
+                onOpenAbout = { uriHandler.openUri(ABOUT_PROJECT_URL) },
+            )
         }
-        if (showBackup) {
-            // ---- 备份 ----
-            item {
-                Card {
-                    // 三个页面各自一个导出按钮太散，这里合成一个入口
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.File,
-                        title = stringResource(R.string.settings_export_center),
-                        summary = stringResource(R.string.settings_export_center_summary),
-                        onClick = { backup.showExportCenter = true },
-                    )
-                    SettingsActionWithArrow(
-                        icon = MiuixIcons.Refresh,
-                        title = stringResource(R.string.settings_backup_import),
-                        summary = stringResource(R.string.settings_backup_import_summary),
-                        onClick = { importLauncher.launch(arrayOf(FullBackup.MIME_TYPE)) },
-                    )
-                }
-            }
+        if (SettingsBackupKeywords in visibleSections) {
+            settingsBackupSection(
+                onOpenExportCenter = { backup.showExportCenter = true },
+                onImport = { importLauncher.launch(arrayOf(FullBackup.MIME_TYPE)) },
+            )
         }
     }
 
