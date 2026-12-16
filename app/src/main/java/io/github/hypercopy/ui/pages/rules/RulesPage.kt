@@ -245,10 +245,16 @@ fun RulesPage(
             if (event == Lifecycle.Event.ON_RESUME) {
                 scope.launch {
                     val refreshed = withContext(Dispatchers.IO) {
-                        repository.readRules() to RuleUsageStore.counts(context.applicationContext)
+                        Triple(
+                            repository.readRules(),
+                            RuleUsageStore.counts(context.applicationContext),
+                            repository.clearSnapshotSize() > 0,
+                        )
                     }
                     rules = refreshed.first
                     hitCounts = refreshed.second
+                    // 诊断页也能删规则（重复项），那边存下的快照要在这里把恢复入口亮出来
+                    onClearSnapshotAvailableChange(refreshed.third)
                 }
             }
         }

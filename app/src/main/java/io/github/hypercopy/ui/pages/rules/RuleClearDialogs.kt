@@ -40,8 +40,17 @@ internal fun RuleClearDialogsHost(
         count = selectedIds.size,
         onDismiss = onDismissDelete,
         onConfirm = {
+            val deleted = selectedIds.size
             onDeleteConfirmed()
-            mutator.mutate { repository.deleteRules(selectedIds) }
+            // 逐条删也要留快照：清空和清理停用都能恢复，唯独手选删除不行，删多了更没退路
+            mutator.mutateFor({
+                repository.snapshotBeforeClear()
+                repository.deleteRules(selectedIds)
+                repository.clearSnapshotSize() > 0
+            }) { canRestore ->
+                onClearSnapshotAvailableChange(canRestore)
+                context.toast(context.getString(R.string.rule_delete_done_undoable, deleted))
+            }
         },
     )
 

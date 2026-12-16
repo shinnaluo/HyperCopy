@@ -195,10 +195,11 @@
     <string name="rule_conflict_badge">Duplicate</string>
     <string name="rule_transfer_stream_failed">Cannot access the selected file</string>
     <string name="rule_dialog_delete_title">Delete rules</string>
-    <string name="rule_dialog_delete_summary">Delete the selected %1$d rules?</string>
+    <string name="rule_dialog_delete_summary">Delete the %1$d selected rules? A snapshot is saved first; you can restore it from More.</string>
     <string name="rule_dialog_clear_title">Clear all rules</string>
     <string name="rule_dialog_clear_summary">This deletes all %1$d rules, including disabled ones. Group settings are kept. A snapshot is saved first, so you can restore it from More.</string>
     <string name="rule_clear_done_undoable">Cleared %1$d rules — restorable from More</string>
+    <string name="rule_delete_done_undoable">Deleted %1$d rules — restorable from More</string>
     <string name="rule_restore_done">Restored %1$d rules</string>
     <string name="rule_restore_none">Nothing to restore</string>
     <string name="action_restore_cleared_rules">Restore last clear</string>

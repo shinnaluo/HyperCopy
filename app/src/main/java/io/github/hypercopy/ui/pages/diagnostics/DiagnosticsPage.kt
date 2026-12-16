@@ -213,7 +213,11 @@ fun DiagnosticsPage(
                     onDeleteDuplicates = {
                         val target = duplicateExtras
                         coroutineScope.launch {
-                            withContext(Dispatchers.IO) { repository.deleteRules(target) }
+                            withContext(Dispatchers.IO) {
+                                // 和规则页的删除对齐：先留一份整库快照，回到规则页能从「更多」里拿回来
+                                repository.snapshotBeforeClear()
+                                repository.deleteRules(target)
+                            }
                             refreshRuleStats()
                             context.toast(context.getString(R.string.rule_duplicate_deleted, target.size))
                         }

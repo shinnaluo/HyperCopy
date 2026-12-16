@@ -212,10 +212,11 @@
     <string name="rule_conflict_badge">重复</string>
     <string name="rule_transfer_stream_failed">无法访问所选文件</string>
     <string name="rule_dialog_delete_title">删除规则</string>
-    <string name="rule_dialog_delete_summary">确定删除已选择的 %1$d 项规则？</string>
+    <string name="rule_dialog_delete_summary">确定删除已选择的 %1$d 项规则？删除前会自动存一份快照，可在「更多」里恢复。</string>
     <string name="rule_dialog_clear_title">清空规则库</string>
     <string name="rule_dialog_clear_summary">将删除全部 %1$d 条规则，含已停用的，分组配置保留。删除前会自动存一份快照，需要时可在「更多」里恢复上次清空。</string>
     <string name="rule_clear_done_undoable">已清空 %1$d 条规则，「更多」里可以恢复</string>
+    <string name="rule_delete_done_undoable">已删除 %1$d 条规则，「更多」里可以恢复</string>
     <string name="rule_restore_done">已恢复 %1$d 条规则</string>
     <string name="rule_restore_none">没有可恢复的快照</string>
     <string name="action_restore_cleared_rules">恢复上次清空</string>
