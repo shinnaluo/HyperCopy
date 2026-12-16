@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 
 data class RuleMatch(val rule: RuleConfig, val parameters: Map<String, String>, val intent: Intent)
 
@@ -32,15 +33,21 @@ internal class CompiledRule(
     fun extract(text: String): Map<String, String> = extractParameters(text, extractions)
 }
 
-@Volatile
-private var compiledSource: List<RuleConfig>? = null
+/**
+ * 一批规则和它的编译结果，捆成一个不可变对象。
+ *
+ * 以前是 `compiledSource` 和 `compiledCache` 两个 volatile 字段各写一次：编译线程刚写完 source、
+ * 还没写 cache 的瞬间，另一个线程（剪贴板处理和界面各走各的线程）拿到 `source === rules` 成立，
+ * 返回的却是**上一批**规则的编译结果——复制一条淘宝链接，跳去的却是上一条规则对应的 App。
+ * 合成一个对象后一次赋值，要么全是新的、要么全是旧的，不会再错位。
+ */
+private class CompiledRules(val source: List<RuleConfig>, val rules: List<CompiledRule>)
 
 @Volatile
-private var compiledCache: List<CompiledRule> = emptyList()
+private var compiledRules: CompiledRules? = null
 
 internal fun compileRules(rules: List<RuleConfig>): List<CompiledRule> {
-    val cached = compiledSource
-    if (cached === rules) return compiledCache
+    compiledRules?.let { if (it.source === rules) return it.rules }
     val compiled = rules.map { rule ->
         CompiledRule(
             rule = rule,
@@ -48,8 +55,8 @@ internal fun compileRules(rules: List<RuleConfig>): List<CompiledRule> {
             extractions = rule.extractionPatterns().map(::cachedRegex),
         )
     }
-    compiledSource = rules
-    compiledCache = compiled
+    // 并发时两个线程可能各编译一遍，结果等价，后写的赢；不做加锁是因为这里只是缓存
+    compiledRules = CompiledRules(rules, compiled)
     return compiled
 }
 
@@ -118,7 +125,9 @@ private const val INSTALLED_CACHE_TTL_MILLIS = 60_000L
 
 fun RuleTarget.isInstalled(packageManager: PackageManager?): Boolean {
     if (packageName.isBlank() || packageManager == null) return true
-    val now = System.currentTimeMillis()
+    // 用单调时钟：用户手动改系统时间时 currentTimeMillis 会跳，
+    // 往回跳一小时就等于让「已安装」判定冻结一小时
+    val now = SystemClock.elapsedRealtime()
     synchronized(INSTALLED_CACHE) {
         INSTALLED_CACHE[packageName]?.let { (stampedAt, installed) ->
             if (now - stampedAt < INSTALLED_CACHE_TTL_MILLIS) return installed

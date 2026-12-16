@@ -18,7 +18,12 @@ private fun RuleConfig.extractMatchingWebUrl(text: String): String? {
 }
 
 private fun webUrlCandidates(raw: String): Sequence<String> = sequence {
-    val trimmed = raw.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '\uFF0C', '\u3002', '\uFF1B', '\uFF1A', '\uFF01', '\uFF1F')
+    val trimmed = raw.trimEnd(
+        '.', ',', ';', ':', '!', '?', ')', ']', '}',
+        // 全角标点：从微信、QQ、小红书里复制出来的链接常被中文括号或句号包住
+        '\uFF0C', '\u3002', '\uFF1B', '\uFF1A', '\uFF01', '\uFF1F',
+        '\uFF09', '\u300B', '\u300D', '\u300F', '\u3009', '\uFF3D',
+    )
     val colonSegmentIndex = trimmed.indexOf("/:")
     if (colonSegmentIndex >= 0) yield(trimmed.substring(0, colonSegmentIndex + 1))
     yield(trimmed)
@@ -33,4 +38,14 @@ fun normalizeInputUrl(text: String): String {
 
 private val SCHEME_PREFIX_REGEX = Regex("""^[A-Za-z][A-Za-z0-9+.\-]*:""")
 
-private val WEB_URL_REGEX = Regex("""(?:https?://)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s]*)?""", RegexOption.IGNORE_CASE)
+/**
+ * 链接形状。
+ *
+ * 路径部分只收 URL 里合法的 ASCII 字符，不再用 `[^\s]*`：中文分享文本里链接后面经常**不留空格**
+ * 就接商品名或提取码（`https://pan.baidu.com/s/1abc提取码：ab12`），`[^\s]*` 会把后面的中文一起吞进去，
+ * 打开时自然就是坏链接。遇到中文、全角标点就断开，剩下的交给调用方。
+ */
+private val WEB_URL_REGEX = Regex(
+    """(?:https?://)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]*)?""",
+    RegexOption.IGNORE_CASE,
+)
