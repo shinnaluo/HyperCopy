@@ -40,6 +40,14 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
  * GroupHeader 仍由页面统一渲染，卡片只管自己那几行。
  */
 
+/** [NotifySettingsCard] 渲染的每一句文案。加一行设置就把它的标题和说明补进来，设置页搜索靠这张表命中。 */
+internal val NotifyCardText = intArrayOf(
+    R.string.jump_notification_mode,
+    R.string.jump_notification_mode_summary,
+    R.string.miui_island_bypass_restriction,
+    R.string.miui_island_bypass_restriction_summary,
+)
+
 @Composable
 internal fun NotifySettingsCard(
     jumpNotificationMode: JumpNotificationMode,
@@ -77,6 +85,13 @@ internal fun NotifySettingsCard(
  * 以前这一行被 `if (smsCodeEnabled)` 包在短信卡里：关掉短信，邮件验证码就看不到，
  * 只想用邮箱的人根本没有入口。两边本来就是独立的开关，UI 也得是独立的。
  */
+/** [MailCodeSettingsCard] 渲染的每一句文案。加一行设置就把它的标题和说明补进来，设置页搜索靠这张表命中。 */
+internal val MailCardText = intArrayOf(
+    R.string.settings_mail_code,
+    R.string.settings_mail_code_granted,
+    R.string.settings_mail_code_summary,
+)
+
 @Composable
 internal fun MailCodeSettingsCard(
     mailCodeEnabled: Boolean,
@@ -100,6 +115,34 @@ internal fun MailCodeSettingsCard(
         )
     }
 }
+
+/** [SmsSettingsCard] 渲染的每一句文案。加一行设置就把它的标题和说明补进来，设置页搜索靠这张表命中。 */
+internal val SmsCardText = intArrayOf(
+    R.string.settings_sms_code,
+    R.string.settings_sms_code_auto_fill,
+    R.string.settings_sms_code_auto_fill_summary,
+    R.string.settings_sms_code_blocked,
+    R.string.settings_sms_code_blocked_none,
+    R.string.settings_sms_code_blocked_summary,
+    R.string.settings_sms_code_clipboard,
+    R.string.settings_sms_code_clipboard_summary,
+    R.string.settings_sms_code_fill_delay,
+    R.string.settings_sms_code_fill_delay_summary,
+    R.string.settings_sms_code_guard,
+    R.string.settings_sms_code_guard_summary,
+    R.string.settings_sms_code_island,
+    R.string.settings_sms_code_island_summary,
+    R.string.settings_sms_code_keywords,
+    R.string.settings_sms_code_keywords_count,
+    R.string.settings_sms_code_keywords_summary,
+    R.string.settings_sms_code_notify_minutes,
+    R.string.settings_sms_code_notify_minutes_summary,
+    R.string.settings_sms_code_notify_permission,
+    R.string.settings_sms_code_notify_permission_summary,
+    R.string.settings_sms_code_pattern,
+    R.string.settings_sms_code_pattern_summary,
+    R.string.settings_sms_code_summary,
+)
 
 @Composable
 internal fun SmsSettingsCard(
@@ -230,6 +273,22 @@ internal fun SmsSettingsCard(
     }
 }
 
+/** [JumpSettingsCard] 渲染的每一句文案。加一行设置就把它的标题和说明补进来，设置页搜索靠这张表命中。 */
+internal val JumpCardText = intArrayOf(
+    R.string.app_list,
+    R.string.app_list_summary,
+    R.string.clipboard_monitor_mode,
+    R.string.clipboard_monitor_mode_summary,
+    R.string.cloned_app_user,
+    R.string.cloned_app_user_summary,
+    R.string.detect_cloned_app,
+    R.string.detect_cloned_app_summary,
+    R.string.settings_strip_tracking,
+    R.string.settings_strip_tracking_summary,
+    R.string.settings_usage_ordering,
+    R.string.settings_usage_ordering_summary,
+)
+
 @Composable
 internal fun JumpSettingsCard(
     clipboardMonitorMode: ClipboardMonitorMode,
@@ -297,6 +356,16 @@ internal fun JumpSettingsCard(
     }
 }
 
+/** [AppearanceSettingsCard] 渲染的每一句文案。加一行设置就把它的标题和说明补进来，设置页搜索靠这张表命中。 */
+internal val AppearanceCardText = intArrayOf(
+    R.string.hide_desktop_icon,
+    R.string.hide_desktop_icon_summary,
+    R.string.hide_from_recents,
+    R.string.hide_from_recents_summary,
+    R.string.theme,
+    R.string.theme_summary,
+)
+
 @Composable
 internal fun AppearanceSettingsCard(
     onOpenTheme: () -> Unit,
@@ -328,6 +397,18 @@ internal fun AppearanceSettingsCard(
         )
     }
 }
+
+/** [MaintenanceSettingsCard] 渲染的每一句文案。加一行设置就把它的标题和说明补进来，设置页搜索靠这张表命中。 */
+internal val MaintenanceCardText = intArrayOf(
+    R.string.auto_check_update,
+    R.string.auto_check_update_summary,
+    R.string.log_level,
+    R.string.log_level_summary,
+    R.string.settings_about,
+    R.string.settings_about_summary,
+    R.string.settings_diagnostics,
+    R.string.settings_diagnostics_summary,
+)
 
 @Composable
 internal fun MaintenanceSettingsCard(

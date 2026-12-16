@@ -31,64 +31,37 @@ internal fun settingsSectionMatches(
     return keywords.any { lookup(it).contains(trimmed, ignoreCase = true) }
 }
 
-internal val SettingsNotifyKeywords = intArrayOf(
-    R.string.settings_section_notify,
-    R.string.jump_notification_mode,
-    R.string.jump_notification_mode_summary,
-    R.string.miui_island_bypass_restriction,
-    R.string.miui_island_bypass_restriction_summary,
-)
+/**
+ * 每段的关键词 = 该段卡片渲染的全部文案（标题 + 说明）。
+ *
+ * 卡片那几张表（`NotifyCardText` 等）就放在各自的卡片函数上面，口径是「卡片上写了什么，
+ * 就搜得到什么」。以前是手写的一份关键词清单，少一个说明看不出来：搜「白名单」一条结果都
+ * 没有，因为这个词只活在 `app_list_summary` 里；「厂商拦截」「统计参数」「最近任务」一样。
+ */
 
-internal val SettingsSmsKeywords = intArrayOf(
-    R.string.settings_sms_code,
-    R.string.settings_sms_code_summary,
-    R.string.settings_sms_code_notify_permission,
-    R.string.settings_sms_code_clipboard,
-    R.string.settings_sms_code_island,
-    R.string.settings_sms_code_auto_fill,
-    R.string.settings_sms_code_fill_delay,
-    R.string.settings_sms_code_blocked,
-    R.string.settings_sms_code_keywords,
-    R.string.settings_sms_code_pattern,
-    R.string.settings_sms_code_notify_minutes,
-    R.string.settings_sms_code_guard,
-    R.string.settings_mail_code,
-    R.string.settings_mail_code_granted,
-    R.string.settings_mail_code_summary,
-)
-
-internal val SettingsJumpKeywords = intArrayOf(
-    R.string.settings_section_behaviour,
-    R.string.clipboard_monitor_mode,
-    R.string.settings_strip_tracking,
-    R.string.settings_usage_ordering,
-    R.string.detect_cloned_app,
-    R.string.cloned_app_user,
-    R.string.app_list,
-)
-
-internal val SettingsAppearanceKeywords = intArrayOf(
-    R.string.settings_section_appearance,
-    R.string.theme,
-    R.string.hide_from_recents,
-    R.string.hide_desktop_icon,
-)
-
-internal val SettingsMaintenanceKeywords = intArrayOf(
-    R.string.settings_section_maintenance,
-    R.string.settings_diagnostics,
-    R.string.log_level,
-    R.string.auto_check_update,
-    R.string.settings_about,
-)
-
-/** 备份以前挂在「维护」的开关上，搜「导入」命不中；现在它自己一份关键词。 */
-internal val SettingsBackupKeywords = intArrayOf(
-    R.string.settings_export_center,
-    R.string.settings_export_center_summary,
+/** 备份卡两个按钮的标题和说明：搜「导入」「导出」都靠它。 */
+private val BackupCardText = intArrayOf(
     R.string.settings_backup_import,
     R.string.settings_backup_import_summary,
+    R.string.settings_export_center,
+    R.string.settings_export_center_summary,
 )
+
+internal val SettingsNotifyKeywords =
+    intArrayOf(R.string.settings_section_notify) + NotifyCardText
+
+internal val SettingsSmsKeywords = SmsCardText + MailCardText
+
+internal val SettingsJumpKeywords =
+    intArrayOf(R.string.settings_section_behaviour) + JumpCardText
+
+internal val SettingsAppearanceKeywords =
+    intArrayOf(R.string.settings_section_appearance) + AppearanceCardText
+
+internal val SettingsMaintenanceKeywords =
+    intArrayOf(R.string.settings_section_maintenance) + MaintenanceCardText
+
+internal val SettingsBackupKeywords = BackupCardText
 
 internal fun LazyListScope.settingsNotifySection(
     values: SettingsValues,
