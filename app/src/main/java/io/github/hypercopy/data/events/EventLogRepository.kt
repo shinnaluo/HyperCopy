@@ -1,6 +1,7 @@
 package io.github.hypercopy.data.events
 
 import android.content.Context
+import android.os.SystemClock
 import io.github.hypercopy.data.JsonListStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -109,6 +110,14 @@ object EventLogRepository {
 
     private val lock = Any()
     private var cache: MutableList<EventEntry>? = null
+
+    /**
+     * 上次真正写盘的时刻，用单调时钟。
+     *
+     * 原来用的是墙上时钟：用户把时间往回改一次，`now - lastFlushAt` 就是负数，算出来的
+     * 「还差多久」比窗口还大，这一次写盘会被排到一小时后——这段时间里的记录只在内存里，
+     * 进程一被回收就全没了。单调时钟不会有这个问题，重启后从 0 开始，最多多写一次。
+     */
     private var lastFlushAt = 0L
 
     /** 有待落盘的改动；跨线程读写，标成 volatile。 */
@@ -150,7 +159,13 @@ object EventLogRepository {
      */
     fun read(context: Context): List<EventEntry> {
         val appContext = context.applicationContext
-        val snapshot = synchronized(lock) { load(appContext).toList() }
+        val snapshot = synchronized(lock) {
+            val list = load(appContext)
+            // 进程可能是长驻的：缓存建好之后就再没人回来裁剪，3 天前的记录会一直挂在页面上，
+            // 和「只留 3 天」的说法对不上。读的时候顺手清一次，最多 100 条，代价可忽略。
+            prune(list)
+            list.toList()
+        }
         if (dirty) scheduleFlush(appContext)
         return snapshot
     }
@@ -161,8 +176,9 @@ object EventLogRepository {
     private fun scheduleFlush(context: Context) {
         if (flushPending) return
         flushPending = true
-        val elapsed = System.currentTimeMillis() - lastFlushAt
-        val delay = (FLUSH_INTERVAL_MILLIS - elapsed).coerceAtLeast(0L)
+        val elapsed = SystemClock.elapsedRealtime() - lastFlushAt
+        // 两头都夹住：时钟异常时最多等一个窗口，绝不会排到「一小时后」
+        val delay = (FLUSH_INTERVAL_MILLIS - elapsed).coerceIn(0L, FLUSH_INTERVAL_MILLIS)
         val scheduled = runCatching {
             flushExecutor.schedule({ flushNow(context) }, delay, TimeUnit.MILLISECONDS)
         }.getOrNull()
@@ -176,38 +192,30 @@ object EventLogRepository {
             if (!dirty) return
             if (write(context, list)) {
                 dirty = false
-                lastFlushAt = System.currentTimeMillis()
+                lastFlushAt = SystemClock.elapsedRealtime()
             }
         }
     }
 
-    /**
-     * 裁剪历史：先删最旧的非验证码事件。
-     *
-     * 一次复制就可能刷出「命中 + 启动」好几条跳转记录，纯按时间裁剪会把刚收到的验证码挤掉，
-     * 所以验证码单独留 [MAX_SMS_CODES] 条保底，超出总量上限时才动它。
-     */
-    private fun trim(list: MutableList<EventEntry>) {
+    /** 时间窗口 + 条数上限一起裁。写入和读取走同一条，页面上的条数才不会两边不一样。 */
+    private fun prune(list: MutableList<EventEntry>) {
+        var changed = false
         val kept = retainWithinWindow(list, System.currentTimeMillis())
         if (kept.size != list.size) {
             list.clear()
             list.addAll(kept)
+            changed = true
         }
-        var smsKept = list.count { it.kind == EventKind.SmsCode }
-        var index = list.lastIndex
-        while (index >= 0 && (list.size > MAX_ENTRIES || smsKept > MAX_SMS_CODES)) {
-            val entry = list[index]
-            if (entry.kind == EventKind.SmsCode) {
-                if (smsKept <= MAX_SMS_CODES) {
-                    index--
-                    continue
-                }
-                smsKept--
-            }
-            list.removeAt(index)
-            index--
+        val limited = trimToLimits(list, MAX_ENTRIES, MAX_SMS_CODES)
+        if (limited.size != list.size) {
+            list.clear()
+            list.addAll(limited)
+            changed = true
         }
+        if (changed) dirty = true
     }
+
+    private fun trim(list: MutableList<EventEntry>) = prune(list)
 
     private fun load(context: Context): MutableList<EventEntry> {
         cache?.let { return it }
@@ -225,9 +233,11 @@ object EventLogRepository {
             )
         }
         val kept = retainWithinWindow(list, System.currentTimeMillis())
-        // 老条目过期只用标记 dirty，落盘交给后台线程：这里可能正跑在主线程上
+        // 老条目过期、或文件里本来就有超量的记录（旧版本写的 / 从备份恢复的），读到就一起收口。
+        // 只用标记 dirty，落盘交给后台线程：这里可能正跑在主线程上
         if (kept.size != list.size) dirty = true
-        val result = kept.toMutableList()
+        val result = trimToLimits(kept, MAX_ENTRIES, MAX_SMS_CODES).toMutableList()
+        if (result.size != kept.size) dirty = true
         cache = result
         return result
     }
@@ -289,4 +299,32 @@ internal fun summarizeMisses(entries: List<EventEntry>): CodeMissSummary {
         if (entry.isImageMiss()) imageMiss++
     }
     return CodeMissSummary(total, imageMiss)
+}
+
+/**
+ * 按条数上限裁剪：先删最旧的非验证码事件。
+ *
+ * 一次复制就可能刷出「命中 + 启动」好几条跳转记录，纯按时间裁剪会把刚收到的验证码挤掉，
+ * 所以验证码单独留 [maxSmsCodes] 条保底，总量超上限时才动它。入参约定 index 0 是最新的。
+ *
+ * 不需要裁剪时原样返回（同一个实例），调用方可以据此判断有没有改动。
+ */
+internal fun trimToLimits(entries: List<EventEntry>, maxEntries: Int, maxSmsCodes: Int): List<EventEntry> {
+    val smsCount = entries.count { it.kind == EventKind.SmsCode }
+    if (entries.size <= maxEntries && smsCount <= maxSmsCodes) return entries
+    val kept = entries.toMutableList()
+    var smsKept = smsCount
+    var index = kept.lastIndex
+    while (index >= 0 && (kept.size > maxEntries || smsKept > maxSmsCodes)) {
+        if (kept[index].kind == EventKind.SmsCode) {
+            if (smsKept <= maxSmsCodes) {
+                index--
+                continue
+            }
+            smsKept--
+        }
+        kept.removeAt(index)
+        index--
+    }
+    return kept
 }

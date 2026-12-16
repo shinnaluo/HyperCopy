@@ -1,6 +1,8 @@
 package io.github.hypercopy.data.events
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -48,5 +50,49 @@ class EventRetentionTest {
         val stale = event(now - 5 * day)
         val sms = event(now - 1_000, code = "123456")
         assertEquals(listOf(fresh, sms), retainWithinWindow(listOf(fresh, stale, sms), now))
+    }
+
+    @Test
+    fun countLimitDropsTheOldestFirst() {
+        // 列表约定 index 0 是最新的：超量时应该砍尾部的旧记录
+        val newestFirst = (0 until 105).map { event(now - it * 1_000L) }
+        val kept = trimToLimits(newestFirst, maxEntries = 100, maxSmsCodes = 30)
+        assertEquals(100, kept.size)
+        assertEquals(newestFirst.first(), kept.first())
+        assertEquals(newestFirst[99], kept.last())
+    }
+
+    @Test
+    fun smsCodesSurviveEvenWhenTheyAreTheOldest() {
+        // 100 条跳转记录更新，10 条验证码更旧：验证码不能被「先删最旧的」挤掉
+        val mixed = (0 until 100).map { event(now - it * 1_000L) } +
+            (0 until 10).map { event(now - (1_000 + it) * 1_000L, code = "12345$it") }
+        val kept = trimToLimits(mixed, maxEntries = 100, maxSmsCodes = 30)
+        assertEquals(100, kept.size)
+        assertEquals(10, kept.count { it.kind == EventKind.SmsCode })
+    }
+
+    @Test
+    fun smsCapDropsTheOldestCodes() {
+        val codes = (0 until 40).map { event(now - it * 1_000L, code = "00000$it") }
+        val kept = trimToLimits(codes, maxEntries = 100, maxSmsCodes = 30)
+        assertEquals(30, kept.size)
+        assertEquals(codes.first(), kept.first())
+    }
+
+    @Test
+    fun nothingToTrimReturnsSameList() {
+        val list = listOf(event(now), event(now - 1_000))
+        assertSame(list, trimToLimits(list, maxEntries = 100, maxSmsCodes = 30))
+    }
+
+    @Test
+    fun trimKeepsListLengthInsideBothLimits() {
+        val entries = (0 until 140).map { index ->
+            if (index % 3 == 0) event(now - index * 1_000L, code = "9000$index") else event(now - index * 1_000L)
+        }
+        val kept = trimToLimits(entries, maxEntries = 100, maxSmsCodes = 30)
+        assertTrue(kept.size <= 100)
+        assertTrue(kept.count { it.kind == EventKind.SmsCode } <= 30)
     }
 }
