@@ -172,7 +172,11 @@ internal class SettingsBackupFlow(
                 context.toast(
                     if (result.groupsRestored) {
                         context.getString(
-                            R.string.settings_backup_import_done,
+                            if (result.snapshotSaved) {
+                                R.string.settings_backup_import_done_undoable
+                            } else {
+                                R.string.settings_backup_import_done
+                            },
                             result.prefsApplied.coerceAtLeast(0),
                             result.rulesWritten,
                             result.rulesRemoved,

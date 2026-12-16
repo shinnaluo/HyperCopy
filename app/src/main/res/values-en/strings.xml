@@ -561,9 +561,10 @@
     <string name="settings_backup_export_done">Settings exported</string>
     <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have; this backup has no groups, so rules were re-grouped by name</string>
     <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have</string>
+    <string name="settings_backup_import_done_undoable">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have; the previous rules were snapshotted and can be restored from More in the rules page</string>
     <string name="settings_backup_failed">Could not read or write the backup file</string>
     <string name="settings_backup_import_confirm_title">Import this backup?</string>
-    <string name="settings_backup_import_confirm_summary">The backup holds %1$d rules, %4$d groups and %5$d settings. Local rules will be replaced by these %1$d (currently %2$d); the extra %3$d will be deleted.</string>
+    <string name="settings_backup_import_confirm_summary">The backup holds %1$d rules, %4$d groups and %5$d settings. Local rules will be replaced by these %1$d (currently %2$d); %3$d not in the backup will be deleted. A snapshot of the current rules is saved first, so a wrong import can be undone via More → Restore last clear.</string>
     <string name="settings_backup_import_confirm_action">Import</string>
 
     <!-- Super island -->

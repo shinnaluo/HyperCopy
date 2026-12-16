@@ -589,9 +589,10 @@
     <string name="settings_backup_export_done">设置已导出</string>
     <string name="settings_backup_import_legacy">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；这份备份不含分组，规则已按现有分组重新归类</string>
     <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条</string>
+    <string name="settings_backup_import_done_undoable">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；导入前的规则已存快照，可在规则页「更多」里恢复</string>
     <string name="settings_backup_failed">备份文件读写失败</string>
     <string name="settings_backup_import_confirm_title">导入这份备份？</string>
-    <string name="settings_backup_import_confirm_summary">备份里有 %1$d 条规则、%4$d 个分组、%5$d 项设置。导入后本地规则会被换成这 %1$d 条（当前 %2$d 条），多出来的 %3$d 条会一并清掉。</string>
+    <string name="settings_backup_import_confirm_summary">备份里有 %1$d 条规则、%4$d 个分组、%5$d 项设置。导入后本地规则会被换成这 %1$d 条（当前 %2$d 条），不在备份里的 %3$d 条会被清掉。导入前会自动存一份当前规则的快照，导错了可以在规则页「更多 → 恢复上次清空」里换回来。</string>
     <string name="settings_backup_import_confirm_action">开始导入</string>
 
     <!-- 超级岛 -->

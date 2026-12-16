@@ -72,6 +72,8 @@ object FullBackup {
         val rulesWritten: Int,
         val rulesRemoved: Int = 0,
         val groupsRestored: Boolean = false,
+        /** 覆盖前有没有存下「导入前的规则」快照，存了就能在规则页恢复回来。 */
+        val snapshotSaved: Boolean = false,
     ) {
         val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesWritten
     }
@@ -92,24 +94,42 @@ object FullBackup {
         val prefsCount: Int,
         /** 备份里有没有 rules 段：老备份没有，导入时不动本地规则。 */
         val hasRules: Boolean,
+        /**
+         * 按 id 算出来会被删掉的条数。
+         *
+         * 不能用「本地条数 - 备份条数」估：从另一台手机导进来的备份条数常常一样，
+         * 但 id 全不同，实际是全删全建，按差值算会显示「不会删任何规则」。
+         */
+        val rulesRemoved: Int = 0,
         /** 导出时间，0 表示备份里没写（v1/v2 的老文件）。 */
         val exportedAt: Long = 0L,
         val verdict: Verdict = Verdict.OK,
-    ) {
-        /** 导入后会从本地消失的条数（备份里没有、本地新建的）。 */
-        val rulesRemoved: Int get() = if (hasRules) (localRules - rulesInBackup).coerceAtLeast(0) else 0
-    }
+    )
 
     fun preview(context: Context, text: String): Preview? {
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return null
         val rulesArray = root.optJSONArray("rules")
         val groupArray = root.optJSONObject("groups")?.optJSONArray("groups")
+        val localIds: Set<String> = runCatching { RuleRepository(context).readRules().map { it.id }.toSet() }
+            .getOrDefault(emptySet<String>())
+        val backupIds: Set<String> = rulesArray?.let { array ->
+            (0 until array.length()).mapNotNull { index ->
+                array.optJSONObject(index)?.optString("id")?.takeIf { it.isNotBlank() }
+            }.toSet()
+        }.orEmpty()
+        val removed = removedRuleCount(
+            localIds = localIds,
+            backupIds = backupIds,
+            backupCount = rulesArray?.length() ?: 0,
+            hasRules = rulesArray != null,
+        )
         return Preview(
             rulesInBackup = rulesArray?.length() ?: 0,
-            localRules = runCatching { RuleRepository(context).readRules().size }.getOrDefault(0),
+            localRules = localIds.size,
             groupsInBackup = groupArray?.length() ?: 0,
             prefsCount = root.optJSONObject("prefs")?.length() ?: 0,
             hasRules = rulesArray != null,
+            rulesRemoved = removed,
             exportedAt = root.optLong("exportedAt", 0L),
             verdict = verdictOf(root),
         )
@@ -198,6 +218,14 @@ object FullBackup {
         // 区分「没有规则段」（很老的备份，别动本地规则）和「规则段是空数组」（那一刻确实一条都没有，要清空）
         val hasRulesSection = rulesArray != null
         val written = if (hasRulesSection) rules.size else 0
+        // 全量覆盖前先存一份当前规则的快照：「清空规则库」「清理已停用」「手选删除」都有这条退路，
+        // 偏偏最危险的一步（整包覆盖）没有——导错文件就等于规则全没，还找不回来。
+        // 快照落在规则页「更多 → 恢复上次清空」那个入口上，路径和清空之后完全一样。
+        val snapshotSaved = if (hasRulesSection) {
+            runCatching { RuleRepository(context).snapshotBeforeClear() }.getOrDefault(0) > 0
+        } else {
+            false
+        }
         // replaceAll 顺手返回被清理掉的条数：备份之后新建、备份里没有的那些
         val removed = if (hasRulesSection) RuleRepository(context).replaceAll(rules) else 0
 
@@ -216,6 +244,24 @@ object FullBackup {
             rulesWritten = written,
             rulesRemoved = removed,
             groupsRestored = groupsRestored,
+            snapshotSaved = snapshotSaved,
         )
     }
+}
+
+/**
+ * 导入后会从本地消失几条：按 id 求差，和 [RuleRepository.replaceAll] 的删法同一口径。
+ *
+ * 备份里没有 id 段时（手写的老文件）只能按条数估——但也不能直接报 0，
+ * 「会删掉 8 条」比「不会删任何规则」这种误导强。
+ */
+internal fun removedRuleCount(
+    localIds: Set<String>,
+    backupIds: Set<String>,
+    backupCount: Int,
+    hasRules: Boolean,
+): Int {
+    if (!hasRules) return 0
+    if (backupIds.isNotEmpty()) return (localIds - backupIds).size
+    return (localIds.size - backupCount).coerceAtLeast(0)
 }
