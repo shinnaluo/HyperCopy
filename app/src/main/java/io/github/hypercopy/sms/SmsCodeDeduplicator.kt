@@ -59,17 +59,19 @@ object SmsCodeDeduplicator {
     /** @return true 表示这条该处理；false 表示窗口内已经处理过同一条。 */
     @Synchronized
     fun accept(body: String, sender: String, code: String, now: Long, fromMail: Boolean = false): Boolean {
-        val duplicated = now - lastAt < WINDOW_MILLIS &&
+        val duplicated = withinWindow(now, lastAt, WINDOW_MILLIS) &&
             ((sender == lastSender && code == lastCode) || body == lastBody)
         if (duplicated) return false
         // 邮件：通知监听和 IMAP 轮询会各处理同一封，窗口必须比 30 秒长得多
-        if (fromMail && code.isNotEmpty() && code == lastMailCode && now - lastMailAt < MAIL_REPEAT_WINDOW_MILLIS) {
+        if (fromMail && code.isNotEmpty() && code == lastMailCode && withinWindow(now, lastMailAt, MAIL_REPEAT_WINDOW_MILLIS)) {
             return false
         }
         // 跨通道：同一个码刚从另一边来过，就没必要再来一遍
         val otherCode = if (fromMail) lastSmsCode else lastMailCode
         val otherAt = if (fromMail) lastSmsAt else lastMailAt
-        if (code.isNotEmpty() && code == otherCode && now - otherAt < CROSS_CHANNEL_WINDOW_MILLIS) return false
+        if (code.isNotEmpty() && code == otherCode && withinWindow(now, otherAt, CROSS_CHANNEL_WINDOW_MILLIS)) {
+            return false
+        }
 
         lastCode = code
         lastSender = sender
@@ -95,7 +97,7 @@ object SmsCodeDeduplicator {
     fun acceptMiss(sender: String, now: Long): Boolean {
         val key = sender.ifBlank { "SMS" }
         val prevAt = missedAt[key]
-        if (prevAt != null && now - prevAt in 0 until MISS_WINDOW_MILLIS) return false
+        if (prevAt != null && withinWindow(now, prevAt, MISS_WINDOW_MILLIS)) return false
         // 只做限流，不需要精确统计；表满了整张清掉比维护 LRU 划算
         if (missedAt.size >= MISS_MAX_SENDERS) missedAt.clear()
         missedAt[key] = now
@@ -116,3 +118,13 @@ object SmsCodeDeduplicator {
         missedAt.clear()
     }
 }
+
+/**
+ * 两个时间戳的间隔是不是还在窗口内。
+ *
+ * 必须写成「不早于，且差小于窗口」。用 `now - then < window` 判断时，只要 `now` 比 `then`
+ * 早，差值就是负数、永远满足条件，于是「重复」成立——用户手动把系统时间往回改、或者
+ * 单调时钟因为重启被打回 0，第一条验证码就会被当成重复吞掉，而且完全没有任何提示。
+ */
+internal fun withinWindow(now: Long, then: Long, windowMillis: Long): Boolean =
+    now >= then && now - then < windowMillis

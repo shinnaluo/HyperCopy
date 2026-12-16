@@ -111,7 +111,9 @@ object MailCodePoller {
         if (!manual) {
             if (!isInteractive(app)) return
             val cooldown = MailPollPolicy.opportunisticCooldownMillis(settings.readMailEmptyStreak())
-            if (System.currentTimeMillis() - settings.readMailLastPollAt() < cooldown) return
+            // 时间往回改过的话差值是负数，不能当成「刚查过」——否则时钟错了多久就多久不补查
+            val sinceLast = System.currentTimeMillis() - settings.readMailLastPollAt()
+            if (sinceLast in 0 until cooldown) return
         }
         pollExecutor().execute {
             runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }

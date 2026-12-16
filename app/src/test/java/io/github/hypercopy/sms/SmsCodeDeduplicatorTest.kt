@@ -127,4 +127,32 @@ class SmsCodeDeduplicatorTest {
         assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "QQ邮箱", "123456", 1_000, fromMail = true))
         assertTrue(SmsCodeDeduplicator.accept("【甲】验证码 123456", "106900", "123456", 1_000 + 5 * 60_000L))
     }
+
+    @Test
+    fun clockGoingBackwardsDoesNotSwallowTheCode() {
+        // 用户手动把时间往回改：差值是负数，不能因此判成重复
+        assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "106900", "123456", 1_000_000))
+        assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "106900", "123456", 500_000))
+    }
+
+    @Test
+    fun windowBoundaryIsNotDuplicate() {
+        assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "106900", "123456", 1_000))
+        // 正好 30 秒：窗口按半开区间算，落在边界上就已经过期
+        assertTrue(SmsCodeDeduplicator.accept("验证码 123456", "106900", "123456", 31_000))
+    }
+
+    @Test
+    fun missRateLimitAlsoIgnoresBackwardsClock() {
+        assertTrue(SmsCodeDeduplicator.acceptMiss("106900", 1_000_000))
+        assertTrue(SmsCodeDeduplicator.acceptMiss("106900", 900_000))
+    }
+
+    @Test
+    fun withinWindowHandlesEdges() {
+        assertTrue(withinWindow(now = 1_000, then = 0, windowMillis = 1_001))
+        // 刚好填满窗口就已经不算「窗口内」：和「30 秒边界即过期」保持同一口径
+        assertTrue(!withinWindow(now = 1_000, then = 0, windowMillis = 1_000))
+        assertTrue(!withinWindow(now = 0, then = 1_000, windowMillis = 1_000))
+    }
 }

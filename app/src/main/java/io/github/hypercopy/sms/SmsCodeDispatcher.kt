@@ -1,6 +1,7 @@
 package io.github.hypercopy.sms
 
 import android.content.Context
+import android.os.SystemClock
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
@@ -51,7 +52,9 @@ object SmsCodeDispatcher {
             val looksLikeCode = body.any { it.isDigit() }
             if (looksLikeCode &&
                 SmsCodeExtractor.hasKeyword(body, keywords) &&
-                SmsCodeDeduplicator.acceptMiss(sender, System.currentTimeMillis())
+                // 判重只看「两件事隔了多久」，跟墙上时钟没有关系；用单调时钟，
+                // 用户手动改时间不会把刚到的验证码判成重复
+                SmsCodeDeduplicator.acceptMiss(sender, SystemClock.elapsedRealtime())
             ) {
                 // 短信只留发送方尾号：关键词和正文字数属于排查细节，日志里有，不该塞进用户看的历史；
                 // 邮箱的来源本身就是「QQ邮箱」这种名字，直接用它
@@ -63,7 +66,7 @@ object SmsCodeDispatcher {
             }
             return
         }
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         if (!SmsCodeDeduplicator.accept(body, sender, code, now, fromMail)) {
             HyperLog.d(TAG, "duplicated code, skip")
             return
@@ -132,7 +135,7 @@ object SmsCodeDispatcher {
         // 限流按「具体哪一封」算：不同发件人的图码邮件互不占用名额，
         // 否则用户刚错过一封就该看到一条，结果被同来源的另一封挤掉了
         val who = detail.ifBlank { sender }
-        if (!SmsCodeDeduplicator.acceptMiss("ocr:$who", System.currentTimeMillis())) return
+        if (!SmsCodeDeduplicator.acceptMiss("ocr:$who", SystemClock.elapsedRealtime())) return
         val source = sourceName(context, sender, true)
         // 展示文案走资源，「这是不是图片码」由 imageMiss 字段承载：文案换语言不影响筛选和计数
         val title = if (detail.isBlank()) {
