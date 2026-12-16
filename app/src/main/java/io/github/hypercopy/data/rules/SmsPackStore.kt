@@ -2,6 +2,7 @@ package io.github.hypercopy.data.rules
 
 import android.content.Context
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.AtomicWrite
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -24,27 +25,25 @@ class SmsPackStore(context: Context) {
     private val file = File(context.filesDir, FILE_NAME)
 
     fun read(): Map<String, SmsPack> {
-        if (!file.exists()) return emptyMap()
-        return runCatching {
-            val root = JSONObject(file.readText())
-            buildMap {
-                root.keys().forEach { id ->
-                    val item = root.optJSONObject(id) ?: return@forEach
-                    val keywords = item.optJSONArray("keywords")?.let { array ->
-                        buildList {
-                            for (index in 0 until array.length()) {
-                                val word = array.optString(index)
-                                if (word.isNotBlank()) add(word)
+        return AtomicWrite.read(file) { text ->
+            runCatching {
+                val root = JSONObject(text)
+                buildMap {
+                    root.keys().forEach { id ->
+                        val item = root.optJSONObject(id) ?: return@forEach
+                        val keywords = item.optJSONArray("keywords")?.let { array ->
+                            buildList {
+                                for (index in 0 until array.length()) {
+                                    val word = array.optString(index)
+                                    if (word.isNotBlank()) add(word)
+                                }
                             }
-                        }
-                    }.orEmpty()
-                    put(id, SmsPack(stableId = id, name = item.optString("name"), keywords = keywords))
+                        }.orEmpty()
+                        put(id, SmsPack(stableId = id, name = item.optString("name"), keywords = keywords))
+                    }
                 }
-            }
-        }.getOrElse {
-            HyperLog.e(TAG, "read failed", it)
-            emptyMap()
-        }
+            }.getOrNull()
+        }.orEmpty()
     }
 
     fun save(stableId: String, name: String, keywords: List<String>) {
@@ -73,7 +72,7 @@ class SmsPackStore(context: Context) {
                     },
                 )
             }
-            file.writeText(root.toString())
+            AtomicWrite.write(file, root.toString())
         }.onFailure { HyperLog.e(TAG, "write failed", it) }
     }
 

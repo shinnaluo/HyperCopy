@@ -1,6 +1,7 @@
 package io.github.hypercopy.data.history
 
 import android.content.Context
+import io.github.hypercopy.data.AtomicWrite
 import io.github.hypercopy.data.JsonListStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -84,7 +85,8 @@ class JumpHistoryRepository(private val context: Context) {
 
     @Synchronized
     fun clear() {
-        runCatching { context.filesDir.resolve(FILE_NAME).delete() }
+        // 主文件 + .bak 一起删：只删主文件的话，下次读会退回备份，清掉的历史又回来了
+        runCatching { AtomicWrite.delete(context.filesDir.resolve(FILE_NAME)) }
     }
 
     private fun persist(entries: List<JumpHistoryEntry>) {

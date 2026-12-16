@@ -2,6 +2,7 @@ package io.github.hypercopy.data.rules
 
 import android.content.Context
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.AtomicWrite
 import org.json.JSONObject
 import java.io.File
 
@@ -16,16 +17,14 @@ class CloudVersionStore(context: Context) {
     private val file = File(context.filesDir, FILE_NAME)
 
     fun read(): Map<String, String> {
-        if (!file.exists()) return emptyMap()
-        return runCatching {
-            val json = JSONObject(file.readText())
-            buildMap {
-                json.keys().forEach { key -> put(key, json.optString(key)) }
-            }
-        }.getOrElse {
-            HyperLog.e(TAG, "read failed", it)
-            emptyMap()
-        }
+        return AtomicWrite.read(file) { text ->
+            runCatching {
+                val json = JSONObject(text)
+                buildMap {
+                    json.keys().forEach { key -> put(key, json.optString(key)) }
+                }
+            }.getOrNull()
+        }.orEmpty()
     }
 
     fun save(stableId: String, hash: String) {
@@ -36,7 +35,7 @@ class CloudVersionStore(context: Context) {
         runCatching {
             val json = JSONObject()
             current.forEach { (key, value) -> json.put(key, value) }
-            file.writeText(json.toString())
+            AtomicWrite.write(file, json.toString())
         }.onFailure { HyperLog.e(TAG, "save failed", it) }
     }
 

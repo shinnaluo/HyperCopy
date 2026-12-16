@@ -15,24 +15,25 @@ internal object JsonListStore {
 
     fun readItems(context: Context, fileName: String, tag: String): List<JSONObject> {
         val file = context.filesDir.resolve(fileName)
-        if (!file.exists()) return emptyList()
-        val text = runCatching { file.readText() }.getOrNull()
-        if (text.isNullOrBlank()) return emptyList()
-        return runCatching {
-            val array = JSONArray(text)
-            buildList {
-                for (index in 0 until array.length()) {
-                    array.optJSONObject(index)?.let { add(it) }
+        // 主文件坏了（半截 JSON）就退回上一份完整备份，别把历史记录当成「本来就没有」
+        val items = AtomicWrite.read(file) { text ->
+            runCatching {
+                val array = JSONArray(text)
+                buildList {
+                    for (index in 0 until array.length()) {
+                        array.optJSONObject(index)?.let { add(it) }
+                    }
                 }
+            }.getOrElse {
+                HyperLog.w(tag, "read $fileName failed: ${it.message}")
+                null
             }
-        }.getOrElse {
-            HyperLog.w(tag, "read $fileName failed: ${it.message}")
-            emptyList()
         }
+        return items.orEmpty()
     }
 
     fun write(context: Context, fileName: String, array: JSONArray, tag: String): Boolean =
-        runCatching { context.filesDir.resolve(fileName).writeText(array.toString()) }
+        runCatching { AtomicWrite.write(context.filesDir.resolve(fileName), array.toString()) }
             .onFailure { HyperLog.w(tag, "write $fileName failed: ${it.message}") }
             .isSuccess
 }

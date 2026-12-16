@@ -1,5 +1,7 @@
 package io.github.hypercopy.data.rules
 
+import io.github.hypercopy.data.AtomicWrite
+
 import android.content.Context
 import io.github.hypercopy.HyperLog
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -45,7 +47,9 @@ class RuleRepository(private val context: Context) {
                 return snapshot.rules
             }
         }
-        val rules = runCatching { rulesFromJson(file.readText()) }.getOrDefault(emptyList())
+        // 主文件半截时退回 .bak：读到坏 JSON 就当空列表，下一次改动会把空列表写回去，整库就真没了
+        val rules = AtomicWrite.read(file) { text -> runCatching { rulesFromJson(text) }.getOrNull() }
+            .orEmpty()
         cachedRules = RulesCache(modified, length, rules)
         statCache = StatCache(now, rules)
         return rules
@@ -154,7 +158,7 @@ class RuleRepository(private val context: Context) {
         val current = readRules()
         if (current.isEmpty()) return 0
         val written = runCatching {
-            snapshotFile().writeText(rulesToJson(current))
+            AtomicWrite.write(snapshotFile(), rulesToJson(current))
         }.isSuccess
         if (!written) {
             HyperLog.d("RuleRepository", "write clear snapshot failed")
@@ -167,7 +171,7 @@ class RuleRepository(private val context: Context) {
     fun clearSnapshotSize(): Int {
         val file = snapshotFile()
         if (!file.exists()) return 0
-        return runCatching { rulesFromJson(file.readText()).size }.getOrDefault(0)
+        return AtomicWrite.read(file) { text -> runCatching { rulesFromJson(text) }.getOrNull() }?.size ?: 0
     }
 
     /**
@@ -178,13 +182,15 @@ class RuleRepository(private val context: Context) {
     fun restoreClearSnapshot(): Int {
         val file = snapshotFile()
         if (!file.exists()) return 0
-        val restored = runCatching { rulesFromJson(file.readText()) }.getOrDefault(emptyList())
+        val restored = AtomicWrite.read(file) { text -> runCatching { rulesFromJson(text) }.getOrNull() }
+            .orEmpty()
         if (restored.isEmpty()) {
-            file.delete()
+            AtomicWrite.delete(file)
             return 0
         }
         val result = importRules(restored)
-        file.delete()
+        // 连 .bak 一起删，否则「有没有可恢复的快照」会一直读到备份，恢复入口挂在那儿关不掉
+        AtomicWrite.delete(file)
         return result.added + result.updated
     }
 
@@ -443,7 +449,7 @@ class RuleRepository(private val context: Context) {
         ioExecutor.execute {
             try {
                 val file = rulesFile()
-                file.writeText(json)
+                AtomicWrite.write(file, json)
                 cachedRules = RulesCache(file.lastModified(), file.length(), snapshot)
                 statCache = StatCache(System.currentTimeMillis(), snapshot)
             } catch (throwable: Throwable) {

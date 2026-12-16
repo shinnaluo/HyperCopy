@@ -1,5 +1,7 @@
 package io.github.hypercopy.data.rules
 
+import io.github.hypercopy.data.AtomicWrite
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -220,7 +222,7 @@ class RuleGroupRepository(private val context: Context) {
     fun read(): RuleGroupConfig {
         val file = context.filesDir.resolve(FILE_NAME)
         if (!file.exists()) return RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups())
-        val parsed = runCatching { parse(file.readText()) }.getOrNull()
+        val parsed = AtomicWrite.read(file) { text -> runCatching { parse(text) }.getOrNull() }
         return if (parsed == null || parsed.groups.isEmpty()) {
             RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups())
         } else {
@@ -248,7 +250,7 @@ class RuleGroupRepository(private val context: Context) {
     }.getOrDefault(false)
 
     fun persist(config: RuleGroupConfig) {
-        context.filesDir.resolve(FILE_NAME).writeText(toJson(config).toString(2))
+        AtomicWrite.write(context.filesDir.resolve(FILE_NAME), toJson(config).toString(2))
     }
 
     /** 改分组名。id 不存在或新名为空返回 false。 */
