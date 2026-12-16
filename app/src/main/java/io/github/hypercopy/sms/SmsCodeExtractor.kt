@@ -86,6 +86,24 @@ object SmsCodeExtractor {
      */
     private val GAP_WORDS = setOf("", ":", "：", "=", "＝", "-", "–", "—", "为", "是", "is", "are", "was")
 
+    /**
+     * 紧跟在候选后面这几个字里出现「已过期」这类字样，说明这串是**作废的旧码**。
+     *
+     * 通知邮件经常把上一次的码和新码一起写：「您上一次的验证码 309417 已过期，新的验证码为 771234」。
+     * 旧码形状完全合法、还比新码更靠近第一个关键词，不挡就会被复制过去——用户填进去永远提示失效。
+     *
+     * 只认「已经作废」的表述（已过期 / 已失效 / 已作废 / expired），不认「有效」「expire in 15 minutes」
+     * 这种还没过期的时间说明，否则会把唯一的码也否掉。
+     */
+    private val EXPIRED_PATTERN = Regex("""(?i)(已过期|已失效|已作废|已经过期|\bexpired\b|no longer valid)""")
+
+    /** [from] 之后一小段里有没有「已作废」的说法。 */
+    private fun looksExpired(text: String, from: Int): Boolean {
+        val end = minOf(text.length, from + 24)
+        if (from >= end) return false
+        return EXPIRED_PATTERN.containsMatchIn(text.substring(from, end))
+    }
+
     /** 打码用的符号：`138****8888`、`138＊＊8888`、`138××××8888`。 */
     private val MASK_MARKS = charArrayOf('*', '＊', '×')
 
@@ -266,6 +284,7 @@ object SmsCodeExtractor {
                 if (end > text.length) continue
                 val match = ADJACENT_PATTERN.find(text, end) ?: continue
                 if (isMaskedTail(text, match.range.first)) continue
+                if (looksExpired(text, match.range.last + 1)) continue
                 val gap = text.substring(end, match.range.first)
                 if (!isGap(gap)) continue
                 if (matchLevel(match.value) < 0) continue
@@ -395,6 +414,8 @@ object SmsCodeExtractor {
         var bestAfter = false
         for ((code, index) in pool) {
             if (digitsOnly && !code.all { it.isDigit() }) continue
+            // 作废的旧码不当候选：邮件里「上一次的验证码 xxx 已过期」和新码常一起出现
+            if (looksExpired(text, index + code.length)) continue
             // 9 位以上的串落在订单/电话/金额语境里就当它不是验证码：
             // 手机号（11 位）也满足「4–12 位字母数字」，不挡就会把客服电话写进剪贴板
             if (code.length >= 9 && inStopContext(text, index)) continue

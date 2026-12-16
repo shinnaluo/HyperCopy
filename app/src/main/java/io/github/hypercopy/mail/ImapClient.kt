@@ -413,8 +413,10 @@ object ImapClient {
     private fun decodePart(headers: Map<String, String>, body: String): ByteArray {
         val encoding = headers["content-transfer-encoding"].orEmpty().lowercase()
         return when {
+            // 用 java.util.Base64 而不是 android.util.Base64：这段是纯逻辑，
+            // 换成 JDK 那套之后单测能真的跑一遍 base64 邮件（android.util 在 JVM 单测里只返回默认值 null）
             encoding.contains("base64") -> runCatching {
-                android.util.Base64.decode(body.filterNot { it.isWhitespace() }, android.util.Base64.DEFAULT)
+                java.util.Base64.getMimeDecoder().decode(body.filterNot { it.isWhitespace() })
             }.getOrDefault(ByteArray(0))
 
             encoding.contains("quoted-printable") -> quotedPrintable(body)
@@ -502,6 +504,26 @@ object ImapClient {
      *
      * 顺带清掉零宽字符——有些邮件为了防爬，会在数字中间插 `&#8203;`。
      */
+    /** 常见的排版命名实体。只收看着正常、不该出现在验证码附近的那些。 */
+    private val ENTITIES = mapOf(
+        "&mdash;" to "—",
+        "&ndash;" to "–",
+        "&hellip;" to "…",
+        "&ldquo;" to "“",
+        "&rdquo;" to "”",
+        "&lsquo;" to "‘",
+        "&rsquo;" to "’",
+        "&middot;" to "·",
+        "&times;" to "×",
+        "&copy;" to "©",
+        "&reg;" to "®",
+        "&ensp;" to " ",
+        "&emsp;" to " ",
+        "&thinsp;" to " ",
+    )
+
+    private val NAMED_ENTITIES_REGEX = Regex(ENTITIES.keys.joinToString("|") { Regex.escape(it) })
+
     private fun stripHtml(html: String): String {
         return html
             .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
@@ -513,6 +535,13 @@ object ImapClient {
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&quot;", "\"")
+            // 排版用的命名实体：不换掉的话正文里会留下「&mdash;」「&hellip;」这种原文，
+            // 夹在关键词和码中间时还会把两者的距离撑开
+            .replace(NAMED_ENTITIES_REGEX) { ENTITIES[it.value] ?: it.value }
+            // 十六进制数字实体（`&#x2014;`），零宽字符也有用这种写法插的
+            .replace(Regex("&#[xX]([0-9a-fA-F]{1,6});")) { match ->
+                match.groupValues[1].toIntOrNull(16)?.toChar()?.toString().orEmpty()
+            }
             // 数字实体放在零宽字符清理之前：`&#8203;` 要先变回真正的零宽字符才清得掉
             .replace(Regex("&#(\\d{1,6});")) { match ->
                 match.groupValues[1].toIntOrNull()?.toChar()?.toString().orEmpty()

@@ -43,6 +43,50 @@ class ImapClientTest {
     }
 
     @Test
+    fun decodesNamedAndHexEntities() {
+        // 真实邮件里 `&mdash;` 常夹在「验证码 — 123456」中间，`&#x2014;` 是它的十六进制写法。
+        // 正文走 base64：生产环境是从 socket 按字节读、再按 charset 译码的，
+        // 直接把中文字符串塞进 8bit 邮件里会变成问号，测不出真东西
+        val message = ImapClient.parse(
+            htmlMailQuotedPrintable("<p>验证码 &mdash; &#x2014; <b>739201</b></p><p>&hellip;</p>"),
+            9L,
+        )
+        assertEquals("验证码 — — 739201 …", message?.body)
+    }
+
+    /**
+     * 和真实邮件一致：正文 quoted-printable，字节是 UTF-8。
+     *
+     * 不用 base64 是因为单测里 `android.util.Base64` 只返回默认值（null），
+     * 而 QP 解码是纯 Kotlin 的，能真正走一遍生产路径。
+     */
+    @Test
+    fun decodesBase64ChineseBody() {
+        // base64 是中文邮件最常见的编码；这条同时覆盖「base64 → UTF-8 → 去标签 → 实体」整条链路
+        val base64 = java.util.Base64.getMimeEncoder()
+            .encodeToString("<p>您的验证码是 <b>551203</b> &mdash; 5 分钟内有效</p>".toByteArray(Charsets.UTF_8))
+        val raw = "Subject: test\r\n" +
+            "Content-Type: text/html; charset=utf-8\r\n" +
+            "Content-Transfer-Encoding: base64\r\n" +
+            "\r\n" +
+            base64
+        assertEquals("您的验证码是 551203 — 5 分钟内有效", ImapClient.parse(raw, 10L)?.body)
+    }
+
+    private fun htmlMailQuotedPrintable(html: String): String {
+        val body = html.toByteArray(Charsets.UTF_8).joinToString("") { byte ->
+            val value = byte.toInt() and 0xFF
+            if (value in 0x20..0x7E && value != 0x3D) value.toChar().toString()
+            else "=%02X".format(value)
+        }
+        return "Subject: test\r\n" +
+            "Content-Type: text/html; charset=utf-8\r\n" +
+            "Content-Transfer-Encoding: quoted-printable\r\n" +
+            "\r\n" +
+            body
+    }
+
+    @Test
     fun readsSentDateFromHeader() {
         // 2026-12-12 09:30 +0800 = 01:30Z。时区必须按头里的 +0800 算，
         // 否则新鲜度判断会整体偏 8 小时，把刚到的邮件误判成旧邮件
