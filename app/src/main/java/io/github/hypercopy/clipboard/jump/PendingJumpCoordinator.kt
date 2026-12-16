@@ -79,8 +79,8 @@ object PendingJumpCoordinator {
             launch(appContext, jump, clearClipboardAfterJump)
             return
         }
-        if (!canPostNotification(appContext)) {
-            HyperLog.d(TAG, "jump notification permission missing, launch directly")
+        if (!canPostJumpNotification(appContext, mode)) {
+            HyperLog.d(TAG, "jump notification unavailable, launch directly")
             launch(appContext, jump, clearClipboardAfterJump)
             return
         }
@@ -166,7 +166,13 @@ object PendingJumpCoordinator {
             handler.post { appContext.toast(R.string.toast_jump_expired) }
             return
         }
-        if (entry.id != id) return
+        if (entry.id != id) {
+            // 手上这条已经不是待跳的那条：多半是点到了被新链接顶掉的旧岛。
+            // 以前这里静默 return，用户点完什么都不发生；和「已经过期」一样给句提示。
+            HyperLog.d(TAG, "confirm ignored: superseded by a newer jump")
+            handler.post { appContext.toast(R.string.toast_jump_expired) }
+            return
+        }
         pending = null
         FocusIslandSlot.releaseJump()
         NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID)
@@ -631,9 +637,25 @@ object PendingJumpCoordinator {
         return this
     }
 
-    private fun canPostNotification(context: Context): Boolean {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+    /**
+     * 「这次跳转到底发不发通知」，三件事都要成立，缺一样就退回直接跳转。
+     *
+     * 以前只看运行时权限：用户把整个 App 的通知关掉、或者把「跳转提醒」这条渠道调成
+     * 「关闭」时，权限依旧是「已允许」，于是往一个不会显示的通知里发岛——岛不出现、
+     * 也没人点，pending 到点自己过期，用户看到的只是「复制了一下，什么都没发生」。
+     * 这种时候直接跳过去，链接至少能打开。
+     */
+    private fun canPostJumpNotification(context: Context, mode: JumpNotificationMode): Boolean {
+        val manager = NotificationManagerCompat.from(context)
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        // 渠道还没建过时是 null，交给 createChannel 之后正常发
+        val importance = runCatching { manager.getNotificationChannel(channelId(mode))?.importance }.getOrNull()
+        return shouldPostJumpNotification(
+            permissionGranted = granted,
+            notificationsEnabled = manager.areNotificationsEnabled(),
+            channelImportance = importance,
+        )
     }
 
     private data class Entry(
@@ -683,4 +705,23 @@ object PendingJumpCoordinator {
         /** 分身行才有：用哪个系统用户启动。 */
         val userId: Int? = null,
     )
+}
+
+/**
+ * 跳转提醒能不能真的显示出来。
+ *
+ * 抽成纯函数是为了能单测：三个条件任何一个不成立，通知都会被系统默默丢掉，
+ * 调用方应当退回直接跳转，而不是发一条谁都看不到的岛。
+ *
+ * @param channelImportance null 表示渠道还没创建（首次使用），这不构成阻塞
+ */
+internal fun shouldPostJumpNotification(
+    permissionGranted: Boolean,
+    notificationsEnabled: Boolean,
+    channelImportance: Int?,
+): Boolean {
+    if (!permissionGranted) return false
+    if (!notificationsEnabled) return false
+    // NotificationManager.IMPORTANCE_NONE = 0：用户把这条渠道关了
+    return channelImportance == null || channelImportance != 0
 }

@@ -1,6 +1,7 @@
 package io.github.hypercopy.clipboard.handling
 
 import android.content.Context
+import android.os.SystemClock
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
@@ -55,7 +56,8 @@ object ClipboardTextHandler {
     private var orderedUsageVersion = -1L
 
     private fun settingsFor(context: Context): SettingsRepository.ClipboardSettings {
-        val now = System.currentTimeMillis()
+        // 设置缓存的期限也走单调时钟：改系统时间不该让刚改的设置 1 秒内读不到（或一直读不到）
+        val now = SystemClock.elapsedRealtime()
         cachedSettings?.let { snapshot ->
             if (now - cachedSettingsAt < SETTINGS_TTL_MILLIS) return snapshot
         }
@@ -83,7 +85,9 @@ object ClipboardTextHandler {
         val input = text.trim()
         if (input.isEmpty() || input.length > Config.CLIPBOARD_TEXT_MAX_LENGTH) return
 
-        val now = System.currentTimeMillis()
+        // 单调时钟：用户手动改系统时间时 currentTimeMillis 会跳，往回跳一秒就等于
+        // 让「重复内容」的判定一直成立，同一条链接再复制也不会被处理
+        val now = SystemClock.elapsedRealtime()
         if (input == lastText && now - lastHandledAt < DUPLICATE_WINDOW_MILLIS) return
         lastText = input
         lastHandledAt = now
