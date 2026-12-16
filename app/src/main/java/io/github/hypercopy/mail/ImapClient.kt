@@ -38,7 +38,16 @@ object ImapClient {
     private const val MAX_PARTS = 40
 
     sealed interface Outcome {
-        data class Messages(val list: List<MailMessage>) : Outcome
+        /**
+         * @param uidValidity 选中收件箱时服务器报的 UIDVALIDITY，没报（或解析不出）为 0。
+         * @param cursorReset 这次是「UID 已经从头重新数过」的判定结果：调用方存的游标不再作数，
+         *   本轮是按「最近几天」重新圈的，[list] 里可能夹着早就收到的旧邮件。
+         */
+        data class Messages(
+            val list: List<MailMessage>,
+            val uidValidity: Long = 0L,
+            val cursorReset: Boolean = false,
+        ) : Outcome
         data object AuthFailed : Outcome
         data object NetworkFailed : Outcome
     }
@@ -71,6 +80,7 @@ object ImapClient {
         authCode: String,
         sinceUid: Long,
         collectImages: Boolean = true,
+        uidValidity: Long = 0L,
     ): Outcome {
         val socket = openSocket() ?: return Outcome.NetworkFailed
         return try {
@@ -85,14 +95,22 @@ object ImapClient {
 
                     is Reply.Error -> Outcome.NetworkFailed
                     is Reply.Ok -> {
-                        when (session.command("SELECT \"INBOX\"")) {
-                            is Reply.Ok -> Unit
+                        val selected = when (val reply = session.command("SELECT \"INBOX\"")) {
+                            is Reply.Ok -> reply
                             else -> return Outcome.NetworkFailed
                         }
-                        val uids = session.searchUids(sinceUid)
+                        // UID 只在同一个 UIDVALIDITY 里可比：服务器换过一次，存的游标就是一个
+                        // 永远追不上的数（`UID n:*` 在没有更新邮件时只会返回最大的那封，再被
+                        // 「大于游标」过滤掉），收信会永久静默。发现不一致就退回按天圈定。
+                        val observed = parseUidValidity(selected.lines)
+                        val resetCursor = shouldResetCursor(uidValidity, observed)
+                        if (resetCursor) {
+                            HyperLog.d(TAG, "imap uidvalidity changed, cursor reset")
+                        }
+                        val uids = session.searchUids(if (resetCursor) 0L else sinceUid)
                         if (uids.isEmpty()) {
                             session.logout()
-                            return Outcome.Messages(emptyList())
+                            return Outcome.Messages(emptyList(), observed, resetCursor)
                         }
                         val messages = mutableListOf<MailMessage>()
                         uids.forEach { uid ->
@@ -100,7 +118,7 @@ object ImapClient {
                             parse(raw, uid, collectImages)?.let { messages += it }
                         }
                         session.logout()
-                        Outcome.Messages(messages)
+                        Outcome.Messages(messages, observed, resetCursor)
                     }
                 }
             }
@@ -571,3 +589,25 @@ object ImapClient {
         }
     }
 }
+
+private val UID_VALIDITY_REGEX = Regex("\\[UIDVALIDITY\\s+(\\d+)\\]", RegexOption.IGNORE_CASE)
+
+/**
+ * 从 `SELECT` 的应答里挑出 UIDVALIDITY。
+ *
+ * 服务器把它塞在一条 untagged 提示里：`* OK [UIDVALIDITY 1745504886] UIDs valid`。
+ * 没这一行（少数服务器省略）或格式不认识时返回 0，表示「这轮判断不了」，不做游标重置。
+ */
+internal fun parseUidValidity(lines: List<String>): Long =
+    lines.firstNotNullOfOrNull { line ->
+        UID_VALIDITY_REGEX.find(line)?.groupValues?.getOrNull(1)?.toLongOrNull()
+    } ?: 0L
+
+/**
+ * 存的游标还能不能用。
+ *
+ * 老版本升上来时 `known` 是 0（从没记过），这时一律不重置——否则第一次检查就会把整段
+ * 「最近几天」的旧验证码翻出来。两头都拿得到才敢比，比出不同就是服务器换过 UID 编号。
+ */
+internal fun shouldResetCursor(known: Long, observed: Long): Boolean =
+    known > 0L && observed > 0L && known != observed

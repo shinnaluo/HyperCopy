@@ -214,8 +214,17 @@ object Config {
     /** 最近一次真正发起的检查时间，用来防抖和给详情页显示进度。 */
     const val KEY_MAIL_LAST_POLL_AT = "mail_last_poll_at"
 
-    /** IMAP 收信游标：只取这个 UID 之后的邮件，避免同一封邮件被反复处理。 */
+    /**
+     * IMAP 收信游标：只取这个 UID 之后的邮件，避免同一封邮件被反复处理。
+     *
+     * UID 只在同一个 UIDVALIDITY 周期内才有意义：服务器重建过邮箱（换号、清空后重建）时
+     * UIDVALIDITY 会变、UID 从 1 重新数，旧游标就成了一个永远追不上的数，见
+     * [io.github.hypercopy.mail.shouldResetCursor]。
+     */
     const val KEY_MAIL_LAST_UID = "mail_last_uid"
+
+    /** 游标所属的 UIDVALIDITY，用来发现「UID 已经从 1 重新数过」。 */
+    const val KEY_MAIL_UID_VALIDITY = "mail_uid_validity"
 
     /** 最近一次的检查结论，详情页直接显示。 */
     const val KEY_MAIL_STATUS = "mail_status"

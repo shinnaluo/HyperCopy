@@ -132,10 +132,14 @@ object MailCodePoller {
             val previous = settings.readMailStatus()
             val streakBefore = settings.readMailEmptyStreak()
             settings.persistMailLastPollAt(System.currentTimeMillis())
+            // 先把下一轮排上再连网：系统随时可能在收信途中把进程收掉，只靠 finally 里排的话，
+            // 被收掉的那一次之后整条兜底通道就没有下一次闹钟了，而且用户看不到任何异常。
+            schedule(app)
             val outcome = ImapClient.fetchRecent(
                 address = settings.readMailQqAddress(),
                 authCode = settings.readMailQqAuthCode(),
                 sinceUid = settings.readMailLastUid(),
+                uidValidity = settings.readMailUidValidity(),
                 // OCR 关着就别解图片：base64 解码 + 内存里撂着几张图，白花
                 collectImages = settings.readMailOcrEnabled(),
             )
@@ -155,7 +159,9 @@ object MailCodePoller {
 
                 is ImapClient.Outcome.Messages -> {
                     val list = outcome.list
-                    val previousUid = settings.readMailLastUid()
+                    // UIDVALIDITY 变了说明服务器把 UID 从头重新数过，本地游标已经没有意义：
+                    // 按「新邮箱的第一批」处理，别拿它去比大小
+                    val previousUid = if (outcome.cursorReset) 0L else settings.readMailLastUid()
                     var maxUid = previousUid
                     val ocrEnabled = settings.readMailOcrEnabled()
                     // 第一次跑只记账不派发：收件箱里躺着的旧验证码一旦被写进剪贴板，
@@ -189,9 +195,23 @@ object MailCodePoller {
                         SmsCodeDispatcher.recordStaleMail(app, mailLabel(app), skippedStale, staleOldest)
                     } else {
                         list.forEach { if (it.uid > maxUid) maxUid = it.uid }
+                        if (outcome.cursorReset && list.isNotEmpty()) {
+                            // 这一批没派发，但也不能当没发生：留一条记录，用户才知道
+                            // 「收件箱里有邮件、只是没被用上」
+                            val oldest = list.map { it.sentAt }.filter { it > 0L }.minOrNull() ?: 0L
+                            val age = if (oldest > 0L) System.currentTimeMillis() - oldest else 0L
+                            SmsCodeDispatcher.recordStaleMail(app, mailLabel(app), list.size, age)
+                        }
                     }
-                    // 游标要往前走，哪怕这批邮件里没一条是验证码：否则同一批会被每 15 分钟翻一遍
-                    if (maxUid > settings.readMailLastUid()) settings.persistMailLastUid(maxUid)
+                    // 游标要往前走，哪怕这批邮件里没一条是验证码：否则同一批会被每 15 分钟翻一遍。
+                    // 重置游标那一轮必须无条件写回：新序列的 UID 一定比旧游标小，
+                    // 走「更大才写」的比较会把作废的大数一直留着，下一轮又静默
+                    if (outcome.cursorReset || maxUid > settings.readMailLastUid()) {
+                        settings.persistMailLastUid(maxUid)
+                    }
+                    // 游标写回之后再记 UIDVALIDITY：反过来的话，中途被杀就是
+                    // 「新 UIDVALIDITY + 旧大游标」，正好又回到静默状态
+                    if (outcome.uidValidity > 0L) settings.persistMailUidValidity(outcome.uidValidity)
                     settings.persistMailStatus(Config.MAIL_STATUS_OK)
                     HyperLog.d(
                         TAG,

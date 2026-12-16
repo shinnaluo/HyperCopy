@@ -56,6 +56,15 @@ class MailAccountStore(private val context: Context) {
         preferences().edit { putLong(Config.KEY_MAIL_LAST_UID, value) }
     }
 
+    /** 游标所属的 UIDVALIDITY；0 表示还没记过（老版本升上来就是 0）。 */
+    fun readMailUidValidity(): Long {
+        return preferences().getLong(Config.KEY_MAIL_UID_VALIDITY, 0L)
+    }
+
+    fun persistMailUidValidity(value: Long) {
+        preferences().edit { putLong(Config.KEY_MAIL_UID_VALIDITY, value.coerceAtLeast(0L)) }
+    }
+
     fun readMailStatus(): String {
         return preferences().getString(Config.KEY_MAIL_STATUS, Config.MAIL_STATUS_NONE)
             ?: Config.MAIL_STATUS_NONE

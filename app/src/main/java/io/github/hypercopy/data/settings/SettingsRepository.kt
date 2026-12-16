@@ -305,6 +305,8 @@ class SettingsRepository(private val context: Context) {
     fun persistMailLastPollAt(value: Long) = mailAccounts.persistMailLastPollAt(value)
     fun readMailLastUid(): Long = mailAccounts.readMailLastUid()
     fun persistMailLastUid(value: Long) = mailAccounts.persistMailLastUid(value)
+    fun readMailUidValidity(): Long = mailAccounts.readMailUidValidity()
+    fun persistMailUidValidity(value: Long) = mailAccounts.persistMailUidValidity(value)
     fun readMailStatus(): String = mailAccounts.readMailStatus()
     fun readMailStatusAt(): Long = mailAccounts.readMailStatusAt()
     fun readMailEmptyStreak(): Int = mailAccounts.readMailEmptyStreak()

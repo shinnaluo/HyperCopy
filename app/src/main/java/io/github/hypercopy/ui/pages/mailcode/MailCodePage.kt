@@ -160,8 +160,11 @@ fun MailCodePage(
             val address = value.trim()
             info = info.copy(address = address)
             settingsRepository.persistMailQqAddress(address)
-            // 账号变了，游标跟着清零：否则新账号里 UID 小于旧游标的邮件会被跳过
+            // 账号变了，游标跟着清零：否则新账号里 UID 小于旧游标的邮件会被跳过。
+            // UIDVALIDITY 也一起清：留着旧值的话，第一轮会被判成「服务器把 UID 重新数过」，
+            // 白白多记一条「跳过 N 封」
             settingsRepository.persistMailLastUid(0L)
+            settingsRepository.persistMailUidValidity(0L)
             // 账号刚变过，退避的「最近没收到码」已经不成立，清零后重排闹钟
             MailCodePoller.resetBackoff(context.applicationContext)
         },
