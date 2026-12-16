@@ -54,7 +54,9 @@ object SmsCodeExtractor {
      * 上限从 8 位放到 12 位是为了 hex / base32 形态的长 token；纯数字的分级候选没有跟着放宽
      * （仍走 [DIGIT_PATTERN] 的 8 位），否则订单号会全被放进来。
      */
-    private val ALNUM_PATTERN = Regex("""(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,$MAX_ALNUM}(?![a-zA-Z0-9])(?!\.[0-9])""")
+    private val ALNUM_PATTERN = Regex(
+        """(?<![a-zA-Z0-9])[a-zA-Z0-9]{4,$MAX_ALNUM}(?![a-zA-Z0-9])(?!\.[0-9])""",
+    )
 
     /**
      * 英文短信用的形状：4-8 位纯数字，前后不挨数字，后面还不能接「.数字」。
@@ -62,7 +64,9 @@ object SmsCodeExtractor {
      * 最后那个 `(?!\.[0-9])` 是小数的补丁：`1234.56` 里的 `1234` 会被它挡掉，
      * 而 `code is 8888.` 这种句号结尾仍然能过。
      */
-    private val DIGIT_PATTERN = Regex("""(?<![0-9])[0-9]{4,8}(?![0-9])(?!\.[0-9])""")
+    private val DIGIT_PATTERN = Regex(
+        """(?<![0-9])[0-9]{4,8}(?![0-9])(?!\.[0-9])""",
+    )
 
     /**
      * 「紧跟关键词」用的形状：4-16 位纯数字。
@@ -70,7 +74,9 @@ object SmsCodeExtractor {
      * 比 [DIGIT_PATTERN] 放宽得多，因为这里的候选必须紧贴着关键词（中间只隔分隔符），
      * 基本不可能是订单号。放宽到 16 位是为了企业 SSO / Cloudflare 那类长 token。
      */
-    private val ADJACENT_PATTERN = Regex("""(?<![0-9])[0-9]{4,16}(?![0-9])(?!\.[0-9])""")
+    private val ADJACENT_PATTERN = Regex(
+        """(?<![0-9])[0-9]{4,16}(?![0-9])(?!\.[0-9])""",
+    )
 
     /**
      * 关键词和码之间允许出现的「连接词」。
@@ -79,6 +85,25 @@ object SmsCodeExtractor {
      * 一旦出现「将在」「发送至」这类词，就说明后面那个数字未必是码，交给分级去判。
      */
     private val GAP_WORDS = setOf("", ":", "：", "=", "＝", "-", "–", "—", "为", "是", "is", "are", "was")
+
+    /** 打码用的符号：`138****8888`、`138＊＊8888`、`138××××8888`。 */
+    private val MASK_MARKS = charArrayOf('*', '＊', '×')
+
+    /**
+     * 这个候选是不是「打码手机号的尾号」。
+     *
+     * 「验证码已发送至 138****8888，请查收」这类通知里，`8888` 的形状完全符合 4 位验证码，
+     * 原来会被当成码复制/填入，用户粘进去永远是错的。判据看前面：紧挨着一串打码符号、
+     * 打码符号之前又是数字，就是手机号尾号。
+     *
+     * 只认「数字 + 掩码 + 候选」这一种结构，`**123456**`（加粗残留）不会被误伤。
+     */
+    private fun isMaskedTail(text: String, index: Int): Boolean {
+        var i = index - 1
+        if (i < 0 || text[i] !in MASK_MARKS) return false
+        while (i >= 0 && text[i] in MASK_MARKS) i--
+        return i >= 0 && text[i].isDigit()
+    }
 
     /** 判断「关键词和码之间」时可以先忽略的纯分隔符。 */
     private val GAP_SEPARATORS = setOf(':', '：', '=', '＝', '-', '–', '—', '.', '·')
@@ -92,7 +117,9 @@ object SmsCodeExtractor {
     private const val MAX_ALNUM = 12
 
     /** 长串兜底形状：9–24 位字母数字（含 9–18 位纯数字）。 */
-    private val LONG_TOKEN_PATTERN = Regex("""(?<![a-zA-Z0-9])[a-zA-Z0-9]{9,24}(?![a-zA-Z0-9])(?!\.[0-9])""")
+    private val LONG_TOKEN_PATTERN = Regex(
+        """(?<![a-zA-Z0-9])[a-zA-Z0-9]{9,24}(?![a-zA-Z0-9])(?!\.[0-9])""",
+    )
 
     /** 空格拆开的长码最多拼到这么多位，再多基本不是验证码。 */
     private const val MAX_JOINED = 18
@@ -238,6 +265,7 @@ object SmsCodeExtractor {
                 val end = start + keyword.length
                 if (end > text.length) continue
                 val match = ADJACENT_PATTERN.find(text, end) ?: continue
+                if (isMaskedTail(text, match.range.first)) continue
                 val gap = text.substring(end, match.range.first)
                 if (!isGap(gap)) continue
                 if (matchLevel(match.value) < 0) continue
@@ -349,6 +377,8 @@ object SmsCodeExtractor {
         val candidates = pattern.findAll(text)
             .map { it.value to it.range.first }
             .filter { it.first.isNotEmpty() }
+            // 打码手机号的尾号不是验证码，先剔掉，免得它靠「4 位紧邻关键词」赢过别的候选
+            .filterNot { isMaskedTail(text, it.second) }
             .toList()
         if (candidates.isEmpty()) return null
 
