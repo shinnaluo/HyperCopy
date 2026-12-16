@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.AppClipboard
@@ -28,10 +29,9 @@ internal enum class ClipboardClearPath {
 /**
  * 清剪贴板的尝试顺序。
  *
- * 这个顺序以前是散在三个函数里的：`clearClipboardIfNeeded` 只走「LSPosed → App」，
- * `launchAfterClipboardClear` 走「LSPosed → Shizuku → App」，差异埋在控制流里，看代码不直观。
- * 收成一张表之后，差异只剩一个 [launching] 参数：Shizuku 那条路要靠「拉起目标应用」才成立，
- * 单纯清空时没有前台可借，自然不走。
+ * 这个顺序以前是散在几个函数里的：清空走「LSPosed → App」、清完再跳走
+ * 「LSPosed → Shizuku → App」，差异埋在控制流里，看代码不直观。收成一张表之后，
+ * 差异只剩一个 [launching] 参数：Shizuku 那条路要靠「拉起目标应用」才成立。
  */
 internal fun planClipboardClear(
     lsposedMode: Boolean,
@@ -69,39 +69,49 @@ internal object ClipboardClearAfterJump {
         return lsposed to repository.isShizukuMode()
     }
 
-    /** 只清，不跳：没有前台可借，不走 Shizuku 那条。 */
-    fun clearIfNeeded(context: Context, expectedText: String) {
-        val (lsposedMode, shizukuMode) = mode(context)
-        for (path in planClipboardClear(lsposedMode, shizukuMode, launching = false)) {
-            when (path) {
-                ClipboardClearPath.Lsposed -> if (clearByLsposed(context, expectedText)) return
-                ClipboardClearPath.ShizukuForeground -> Unit // 不跳就没有这一步，见 planClipboardClear
-                ClipboardClearPath.AppFallback -> {
-                    clearByApp(context, expectedText)
-                    return
+    /**
+     * 清完（或清失败退到 App 侧）再跳；跳转本身不能被清理卡住。
+     *
+     * [onLaunched] 拿到的是这次到底启动成功没有，由 [launch] 的返回值决定。以前这个结果
+     * 是调用方从外部变量里读的：Shizuku 那条路要等目标应用被拉到前台才回调，函数早就
+     * 返回了，外部变量还是初始的 false——于是明明跳过去了，记录里写的是「启动失败」。
+     * 现在结果只能通过这个回调拿到，就没有「太早读」的机会。
+     *
+     * 主线程上不许等：LSPosed 那条路要等有序广播回执（最多 500ms），Shizuku 那条路
+     * 要等目标应用上前台。整段挪到后台线程，界面不跟着卡。
+     */
+    fun launchAfterClear(
+        context: Context,
+        expectedText: String,
+        launch: () -> Boolean,
+        onLaunched: (Boolean) -> Unit = {},
+    ) {
+        val appContext = context.applicationContext
+        val work = Runnable {
+            val (lsposedMode, shizukuMode) = mode(appContext)
+            for (path in planClipboardClear(lsposedMode, shizukuMode, launching = true)) {
+                when (path) {
+                    ClipboardClearPath.Lsposed -> if (clearByLsposed(appContext, expectedText)) {
+                        onLaunched(launch())
+                        return@Runnable
+                    }
+                    ClipboardClearPath.ShizukuForeground -> if (
+                        launchAfterShizukuForegroundClear(appContext, expectedText) { onLaunched(launch()) }
+                    ) {
+                        return@Runnable
+                    }
+                    ClipboardClearPath.AppFallback -> {
+                        clearByApp(appContext, expectedText)
+                        onLaunched(launch())
+                        return@Runnable
+                    }
                 }
             }
         }
-    }
-
-    /** 清完（或清失败退到 App 侧）再跳；跳转本身不能被清理卡住。 */
-    fun launchAfterClear(context: Context, expectedText: String, launch: () -> Unit) {
-        val (lsposedMode, shizukuMode) = mode(context)
-        for (path in planClipboardClear(lsposedMode, shizukuMode, launching = true)) {
-            when (path) {
-                ClipboardClearPath.Lsposed -> if (clearByLsposed(context, expectedText)) {
-                    launch()
-                    return
-                }
-                ClipboardClearPath.ShizukuForeground -> if (launchAfterShizukuForegroundClear(context, expectedText, launch)) {
-                    return
-                }
-                ClipboardClearPath.AppFallback -> {
-                    clearByApp(context, expectedText)
-                    launch()
-                    return
-                }
-            }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            clearHandler.post(work)
+        } else {
+            work.run()
         }
     }
 

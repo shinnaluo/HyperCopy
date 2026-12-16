@@ -183,11 +183,13 @@ object PendingJumpCoordinator {
         HyperLog.d(TAG, "confirm choice=$choice target=${jump.packageName}")
         when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(appContext, jump.intent)) {
-                var launched = false
-                launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump, entry.sourceText) {
-                    launched = ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId)
-                }
-                recordJump(appContext, jump, TRIGGER_CONFIRMED, launched)
+                // 结果必须等真正启动完再记：清空剪贴板这一步可能要等广播回执或目标应用上前台
+                launchAfterClipboardClear(
+                    appContext,
+                    entry.clearClipboardAfterJump,
+                    entry.sourceText,
+                    onLaunched = { launched -> recordJump(appContext, jump, TRIGGER_CONFIRMED, launched) },
+                ) { ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId) }
             } else {
                 // 预检就不过：结果不是「跳过去了」，记成「只打开了应用」，理由一并落库
                 recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = false, openAppOnly = true)
@@ -198,12 +200,13 @@ object PendingJumpCoordinator {
                 entry.preload?.continueLaunch(appContext, selectedUserId)
                     ?: HeadlessWebViewResolver.resolveAndLaunch(appContext, jump.url, jump.packageName, entry.clearClipboardAfterJump, selectedUserId)
             }
-            is PendingJump.SystemLinkJump -> {
-                var opened = false
-                launchAfterClipboardClear(appContext, entry.clearClipboardAfterJump, entry.sourceText) {
-                    opened = SystemLinkRepository(appContext).openLink(selectedUserId ?: jump.userId, jump.url)
-                }
-                recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = opened)
+            is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
+                appContext,
+                entry.clearClipboardAfterJump,
+                entry.sourceText,
+                onLaunched = { opened -> recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = opened) },
+            ) {
+                SystemLinkRepository(appContext).openLink(selectedUserId ?: jump.userId, jump.url)
             }
         }
     }
@@ -233,11 +236,11 @@ object PendingJumpCoordinator {
         val configuredUserId = selectedClonedAppUserId(context)
         when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(context, jump.intent)) {
-                var launched = false
-                launchAfterClipboardClear(context, clearClipboardAfterJump) {
-                    launched = ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId)
-                }
-                recordJump(context, jump, TRIGGER_AUTO, launched)
+                launchAfterClipboardClear(
+                    context,
+                    clearClipboardAfterJump,
+                    onLaunched = { launched -> recordJump(context, jump, TRIGGER_AUTO, launched) },
+                ) { ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId) }
             } else {
                 recordJump(context, jump, TRIGGER_AUTO, launched = false, openAppOnly = true)
                 openTargetAppOnly(context, jump, configuredUserId)
@@ -252,16 +255,16 @@ object PendingJumpCoordinator {
                     configuredUserId,
                 )
             }
-            is PendingJump.SystemLinkJump -> {
-                var opened = false
-                launchAfterClipboardClear(context, clearClipboardAfterJump) {
-                    val repository = SystemLinkRepository(context)
-                    val userId = configuredUserId ?: jump.userId
-                    if (jump.packageName.isBlank() || repository.isPackageInstalledForUser(userId, jump.packageName)) {
-                        opened = repository.openLink(userId, jump.url)
-                    }
-                }
-                recordJump(context, jump, TRIGGER_AUTO, launched = opened)
+            is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
+                context,
+                clearClipboardAfterJump,
+                onLaunched = { opened -> recordJump(context, jump, TRIGGER_AUTO, launched = opened) },
+            ) {
+                val repository = SystemLinkRepository(context)
+                val userId = configuredUserId ?: jump.userId
+                // 目标 App 在这个用户下没装就别硬跳，直接算没打开
+                (jump.packageName.isBlank() || repository.isPackageInstalledForUser(userId, jump.packageName)) &&
+                    repository.openLink(userId, jump.url)
             }
         }
     }
@@ -453,16 +456,9 @@ object PendingJumpCoordinator {
             is PendingJump.WebViewJump -> jump.url
             is PendingJump.SystemLinkJump -> jump.url
         }
-        val result = when {
-            openAppOnly -> JumpResult.OPEN_APP_ONLY
-            launched -> JumpResult.OK
-            else -> JumpResult.FAILED
-        }
-        val reason = when {
-            openAppOnly -> JumpResult.REASON_TARGET_REJECTS
-            launched -> ""
-            else -> JumpResult.REASON_LAUNCH_FAILED
-        }
+        val outcome = jumpOutcome(launched, openAppOnly)
+        val result = outcome.result
+        val reason = outcome.reason
         runCatching {
             JumpHistoryRepository(context).record(
                 ruleName = jump.title,
@@ -593,31 +589,22 @@ object PendingJumpCoordinator {
     internal fun peekPendingId(): Long = pending?.id ?: 0L
 
     /**
-     * 清空剪贴板，但只在它还是「这次触发跳转的那段文本」时清。
+     * 清空剪贴板（只在它还是「这次触发跳转的那段文本」时清）再跳，跳完把结果交给 [onLaunched]。
      *
-     * 原来是无条件清空：复制链接后 8 秒内岛才被点，中间要是来了一条验证码、
-     * 或者用户自己又复制了别的东西，那一份就被顺手抹掉了。跳转该跳，别人的剪贴板不该动。
+     * 不需要清空时直接在后台线程跳，别让「要不要清」这种判断把主线程一起带进去。
      */
-    internal fun clearClipboardIfNeeded(
-        context: Context,
-        clearClipboardAfterJump: Boolean,
-        expectedText: String = lastTriggerText,
-    ) {
-        if (!clearClipboardAfterJump) return
-        ClipboardClearAfterJump.clearIfNeeded(context, expectedText)
-    }
-
     internal fun launchAfterClipboardClear(
         context: Context,
         clearClipboardAfterJump: Boolean,
         expectedText: String = lastTriggerText,
-        launch: () -> Unit,
+        onLaunched: (Boolean) -> Unit = {},
+        launch: () -> Boolean,
     ) {
         if (!clearClipboardAfterJump) {
-            launch()
+            onLaunched(launch())
             return
         }
-        ClipboardClearAfterJump.launchAfterClear(context, expectedText, launch)
+        ClipboardClearAfterJump.launchAfterClear(context, expectedText, launch, onLaunched)
     }
 
     private fun createChannel(context: Context, mode: JumpNotificationMode) {
@@ -724,4 +711,13 @@ internal fun shouldPostJumpNotification(
     if (!notificationsEnabled) return false
     // NotificationManager.IMPORTANCE_NONE = 0：用户把这条渠道关了
     return channelImportance == null || channelImportance != 0
+}
+
+/** 一条跳转记录该写什么结果、什么理由；抽成纯函数，语义有单测兜着。 */
+internal data class JumpOutcome(val result: String, val reason: String)
+
+internal fun jumpOutcome(launched: Boolean, openAppOnly: Boolean): JumpOutcome = when {
+    openAppOnly -> JumpOutcome(JumpResult.OPEN_APP_ONLY, JumpResult.REASON_TARGET_REJECTS)
+    launched -> JumpOutcome(JumpResult.OK, "")
+    else -> JumpOutcome(JumpResult.FAILED, JumpResult.REASON_LAUNCH_FAILED)
 }
