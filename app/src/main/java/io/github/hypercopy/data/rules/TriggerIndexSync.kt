@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.edit
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.withinWindow
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -82,7 +83,7 @@ object TriggerIndexSync {
             val now = System.currentTimeMillis()
             val lastSyncedAt = prefs.getLong(KEY_TRIGGER_SYNCED_AT, 0L)
             if (fingerprint == prefs.getInt(KEY_TRIGGER_FINGERPRINT, Int.MIN_VALUE) &&
-                now - lastSyncedAt < SKIP_WINDOW_MILLIS
+                withinWindow(now, lastSyncedAt, SKIP_WINDOW_MILLIS)
             ) {
                 HyperLog.d(TAG, "trigger index unchanged, skip sync")
                 return@runCatching
@@ -107,14 +108,5 @@ object TriggerIndexSync {
         var hash = 17
         patterns.forEach { pattern -> hash = hash * 31 + pattern.hashCode() }
         return hash * 31 + if (matchAll) 1 else 0
-    }
-
-    /** 与引擎侧一致：去掉等价的首尾 .*，系统进程里的合并正则体积能小一截。 */
-    private fun trimTriggerWildcards(pattern: String): String {
-        if (pattern.isEmpty() || pattern.contains('^') || pattern.contains('$')) return pattern
-        var trimmed = pattern
-        if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2)
-        if (trimmed.endsWith(".*")) trimmed = trimmed.dropLast(2)
-        return trimmed.ifEmpty { pattern }
     }
 }

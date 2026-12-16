@@ -1,5 +1,7 @@
 package io.github.hypercopy.clipboard.monitor
 
+import io.github.hypercopy.withinWindow
+
 import io.github.hypercopy.HyperLog
 import java.util.concurrent.TimeUnit
 
@@ -31,8 +33,7 @@ object RootPermission {
 
     /** 只读状态：缓存新鲜就直接返回，过期才真的探一次。 */
     fun isGranted(): Boolean {
-        val age = System.currentTimeMillis() - cachedAt
-        if (age in 0 until CACHE_MILLIS) return cachedGranted
+        if (withinWindow(System.currentTimeMillis(), cachedAt, CACHE_MILLIS)) return cachedGranted
         return probe()
     }
 

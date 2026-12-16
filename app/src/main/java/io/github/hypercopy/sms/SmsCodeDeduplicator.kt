@@ -1,5 +1,7 @@
 package io.github.hypercopy.sms
 
+import io.github.hypercopy.withinWindow
+
 /**
  * 双通道判重。
  *
@@ -118,13 +120,3 @@ object SmsCodeDeduplicator {
         missedAt.clear()
     }
 }
-
-/**
- * 两个时间戳的间隔是不是还在窗口内。
- *
- * 必须写成「不早于，且差小于窗口」。用 `now - then < window` 判断时，只要 `now` 比 `then`
- * 早，差值就是负数、永远满足条件，于是「重复」成立——用户手动把系统时间往回改、或者
- * 单调时钟因为重启被打回 0，第一条验证码就会被当成重复吞掉，而且完全没有任何提示。
- */
-internal fun withinWindow(now: Long, then: Long, windowMillis: Long): Boolean =
-    now >= then && now - then < windowMillis

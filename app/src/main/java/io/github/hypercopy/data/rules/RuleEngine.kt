@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.SystemClock
+import io.github.hypercopy.withinWindow
 
 data class RuleMatch(val rule: RuleConfig, val parameters: Map<String, String>, val intent: Intent)
 
@@ -51,7 +52,7 @@ internal fun compileRules(rules: List<RuleConfig>): List<CompiledRule> {
     val compiled = rules.map { rule ->
         CompiledRule(
             rule = rule,
-            triggers = rule.triggerPatterns().map { cachedRegex(trimWildcards(it)) },
+            triggers = rule.triggerPatterns().map { cachedRegex(trimTriggerWildcards(it)) },
             extractions = rule.extractionPatterns().map(::cachedRegex),
         )
     }
@@ -130,7 +131,7 @@ fun RuleTarget.isInstalled(packageManager: PackageManager?): Boolean {
     val now = SystemClock.elapsedRealtime()
     synchronized(INSTALLED_CACHE) {
         INSTALLED_CACHE[packageName]?.let { (stampedAt, installed) ->
-            if (now - stampedAt < INSTALLED_CACHE_TTL_MILLIS) return installed
+            if (withinWindow(now, stampedAt, INSTALLED_CACHE_TTL_MILLIS)) return installed
         }
     }
     val installed = runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess
@@ -172,15 +173,19 @@ fun RuleConfig.parseIntent(text: String, requireMatch: Boolean = true, extraPara
 fun RuleConfig.matchesInput(text: String): Boolean {
     val patterns = triggerPatterns()
     if (patterns.isEmpty()) return true
-    return patterns.any { pattern -> cachedRegex(trimWildcards(pattern))?.containsMatchIn(text) ?: false }
+    return patterns.any { pattern -> cachedRegex(trimTriggerWildcards(pattern))?.containsMatchIn(text) ?: false }
 }
 
 /**
  * 触发正则里最常见的写法是 `.*xxx.*`，而 containsMatchIn 本来就允许出现在任意位置，
  * 首尾的 `.*` 只会让引擎多做一轮回溯。这里去掉等价的首尾通配，命中结果不变、开销变小。
  * 带 `^`/`$` 锚的正则保持原样，避免改变语义。
+ *
+ * 全项目只有这一份实现：system_server 里的 hook 先拿这同一批（已裁剪的）正则粗筛，
+ * 只有粗筛命中才唤醒 App。两边只要有一处改法不同，就会出现「App 里手动测试能命中、
+ * 实际复制却什么也不跳」——裁剪规则一变必须连 [io.github.hypercopy.hook.HookEntry] 一起改。
  */
-private fun trimWildcards(pattern: String): String {
+internal fun trimTriggerWildcards(pattern: String): String {
     if (pattern.isEmpty() || pattern.contains('^') || pattern.contains('$')) return pattern
     var trimmed = pattern
     if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2)

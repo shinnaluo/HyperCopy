@@ -1,5 +1,7 @@
 package io.github.hypercopy.data
 
+import io.github.hypercopy.withinWindow
+
 import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
 
@@ -19,8 +21,9 @@ private object PackageLabelCache {
     fun lookup(context: Context, packageName: String): String? {
         val cached = entries[packageName]
         if (cached != null) {
+            // 名字查到了就一直用；没查到的（多半是刚装 / 刚卸）才按 TTL 过期重试
             val stillFresh = cached.label != null ||
-                System.currentTimeMillis() - cached.at <= NEGATIVE_TTL_MS
+                withinWindow(System.currentTimeMillis(), cached.at, NEGATIVE_TTL_MS)
             if (stillFresh) return cached.label
         }
         val resolved = runCatching {

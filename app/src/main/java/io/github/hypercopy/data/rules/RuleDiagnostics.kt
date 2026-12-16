@@ -90,7 +90,7 @@ private fun diagnoseSingle(
 
     val patterns = rule.triggerPatterns()
     val hitPattern = patterns.firstOrNull { pattern ->
-        cachedRegex(trimWildcardsForDiagnostics(pattern))?.containsMatchIn(text) == true
+        cachedRegex(trimTriggerWildcards(pattern))?.containsMatchIn(text) == true
     }
     if (hitPattern == null) {
         return RuleDiagnosis(rule, tier, RuleVerdict.TriggerMiss, hits = hits)
@@ -122,18 +122,6 @@ private fun diagnoseSingle(
         resolvedUrl = resolved,
         hits = hits,
     )
-}
-
-/**
- * 与 [RuleEngine] 里的 `trimWildcards` 保持一致：诊断用的是同一套等价改写，
- * 否则会出现「诊断说命中、实际不命中」这种更难查的偏差。
- */
-private fun trimWildcardsForDiagnostics(pattern: String): String {
-    if (pattern.isEmpty() || pattern.contains('^') || pattern.contains('$')) return pattern
-    var trimmed = pattern
-    if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2)
-    if (trimmed.endsWith(".*")) trimmed = trimmed.dropLast(2)
-    return trimmed.ifEmpty { pattern }
 }
 
 /**

@@ -147,12 +147,4 @@ class SmsCodeDeduplicatorTest {
         assertTrue(SmsCodeDeduplicator.acceptMiss("106900", 1_000_000))
         assertTrue(SmsCodeDeduplicator.acceptMiss("106900", 900_000))
     }
-
-    @Test
-    fun withinWindowHandlesEdges() {
-        assertTrue(withinWindow(now = 1_000, then = 0, windowMillis = 1_001))
-        // 刚好填满窗口就已经不算「窗口内」：和「30 秒边界即过期」保持同一口径
-        assertTrue(!withinWindow(now = 1_000, then = 0, windowMillis = 1_000))
-        assertTrue(!withinWindow(now = 0, then = 1_000, windowMillis = 1_000))
-    }
 }

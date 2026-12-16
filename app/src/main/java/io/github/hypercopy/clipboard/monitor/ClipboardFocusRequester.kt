@@ -1,5 +1,7 @@
 package io.github.hypercopy.clipboard.monitor
 
+import io.github.hypercopy.withinWindow
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -105,7 +107,7 @@ object ClipboardFocusRequester {
 
     private fun cachedForegroundPackage(): String {
         if (lastForegroundPackage.isEmpty()) return ""
-        val fresh = System.currentTimeMillis() - lastForegroundAt < FOREGROUND_CACHE_TTL_MILLIS
+        val fresh = withinWindow(System.currentTimeMillis(), lastForegroundAt, FOREGROUND_CACHE_TTL_MILLIS)
         return if (fresh) lastForegroundPackage else ""
     }
 
