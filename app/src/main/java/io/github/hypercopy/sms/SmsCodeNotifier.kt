@@ -56,8 +56,14 @@ object SmsCodeNotifier {
     /** 每条验证码一个序号：排队期间又来了一条新的，旧的那条就别再冒头。 */
     private val showSeq = AtomicLong(0L)
 
-    /** 最多等这么久：跳转岛最长 13 秒（大岛 8 + 小岛 5），再久就该先让用户看到码了。 */
-    private const val MAX_ISLAND_DEFER_MILLIS = 13_000L
+    /**
+     * 最多等这么久：跳转岛最长 13 秒（大岛 8 + 小岛 5），再久就该先让用户看到码了。
+     *
+     * 上限要给 [ISLAND_DEFER_GUARD_MILLIS] 留出余量。原来写的是 13 秒整，而实际排的延时要
+     * 加 250ms 余量、再被这个上限截断——于是「跳转岛带候选（占满 13 秒）」这种最常见的情况下，
+     * 闹钟必然提前 250ms 醒来，一看还在占位就退化成普通通知，验证码岛永远轮不到。
+     */
+    private const val MAX_ISLAND_DEFER_MILLIS = 20_000L
 
     private const val ISLAND_DEFER_GUARD_MILLIS = 250L
 
@@ -163,7 +169,7 @@ object SmsCodeNotifier {
                         applyIslandAndPost()
                     }
                 }
-            }, (waiting + ISLAND_DEFER_GUARD_MILLIS).coerceAtMost(MAX_ISLAND_DEFER_MILLIS))
+            }, islandDeferDelay(waiting, ISLAND_DEFER_GUARD_MILLIS, MAX_ISLAND_DEFER_MILLIS))
         }.onFailure { HyperLog.d(TAG, "post sms code notification failed", it) }
     }
 
@@ -217,3 +223,12 @@ object SmsCodeNotifier {
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
     }
 }
+
+/**
+ * 排队要等多久：跳转岛剩余时间加一点余量，但不该超过上限。
+ *
+ * 余量是必须的（闹钟可能早醒一点点），所以上限必须比「最长占用 + 余量」大；
+ * 抽出来单测钉住这个关系，免得以后调上限又把它吃掉。
+ */
+internal fun islandDeferDelay(waitingMillis: Long, guardMillis: Long, maxMillis: Long): Long =
+    (waitingMillis.coerceAtLeast(0L) + guardMillis.coerceAtLeast(0L)).coerceAtMost(maxMillis)

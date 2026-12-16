@@ -1,5 +1,7 @@
 package io.github.hypercopy.notify
 
+import android.os.SystemClock
+
 /**
  * 超级岛（焦点通知）只有一格。
  *
@@ -12,13 +14,19 @@ package io.github.hypercopy.notify
  */
 object FocusIslandSlot {
 
-    /** 跳转岛占位到期的时间戳；0 表示没人占。 */
+    /**
+     * 跳转岛占位到期的时刻；0 表示没人占。刻度是 [SystemClock.elapsedRealtime]，不是墙上时钟。
+     *
+     * 原来记的是墙上时钟。用户把时间往回改，这里的到期时刻就跑到「很远的将来」，
+     * 之后每一条验证码都先排队等到上限、再退化成普通通知——超级岛再也弹不出来。
+     * 反过来把时间往前拨，又会让它误判焦点位空着，直接把跳转岛顶掉。
+     */
     @Volatile
     private var jumpUntil: Long = 0L
 
     /** 登记一次占用，取较大值：连续复制时新的那一条会把窗口往后推。 */
-    fun holdJump(durationMillis: Long) {
-        val until = System.currentTimeMillis() + durationMillis.coerceAtLeast(0L)
+    fun holdJump(durationMillis: Long, now: Long = SystemClock.elapsedRealtime()) {
+        val until = now + durationMillis.coerceAtLeast(0L)
         if (until > jumpUntil) jumpUntil = until
     }
 
@@ -27,14 +35,15 @@ object FocusIslandSlot {
     }
 
     /** 还剩多少毫秒；0 表示焦点位空着。 */
-    fun jumpRemainingMillis(): Long {
-        val until = jumpUntil
-        if (until <= 0L) return 0L
-        return (until - System.currentTimeMillis()).coerceAtLeast(0L)
-    }
+    fun jumpRemainingMillis(now: Long = SystemClock.elapsedRealtime()): Long =
+        remainingOf(jumpUntil, now)
 
     /** 单测用：把状态清干净。 */
     fun reset() {
         jumpUntil = 0L
     }
 }
+
+/** 到期时刻减当前时刻，负数一律当 0：时钟怎么跳都不该等出一个负的等待时间。 */
+internal fun remainingOf(until: Long, now: Long): Long =
+    if (until <= 0L) 0L else (until - now).coerceAtLeast(0L)

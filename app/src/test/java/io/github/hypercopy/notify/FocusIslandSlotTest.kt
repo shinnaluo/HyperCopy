@@ -42,4 +42,22 @@ class FocusIslandSlotTest {
         FocusIslandSlot.holdJump(0)
         assertEquals(0L, FocusIslandSlot.jumpRemainingMillis())
     }
+
+    @Test
+    fun remainingNeverExceedsTheRequestedHold() {
+        // 墙钟怎么跳都不影响：占位刻度是单调时钟，剩余时间只会在登记的时长之内
+        FocusIslandSlot.holdJump(13_000, now = 500_000)
+        assertEquals(13_000L, FocusIslandSlot.jumpRemainingMillis(now = 500_000))
+        assertEquals(3_000L, FocusIslandSlot.jumpRemainingMillis(now = 510_000))
+        assertEquals(0L, FocusIslandSlot.jumpRemainingMillis(now = 600_000))
+    }
+
+    @Test
+    fun remainingIsNeverNegative() {
+        // 时钟跳到更早的时刻也不该得出负数，调用方会拿它当延时用
+        FocusIslandSlot.holdJump(5_000, now = 100_000)
+        assertEquals(5_000L, remainingOf(105_000, 100_000))
+        assertEquals(0L, remainingOf(105_000, 200_000))
+        assertEquals(0L, remainingOf(0, 200_000))
+    }
 }
