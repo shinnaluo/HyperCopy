@@ -116,10 +116,22 @@ internal fun RulesPageDialogHosts(wiring: RulesPageDialogWiring, mutator: RuleMu
             }
         },
         onMoveToGroup = { targetId, ids ->
-            val targetName = wiring.groupConfig.groups.firstOrNull { it.id == targetId }?.name.orEmpty()
-            wiring.onSelectedRuleIdsChange(emptySet())
-            mutator.mutate { wiring.repository.assignGroup(ids, targetId) }
-            wiring.context.toast(wiring.context.getString(R.string.rule_toast_group_moved, targetName))
+            val target = wiring.groupConfig.groups.firstOrNull { it.id == targetId }
+            if (target == null) {
+                // 弹窗开着的时候分组被删掉了：别把规则写进一个不存在的分组，
+                // 那会变成列表里查不到名字的「未分组」，看着像规则丢了
+                wiring.context.toast(wiring.context.getString(R.string.rule_toast_group_missing))
+            } else {
+                mutator.mutateFor(
+                    block = { wiring.repository.assignGroup(ids, targetId) },
+                    onError = {
+                        wiring.context.toast(wiring.context.getString(R.string.rule_toast_save_failed))
+                    },
+                ) {
+                    wiring.onSelectedRuleIdsChange(emptySet())
+                    wiring.context.toast(wiring.context.getString(R.string.rule_toast_group_moved, target.name))
+                }
+            }
         },
         onCreateGroupAndMove = { categoryId, name, ids ->
             val groupId = "custom.${System.currentTimeMillis()}"
@@ -139,8 +151,16 @@ internal fun RulesPageDialogHosts(wiring: RulesPageDialogWiring, mutator: RuleMu
             )
             wiring.groupRepository.persist(updated)
             wiring.onGroupConfigChange(updated)
-            wiring.onSelectedRuleIdsChange(emptySet())
-            mutator.mutate { wiring.repository.assignGroup(ids, groupId) }
+            // 新建分组并移动原来一声不响：列表只是换了个分组标题，用户不知道成没成
+            mutator.mutateFor(
+                block = { wiring.repository.assignGroup(ids, groupId) },
+                onError = {
+                    wiring.context.toast(wiring.context.getString(R.string.rule_toast_save_failed))
+                },
+            ) {
+                wiring.onSelectedRuleIdsChange(emptySet())
+                wiring.context.toast(wiring.context.getString(R.string.rule_toast_group_moved, name))
+            }
         },
     )
 

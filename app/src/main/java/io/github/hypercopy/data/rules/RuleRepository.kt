@@ -293,12 +293,20 @@ class RuleRepository(private val context: Context) {
     }
 
     /** 把选中的规则移动到指定分组（组内顺序为规则表顺序）。 */
-    fun assignGroup(ruleIds: Set<String>, groupKey: String) {
-        if (ruleIds.isEmpty()) return
+    /** 把规则挪到某个分组，返回真正改到的条数（已经在该组的不算）。 */
+    fun assignGroup(ruleIds: Set<String>, groupKey: String): Int {
+        if (ruleIds.isEmpty()) return 0
+        var changed = 0
         val rules = readRules().map { rule ->
-            if (rule.id in ruleIds) rule.copy(groupKey = groupKey) else rule
+            if (rule.id in ruleIds && rule.groupKey != groupKey) {
+                changed++
+                rule.copy(groupKey = groupKey)
+            } else {
+                rule
+            }
         }
-        persistRules(rules)
+        if (changed > 0) persistRules(rules)
+        return changed
     }
 
     /**
