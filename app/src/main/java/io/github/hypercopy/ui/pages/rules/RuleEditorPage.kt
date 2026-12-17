@@ -336,7 +336,7 @@ private fun RuleEditorForm(
                                 // 得等下一次重排才补回来，中间这段时间顺序是乱的
                                 groupKey = editingRule?.groupKey,
                                 priority = editingRule?.priority ?: 0,
-                            )
+                            ).withPreservedAuditFields(editingRule)
                             // 空正则 = 这条规则对所有复制都命中；内容和已有规则一样，则是存下去
                             // 才在列表上冒出「重复」角标。两种都由 saveFlow 在落盘前问一句。
                             saveFlow.submit(rule, blankTrigger = triggerRegexes.all { it.isBlank() })
@@ -574,3 +574,20 @@ internal fun categoryOpenModeTabs() = listOf(
     stringResource(R.string.rule_action_direct_open_app),
     stringResource(R.string.rule_action_open_url),
 )
+
+/**
+ * 编辑已有规则时，把编辑器里没有入口的字段原样带回去。
+ *
+ * 这里的 `RuleConfig(...)` 是当场新建的，构造默认值里 `enabled = true`、`createdAt = now`：
+ * 编辑一条**已停用**的规则（只是改个名字、修个正则）保存后，它会悄悄变回启用，开始参与匹配和跳转；
+ * 同时创建时间被刷成「刚才那一下」，而「重复项清理」正是按创建时间留最早的那条——
+ * 用户刚改好的那条会变成最新的，被当成多余项停用掉。
+ *
+ * 这两件事界面上都不会有任何提示，所以只能在这里补回来。新建规则（[original] 为 null）不受影响。
+ */
+internal fun RuleConfig.withPreservedAuditFields(original: RuleConfig?): RuleConfig =
+    if (original == null) {
+        this
+    } else {
+        copy(enabled = original.enabled, createdAt = original.createdAt)
+    }
