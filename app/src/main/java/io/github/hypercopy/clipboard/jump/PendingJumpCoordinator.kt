@@ -438,10 +438,30 @@ object PendingJumpCoordinator {
         return context.getString(R.string.action_jump_user_format, name, userId)
     }
 
+    /**
+     * 设置里配的「默认分身用户」，只在真跳的那一刻解析一次。
+     *
+     * 以前这里只读一个数字：用户把那个分身删掉之后，设置里还留着旧用户号，之后每次跳转
+     * 都往一个不存在的用户里启动——预检过不了、或者启动直接失败，用户只看到「没反应」。
+     * 现在会核对这个用户是否还存在，不在了就退回自动，并把设置一起改回去。
+     *
+     * 校验放在「用」的那一刻，而不是靠首页某处顺手改设置：跳转也可能发生在用户从没打开
+     * 过首页的时候，那时候没人替它纠正。
+     */
     private fun selectedClonedAppUserId(context: Context): Int? {
-        val settingsRepository = SettingsRepository(context.applicationContext)
+        val appContext = context.applicationContext
+        val settingsRepository = SettingsRepository(appContext)
         if (!settingsRepository.readDetectClonedApp()) return null
-        return settingsRepository.readClonedAppUserId().takeIf { it != Config.CLONED_APP_USER_AUTO }
+        val configured = settingsRepository.readClonedAppUserId()
+        if (configured == Config.CLONED_APP_USER_AUTO) return null
+        val existing = runCatching { SystemLinkRepository(appContext).readUsers().map { it.id }.toSet() }
+            .getOrDefault(emptySet())
+        val resolved = resolveClonedAppUserId(configured, existing)
+        if (resolved == null) {
+            HyperLog.d(TAG, "configured cloned user $configured is gone, fall back to auto")
+            settingsRepository.persistClonedAppUserId(Config.CLONED_APP_USER_AUTO)
+        }
+        return resolved
     }
 
     /**
@@ -739,3 +759,17 @@ internal fun pendingState(pendingId: Long?, requestedId: Long): PendingState = w
 
 /** 点哪条就用哪个用户：按钮/候选页显式指定的优先，否则用设置里的默认分身用户。 */
 internal fun resolveLaunchUserId(requested: Int?, configured: Int?): Int? = requested ?: configured
+
+/**
+ * 设置里配的默认分身用户还能不能用。
+ *
+ * - `AUTO`：没有指定，交给调用方按「全部用户」处理
+ * - `0`：主用户，永远存在，保持原来的启动路径（显式用户号）
+ * - 其它：不在系统用户列表里就是被删了，退回「没有指定」，别拿着旧用户号硬跳
+ */
+internal fun resolveClonedAppUserId(configured: Int, existingUserIds: Set<Int>): Int? = when {
+    configured == Config.CLONED_APP_USER_AUTO -> null
+    configured == 0 -> 0
+    configured in existingUserIds -> configured
+    else -> null
+}

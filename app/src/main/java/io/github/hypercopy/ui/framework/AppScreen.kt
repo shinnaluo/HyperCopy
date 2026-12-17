@@ -170,11 +170,22 @@ fun AppScreen(
         }
     }
 
-    LaunchedEffect(settingsState.clipboardMonitorMode) {
+    // 用户列表进这一屏时读一次：下拉里要列「主用户 / 分身名（user N）」
+    LaunchedEffect(Unit) {
         clonedAppUsers = withContext(Dispatchers.IO) { systemLinkRepository.readUsers() }
-        if (settingsState.clonedAppUserId != Config.CLONED_APP_USER_AUTO && clonedAppUsers.none { it.id == settingsState.clonedAppUserId && it.id != 0 }) {
+    }
+
+    // 配的分身被删掉：把设置改回「自动」，别让下拉显示「自动」而存着一个用不了的用户号。
+    // 这个校验以前挂在「剪贴板监听模式」的变化上——改个监听方式就会顺手重置分身设置，
+    // 而真正该触发它的「用户被删」反而不触发。
+    LaunchedEffect(clonedAppUsers) {
+        val existing = clonedAppUsers.map { it.id }.toSet()
+        if (clonedAppUsers.isEmpty()) return@LaunchedEffect
+        val configured = settingsState.clonedAppUserId
+        if (configured == Config.CLONED_APP_USER_AUTO || configured == 0) return@LaunchedEffect
+        if (configured !in existing) {
             settingsState.clonedAppUserId = Config.CLONED_APP_USER_AUTO
-            settingsRepository.persistClonedAppUserId(settingsState.clonedAppUserId)
+            settingsRepository.persistClonedAppUserId(Config.CLONED_APP_USER_AUTO)
         }
     }
 
