@@ -283,6 +283,11 @@ private fun RuleEditorForm(
                                 )
                                 return@TextButton
                             }
+                            // 正则编译得过不代表能取到参数：没有捕获组就没有 r1，引擎那边直接当没命中
+                            if (usesExtraction && extractionHasNoCaptureGroup(extractionRegexes)) {
+                                context.toastLong(context.getString(R.string.editor_regex_no_capture_group))
+                                return@TextButton
+                            }
                             // 模板里的占位符取不到值不会报错，只会拼出缺参数的链接：
                             // 提示一句但不拦，可选参数本来就可能留空
                             if (usesTemplate) {

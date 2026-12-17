@@ -226,6 +226,7 @@
 <string name="editor_template_out_of_range">Placeholder %1$s in the jump template has no value; the link will be missing a parameter</string>
 <string name="editor_regex_invalid_trigger">Trigger pattern %1$d does not compile (brackets or escapes incomplete); fix it before saving</string>
 <string name="editor_regex_invalid_extraction">Extraction pattern %1$d does not compile (brackets or escapes incomplete); fix it before saving</string>
+    <string name="editor_regex_no_capture_group">The extraction pattern has no capture group, so this rule can never get its parameters. Wrap the part you need in parentheses, e.g. “.*(.+).*”</string>
 <string name="editor_label_package_name_required">Package name, required</string>
     <string name="editor_action_mode">Action type</string>
     <string name="editor_open_mode">Open mode</string>

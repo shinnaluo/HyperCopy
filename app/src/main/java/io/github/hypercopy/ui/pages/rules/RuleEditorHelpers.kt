@@ -208,3 +208,22 @@ internal fun firstInvalidRegex(
 }
 
 internal fun isValidRegex(pattern: String): Boolean = runCatching { Regex(pattern) }.isSuccess
+
+/**
+ * 取码正则里有没有捕获组。
+ *
+ * 引擎判「提取到参数」看的是有没有 `r1`、`r2` 这类键，而这些键只有捕获组才产得出来。
+ * 于是 `.*` 这种写法编译得过、看着也像条正经正则，却让规则永远匹配不上——
+ * 列表上它还是绿色「启用」，用户只会觉得「这个网站复制了没反应」。
+ *
+ * 多条取码正则里只要有一条带组就能取到参数，所以全部都没组才算问题。
+ */
+internal fun extractionHasNoCaptureGroup(extractionRegexes: List<String>): Boolean {
+    val patterns = extractionRegexes.filter { it.isNotBlank() }
+    if (patterns.isEmpty()) return false
+    return patterns.none { captureGroupCount(it) > 0 }
+}
+
+/** 捕获组个数；写不通的正则当 0（那种情况由 [firstInvalidRegex] 先报）。 */
+internal fun captureGroupCount(pattern: String): Int =
+    runCatching { Regex(pattern).toPattern().matcher("").groupCount() }.getOrDefault(0)
