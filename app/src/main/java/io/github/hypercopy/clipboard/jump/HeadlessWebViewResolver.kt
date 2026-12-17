@@ -27,9 +27,24 @@ object HeadlessWebViewResolver {
     private var reusableWebView: WebView? = null
     private var webViewBusy = false
 
-    fun resolveAndLaunch(context: Context, url: String, packageName: String, clearClipboardAfterJump: Boolean = false, userId: Int? = null) {
+    fun resolveAndLaunch(
+        context: Context,
+        url: String,
+        packageName: String,
+        clearClipboardAfterJump: Boolean = false,
+        userId: Int? = null,
+        onLaunched: (Boolean) -> Unit = {},
+    ) {
         handler.post {
-            Resolver(context.applicationContext, url, packageName, clearClipboardAfterJump, userId, launchWhenResolved = true).start()
+            Resolver(
+                context.applicationContext,
+                url,
+                packageName,
+                clearClipboardAfterJump,
+                userId,
+                launchWhenResolved = true,
+                onLaunched = onLaunched,
+            ).start()
         }
     }
 
@@ -48,29 +63,51 @@ object HeadlessWebViewResolver {
     ) {
         private val confirmed = AtomicBoolean(false)
         private var resolver: Resolver? = null
+        /** 只启动一次：解析回调与 continueLaunch 可能都走到这里。 */
+        private val launching = AtomicBoolean(false)
         private var resolvedIntent: android.content.Intent? = null
 
+        /** 真正启动成没成，要给记录页一个准确结果，不能提前按「成功」记。 */
+        private var onLaunched: ((Boolean) -> Unit)? = null
+
         internal fun start() {
-            resolver = Resolver(context, url, packageName, clearClipboardAfterJump, userId, launchWhenResolved = false) { intent ->
-                resolvedIntent = intent
-                if (confirmed.get()) {
-                    PendingJumpCoordinator.launchAfterClipboardClear(context, clearClipboardAfterJump) {
-                        ActivityLaunchStrategy.launch(context, intent, userId)
-                    }
-                }
-            }.also { it.start() }
+            resolver = Resolver(
+                context,
+                url,
+                packageName,
+                clearClipboardAfterJump,
+                userId,
+                launchWhenResolved = false,
+                onResolved = { intent ->
+                    resolvedIntent = intent
+                    if (confirmed.get()) launchResolved(intent)
+                },
+            ).also { it.start() }
         }
 
-        fun continueLaunch(context: Context, userId: Int? = null) {
+        /**
+         * 用户点了确认：解析完了就立刻跳，没解析完就等回调里那句 [launchResolved]。
+         * 两种都只在真正启动后回调 [onLaunched]，记录页才不会把失败也记成「跳转成功」。
+         */
+        fun continueLaunch(context: Context, userId: Int? = null, onLaunched: (Boolean) -> Unit = {}) {
             this.userId = userId
+            this.onLaunched = onLaunched
             confirmed.set(true)
             handler.post {
-                val intent = resolvedIntent
-                if (intent != null) {
-                    PendingJumpCoordinator.launchAfterClipboardClear(context, clearClipboardAfterJump) {
-                        ActivityLaunchStrategy.launch(context.applicationContext, intent, userId)
-                    }
-                }
+                resolvedIntent?.let { launchResolved(it) }
+            }
+        }
+
+        private fun launchResolved(intent: android.content.Intent) {
+            val already = !launching.compareAndSet(false, true)
+            if (already) return
+            val callback = onLaunched
+            PendingJumpCoordinator.launchAfterClipboardClear(
+                context,
+                clearClipboardAfterJump,
+                onLaunched = { launched -> callback?.invoke(launched) },
+            ) {
+                ActivityLaunchStrategy.launch(context.applicationContext, intent, userId)
             }
         }
 
@@ -90,6 +127,7 @@ object HeadlessWebViewResolver {
         private val userId: Int?,
         private val launchWhenResolved: Boolean,
         private val onResolved: ((android.content.Intent) -> Unit)? = null,
+        private val onLaunched: (Boolean) -> Unit = {},
     ) {
         private var finished = false
         private var webView: WebView? = null
@@ -164,7 +202,11 @@ object HeadlessWebViewResolver {
             val intent = targetUrl.toViewIntent(targetPackageName)
             onResolved?.invoke(intent)
             if (launchWhenResolved) {
-                PendingJumpCoordinator.launchAfterClipboardClear(context, clearClipboardAfterJump) {
+                PendingJumpCoordinator.launchAfterClipboardClear(
+                    context,
+                    clearClipboardAfterJump,
+                    onLaunched = onLaunched,
+                ) {
                     ActivityLaunchStrategy.launch(context, intent, userId)
                 }
             }

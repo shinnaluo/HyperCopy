@@ -202,9 +202,24 @@ object PendingJumpCoordinator {
                 openTargetAppOnly(appContext, jump, userId)
             }
             is PendingJump.WebViewJump -> {
-                recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = true)
-                entry.preload?.continueLaunch(appContext, userId)
-                    ?: HeadlessWebViewResolver.resolveAndLaunch(appContext, jump.url, jump.packageName, entry.clearClipboardAfterJump, userId)
+                // 以前这里在解析前就按「成功」记一条：目标没起来、解析失败也照样是绿的。
+                // 现在等真正启动完再落记录，和 Intent 跳转同一个口径。
+                val onLaunched: (Boolean) -> Unit = { launched ->
+                    recordJump(appContext, jump, TRIGGER_CONFIRMED, launched)
+                }
+                val preload = entry.preload
+                if (preload != null) {
+                    preload.continueLaunch(appContext, userId, onLaunched)
+                } else {
+                    HeadlessWebViewResolver.resolveAndLaunch(
+                        appContext,
+                        jump.url,
+                        jump.packageName,
+                        entry.clearClipboardAfterJump,
+                        userId,
+                        onLaunched,
+                    )
+                }
             }
             is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
                 appContext,
@@ -251,16 +266,14 @@ object PendingJumpCoordinator {
                 recordJump(context, jump, TRIGGER_AUTO, launched = false, openAppOnly = true)
                 openTargetAppOnly(context, jump, configuredUserId)
             }
-            is PendingJump.WebViewJump -> {
-                recordJump(context, jump, TRIGGER_AUTO, launched = true)
-                HeadlessWebViewResolver.resolveAndLaunch(
-                    context,
-                    jump.url,
-                    jump.packageName,
-                    clearClipboardAfterJump,
-                    configuredUserId,
-                )
-            }
+            is PendingJump.WebViewJump -> HeadlessWebViewResolver.resolveAndLaunch(
+                context,
+                jump.url,
+                jump.packageName,
+                clearClipboardAfterJump,
+                configuredUserId,
+                onLaunched = { launched -> recordJump(context, jump, TRIGGER_AUTO, launched) },
+            )
             is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
                 context,
                 clearClipboardAfterJump,
@@ -485,17 +498,21 @@ object PendingJumpCoordinator {
         val outcome = jumpOutcome(launched, openAppOnly)
         val result = outcome.result
         val reason = outcome.reason
-        runCatching {
-            JumpHistoryRepository(context).record(
-                ruleName = jump.title,
-                appLabel = context.packageLabel(jump.packageName),
-                packageName = jump.packageName,
-                link = link,
-                trigger = trigger,
-                result = result,
-                reason = reason,
-            )
-        }.onFailure { HyperLog.w(TAG, "record jump history failed: ${it.message}") }
+        // 落库要读整份记录再整份写回，还要查一次目标应用的显示名：不能留在点击回调（主线程）里。
+        // 不走「等清剪贴板」那条路时，onLaunched 是同步回调的，原来就是在主线程做这些。
+        notificationHandler.post {
+            runCatching {
+                JumpHistoryRepository(context).record(
+                    ruleName = jump.title,
+                    appLabel = context.packageLabel(jump.packageName),
+                    packageName = jump.packageName,
+                    link = link,
+                    trigger = trigger,
+                    result = result,
+                    reason = reason,
+                )
+            }.onFailure { HyperLog.w(TAG, "record jump history failed: ${it.message}") }
+        }
         recordUsage(context, jump, launched && !openAppOnly)
     }
 
