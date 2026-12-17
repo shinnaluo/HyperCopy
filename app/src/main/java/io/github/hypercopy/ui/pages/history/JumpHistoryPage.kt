@@ -35,6 +35,7 @@ import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.EmptyPage
+import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.eventKindColor
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.GroupHeader
@@ -150,16 +151,21 @@ fun JumpHistoryPage(
             item {
                 Card {
                     if (visibleEvents.isEmpty()) {
-                        // 筛空了也要说一句：不然一块空白 Card 看起来像加载失败
-                        Text(
-                            text = stringResource(R.string.events_filter_missed_empty),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(
+                        // 筛空了也要说一句：不然一块空白 Card 看起来像加载失败。
+                        // 和规则页同一个形态：给一次「回到全部」，省得用户自己回头去点 chips。
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(
                                 horizontal = CardInnerPadding,
                                 vertical = ListRowVerticalPadding,
                             ),
-                        )
+                        ) {
+                            EmptyTextBlock(
+                                title = stringResource(R.string.events_filter_missed_empty),
+                                summary = stringResource(R.string.events_filter_missed_empty_hint),
+                                actionLabel = stringResource(R.string.events_filter_all),
+                                onAction = { onlyMissed = false },
+                            )
+                        }
                     }
                     val visible = if (eventsExpanded) visibleEvents else visibleEvents.take(COLLAPSED_COUNT)
                     visible.forEach { event ->
@@ -196,8 +202,15 @@ fun JumpHistoryPage(
                                 entry.link.takeIf { it.isNotBlank() },
                             ),
                             onClick = { onEntryClick(entry) },
+                            // 长按的语义是「拿走这条链接」：没有链接时说一声，
+                            // 不要把应用名或包名塞进剪贴板——用户以为复制到了链接，粘出去才发现是别的
                             onLongClick = {
-                                copyText(entry.link.ifBlank { entry.appLabel.ifBlank { entry.packageName } })
+                                val text = historyCopyText(entry.link)
+                                if (text != null) {
+                                    copyText(text)
+                                } else {
+                                    context.toast(R.string.events_copy_no_link)
+                                }
                             },
                         )
                     }
@@ -220,6 +233,14 @@ fun JumpHistoryPage(
         }
     }
 }
+
+/**
+ * 长按跳转记录时复制什么：只复制真的链接。
+ *
+ * 之前是 `link.ifBlank { appLabel.ifBlank { packageName } }`，没有链接的记录长按会把应用名
+ * 塞进剪贴板，提示还写着「已复制」——用户粘到别处才发现复制的东西不对。
+ */
+internal fun historyCopyText(link: String): String? = link.takeIf { it.isNotBlank() }
 
 /** 折叠时每段各铺这么多条；要往下翻的多半是刚发生的事，没必要一次铺满 100 条。 */
 private const val COLLAPSED_COUNT = 20

@@ -23,13 +23,26 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 页面里就不要再手写「没有记录」这种空态了。
  */
 @Composable
-fun EmptyPage(title: String, summary: String = "", modifier: Modifier = Modifier) {
+fun EmptyPage(
+    title: String,
+    summary: String = "",
+    modifier: Modifier = Modifier,
+    /** 空态里那颗唯一能做的按钮；不给就是纯告知。 */
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = PagePadding, vertical = PagePadding),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EmptyTextBlock(title = title, summary = summary, center = true)
+        EmptyTextBlock(
+            title = title,
+            summary = summary,
+            center = true,
+            actionLabel = actionLabel,
+            onAction = onAction,
+        )
     }
 }
 
