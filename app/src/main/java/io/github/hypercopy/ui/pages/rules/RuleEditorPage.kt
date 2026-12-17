@@ -263,6 +263,23 @@ private fun RuleEditorForm(
                         // 读写都在 IO 上，落盘期间把按钮关掉，避免连点存出两条
                         enabled = !saveFlow.saving,
                         onClick = {
+                            // 正则写不通就先拦下：引擎编译失败会静默不命中，存进去只会变成一条
+                            // 永远不触发、界面还显示「启用」的规则
+                            val regexProblem = firstInvalidRegex(
+                                triggerRegexes = triggerRegexes,
+                                extractionRegexes = if (usesExtraction) extractionRegexes else emptyList(),
+                            )
+                            if (regexProblem != null) {
+                                context.toast(
+                                    when (regexProblem) {
+                                        is EditorRegexProblem.Trigger ->
+                                            context.getString(R.string.editor_regex_invalid_trigger, regexProblem.index)
+                                        is EditorRegexProblem.Extraction ->
+                                            context.getString(R.string.editor_regex_invalid_extraction, regexProblem.index)
+                                    },
+                                )
+                                return@TextButton
+                            }
                             if (isLinkDirectOpen && targetTemplate.isBlank() && packageName.isBlank()) {
                                 context.toast(R.string.rule_toast_template_or_package_required)
                                 return@TextButton

@@ -238,7 +238,9 @@
     <string name="editor_label_target_template">URL 跳转模板</string>
     <string name="editor_label_open_content_template">打开内容模板</string>
     <string name="editor_label_package_name_optional">包名，可留空</string>
-    <string name="editor_label_package_name_required">包名，必填</string>
+    <string name="editor_regex_invalid_trigger">第 %1$d 条匹配正则写不通（括号或转义不完整），改好再存</string>
+<string name="editor_regex_invalid_extraction">第 %1$d 条取码正则写不通（括号或转义不完整），改好再存</string>
+<string name="editor_label_package_name_required">包名，必填</string>
     <string name="editor_action_mode">执行类型</string>
     <string name="editor_open_mode">打开方式</string>
     <string name="editor_link_action_parse">解析参数</string>

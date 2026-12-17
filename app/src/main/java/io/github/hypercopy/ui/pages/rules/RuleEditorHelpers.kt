@@ -177,3 +177,34 @@ internal fun parsePackageName(targetUrl: String): String {
 }
 
 internal fun List<String>.firstNonBlankOr(default: String): String = firstOrNull { it.isNotBlank() } ?: default
+
+/**
+ * 编辑器里「写错了就不该存」的那一类问题。
+ *
+ * 匹配正则写坏（少个括号、把 `\d` 写成 `\D{6}` 之类）以前能一路存进规则库：引擎那边
+ * `cachedRegex` 编译失败就返回 null，规则永远不命中，而列表上它照样是绿色的「启用」。
+ * 用户只会觉得「这功能对我这个网站失效了」，查不出原因。
+ */
+internal sealed interface EditorRegexProblem {
+    /** 第几条匹配正则写不通，从 1 数起。 */
+    data class Trigger(val index: Int) : EditorRegexProblem
+
+    /** 第几条取码正则写不通，从 1 数起。 */
+    data class Extraction(val index: Int) : EditorRegexProblem
+}
+
+/** 找出第一条编译不过的正则；全都写得通就返回 null。空串不算错：调用方会用 `.*` 兜底。 */
+internal fun firstInvalidRegex(
+    triggerRegexes: List<String>,
+    extractionRegexes: List<String>,
+): EditorRegexProblem? {
+    triggerRegexes.forEachIndexed { index, pattern ->
+        if (pattern.isNotBlank() && !isValidRegex(pattern)) return EditorRegexProblem.Trigger(index + 1)
+    }
+    extractionRegexes.forEachIndexed { index, pattern ->
+        if (pattern.isNotBlank() && !isValidRegex(pattern)) return EditorRegexProblem.Extraction(index + 1)
+    }
+    return null
+}
+
+internal fun isValidRegex(pattern: String): Boolean = runCatching { Regex(pattern) }.isSuccess
