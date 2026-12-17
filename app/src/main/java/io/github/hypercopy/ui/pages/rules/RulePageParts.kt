@@ -43,6 +43,15 @@ internal fun openRuleEditor(context: Context, rule: RuleConfig) {
 }
 
 /**
+ * 合并行是不是「部分停用」。
+ *
+ * 判定只认条数，不碰 Compose：一条都没有、全开、全停都不算，mixed 才算。
+ * 之前这里只有一个 `any { it.enabled }`，全开和 mixed 在界面上完全一样。
+ */
+internal fun isPartiallyDisabled(enabledCount: Int, total: Int): Boolean =
+    total > 1 && enabledCount in 1 until total
+
+/**
  * 分组视图里的一行（可能代表同一 App 的多条规则）。
  *
  * 优先级链和「单 App 分组」卡片共用这一个实现，两种容器的行长得完全一样，
@@ -64,6 +73,9 @@ internal fun GroupCellRow(
     onEnabledRulesChange: (List<RuleConfig>, Boolean) -> Unit,
 ) {
     val cellIds = cell.rules.map { it.id }.toSet()
+    // 合并行代表同一 App 的多条规则：只有部分停用时既不算全开、也不算全停，
+    // 开关按「任一条启用」显示，行上必须另外标一枚「部分停用」，否则和全开长得一模一样
+    val enabledCount = cell.rules.count { it.enabled }
     Column(modifier = Modifier.fillMaxWidth()) {
         RuleTocRow(
             numberLabel = ordinal.toString(),
@@ -76,7 +88,8 @@ internal fun GroupCellRow(
             // 组标题已经写了「首选 云取」，这一行不再重复标一遍：编号 1 就是它的顺序
             trailingLabel = conflictLabel,
             trailingHighlight = false,
-            enabled = cell.rules.any { it.enabled },
+            enabled = enabledCount > 0,
+            partiallyDisabled = isPartiallyDisabled(enabledCount, cell.rules.size),
             hitCount = cell.rules.sumOf(hitCountOf),
             // 不再按层级缩进：包名本来就长，右移 26dp 只会让它更早被截断，顺序交给编号
             tierIndent = 0,

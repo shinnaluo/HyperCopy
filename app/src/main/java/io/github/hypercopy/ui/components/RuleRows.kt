@@ -283,6 +283,13 @@ internal fun RuleTocRow(
     trailingLabel: String,
     trailingHighlight: Boolean,
     enabled: Boolean,
+    /**
+     * 合并行里只停用了一部分规则。
+     *
+     * 这类行原来完全没有标记：`enabled` 取的是「任一条启用」，只有全部停用才挂「已停用」标签，
+     * 于是「同 App 三条规则、其中两条早被停用」在列表上和全开一模一样，用户得展开才看得出来。
+     */
+    partiallyDisabled: Boolean = false,
     tierIndent: Int,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
@@ -346,7 +353,11 @@ internal fun RuleTocRow(
                 )
                 // 停用状态原来只靠文字变淡和右侧开关的关态，一进多选态开关换成勾选框就彻底看不出来了，
                 // 这里补一枚小标签，两种状态都一直显示
-                if (!enabled) DisabledTag()
+                if (!enabled) {
+                    DisabledTag()
+                } else if (partiallyDisabled) {
+                    PartialDisabledTag()
+                }
                 // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
                 if (expandable) {
                     Text(
@@ -427,6 +438,15 @@ internal fun RuleTierHeader(
     }
 }
 
+/** 合并行里「部分停用」的标记：不是全停，所以不能写「已停用」，但也不能什么都不显示。 */
+@Composable
+internal fun PartialDisabledTag(modifier: Modifier = Modifier) {
+    RuleStateTag(
+        text = stringResource(R.string.rule_tag_partial_disabled),
+        modifier = modifier,
+    )
+}
+
 /**
  * 「已停用」小标签。
  *
@@ -435,8 +455,17 @@ internal fun RuleTierHeader(
  */
 @Composable
 internal fun DisabledTag(modifier: Modifier = Modifier) {
-    Text(
+    RuleStateTag(
         text = stringResource(R.string.rule_filter_disabled),
+        modifier = modifier,
+    )
+}
+
+/** 行上那枚状态小标签的样式：两种状态共用一份，免得「已停用」和「部分停用」长得不一样。 */
+@Composable
+private fun RuleStateTag(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
         style = MiuixTheme.textStyles.body2,
         fontSize = 11.sp,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
