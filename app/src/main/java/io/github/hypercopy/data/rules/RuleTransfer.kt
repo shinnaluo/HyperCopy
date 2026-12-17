@@ -26,6 +26,24 @@ data class RuleImportResult(
  * 规则的批量导入导出。导出格式与应用私有 rules.json 完全一致（version + rules），
  * 因此导出的文件既能发给他处修改，也能原样导回。
  */
+/** 确认框里最多摆几条被跳过的条目：再多就把按钮挤出屏幕。 */
+const val RULE_IMPORT_SKIP_PREVIEW = 5
+
+/** 跳过条目的预览：前面几条原样给出，剩下的只报个数。 */
+data class RuleSkipPreview(val lines: List<String>, val rest: Int)
+
+/**
+ * 被跳过的条目该怎么摆。
+ *
+ * 以前确认框只说「会跳过 N 条」，用户看不到是哪几条、为什么——真出问题（比如某条正则写坏）
+ * 只能靠事后翻记录。这里把「摆几条、还剩几条」收成纯函数，两处导入弹窗共用。
+ */
+fun ruleSkipPreview(skipped: List<String>, limit: Int = RULE_IMPORT_SKIP_PREVIEW): RuleSkipPreview =
+    RuleSkipPreview(
+        lines = skipped.take(limit),
+        rest = (skipped.size - limit).coerceAtLeast(0),
+    )
+
 object RuleTransfer {
     const val MIME_TYPE = "application/json"
 

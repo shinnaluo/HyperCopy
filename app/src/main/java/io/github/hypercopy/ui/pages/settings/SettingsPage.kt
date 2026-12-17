@@ -41,6 +41,7 @@ import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.pages.rules.RuleImportSkippedBlock
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import kotlinx.coroutines.Dispatchers
@@ -301,6 +302,7 @@ internal fun SettingsPage(
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+                RuleImportSkippedBlock(rulePack.first.skipped)
                 Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
                     TextButton(
                         text = stringResource(R.string.action_cancel),

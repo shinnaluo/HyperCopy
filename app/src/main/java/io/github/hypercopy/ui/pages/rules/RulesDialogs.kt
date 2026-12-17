@@ -34,6 +34,7 @@ import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
+import io.github.hypercopy.data.rules.ruleSkipPreview
 import io.github.hypercopy.ui.framework.ChipCornerRadius
 import io.github.hypercopy.ui.framework.RowHighlightRadius
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -231,6 +232,39 @@ internal fun RuleImportDialog(
     }
 }
 
+/**
+ * 「这些条目会被跳过」清单：确认框里把原因摆出来。
+ *
+ * 只有计数的时候，用户点「导入」才知道有几条要丢，事后也没处回看是哪几条；
+ * 这里最多摆 [RULE_IMPORT_SKIP_PREVIEW] 行，剩下只报个数，免得按钮被挤出屏幕。
+ */
+@Composable
+internal fun RuleImportSkippedBlock(skipped: List<String>) {
+    if (skipped.isEmpty()) return
+    val preview = ruleSkipPreview(skipped)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
+        Text(
+            text = stringResource(R.string.rule_import_skipped_title, skipped.size),
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        preview.lines.forEach { line ->
+            Text(
+                text = "· $line",
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        if (preview.rest > 0) {
+            Text(
+                text = stringResource(R.string.rule_import_skipped_rest, preview.rest),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
 /** 增量导入的确认框：把「覆盖 / 新增 / 不动」三个数字先摆出来，再让用户决定。 */
 @Composable
 internal fun RuleImportConfirmDialog(
@@ -256,6 +290,7 @@ internal fun RuleImportConfirmDialog(
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
+            RuleImportSkippedBlock(plan.skipped)
             Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
                 TextButton(
                     text = stringResource(R.string.action_cancel),

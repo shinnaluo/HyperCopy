@@ -205,7 +205,9 @@
     <string name="rule_toast_import_summary_skipped">导入完成：新增 %1$d 条，覆盖 %2$d 条，%3$d 条未变，跳过 %4$d 条</string>
     <string name="rule_import_confirm_title">确认导入规则</string>
     <string name="rule_import_confirm_summary">覆盖 %1$d 条，新增 %2$d 条，%3$d 条保持不变。</string>
-    <string name="rule_import_confirm_note">导入是增量合并：只更新文件里有变化的规则，本地其它规则不会被动到，也不会删除任何规则。</string>
+    <string name="rule_import_skipped_title">其中 %1$d 条会被跳过，不会导入：</string>
+<string name="rule_import_skipped_rest">……还有 %1$d 条，同样不会导入</string>
+<string name="rule_import_confirm_note">导入是增量合并：只更新文件里有变化的规则，本地其它规则不会被动到，也不会删除任何规则。</string>
     <string name="rule_import_confirm_action">确认导入</string>
     <string name="rule_import_all_same">这 %1$d 条规则都已存在且没有变化，无需导入</string>
     <string name="rule_hit_count">累计命中 %1$d 次</string>
