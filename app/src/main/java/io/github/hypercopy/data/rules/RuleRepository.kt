@@ -68,9 +68,11 @@ class RuleRepository(private val context: Context) {
         val rules = if (currentRules.any { it.id == normalized.id }) {
             currentRules.map { if (it.id == normalized.id) normalized else it }
         } else {
-            currentRules + normalized
+            insertIntoGroup(currentRules, normalized)
         }
-        persistRules(rules)
+        // 层号跟着数组顺序压实：新规则没写过层号(0)，压完就跟它所在那一层并列，
+        // 界面上标的「第几优先级」和实际第一个跳谁才是同一回事
+        persistRules(compactPriorities(rules, rules.mapNotNull { it.groupKey }.distinct()))
     }
 
     fun setRuleEnabled(ruleId: String, enabled: Boolean) {
@@ -96,13 +98,15 @@ class RuleRepository(private val context: Context) {
         val normalized = grouped.copy(updatedAt = System.currentTimeMillis())
         val current = readRules().toMutableList()
         val index = RuleTransfer.indexOfSameRule(current, normalized)
-        if (index >= 0) {
+        val rules = if (index >= 0) {
             if (current[index] == normalized) return false
             current[index] = normalized
+            current
         } else {
-            current.add(normalized)
+            // 云端规则同样要落进它自己那一组，别一路追加到整库末尾
+            insertIntoGroup(current, normalized).toMutableList()
         }
-        persistRules(current)
+        persistRules(compactPriorities(rules, rules.mapNotNull { it.groupKey }.distinct()))
         return true
     }
 

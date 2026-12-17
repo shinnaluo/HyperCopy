@@ -120,3 +120,25 @@ internal fun compactPriorities(rules: List<RuleConfig>, groupKeys: List<String>)
     }
     return if (changed) result else rules
 }
+
+/**
+ * 把一条新规则插到它自己那一组的最后一条之后。
+ *
+ * 原来新规则是 `currentRules + rule`，直接追加到整库末尾。看着没什么，实际有两个后果：
+ * 同一组的规则在数组里不再相邻，而「同层按使用频率排序」只认相邻段——新加的这条永远
+ * 不参与排序，用户会觉得那个开关对它无效；跨组顺序上它也排在所有规则之后，明明在自己
+ * 组里标着第一优先级，实际却是最后一个被尝试的。
+ *
+ * 组还不存在（新建分组）就按老办法追加到末尾。
+ */
+internal fun insertIntoGroup(rules: List<RuleConfig>, rule: RuleConfig): List<RuleConfig> {
+    val key = rule.groupKey
+    if (key.isNullOrBlank()) return rules + rule
+    val lastIndex = rules.indexOfLast { it.groupKey == key }
+    if (lastIndex < 0) return rules + rule
+    val result = ArrayList<RuleConfig>(rules.size + 1)
+    result.addAll(rules.subList(0, lastIndex + 1))
+    result += rule
+    result.addAll(rules.subList(lastIndex + 1, rules.size))
+    return result
+}
