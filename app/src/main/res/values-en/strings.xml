@@ -289,7 +289,11 @@
     <string name="cloud_toast_updated">Updated: %1$s</string>
     <string name="cloud_rule_outdated_summary">%1$s · Update available</string>
     <string name="cloud_rule_disabled_summary">%1$s · Disabled locally</string>
-    <string name="cloud_toast_batch_added">Added %1$d rules</string>
+    <string name="cloud_toast_batch_latest">These %1$d rules were already up to date</string>
+<string name="cloud_toast_batch_partial">Added %1$d rules, %2$d failed; tap again to retry</string>
+<string name="cloud_toast_batch_all_failed">All %1$d rules failed to install; check the network and retry</string>
+<string name="cloud_toast_sms_batch_partial">Added %1$d packs, %2$d keywords, %3$d packs failed</string>
+<string name="cloud_toast_batch_added">Added %1$d rules</string>
     <string name="cloud_toast_download_failed">Download failed: %1$s</string>
     <string name="cloud_sms_pack_summary">Verification keyword pack</string>
     <string name="cloud_sms_add">Add keywords</string>

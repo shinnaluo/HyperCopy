@@ -12,6 +12,48 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.toastLong
+
+/**
+ * 批量安装的账。
+ *
+ * [changed] 是真写进去（新增或覆盖）的条数，[unchanged] 是本地本来就和远端一样的条数，
+ * [failed] 是下载或落盘出错的条数。以前只有「成功条数」一个数：全是「已是最新」时会报
+ * 「已添加 0 条」，看着像整批失败；有两条没下下来也照样报「已添加 N 条」，静默吞掉。
+ */
+internal data class CloudBatchTally(
+    val changed: Int = 0,
+    val unchanged: Int = 0,
+    val failed: Int = 0,
+    /** 短信批里真正装上（写入或原本已存在）的包数。 */
+    val packs: Int = 0,
+    val keywords: Int = 0,
+)
+
+/** 批量安装结束后该说哪一句。抽成枚举，文案映射留在界面层。 */
+internal enum class CloudBatchMessage {
+    /** 一条都没走通，也没有「已是最新」的：整批失败。 */
+    AllFailed,
+    /** 全部写进去了。 */
+    AllChanged,
+    /** 全部本来就和远端一致。 */
+    AllLatest,
+    /** 装了又没装：至少有一条没装上。 */
+    Partial,
+    /** 短信包：全部成功。 */
+    SmsDone,
+    /** 短信包：有包没装上。 */
+    SmsPartial,
+}
+
+internal fun cloudBatchMessage(tally: CloudBatchTally, sms: Boolean): CloudBatchMessage {
+    if (sms) return if (tally.failed > 0) CloudBatchMessage.SmsPartial else CloudBatchMessage.SmsDone
+    if (tally.failed > 0) {
+        // 全失败要给一句独立的说法：报「已添加 0 条」看不出是失败还是没活干
+        return if (tally.changed + tally.unchanged == 0) CloudBatchMessage.AllFailed else CloudBatchMessage.Partial
+    }
+    return if (tally.unchanged > 0 && tally.changed == 0) CloudBatchMessage.AllLatest else CloudBatchMessage.AllChanged
+}
 
 /**
  * 云规则的下载簿记：单条下载、批量下载、短信包撤包。
@@ -79,7 +121,10 @@ internal class CloudRulesDownloadFlow(
             context.toast(R.string.cloud_toast_no_installed_rules_to_download)
             return
         }
-        var successCount = 0
+        var changed = 0
+        var unchanged = 0
+        var failed = 0
+        var packs = 0
         var keywordCount = 0
         rules.forEach { rule ->
             downloadingIds[rule.fileName] = true
@@ -87,25 +132,38 @@ internal class CloudRulesDownloadFlow(
                 runCatching { cloudRepository.downloadSmsKeywords(rule) }
                     .onSuccess { keywords ->
                         keywordCount += settingsRepository.mergeSmsKeywords(keywords)
-                        successCount++
                         packStore.save(rule.stableId(), rule.name, keywords)
+                        packs++
                     }
+                    .onFailure { failed++ }
             } else {
                 runCatching { cloudRepository.downloadRule(rule) }
                     .onSuccess { config ->
-                        // 和规则包导入共用一套判定：同一条规则换个来源下载不会再变成两份
-                        if (localRepository.mergeRule(config)) successCount++
+                        // mergeRule 返回 false 是「本地已经一模一样」，不是失败：
+                        // 以前这种不计进成功数，整批都是最新时会报「已添加 0 条」，看着像没装上
+                        if (localRepository.mergeRule(config)) changed++ else unchanged++
                         versionStore.save(rule.stableId(), rule.hash)
                     }
+                    .onFailure { failed++ }
             }
             downloadingIds[rule.fileName] = false
         }
         refresh()
-        context.toast(
-            if (category == RulePageCategory.Sms) {
-                context.getString(R.string.cloud_toast_sms_batch_added, successCount, keywordCount)
-            } else {
-                context.getString(R.string.cloud_toast_batch_added, successCount)
+        val tally = CloudBatchTally(
+            changed = changed,
+            unchanged = unchanged,
+            failed = failed,
+            packs = packs,
+            keywords = keywordCount,
+        )
+        context.toastLong(
+            when (cloudBatchMessage(tally, sms = category == RulePageCategory.Sms)) {
+                CloudBatchMessage.AllFailed -> context.getString(R.string.cloud_toast_batch_all_failed, failed)
+                CloudBatchMessage.AllChanged -> context.getString(R.string.cloud_toast_batch_added, changed)
+                CloudBatchMessage.AllLatest -> context.getString(R.string.cloud_toast_batch_latest, unchanged)
+                CloudBatchMessage.Partial -> context.getString(R.string.cloud_toast_batch_partial, changed, failed)
+                CloudBatchMessage.SmsDone -> context.getString(R.string.cloud_toast_sms_batch_added, tally.packs, keywordCount)
+                CloudBatchMessage.SmsPartial -> context.getString(R.string.cloud_toast_sms_batch_partial, tally.packs, keywordCount, failed)
             },
         )
     }

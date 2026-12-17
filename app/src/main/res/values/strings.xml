@@ -311,7 +311,11 @@
     <string name="cloud_toast_updated">已更新：%1$s</string>
     <string name="cloud_rule_outdated_summary">%1$s · 有新版本</string>
     <string name="cloud_rule_disabled_summary">%1$s · 本地已停用</string>
-    <string name="cloud_toast_batch_added">已添加 %1$d 条规则</string>
+    <string name="cloud_toast_batch_latest">这 %1$d 条规则本来就已经是最新的</string>
+<string name="cloud_toast_batch_partial">已添加 %1$d 条，%2$d 条没装上，可再点一次重试</string>
+<string name="cloud_toast_batch_all_failed">%1$d 条都没装上，检查网络后重试</string>
+<string name="cloud_toast_sms_batch_partial">已加入 %1$d 个包、%2$d 个关键词，%3$d 个包没装上</string>
+<string name="cloud_toast_batch_added">已添加 %1$d 条规则</string>
     <string name="cloud_toast_download_failed">下载失败：%1$s</string>
     <string name="cloud_sms_pack_summary">验证码关键词包</string>
     <string name="cloud_sms_add">加入关键词</string>
