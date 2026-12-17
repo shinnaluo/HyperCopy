@@ -39,11 +39,14 @@ internal fun CloudRulesListBody(
     filteredRules: List<CloudRule>,
     installState: CloudInstallState,
     downloadingIds: Map<String, Boolean>,
+    ignoredIds: Set<String>,
+    ignoredCount: Int,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
     onDownloadAll: () -> Unit,
     onDownload: (CloudRule) -> Unit,
     onRemovePack: (CloudRule) -> Unit,
+    onRestoreIgnored: () -> Unit,
     bottomContentPadding: Dp,
 ) {
     // 只能一条条点的时候，换机或初次导入要重复几百次；「有更新」也算待办，
@@ -103,6 +106,12 @@ internal fun CloudRulesListBody(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        // 有「删过但云上还有」的条目时说一句，否则用户会以为「下载全部」漏装了
+        if (ignoredCount > 0) {
+            item {
+                CloudIgnoredHintCard(count = ignoredCount, onRestore = onRestoreIgnored)
+            }
+        }
         if (filteredRules.isEmpty()) {
             item {
                 CloudRulesEmptyCard(
@@ -128,6 +137,7 @@ internal fun CloudRulesListBody(
                         downloaded = view?.installed == true,
                         outdated = view?.outdated == true,
                         disabledLocally = view?.disabledLocally == true,
+                        ignored = rule.stableId() in ignoredIds,
                         downloading = downloadingIds[rule.fileName] == true,
                         onDownload = { onDownload(rule) },
                     )

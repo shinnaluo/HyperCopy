@@ -12,10 +12,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
+import io.github.hypercopy.data.rules.CloudIgnoreStore
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.data.rules.cloudIgnoreEntries
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
@@ -48,6 +50,7 @@ internal fun RuleClearDialogsHost(
     onClearSnapshotAvailableChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val cloudIgnoreStore = remember { CloudIgnoreStore(context.applicationContext) }
 
     DeleteRulesDialog(
         show = showDelete,
@@ -60,6 +63,8 @@ internal fun RuleClearDialogsHost(
             mutator.mutateFor({
                 repository.snapshotBeforeClear()
                 repository.deleteRules(selectedIds)
+                // 手选删掉的云规则记一笔：不然「下载全部」会把它装回来，删一次装一次
+                cloudIgnoreStore.ignore(cloudIgnoreEntries(rules.filter { it.id in selectedIds }))
                 repository.clearSnapshotSize() > 0
             }) { canRestore ->
                 onClearSnapshotAvailableChange(canRestore)

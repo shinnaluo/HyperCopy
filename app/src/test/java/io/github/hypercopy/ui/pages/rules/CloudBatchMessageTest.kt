@@ -48,4 +48,25 @@ class CloudBatchMessageTest {
             cloudBatchMessage(CloudBatchTally(changed = 1, keywords = 4, failed = 1), sms = true),
         )
     }
+
+    @Test
+    fun `全被删除名册挡掉时有独立说法`() {
+        assertEquals(
+            CloudBatchMessage.AllIgnored,
+            cloudBatchMessage(CloudBatchTally(ignored = 3), sms = false),
+        )
+    }
+
+    @Test
+    fun `装了又被挡掉几条时仍按装上的说法收尾`() {
+        assertEquals(
+            CloudBatchMessage.AllChanged,
+            cloudBatchMessage(CloudBatchTally(changed = 2, ignored = 1), sms = false),
+        )
+        // 被挡掉的不算「失败」，别把用户自己删过的那几条报成没装上
+        assertEquals(
+            CloudBatchMessage.AllLatest,
+            cloudBatchMessage(CloudBatchTally(unchanged = 2, ignored = 1), sms = false),
+        )
+    }
 }

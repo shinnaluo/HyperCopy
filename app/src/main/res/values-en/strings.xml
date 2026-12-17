@@ -291,6 +291,13 @@
     <string name="cloud_toast_updated">Updated: %1$s</string>
     <string name="cloud_rule_outdated_summary">%1$s · Update available</string>
     <string name="cloud_rule_disabled_summary">%1$s · Disabled locally</string>
+    <string name="cloud_rule_ignored_summary">%1$s · You deleted this one</string>
+    <string name="cloud_ignored_title">%1$d deleted rules are being skipped</string>
+    <string name="cloud_ignored_summary">"Download all" will not install them again; restore first to reinstall</string>
+    <string name="cloud_ignored_restore">Restore</string>
+    <string name="cloud_ignored_restored">Restored %1$d rules, you can download them again</string>
+    <string name="cloud_toast_batch_ignored_only">These %1$d rules were deleted by you and were skipped; tap Restore above to reinstall</string>
+    <string name="cloud_toast_batch_ignored_suffix">%1$s; %2$d more were skipped because you deleted them</string>
     <string name="cloud_toast_batch_latest">These %1$d rules were already up to date</string>
 <string name="cloud_toast_batch_partial">Added %1$d rules, %2$d failed; tap again to retry</string>
 <string name="cloud_toast_batch_all_failed">All %1$d rules failed to install; check the network and retry</string>

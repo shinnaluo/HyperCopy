@@ -3,6 +3,7 @@ package io.github.hypercopy.ui.pages.rules
 import android.content.Context
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.CloudRule
+import io.github.hypercopy.data.rules.CloudIgnoreStore
 import io.github.hypercopy.data.rules.CloudRuleException
 import io.github.hypercopy.data.rules.CloudRulesRepository
 import io.github.hypercopy.data.rules.CloudVersionStore
@@ -30,6 +31,8 @@ internal data class CloudBatchTally(
     /** 短信批里真正装上（写入或原本已存在）的包数。 */
     val packs: Int = 0,
     val keywords: Int = 0,
+    /** 用户自己删过、这次故意没装的条数。 */
+    val ignored: Int = 0,
 )
 
 /** 单条安装的结果。批量里只关心这三档，文案在最后统一拼。 */
@@ -64,6 +67,8 @@ internal enum class CloudBatchMessage {
     SmsDone,
     /** 短信包：有包没装上。 */
     SmsPartial,
+    /** 有活要干，但每一条都在「删除名册」里：一条没装，也不是失败。 */
+    AllIgnored,
 }
 
 internal fun cloudBatchMessage(tally: CloudBatchTally, sms: Boolean): CloudBatchMessage {
@@ -72,7 +77,27 @@ internal fun cloudBatchMessage(tally: CloudBatchTally, sms: Boolean): CloudBatch
         // 全失败要给一句独立的说法：报「已添加 0 条」看不出是失败还是没活干
         return if (tally.changed + tally.unchanged == 0) CloudBatchMessage.AllFailed else CloudBatchMessage.Partial
     }
+    // 除了被删名册挡掉的，一条都没动：既不是「已是最新」，也不是失败
+    if (tally.changed == 0 && tally.unchanged == 0 && tally.ignored > 0) return CloudBatchMessage.AllIgnored
     return if (tally.unchanged > 0 && tally.changed == 0) CloudBatchMessage.AllLatest else CloudBatchMessage.AllChanged
+}
+
+/**
+ * 把待装清单按「删除名册」切成两半：左边要装，右边被跳过几条。
+ *
+ * 抽成纯函数是为了能单测：名册是文件，分布规则不该跟着文件系统一起测。
+ */
+internal fun partitionIgnored(
+    candidates: List<CloudRule>,
+    ignoredIds: Set<String>,
+): Pair<List<CloudRule>, Int> {
+    if (ignoredIds.isEmpty()) return candidates to 0
+    val installable = ArrayList<CloudRule>(candidates.size)
+    var ignored = 0
+    candidates.forEach { rule ->
+        if (rule.stableId() in ignoredIds) ignored++ else installable += rule
+    }
+    return installable to ignored
 }
 
 /**
@@ -90,6 +115,7 @@ internal class CloudRulesDownloadFlow(
     private val versionStore: CloudVersionStore,
     private val packStore: SmsPackStore,
     private val settingsRepository: SettingsRepository,
+    private val ignoreStore: CloudIgnoreStore,
 ) {
     /** 单条规则：短信包走关键词合并，普通规则走规则库合并，两种都记版本账。 */
     suspend fun downloadOne(
@@ -111,6 +137,8 @@ internal class CloudRulesDownloadFlow(
                     val written = withContext(Dispatchers.IO) {
                         val merged = localRepository.mergeRule(config)
                         versionStore.save(rule.stableId(), rule.hash)
+                        // 用户自己点了这一条：从「删除名册」里划掉，以后批量下载不再跳过它
+                        ignoreStore.forget(rule.stableId())
                         merged
                     }
                     refresh()
@@ -135,18 +163,25 @@ internal class CloudRulesDownloadFlow(
         downloadingIds: MutableMap<String, Boolean>,
         installState: CloudInstallState,
         category: RulePageCategory,
+        ignoredIds: Set<String>,
         refresh: suspend () -> Unit,
     ) {
         // 远端改过的那几条也要一起补，不然「下载全部」永远只会补缺不补新
-        val rules = candidates.filter { rule ->
+        val pending = candidates.filter { rule ->
             rule.isPendingIn(installState) && downloadingIds[rule.fileName] != true
         }
+        // 用户自己删过的别再装回来：删一次装一次，改不掉也删不干净
+        val (rules, ignoredCount) = partitionIgnored(pending, ignoredIds)
         if (rules.isEmpty()) {
-            context.toast(R.string.cloud_toast_no_installed_rules_to_download)
+            if (ignoredCount > 0) {
+                context.toast(context.getString(R.string.cloud_toast_batch_ignored_only, ignoredCount))
+            } else {
+                context.toast(R.string.cloud_toast_no_installed_rules_to_download)
+            }
             return
         }
         var keywordCount = 0
-        var tally = CloudBatchTally()
+        var tally = CloudBatchTally(ignored = ignoredCount)
         rules.forEach { rule ->
             downloadingIds[rule.fileName] = true
             // 网络和本地落盘都在 IO：十几条规则逐条读写 rules.json，留在主线程会一路卡帧
@@ -160,14 +195,23 @@ internal class CloudRulesDownloadFlow(
             downloadingIds[rule.fileName] = false
         }
         refresh()
+        val outcome = cloudBatchMessage(tally, sms = category == RulePageCategory.Sms)
+        val message = when (outcome) {
+            CloudBatchMessage.AllFailed -> context.getString(R.string.cloud_toast_batch_all_failed, tally.failed)
+            CloudBatchMessage.AllChanged -> context.getString(R.string.cloud_toast_batch_added, tally.changed)
+            CloudBatchMessage.AllLatest -> context.getString(R.string.cloud_toast_batch_latest, tally.unchanged)
+            CloudBatchMessage.Partial -> context.getString(R.string.cloud_toast_batch_partial, tally.changed, tally.failed)
+            CloudBatchMessage.SmsDone -> context.getString(R.string.cloud_toast_sms_batch_added, tally.packs, keywordCount)
+            CloudBatchMessage.SmsPartial -> context.getString(R.string.cloud_toast_sms_batch_partial, tally.packs, keywordCount, tally.failed)
+            CloudBatchMessage.AllIgnored -> context.getString(R.string.cloud_toast_batch_ignored_only, tally.ignored)
+        }
+        // 混着装的批次也要交代一句「还有几条没装」，否则用户会以为下载全部装漏了；
+        // 全是忽略的那种本身就是这句话，不必再叠一层
         context.toastLong(
-            when (cloudBatchMessage(tally, sms = category == RulePageCategory.Sms)) {
-                CloudBatchMessage.AllFailed -> context.getString(R.string.cloud_toast_batch_all_failed, tally.failed)
-                CloudBatchMessage.AllChanged -> context.getString(R.string.cloud_toast_batch_added, tally.changed)
-                CloudBatchMessage.AllLatest -> context.getString(R.string.cloud_toast_batch_latest, tally.unchanged)
-                CloudBatchMessage.Partial -> context.getString(R.string.cloud_toast_batch_partial, tally.changed, tally.failed)
-                CloudBatchMessage.SmsDone -> context.getString(R.string.cloud_toast_sms_batch_added, tally.packs, keywordCount)
-                CloudBatchMessage.SmsPartial -> context.getString(R.string.cloud_toast_sms_batch_partial, tally.packs, keywordCount, tally.failed)
+            if (tally.ignored > 0 && outcome != CloudBatchMessage.AllIgnored) {
+                context.getString(R.string.cloud_toast_batch_ignored_suffix, message, tally.ignored)
+            } else {
+                message
             },
         )
     }

@@ -31,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.CloudRule
+import io.github.hypercopy.data.rules.CloudIgnoreStore
+import io.github.hypercopy.data.rules.CLOUD_RULE_ID_PREFIX
 import io.github.hypercopy.data.rules.CloudRuleException
 import io.github.hypercopy.data.rules.CloudRulesRepository
 import io.github.hypercopy.data.rules.CloudVersionStore
@@ -67,6 +69,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.icon.extended.Download
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.hypercopy.ui.framework.AppIconSize
@@ -90,6 +93,7 @@ fun CloudRulesPage(
     val localRepository = remember { RuleRepository(context.applicationContext) }
     val versionStore = remember { CloudVersionStore(context.applicationContext) }
     val packStore = remember { SmsPackStore(context.applicationContext) }
+    val ignoreStore = remember { CloudIgnoreStore(context.applicationContext) }
 
     var selectedCategory by remember { mutableStateOf(RulePageCategory.Link) }
     var searchQuery by remember { mutableStateOf("") }
@@ -98,6 +102,8 @@ fun CloudRulesPage(
     var error by remember { mutableStateOf<String?>(null) }
     // 本地四本账（已下载 id、包名+名字主干、远端 hash、短信关键词包）合成一个快照
     var installState by remember { mutableStateOf(CloudInstallState()) }
+    // 用户自己删过的云端规则：批量下载按这本名册跳过，页面上也能一键恢复
+    var ignored by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var installedPackageNames by remember { mutableStateOf<Set<String>>(emptySet()) }
     val rulesCache = remember { mutableStateMapOf<RulePageCategory, List<CloudRule>>() }
     val downloadingIds = remember { mutableStateMapOf<String, Boolean>() }
@@ -105,7 +111,7 @@ fun CloudRulesPage(
     // 读的是规则文件（首解析要解一遍 JSON）加两本账，全部走 IO：
     // 之前这段直接在 ON_RESUME 观察者里同步跑，规则一多回前台会顿一下
     suspend fun refreshDownloadedIds() {
-        installState = withContext(Dispatchers.IO) {
+        val snapshot = withContext(Dispatchers.IO) {
             val localRules = localRepository.readRules()
             CloudInstallState(
                 downloadedIds = localRules.map { it.id }.toSet(),
@@ -121,6 +127,8 @@ fun CloudRulesPage(
                 enabledKeys = localRules.filter { it.enabled }.map { it.ruleNameKey() }.toSet(),
             )
         }
+        installState = snapshot
+        ignored = withContext(Dispatchers.IO) { ignoreStore.read() }
     }
 
     // 请求代号：快速连点分类时，先发出去的那次可能后回来，不能让它把当前分类的列表盖掉
@@ -170,6 +178,7 @@ fun CloudRulesPage(
             versionStore = versionStore,
             packStore = packStore,
             settingsRepository = settingsRepository,
+            ignoreStore = ignoreStore,
         )
     }
 
@@ -180,8 +189,18 @@ fun CloudRulesPage(
                 downloadingIds = downloadingIds,
                 installState = installState,
                 category = selectedCategory,
+                ignoredIds = ignored.keys,
                 refresh = ::refreshDownloadedIds,
             )
+        }
+    }
+
+    /** 「恢复已忽略」：清空名册，下次「下载全部」就会重新把这些装回来。 */
+    fun restoreIgnored() {
+        scope.launch {
+            val count = withContext(Dispatchers.IO) { ignoreStore.clear() }
+            refreshDownloadedIds()
+            if (count > 0) context.toast(context.getString(R.string.cloud_ignored_restored, count))
         }
     }
 
@@ -285,11 +304,17 @@ fun CloudRulesPage(
                     filteredRules = filteredRules,
                     installState = installState,
                     downloadingIds = downloadingIds,
+                    ignoredIds = ignored.keys,
+                    // 名册是按分类记的：切到「验证码」时只说这一分类下被忽略了几条
+                    ignoredCount = ignored.keys.count {
+                        it.startsWith("${CLOUD_RULE_ID_PREFIX}${selectedCategory.folderName()}_")
+                    },
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
                     onDownloadAll = { downloadBatch(filteredRules) },
                     onDownload = { handleDownload(it) },
                     onRemovePack = { handleRemovePack(it) },
+                    onRestoreIgnored = { restoreIgnored() },
                     bottomContentPadding = bottomContentPadding,
                 )
             }
@@ -405,6 +430,47 @@ internal fun CloudRulesEmptyCard(isSearching: Boolean, isSms: Boolean) {
     }
 }
 
+/**
+ * 「删过、云上还有」的提示条：只在本分类确实有被忽略的条目时出现。
+ *
+ * 不放进设置页也不做成弹窗：它解释的是「下载全部为什么少装了几条」，
+ * 必须挨着那个按钮说，否则用户只会觉得下载漏了。
+ */
+@Composable
+internal fun CloudIgnoredHintCard(count: Int, onRestore: () -> Unit) {
+    Card {
+        SettingsRow(
+            title = stringResource(R.string.cloud_ignored_title, count),
+            summary = stringResource(R.string.cloud_ignored_summary),
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .padding(end = SpacingMd)
+                        .size(AppIconSize)
+                        .clip(CapsuleShape)
+                        .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(IconSizeSm),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            },
+            onClick = null,
+            trailing = {
+                TextButton(
+                    text = stringResource(R.string.cloud_ignored_restore),
+                    onClick = onRestore,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            },
+        )
+    }
+}
+
 /** 短信分类的条目是关键词包，副标题说的是「会往设置里加什么」，不是包名。 */
 @Composable
 internal fun CloudSmsPackCard(
@@ -470,6 +536,7 @@ internal fun CloudRuleCard(
     downloaded: Boolean,
     outdated: Boolean,
     disabledLocally: Boolean = false,
+    ignored: Boolean = false,
     downloading: Boolean,
     onDownload: () -> Unit,
 ) {
@@ -479,10 +546,12 @@ internal fun CloudRuleCard(
     Card {
         SettingsRow(
             title = rule.name,
-            // 「有新版本」比「已停用」更要紧：先提醒更新，更新完还是停用状态再说那一句
+            // 「有新版本」比「已停用」更要紧：先提醒更新，更新完还是停用状态再说那一句；
+            // 「删过」放最后：它只是解释「为什么下载全部跳过了这条」，不影响点它安装
             summary = when {
                 outdated -> stringResource(R.string.cloud_rule_outdated_summary, summaryText)
                 disabledLocally -> stringResource(R.string.cloud_rule_disabled_summary, summaryText)
+                ignored -> stringResource(R.string.cloud_rule_ignored_summary, summaryText)
                 else -> summaryText
             },
             leading = { PackageIcon(packageName = rule.packageName, modifier = Modifier.padding(end = SpacingMd)) },

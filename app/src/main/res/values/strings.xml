@@ -313,6 +313,13 @@
     <string name="cloud_toast_updated">已更新：%1$s</string>
     <string name="cloud_rule_outdated_summary">%1$s · 有新版本</string>
     <string name="cloud_rule_disabled_summary">%1$s · 本地已停用</string>
+    <string name="cloud_rule_ignored_summary">%1$s · 你删过这条</string>
+    <string name="cloud_ignored_title">已忽略 %1$d 条你删过的规则</string>
+    <string name="cloud_ignored_summary">「下载全部」不会把它们装回来，要重装先点恢复</string>
+    <string name="cloud_ignored_restore">恢复</string>
+    <string name="cloud_ignored_restored">已恢复 %1$d 条，可以重新下载</string>
+    <string name="cloud_toast_batch_ignored_only">这 %1$d 条你删过，没有再装回；要重装点上面的「恢复」</string>
+    <string name="cloud_toast_batch_ignored_suffix">%1$s；另有 %2$d 条你删过，没有装回</string>
     <string name="cloud_toast_batch_latest">这 %1$d 条规则本来就已经是最新的</string>
 <string name="cloud_toast_batch_partial">已添加 %1$d 条，%2$d 条没装上，可再点一次重试</string>
 <string name="cloud_toast_batch_all_failed">%1$d 条都没装上，检查网络后重试</string>

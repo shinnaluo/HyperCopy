@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.Config
+import io.github.hypercopy.data.rules.CloudIgnoreStore
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
@@ -105,6 +106,7 @@ fun RulesPage(
     val density = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val repository = remember { RuleRepository(context.applicationContext) }
+    val cloudIgnoreStore = remember { CloudIgnoreStore(context.applicationContext) }
     val settingsRepository = remember { SettingsRepository(context.applicationContext) }
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
     // 首帧不给空列表：先放一个「读盘中」标记，规则从 IO 线程读完再一次性交给界面，
@@ -173,7 +175,12 @@ fun RulesPage(
     // 恢复上次清空：把快照增量合并回规则库，恢复完删快照，避免「再恢复一次」把删掉的又加一遍
     LaunchedEffect(restoreClearedRulesRequest) {
         if (restoreClearedRulesRequest == 0) return@LaunchedEffect
-        val restored = withContext(Dispatchers.IO) { repository.restoreClearSnapshot() }
+        val restored = withContext(Dispatchers.IO) {
+            val count = repository.restoreClearSnapshot()
+            // 回来的云规则不该还挂在「删过」名册里，否则云端仍会显示成「你删过这条」
+            cloudIgnoreStore.forgetAll(repository.readRules().map { it.id })
+            count
+        }
         rules = withContext(Dispatchers.IO) { repository.readRules() }
         onClearSnapshotAvailableChange(repository.clearSnapshotSize() > 0)
         context.toast(
