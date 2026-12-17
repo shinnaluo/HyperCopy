@@ -464,8 +464,6 @@ class RuleRepository(private val context: Context) {
             }
             // 规则变了就顺手把 hook 侧的触发索引刷新一遍
             TriggerIndexSync.sync(context)
-            // 点击拦截用的是另一套精简规则集，同样得跟着变
-            TapConfigSync.sync(context)
             ruleChanges.tryEmit(Unit)
         }
     }

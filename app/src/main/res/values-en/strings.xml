@@ -544,8 +544,6 @@
     <string name="settings_diagnostics_summary">Diagnose link matching and the rule library, test SMS parsing</string>
     <string name="settings_strip_tracking">Strip tracking parameters</string>
     <string name="settings_strip_tracking_summary">Drops share-tracking parameters such as utm_source and spm before opening. Business parameters are never touched.</string>
-    <string name="settings_tap_menu">Glass menu on link tap</string>
-    <string name="settings_tap_menu_summary">Show a menu when you tap a link inside an app, so you can pick where it opens. WeChat, QQ and other common apps are already in the module scope; add any other app in LSPosed.</string>
     <string name="settings_usage_ordering">Order same-tier candidates by usage</string>
     <string name="settings_usage_ordering_summary">Within one priority tier, the most-used rules come first. Priority tiers themselves do not change.</string>
     <string name="diagnostics_input_hint">Paste a link or share text</string>
@@ -604,9 +602,6 @@
     <string name="home_latest_code_copied">Code copied</string>
 
     <!-- Island probe -->
-    <string name="diagnostics_tap_menu">Link tap interception</string>
-    <string name="diagnostics_tap_menu_on">On: tapping a link inside an app in the scope opens the glass menu. WeChat, QQ and other common apps are preset; if an app does nothing, add it to the LSPosed scope.</string>
-    <string name="diagnostics_tap_menu_off">Off: links open directly. Turning it on needs no extra setup for common apps.</string>
     <string name="diagnostics_island_probe">Super island probe</string>
     <string name="diagnostics_island_unknown">No code notification sent yet, nothing to judge</string>
     <string name="diagnostics_island_blocked">Blocked by the system; the network bypass is used instead</string>

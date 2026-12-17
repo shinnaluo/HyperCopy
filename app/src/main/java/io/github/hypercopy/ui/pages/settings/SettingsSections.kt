@@ -23,7 +23,6 @@ import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.Forward
-import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Search
@@ -286,8 +285,6 @@ internal val JumpCardText = intArrayOf(
     R.string.detect_cloned_app_summary,
     R.string.settings_strip_tracking,
     R.string.settings_strip_tracking_summary,
-    R.string.settings_tap_menu,
-    R.string.settings_tap_menu_summary,
     R.string.settings_usage_ordering,
     R.string.settings_usage_ordering_summary,
 )
@@ -299,8 +296,6 @@ internal fun JumpSettingsCard(
     onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
     stripTrackingParams: Boolean,
     onStripTrackingParamsChange: (Boolean) -> Unit,
-    tapMenu: Boolean,
-    onTapMenuChange: (Boolean) -> Unit,
     usageOrdering: Boolean,
     onUsageOrderingChange: (Boolean) -> Unit,
     detectClonedApp: Boolean,
@@ -326,13 +321,6 @@ internal fun JumpSettingsCard(
             summary = stringResource(R.string.settings_strip_tracking_summary),
             checked = stripTrackingParams,
             onCheckedChange = { onStripTrackingParamsChange(!stripTrackingParams) },
-        )
-        SwitchAction(
-            icon = MiuixIcons.Link,
-            title = stringResource(R.string.settings_tap_menu),
-            summary = stringResource(R.string.settings_tap_menu_summary),
-            checked = tapMenu,
-            onCheckedChange = { onTapMenuChange(!tapMenu) },
         )
         SwitchAction(
             icon = MiuixIcons.Refresh,

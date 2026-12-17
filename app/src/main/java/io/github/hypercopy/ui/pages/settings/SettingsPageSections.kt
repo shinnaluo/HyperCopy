@@ -142,8 +142,6 @@ internal fun LazyListScope.settingsJumpSection(
             onClipboardMonitorModeChange = callbacks.onClipboardMonitorModeChange,
             stripTrackingParams = values.stripTrackingParams,
             onStripTrackingParamsChange = callbacks.onStripTrackingParamsChange,
-            tapMenu = values.tapMenu,
-            onTapMenuChange = callbacks.onTapMenuChange,
             usageOrdering = values.usageOrdering,
             onUsageOrderingChange = callbacks.onUsageOrderingChange,
             detectClonedApp = values.detectClonedApp,

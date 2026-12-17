@@ -30,7 +30,6 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
         jumpNotificationModeFromValue(repository.readJumpNotificationMode()),
     )
     var stripTrackingParams by mutableStateOf(repository.readStripTrackingParams())
-    var tapMenu by mutableStateOf(repository.readTapMenu())
     var usageOrdering by mutableStateOf(repository.readUsageOrdering())
     var smsCodeEnabled by mutableStateOf(repository.readSmsCodeEnabled())
     var smsCodeAutoFill by mutableStateOf(repository.readSmsCodeAutoFill())
@@ -55,7 +54,6 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
         clipboardMonitorMode = clipboardMonitorModeFromValue(repository.readClipboardMonitorMode())
         jumpNotificationMode = jumpNotificationModeFromValue(repository.readJumpNotificationMode())
         stripTrackingParams = repository.readStripTrackingParams()
-        tapMenu = repository.readTapMenu()
         usageOrdering = repository.readUsageOrdering()
         smsCodeEnabled = repository.readSmsCodeEnabled()
         smsCodeAutoFill = repository.readSmsCodeAutoFill()

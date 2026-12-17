@@ -192,9 +192,6 @@ fun DiagnosticsPage(
             // 超级岛到底有没有被系统剥掉，以前只写日志；这里直接给结论，省得用户猜
             item { IslandProbeCard() }
 
-            // 点了链接没弹菜单，先看这里：多半是这个应用没进作用域
-            item { TapMenuCard(config.tapMenu) }
-
             // 复制了没反应，是 hook 没送来还是规则没命中？这行时间戳直接回答
             item { ClipboardChainCard() }
     

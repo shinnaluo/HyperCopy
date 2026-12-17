@@ -105,10 +105,6 @@ public class HookEntry extends XposedModule {
         logDebug("module loaded: process=" + param.getProcessName()
             + ", systemServer=" + param.isSystemServer()
             + ", api=" + getApiVersion());
-        // 点击拦截要装在来源应用自己的进程里：系统进程那边没有 Activity，也没有用户点击
-        if (!param.isSystemServer()) {
-            TapMenuHook.install(this, HookEntry.class.getClassLoader(), param.getProcessName());
-        }
     }
 
     @Override
