@@ -13,6 +13,14 @@ import org.junit.Test
  */
 class RuleEngineCacheTest {
 
+    /**
+     * 「只挑一条」的口径：和运行时、诊断页用的是同一个函数（[resolveRuleCandidates] 传 limit = 1）。
+     * 早先这里另有一个 findRule 简化版，只按「启用 + 命中 + 已安装」取第一条，
+     * 不认浏览器让位、也不认解析型规则提取不到捕获组时的退让，结论和实际执行的可能不一样。
+     */
+    private fun firstMatch(text: String, rules: List<RuleConfig>): RuleConfig? =
+        resolveRuleCandidates(text, rules, null, limit = 1).firstOrNull()?.rule
+
     private fun rule(name: String, pattern: String, packageName: String) = RuleConfig(
         name = name,
         matchRegex = pattern,
@@ -38,10 +46,10 @@ class RuleEngineCacheTest {
         val taobaoLink = "https://e.cn/AbCdEf"
         val jdLink = "https://3.cn/1aBcDe"
 
-        assertEquals(taobao, findRule(taobaoLink, listOf(taobao)))
+        assertEquals(taobao, firstMatch(taobaoLink, listOf(taobao)))
         // 换成京东规则后，淘宝链接必须立刻变成「没有规则命中」，而不是沿用上一条
-        assertNull(findRule(taobaoLink, listOf(jd)))
-        assertEquals(jd, findRule(jdLink, listOf(jd)))
+        assertNull(firstMatch(taobaoLink, listOf(jd)))
+        assertEquals(jd, firstMatch(jdLink, listOf(jd)))
     }
 
     @Test
@@ -54,12 +62,12 @@ class RuleEngineCacheTest {
     @Test
     fun invalidTriggerRegexNeverMatches() {
         val broken = rule("坏正则", "e\\.cn/([", "com.taobao.taobao")
-        assertEquals(null, findRule("https://e.cn/AbCdEf", listOf(broken)))
+        assertEquals(null, firstMatch("https://e.cn/AbCdEf", listOf(broken)))
     }
 
     @Test
     fun disabledRuleIsSkipped() {
         val disabled = taobao.copy(enabled = false)
-        assertEquals(null, findRule("https://e.cn/AbCdEf", listOf(disabled)))
+        assertEquals(null, firstMatch("https://e.cn/AbCdEf", listOf(disabled)))
     }
 }

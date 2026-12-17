@@ -17,9 +17,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.data.rules.directIntent
-import io.github.hypercopy.data.rules.findRule
+import io.github.hypercopy.data.rules.resolveRuleCandidates
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.clipboard.handling.SystemLinkHandler
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.ErrorSummary
 import io.github.hypercopy.HyperLog
@@ -75,8 +76,16 @@ internal fun RuleTestSection(
         return runCatching {
             val rules = repository.readRules().filter { it.category in category.ruleCategories() }
             if (rules.isEmpty()) return context.getString(R.string.rule_test_no_rules)
-            val rule = findRule(value, rules, context.packageManager)
-                ?: return context.getString(R.string.rule_test_no_hit)
+            // 必须走运行时那条选规则的路，不能另写一个「第一条命中」的简化版：
+            // 真实链路里通用浏览器要让位给专属 App（淘宝短链只给淘宝），解析型规则提取不到
+            // 捕获组时算没命中、继续往下退让。用简化版会给出一个实际不会执行的结论。
+            val rule = resolveRuleCandidates(
+                text = value,
+                rules = rules,
+                packageManager = context.packageManager,
+                limit = 1,
+                isGenericBrowser = { packageName -> SystemLinkHandler.isGenericWebPackage(context, packageName) },
+            ).firstOrNull()?.rule ?: return context.getString(R.string.rule_test_no_hit)
             val hit = context.getString(R.string.rule_test_hit, rule.name)
             // 命中不等于跳得动：目标 App 可能只认剪贴板、不注册这类链接的入口。
             // 这里顺手把「受理不受理」一起判出来，用户不用去看日志就知道卡在哪一环。

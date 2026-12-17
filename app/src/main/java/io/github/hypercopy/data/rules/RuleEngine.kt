@@ -139,12 +139,6 @@ fun RuleTarget.isInstalled(packageManager: PackageManager?): Boolean {
     return installed
 }
 
-fun findRule(text: String, rules: List<RuleConfig>, packageManager: PackageManager? = null): RuleConfig? {
-    return compileRules(rules).firstOrNull { compiled ->
-        compiled.rule.enabled && compiled.matches(text) && compiled.rule.target.isInstalled(packageManager)
-    }?.rule
-}
-
 fun RuleConfig.directIntent(text: String, packageManager: PackageManager? = null): Intent {
     // 指定了界面：直达那一页，不再让系统按链接去猜落点
     if (actionMode == RuleActionMode.DirectOpen && target.component.isNotBlank() && target.template.isBlank()) {
