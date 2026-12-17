@@ -426,6 +426,8 @@
     <string name="settings_diagnostics_summary">诊断链接命中与规则库，测试验证码解析</string>
     <string name="settings_strip_tracking">去除链接跟踪参数</string>
     <string name="settings_strip_tracking_summary">打开前摘掉 utm_source、spm 这类分享统计参数，业务参数一律不动</string>
+    <string name="settings_tap_menu">点链接时弹玻璃菜单</string>
+    <string name="settings_tap_menu_summary">在应用里点开链接时先弹菜单，让你选用哪个 App 打开；需要先在 LSPosed 里把该应用勾进作用域</string>
     <string name="settings_usage_ordering">同层候选按使用频率排序</string>
     <string name="settings_usage_ordering_summary">同一优先级里累计命中多的排前面，优先级层次本身不变；计数在诊断页可以清零</string>
     <string name="diagnostics_input_hint">粘贴链接或分享文案</string>

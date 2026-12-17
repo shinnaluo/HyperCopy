@@ -30,6 +30,17 @@ object Config {
     const val KEY_STRIP_TRACKING_PARAMS = "strip_tracking_params"
     const val KEY_USAGE_ORDERING = "usage_ordering"
 
+    /**
+     * 应用内点击链接时弹玻璃菜单（走 Application 进程里的 startActivity hook）。
+     *
+     * 和剪贴板那条链路完全独立：那边在 system_server 里拦复制，这边在来源应用进程里拦跳转，
+     * 需要用户在 LSPosed 里把「想在其内部点链接」的应用也勾进作用域，否则 hook 根本不会装载。
+     */
+    const val KEY_TAP_MENU = "tap_menu_enabled"
+    const val DEFAULT_TAP_MENU = false
+    /** 给宿主进程用的精简规则集（JSON）。写的是启用中的链接类规则，读的是 hook。 */
+    const val KEY_TAP_RULES = "tap_rules_json"
+
     const val ACTION_HANDLE_CLIPBOARD_TEXT = "io.github.hypercopy.action.HANDLE_CLIPBOARD_TEXT"
     const val ACTION_CLEAR_CLIPBOARD = "io.github.hypercopy.action.CLEAR_CLIPBOARD"
     const val ACTION_CONFIRM_JUMP = "io.github.hypercopy.action.CONFIRM_JUMP"

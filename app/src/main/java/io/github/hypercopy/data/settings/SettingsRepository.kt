@@ -9,6 +9,7 @@ import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
+import io.github.hypercopy.data.rules.TapConfigSync
 import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.libxposed.service.XposedService
 import org.json.JSONArray
@@ -155,6 +156,16 @@ class SettingsRepository(private val context: Context) {
 
     fun persistStripTrackingParams(value: Boolean) {
         preferences().edit { putBoolean(Config.KEY_STRIP_TRACKING_PARAMS, value) }
+    }
+
+    /** 应用内点击链接时弹玻璃菜单。改完立刻同步给宿主进程，别等下一次规则落盘。 */
+    fun readTapMenu(): Boolean {
+        return preferences().getBoolean(Config.KEY_TAP_MENU, Config.DEFAULT_TAP_MENU)
+    }
+
+    fun persistTapMenu(value: Boolean) {
+        preferences().edit { putBoolean(Config.KEY_TAP_MENU, value) }
+        TapConfigSync.syncNow(context)
     }
 
     fun readUsageOrdering(): Boolean {

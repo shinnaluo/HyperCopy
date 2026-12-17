@@ -544,6 +544,8 @@
     <string name="settings_diagnostics_summary">Diagnose link matching and the rule library, test SMS parsing</string>
     <string name="settings_strip_tracking">Strip tracking parameters</string>
     <string name="settings_strip_tracking_summary">Drops share-tracking parameters such as utm_source and spm before opening. Business parameters are never touched.</string>
+    <string name="settings_tap_menu">Glass menu on link tap</string>
+    <string name="settings_tap_menu_summary">Show a menu when you tap a link inside an app, so you can pick where it opens. The app must be in the LSPosed scope first.</string>
     <string name="settings_usage_ordering">Order same-tier candidates by usage</string>
     <string name="settings_usage_ordering_summary">Within one priority tier, the most-used rules come first. Priority tiers themselves do not change.</string>
     <string name="diagnostics_input_hint">Paste a link or share text</string>

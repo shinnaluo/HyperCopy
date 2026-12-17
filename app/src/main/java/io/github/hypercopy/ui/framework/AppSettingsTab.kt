@@ -68,6 +68,7 @@ internal fun AppSettingsTab(
                 clipboardMonitorMode = settingsState.clipboardMonitorMode,
                 jumpNotificationMode = settingsState.jumpNotificationMode,
                 stripTrackingParams = settingsState.stripTrackingParams,
+                tapMenu = settingsState.tapMenu,
                 usageOrdering = settingsState.usageOrdering,
                 smsCodeEnabled = settingsState.smsCodeEnabled,
                 smsCodeAutoFill = settingsState.smsCodeAutoFill,
@@ -123,6 +124,10 @@ internal fun AppSettingsTab(
             onStripTrackingParamsChange = {
                 settingsState.stripTrackingParams = it
                 settingsRepository.persistStripTrackingParams(it)
+            },
+            onTapMenuChange = {
+                settingsState.tapMenu = it
+                settingsRepository.persistTapMenu(it)
             },
             onUsageOrderingChange = {
                 settingsState.usageOrdering = it
