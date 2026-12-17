@@ -87,14 +87,13 @@ object RuleUsageStore {
         pendingPersist = null
         synchronized(writeLock) {
             val removed = synchronized(map) {
-                var count = 0
-                val iterator = map.keys.iterator()
-                while (iterator.hasNext()) {
-                    if (iterator.next() !in keepIds) {
-                        iterator.remove()
-                        count++
-                    }
-                }
+                // 剪枝口径只写一份：[pruneUsageCounts] 是纯函数、有单测钉着，这里直接用它。
+                // 以前这段领着自己的 while 循环，单测守的却是另一个函数——测试全绿也证明不了一行线上代码。
+                val kept = pruneUsageCounts(map, keepIds)
+                if (kept.size == map.size) return
+                val count = map.size - kept.size
+                map.clear()
+                map.putAll(kept)
                 count
             }
             if (removed == 0) return
