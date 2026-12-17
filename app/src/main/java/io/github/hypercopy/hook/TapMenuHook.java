@@ -130,13 +130,12 @@ final class TapMenuHook {
         Intent intent = findIntent(args);
         if (intent == null) return chain.proceed();
         if (!shouldIntercept(module, activity, intent)) return chain.proceed();
+        // 只有主线程才可能弹窗；别的线程发起的跳转本来就是程序化的，早点放行省一次规则匹配
         String url = intent.getDataString();
         List<Candidate> candidates = resolve(module, url);
         if (candidates.isEmpty()) return chain.proceed();
         int requestCode = findRequestCode(args);
         boolean forResult = requestCode >= 0;
-        // 主线程弹窗；不是主线程就当成程序化跳转放行
-        if (Looper.myLooper() != Looper.getMainLooper()) return chain.proceed();
         boolean shown = showMenu(activity, url, candidates, index -> {
             if (index < candidates.size()) {
                 launch(activity, candidates.get(index), intent, requestCode, forResult);
@@ -152,6 +151,7 @@ final class TapMenuHook {
     }
 
     private static boolean shouldIntercept(XposedModule module, Activity activity, Intent intent) {
+        if (Looper.myLooper() != Looper.getMainLooper()) return false;
         if (REPLAYING.get() != null) return false;
         if (SystemClock.uptimeMillis() - lastTouchAt > TAP_WINDOW_MILLIS) return false;
         if (intent.getData() == null) return false;

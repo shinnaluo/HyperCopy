@@ -39,14 +39,22 @@ import android.widget.TextView
  * 并加高斯模糊，铺在菜单底下；不是系统窗口模糊，也就不需要任何额外权限。
  * 宿主画面在这一刻是静止的（链接刚点下去），所以看起来就是真的透过去了。
  *
+ * 结构上分两层，别混：窗口是全屏透明的（点空白处要能关），玻璃卡片是贴底的一张
+ * 圆角浮层，模糊层被裁剪在卡片轮廓里——要是把圆角和模糊直接设在窗口那一层，
+ * 就变成「整块屏幕罩上一层毛玻璃」了。
+ *
  * 对外只有一个 [show]：传几列字符串 + 一个按下标回调，Java 侧调起来不用碰 Kotlin 的
  * 函数类型；下标由调用方自己排——末尾补「原样打开」「复制链接」两行也归调用方。
  */
 object GlassMenu {
 
     private const val DIM_AMOUNT = 0.22f
+    private const val CARD_MAX_WIDTH_DP = 400
+    private const val CARD_SIDE_MARGIN_DP = 20
+    private const val CARD_BOTTOM_MARGIN_DP = 36
+    private const val CORNER_RADIUS_DP = 26
 
-    /** 按下标回调。取消（点外面/返回）不会回调，走 [show] 的返回值之外由调用方兜。 */
+    /** 按下标回调。取消（点外面/返回）不回调，由 [OnCancel] 通知。 */
     fun interface Picker {
         fun onPick(index: Int)
     }
@@ -58,6 +66,7 @@ object GlassMenu {
      * @return true 表示菜单已经弹出来了；false 表示这个 Activity 已经不适合弹窗，调用方按原样放行
      */
     @JvmStatic
+    @JvmOverloads
     fun show(
         activity: Activity,
         urlHost: String,
@@ -65,27 +74,39 @@ object GlassMenu {
         subtitles: List<String?>,
         iconPkgs: List<String?>,
         picker: Picker,
+        onCancel: Runnable? = null,
     ): Boolean {
         if (activity.isFinishing) return false
-        if (Build.VERSION.SDK_INT >= 17 && activity.isDestroyed) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && activity.isDestroyed) return false
         val dialog = Dialog(activity, android.R.style.Theme_Material_Light_NoActionBar)
         runCatching { dialog.requestWindowFeature(Window.FEATURE_NO_TITLE) }
         val dark = isDark(activity)
-        val panel = GlassPanel(activity, dark)
-        panel.render(titles, subtitles, iconPkgs) { index ->
+        val density = activity.resources.displayMetrics.density
+        val root = FrameLayout(activity)
+        val card = GlassCard(activity, dark)
+        card.render(urlHost, titles, subtitles, iconPkgs) { index ->
             dialog.dismiss()
             picker.onPick(index)
         }
-        dialog.setContentView(panel)
+        val screenWidth = activity.resources.displayMetrics.widthPixels
+        val side = (CARD_SIDE_MARGIN_DP * density).toInt()
+        val width = minOf(screenWidth - side * 2, (CARD_MAX_WIDTH_DP * density).toInt())
+        val cardParams = FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            bottomMargin = (CARD_BOTTOM_MARGIN_DP * density).toInt()
+        }
+        root.addView(card, cardParams)
+        // 窗口是全屏透明的，落在卡片外面的点击算「取消」
+        root.setOnClickListener { runCatching { dialog.dismiss() } }
+        dialog.setContentView(root)
         val window = dialog.window ?: return false
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(DIM_AMOUNT)
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        window.setGravity(Gravity.BOTTOM)
+        if (onCancel != null) dialog.setOnCancelListener { onCancel.run() }
         if (runCatching { dialog.show() }.isFailure) return false
-        panel.setHostLabel(urlHost)
-        panel.play()
+        card.play()
         return true
     }
 
@@ -94,11 +115,11 @@ object GlassMenu {
         return mask == Configuration.UI_MODE_NIGHT_YES
     }
 
-    /** 面板本体：模糊底 + 玻璃描边 + 一排选项。 */
-    private class GlassPanel(private val host: Activity, private val dark: Boolean) : FrameLayout(host) {
+    /** 玻璃卡片本体：模糊底 + 玻璃描边 + 一排选项。 */
+    private class GlassCard(private val host: Activity, private val dark: Boolean) : FrameLayout(host) {
 
         private val density = resources.displayMetrics.density
-        private val radius = 26f * density
+        private val radius = CORNER_RADIUS_DP * density
         private val body = LinearLayout(host)
         private val highlight = Highlight(host)
         private var label: TextView? = null
@@ -106,24 +127,24 @@ object GlassMenu {
         private var captured = false
 
         init {
-            setWillNotDraw(false)
+            // 卡片自身可点，别让点击穿透到下面那层「点外面关闭」
+            isClickable = true
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = radius
                 setColor(if (dark) 0xC4242A33.toInt() else 0xC7FFFFFF.toInt())
                 setStroke((0.7f * density).toInt().coerceAtLeast(1), if (dark) 0x33FFFFFF else 0x66FFFFFF)
             }
+            // 圆角裁剪：模糊层必须跟着圆角走，否则四角会露出方形的毛玻璃
+            clipToOutline = true
             body.orientation = LinearLayout.VERTICAL
-            body.setPadding(0, (10 * density).toInt(), 0, (10 * density).toInt())
+            body.setPadding(0, (10 * density).toInt(), 0, (12 * density).toInt())
             addView(body, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             addView(highlight, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
 
-        fun setHostLabel(text: String) {
-            label?.text = text
-        }
-
         fun render(
+            urlHost: String,
             titles: List<String>,
             subtitles: List<String?>,
             iconPkgs: List<String?>,
@@ -131,6 +152,7 @@ object GlassMenu {
         ) {
             // 标题行：只写域名，不写整条链接——链接一长就成两行糊字
             label = TextView(host).apply {
+                text = urlHost
                 textSize = 12f
                 alpha = 0.62f
                 setTextColor(if (dark) Color.WHITE else Color.BLACK)
@@ -224,8 +246,8 @@ object GlassMenu {
         fun play() {
             alpha = 0f
             translationY = 18f * density
-            scaleX = 0.94f
-            scaleY = 0.94f
+            scaleX = 0.96f
+            scaleY = 0.96f
             animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
                 .setDuration(190L)
                 .setInterpolator(PathInterpolator(0.2f, 0.9f, 0.2f, 1f))
@@ -244,7 +266,7 @@ object GlassMenu {
         }
 
         private fun attachFrost() {
-            if (Build.VERSION.SDK_INT < 31) return
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
             if (width <= 0 || height <= 0) return
             val location = IntArray(2)
             getLocationOnScreen(location)
@@ -265,7 +287,7 @@ object GlassMenu {
     /** 一条极细的顶部高光：玻璃感主要来自这道边，没有它就是一坨半透明色块。 */
     private class Highlight(context: Context) : View(context) {
         private val density = resources.displayMetrics.density
-        private val radius = 26f * density
+        private val radius = CORNER_RADIUS_DP * density
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = density * 0.9f
@@ -287,7 +309,7 @@ object GlassMenu {
         }
     }
 
-    /** 把宿主窗口里「菜单正下方」那一块画面重绘一份并模糊，当作菜单的底。 */
+    /** 把宿主窗口里「卡片正下方」那一块画面重绘一份并模糊，当作卡片的底。 */
     private class Frost(
         private val source: Activity,
         private val left: Int,
@@ -327,7 +349,7 @@ object GlassMenu {
                 val canvas = node.beginRecording()
                 try {
                     canvas.scale(w / width.toFloat(), h / height.toFloat())
-                    // 宿主窗口坐标 = 屏幕坐标减去宿主原点；再平移菜单左上角对齐到 0,0
+                    // 平移后坐标系 = 宿主窗口坐标；裁出「屏幕上卡片那一块」
                     canvas.translate(dx, dy)
                     canvas.clipRect(-dx, -dy, -dx + width.toFloat(), -dy + height.toFloat())
                     decor.draw(canvas)

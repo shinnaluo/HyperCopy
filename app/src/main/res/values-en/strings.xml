@@ -604,6 +604,9 @@
     <string name="home_latest_code_copied">Code copied</string>
 
     <!-- Island probe -->
+    <string name="diagnostics_tap_menu">Link tap interception</string>
+    <string name="diagnostics_tap_menu_on">On: tapping a link inside an app in the LSPosed scope opens the glass menu first. Apps not in the scope keep jumping directly.</string>
+    <string name="diagnostics_tap_menu_off">Off: links open directly without interception.</string>
     <string name="diagnostics_island_probe">Super island probe</string>
     <string name="diagnostics_island_unknown">No code notification sent yet, nothing to judge</string>
     <string name="diagnostics_island_blocked">Blocked by the system; the network bypass is used instead</string>

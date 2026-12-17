@@ -54,9 +54,15 @@ object TapConfigSync {
         }
     }
 
-    /** 设置页刚改完开关就立刻推：用户下一步很可能就去点链接，不能等去抖。 */
+    /**
+     * 设置页刚改完开关就立刻推：用户下一步很可能就去点链接，不能等去抖。
+     *
+     * 但还是丢给后台线程：`flush` 要读一遍规则文件，调用点是设置页的点击回调，
+     * 在主线程读盘会把开关的反应时间拖出可见的卡顿。
+     */
     fun syncNow(context: Context) {
-        flush(context.applicationContext)
+        val appContext = context.applicationContext
+        runCatching { scheduler.execute { flush(appContext) } }.onFailure { flush(appContext) }
     }
 
     /** 一条规则拍平后的一行：正则列表 + 目标应用。 */

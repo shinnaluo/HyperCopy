@@ -632,6 +632,9 @@
     <string name="home_latest_code_copied">验证码已复制</string>
 
     <!-- 超级岛探测状态 -->
+    <string name="diagnostics_tap_menu">点链接拦截</string>
+    <string name="diagnostics_tap_menu_on">已开启：作用域内的应用里点开链接会先弹玻璃菜单；没勾进 LSPosed 作用域的应用照旧直接跳转</string>
+    <string name="diagnostics_tap_menu_off">未开启：点链接直接跳转，不拦</string>
     <string name="diagnostics_island_probe">超级岛探测</string>
     <string name="diagnostics_island_unknown">还没发出过验证码通知，暂时判断不了</string>
     <string name="diagnostics_island_blocked">会被系统拦，已自动改走断网绕过</string>

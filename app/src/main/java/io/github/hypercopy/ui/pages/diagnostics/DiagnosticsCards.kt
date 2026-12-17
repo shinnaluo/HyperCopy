@@ -36,6 +36,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 internal data class DiagnosticsConfig(
     val usageOrdering: Boolean = false,
+    val tapMenu: Boolean = false,
     val stripTracking: Boolean = false,
     val systemLinkHandling: Boolean = false,
     val smsKeywords: String = "",
@@ -45,6 +46,7 @@ internal data class DiagnosticsConfig(
 
 internal fun readDiagnosticsConfig(settings: SettingsRepository): DiagnosticsConfig = DiagnosticsConfig(
     usageOrdering = runCatching { settings.readUsageOrdering() }.getOrDefault(false),
+    tapMenu = runCatching { settings.readTapMenu() }.getOrDefault(false),
     stripTracking = runCatching { settings.readStripTrackingParams() }.getOrDefault(false),
     systemLinkHandling = runCatching { settings.readSystemLinkHandling() }.getOrDefault(false),
     smsKeywords = runCatching { settings.readSmsCodeKeywords() }.getOrDefault(""),
@@ -70,6 +72,36 @@ internal fun IslandProbeCard() {
                     true -> stringResource(R.string.diagnostics_island_blocked)
                     false -> stringResource(R.string.diagnostics_island_ok)
                 },
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+
+/**
+ * 点链接拦截到底生效没生效。
+ *
+ * 这条链路和剪贴板那条是分开装的：剪贴板在系统进程，点击拦截在来源应用自己的进程，
+ * 所以「开关开了但没反应」最常见的原因不是模块坏了，而是那个应用没被勾进 LSPosed 作用域。
+ * 这里把结论摊开写，省得去翻日志。
+ */
+@Composable
+internal fun TapMenuCard(tapMenu: Boolean) {
+    Card {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
+            verticalArrangement = Arrangement.spacedBy(SpacingXs),
+        ) {
+            Text(
+                text = stringResource(R.string.diagnostics_tap_menu),
+                style = MiuixTheme.textStyles.headline1,
+            )
+            Text(
+                text = stringResource(
+                    if (tapMenu) R.string.diagnostics_tap_menu_on else R.string.diagnostics_tap_menu_off,
+                ),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
