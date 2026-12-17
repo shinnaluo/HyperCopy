@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.hypercopy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 139
-        versionName = "v1.138"
+        versionCode = 140
+        versionName = "v1.139"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

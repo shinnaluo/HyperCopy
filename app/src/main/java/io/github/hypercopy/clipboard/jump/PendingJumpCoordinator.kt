@@ -160,19 +160,21 @@ object PendingJumpCoordinator {
     fun confirm(context: Context, id: Long, selectedUserId: Int? = null, choice: Int = 0) {
         val appContext = context.applicationContext
         val entry = pending
-        if (entry == null) {
-            // 通知/岛过期后再点按钮以前是直接 return，看着就是「按钮没反应」
-            HyperLog.d(TAG, "confirm ignored: jump already expired")
-            handler.post { appContext.toast(R.string.toast_jump_expired) }
-            return
+        // 三态分开：没待跳、点到被顶掉的旧岛、正好是要跳的那条
+        when (pendingState(entry?.id, id)) {
+            PendingState.Empty -> {
+                HyperLog.d(TAG, "confirm ignored: jump already expired")
+                handler.post { appContext.toast(R.string.toast_jump_expired) }
+                return
+            }
+            PendingState.Stale -> {
+                HyperLog.d(TAG, "confirm ignored: superseded by a newer jump")
+                handler.post { appContext.toast(R.string.toast_jump_expired) }
+                return
+            }
+            PendingState.Current -> Unit
         }
-        if (entry.id != id) {
-            // 手上这条已经不是待跳的那条：多半是点到了被新链接顶掉的旧岛。
-            // 以前这里静默 return，用户点完什么都不发生；和「已经过期」一样给句提示。
-            HyperLog.d(TAG, "confirm ignored: superseded by a newer jump")
-            handler.post { appContext.toast(R.string.toast_jump_expired) }
-            return
-        }
+        if (entry == null) return
         pending = null
         FocusIslandSlot.releaseJump()
         NotificationManagerCompat.from(appContext).cancel(NOTIFICATION_ID)
@@ -180,7 +182,11 @@ object PendingJumpCoordinator {
         handler.removeCallbacks(entry.expireRunnable)
         // 选了次级候选就用那条候选的落点，规则名、包名、结果记录都跟着它走
         val jump = entry.jumpAt(choice)
-        HyperLog.d(TAG, "confirm choice=$choice target=${jump.packageName}")
+        // 从候选页点一条时没有指定用户，就沿用设置里的「默认分身用户」——
+        // 和直接跳转那条路一致。以前这里传空就是主用户，用户明明设了默认分身，
+        // 从候选页挑一条却跳进主用户，同一个链接换个入口就换了登录态。
+        val userId = resolveLaunchUserId(selectedUserId, selectedClonedAppUserId(appContext))
+        HyperLog.d(TAG, "confirm choice=$choice target=${jump.packageName} user=$userId")
         when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(appContext, jump.intent)) {
                 // 结果必须等真正启动完再记：清空剪贴板这一步可能要等广播回执或目标应用上前台
@@ -189,16 +195,16 @@ object PendingJumpCoordinator {
                     entry.clearClipboardAfterJump,
                     entry.sourceText,
                     onLaunched = { launched -> recordJump(appContext, jump, TRIGGER_CONFIRMED, launched) },
-                ) { ActivityLaunchStrategy.launch(appContext, jump.intent, selectedUserId) }
+                ) { ActivityLaunchStrategy.launch(appContext, jump.intent, userId) }
             } else {
                 // 预检就不过：结果不是「跳过去了」，记成「只打开了应用」，理由一并落库
                 recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = false, openAppOnly = true)
-                openTargetAppOnly(appContext, jump, selectedUserId)
+                openTargetAppOnly(appContext, jump, userId)
             }
             is PendingJump.WebViewJump -> {
                 recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = true)
-                entry.preload?.continueLaunch(appContext, selectedUserId)
-                    ?: HeadlessWebViewResolver.resolveAndLaunch(appContext, jump.url, jump.packageName, entry.clearClipboardAfterJump, selectedUserId)
+                entry.preload?.continueLaunch(appContext, userId)
+                    ?: HeadlessWebViewResolver.resolveAndLaunch(appContext, jump.url, jump.packageName, entry.clearClipboardAfterJump, userId)
             }
             is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
                 appContext,
@@ -206,7 +212,7 @@ object PendingJumpCoordinator {
                 entry.sourceText,
                 onLaunched = { opened -> recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = opened) },
             ) {
-                SystemLinkRepository(appContext).openLink(selectedUserId ?: jump.userId, jump.url)
+                SystemLinkRepository(appContext).openLink(userId ?: jump.userId, jump.url)
             }
         }
     }
@@ -721,3 +727,15 @@ internal fun jumpOutcome(launched: Boolean, openAppOnly: Boolean): JumpOutcome =
     launched -> JumpOutcome(JumpResult.OK, "")
     else -> JumpOutcome(JumpResult.FAILED, JumpResult.REASON_LAUNCH_FAILED)
 }
+
+/** 点按钮时的三种情形：没有待跳的、点到被顶掉的旧岛、正好是当前这条。 */
+internal enum class PendingState { Empty, Stale, Current }
+
+internal fun pendingState(pendingId: Long?, requestedId: Long): PendingState = when {
+    pendingId == null -> PendingState.Empty
+    pendingId == requestedId -> PendingState.Current
+    else -> PendingState.Stale
+}
+
+/** 点哪条就用哪个用户：按钮/候选页显式指定的优先，否则用设置里的默认分身用户。 */
+internal fun resolveLaunchUserId(requested: Int?, configured: Int?): Int? = requested ?: configured

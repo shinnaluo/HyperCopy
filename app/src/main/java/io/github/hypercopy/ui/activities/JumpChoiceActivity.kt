@@ -1,8 +1,10 @@
 package io.github.hypercopy.ui.activities
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -22,11 +24,21 @@ import io.github.hypercopy.ui.pages.jump.JumpChoicePage
  * 进程被回收或岛已经过期，这一页就是空页，不会拿着旧链接乱跳。
  */
 class JumpChoiceActivity : ComponentActivity() {
+
+    /**
+     * 这一页是给哪一次跳转开的。带着候选页的 Intent 用了 CLEAR_TOP，
+     * 页面已经开着的时候再点新链接的岛体不会重建 Activity，只会走 [onNewIntent]；
+     * 以前这里只在 onCreate 读一次 id，页面就停在上一次的候选上——看着有候选，
+     * 点下去却是「已过期」。现在 id 是状态，新 Intent 来了就换掉，候选跟着重算。
+     */
+    private val pendingIdState = mutableStateOf(0L)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val intentId = intent?.getLongExtra(Config.EXTRA_PENDING_JUMP_ID, 0L) ?: 0L
+        pendingIdState.value = intent?.getLongExtra(Config.EXTRA_PENDING_JUMP_ID, 0L) ?: 0L
         setContent {
-            val choices = remember { PendingJumpCoordinator.peekChoices(applicationContext) }
+            val intentId = pendingIdState.value
+            val choices = remember(intentId) { PendingJumpCoordinator.peekChoices(applicationContext) }
             HyperCopyTheme(registryOwner = this@JumpChoiceActivity) {
                 SecondaryPageScaffold(
                     title = stringResource(R.string.jump_choice_title),
@@ -47,5 +59,11 @@ class JumpChoiceActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingIdState.value = intent.getLongExtra(Config.EXTRA_PENDING_JUMP_ID, 0L)
     }
 }
