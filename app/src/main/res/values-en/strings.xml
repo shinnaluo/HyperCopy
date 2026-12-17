@@ -72,6 +72,7 @@
     <string name="requirement_module">Module</string>
     <string name="requirement_disconnected">Not connected</string>
     <string name="requirement_notification">Notifications</string>
+    <string name="permission_notification_channel_blocked">On, but the “%1$s” channel is off</string>
     <string name="requirement_jump_notification">Jump prompt</string>
     <string name="battery_state_ok">Unrestricted</string>
     <string name="battery_state_limited">Restricted</string>

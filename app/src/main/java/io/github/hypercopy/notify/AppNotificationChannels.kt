@@ -84,7 +84,11 @@ object AppNotificationChannels {
             .onFailure { ready.remove(id) }
     }
 
-    private fun nameRes(id: String): Int {
+    /**
+     * 渠道的显示名资源。别处要指认「是哪一条渠道被关了」时用同一份名字，
+     * 免得首页自己再写一套中文名，改一处忘一处。
+     */
+    fun nameRes(id: String): Int {
         return when (id) {
             SMS_CODE -> R.string.sms_code_channel_name
             MAIL_CODE -> R.string.mail_code_channel_name

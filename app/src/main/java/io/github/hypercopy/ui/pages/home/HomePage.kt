@@ -45,6 +45,7 @@ import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.R
 import io.github.hypercopy.sms.PrivilegedClipboard
+import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.components.eventKindLabel
@@ -100,6 +101,8 @@ fun HomePage(
     var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
     var batteryUnrestricted by remember { mutableStateOf(isBatteryUnrestricted(context)) }
     var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
+    // 应用级开关开着、但真会用到的那条渠道被单独关掉时记下它，首页要把名字说出来
+    var blockedChannel by remember { mutableStateOf<String?>(null) }
     var jumpNotificationMode by remember {
         mutableStateOf(jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode()))
     }
@@ -130,6 +133,7 @@ fun HomePage(
             val snapshot = withContext(Dispatchers.IO) { readHomeStatus(context, settingsRepository) }
             batteryUnrestricted = snapshot.batteryUnrestricted
             notificationsEnabled = snapshot.notificationsEnabled
+            blockedChannel = snapshot.blockedNotificationChannel
             jumpNotificationMode = snapshot.jumpNotificationMode
             qqMailNotifyBlocked = snapshot.qqMailNotifyBlocked
             smsPermissionNeeded = snapshot.smsPermissionNeeded
@@ -208,6 +212,7 @@ fun HomePage(
                 permissionGranted = permissionGranted,
                 batteryUnrestricted = batteryUnrestricted,
                 notificationsEnabled = notificationsEnabled,
+                blockedNotificationChannelName = blockedChannel?.let { AppNotificationChannels.nameRes(it) },
                 xposedService = xposedService,
                 jumpNotificationMode = jumpNotificationMode,
                 showQqMailNotifyReminder = qqMailNotifyBlocked,
@@ -306,6 +311,8 @@ private const val CURRENT_MAINTAINER_NAME = "shinnaluo"
 internal data class HomeStatus(
     val batteryUnrestricted: Boolean = false,
     val notificationsEnabled: Boolean = false,
+    // 应用级开关之外还要看渠道：关掉的那一条发不出去，但总开关仍显示「已授权」
+    val blockedNotificationChannel: String? = null,
     val jumpNotificationMode: JumpNotificationMode = JumpNotificationMode.None,
     // 没开邮箱验证码就整条不显示：用户没在用这个功能，不该被一条无关的权限提醒占据版面
     val qqMailNotifyBlocked: Boolean = false,
@@ -319,10 +326,19 @@ internal data class HomeStatus(
 
 internal fun readHomeStatus(context: Context, settings: SettingsRepository): HomeStatus {
     val events = runCatching { EventLogRepository.read(context) }.getOrDefault(emptyList())
+    val jumpNotificationMode = jumpNotificationModeFromValue(settings.readJumpNotificationMode())
+    // 只有真的会发通知的那几条渠道才值得查：提醒方式选「不提醒」时，跳转渠道的
+    // 死活与用户无关，不该在首页报警
+    val inUseChannels = inUseNotificationChannels(
+        jumpChannelId = AppNotificationChannels.idForJumpMode(jumpNotificationMode),
+        smsCodeEnabled = settings.readSmsCodeEnabled(),
+        mailCodeEnabled = settings.readMailCodeEnabled(),
+    )
     return HomeStatus(
         batteryUnrestricted = runCatching { isBatteryUnrestricted(context) }.getOrDefault(false),
         notificationsEnabled = runCatching { areNotificationsEnabled(context) }.getOrDefault(false),
-        jumpNotificationMode = jumpNotificationModeFromValue(settings.readJumpNotificationMode()),
+        blockedNotificationChannel = firstBlockedNotificationChannel(context, inUseChannels),
+        jumpNotificationMode = jumpNotificationMode,
         qqMailNotifyBlocked = settings.readMailCodeEnabled() &&
             MailCodeAccess.qqMailNotificationsBlocked(context) == true,
         smsPermissionNeeded = settings.readSmsCodeEnabled() &&

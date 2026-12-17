@@ -281,6 +281,8 @@ internal fun RequirementCard(
     permissionGranted: Boolean,
     batteryUnrestricted: Boolean,
     notificationsEnabled: Boolean,
+    /** 应用级开关开着、却有一条真会用的渠道被关掉时，这里放那条渠道的名字资源。 */
+    blockedNotificationChannelName: Int?,
     xposedService: XposedService?,
     jumpNotificationMode: JumpNotificationMode,
     showQqMailNotifyReminder: Boolean,
@@ -318,10 +320,20 @@ internal fun RequirementCard(
                     onClick = { openAppDetails(context) },
                 )
             }
+            // 通知这一行答的是「提醒真能弹出来吗」，不是「权限给没给」：
+            // 应用级开关开着、某条渠道被单独关掉时，发给它的通知会被系统直接丢掉
+            val notificationReady = notificationsEnabled && blockedNotificationChannelName == null
             RequirementRow(
                 title = stringResource(R.string.requirement_notification),
-                content = stringResource(if (notificationsEnabled) R.string.permission_granted else R.string.permission_missing),
-                ready = notificationsEnabled,
+                content = when {
+                    !notificationsEnabled -> stringResource(R.string.permission_missing)
+                    blockedNotificationChannelName != null -> stringResource(
+                        R.string.permission_notification_channel_blocked,
+                        stringResource(blockedNotificationChannelName),
+                    )
+                    else -> stringResource(R.string.permission_granted)
+                },
+                ready = notificationReady,
                 onClick = { openNotificationSettings(context) },
             )
             // 邮箱验证码开着才有这一行：QQ 邮箱 App 的通知一关，通知监听这条主通道就断了
