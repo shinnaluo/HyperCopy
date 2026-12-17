@@ -708,5 +708,9 @@
     <string name="editor_confirm_duplicate">已有同名、同包、同正则的规则「%1$s」，保存后会多出一条重复。</string>
     <string name="action_save_anyway">仍要保存</string>
     <string name="action_keep_editing">返回修改</string>
-    <string name="rule_toast_save_failed">保存失败</string>
+    <string name="rule_toast_enabled_count">已启用 %1$d 条规则</string>
+<string name="rule_toast_disabled_count">已停用 %1$d 条规则</string>
+<string name="rule_toast_already_enabled_all">选中的规则都已经是启用状态</string>
+<string name="rule_toast_already_disabled_all">选中的规则都已经是停用状态</string>
+<string name="rule_toast_save_failed">保存失败</string>
 </resources>

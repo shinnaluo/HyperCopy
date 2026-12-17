@@ -432,11 +432,14 @@ fun RulesPage(
      */
     fun mutateRules(block: () -> Unit) {
         scope.launch {
-            rules = withContext(Dispatchers.IO) {
+            val failure = withContext(Dispatchers.IO) {
                 runCatching { block() }
                     .onFailure { HyperLog.d(RulesLogTag, "mutate rules failed", it) }
-                repository.readRules()
+                    .exceptionOrNull()
             }
+            rules = withContext(Dispatchers.IO) { repository.readRules() }
+            // 写盘失败原来是纯静默的：界面回读成旧值，用户只看到「点了没反应」
+            if (failure != null) context.toast(R.string.rule_toast_save_failed)
         }
     }
 
@@ -591,7 +594,20 @@ fun RulesPage(
                 onSetEnabled = { enabled ->
                     val ids = selectedRuleIds
                     selectedRuleIds = emptySet()
-                    mutateRules { repository.setRulesEnabled(ids, enabled) }
+                    // 批量启用/停用原来是三种批量动作里唯一不给回执的：点了列表一收，
+                    // 一条都没改（比如刚在诊断页停用过）也看不出来。改成报实际改动条数。
+                    mutateRulesFor(
+                        block = { repository.setRulesEnabled(ids, enabled) },
+                        onError = { context.toast(R.string.rule_toast_save_failed) },
+                    ) { changed ->
+                        val message = when {
+                            changed > 0 && enabled -> context.getString(R.string.rule_toast_enabled_count, changed)
+                            changed > 0 -> context.getString(R.string.rule_toast_disabled_count, changed)
+                            enabled -> context.getString(R.string.rule_toast_already_enabled_all)
+                            else -> context.getString(R.string.rule_toast_already_disabled_all)
+                        }
+                        context.toast(message)
+                    }
                 },
                 onShare = {
                     val chosen = rules.filter { it.id in selectedRuleIds }

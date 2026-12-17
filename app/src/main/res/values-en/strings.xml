@@ -680,5 +680,9 @@
     <string name="editor_confirm_duplicate">A rule named “%1$s” with the same package and pattern already exists; saving adds a duplicate.</string>
     <string name="action_save_anyway">Save anyway</string>
     <string name="action_keep_editing">Back to edit</string>
-    <string name="rule_toast_save_failed">Save failed</string>
+    <string name="rule_toast_enabled_count">Enabled %1$d rules</string>
+<string name="rule_toast_disabled_count">Disabled %1$d rules</string>
+<string name="rule_toast_already_enabled_all">All selected rules are already enabled</string>
+<string name="rule_toast_already_disabled_all">All selected rules are already disabled</string>
+<string name="rule_toast_save_failed">Save failed</string>
 </resources>
