@@ -308,8 +308,9 @@ object PendingJumpCoordinator {
             smallExpireMillis = SMALL_EXPIRE_MILLIS,
             choiceExpireMillis = CHOICE_EXPIRE_MILLIS,
         )
-        // 收成小岛时不再挂按钮：小岛上本来也没地方放，留着反而又撑成大岛
-        val actions = if (collapsed) emptyList() else jumpActions(context, entry, settingsRepository)
+        // 收成小岛时不再挂按钮：小岛上本来也没地方放，留着反而又撑成大岛。
+        // 这个判断走 layout.showActions——它原来只被单测读，实现里又各写了一遍同样的条件。
+        val actions = if (layout.showActions) jumpActions(context, entry, settingsRepository) else emptyList()
         HyperLog.d(TAG, "jump notification actions target=${entry.jump.packageName} count=${actions.size} collapsed=$collapsed titles=${actions.joinToString { it.title }}")
         if (pending?.id != entry.id) return
         val appIcon = AppIconCache.loadNow(context, entry.jump.packageName)
@@ -317,7 +318,9 @@ object PendingJumpCoordinator {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(layout.title)
             .setContentText(layout.content)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.notification_jump_text)))
+            // 展开后的正文必须还是这条通知的内容：以前写死成「点击“跳转”以进入应用」，
+            // 多候选时按钮上写的是应用名，展开看到的那句等于在教用户点一个不存在的按钮。
+            .setStyle(NotificationCompat.BigTextStyle().bigText(layout.content))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setOngoing(true)
@@ -333,11 +336,15 @@ object PendingJumpCoordinator {
         actions.forEach { action ->
             builder.addAction(android.R.drawable.ic_menu_view, action.title, action.pendingIntent)
         }
-        // 大岛时点正文 = 打开候选页「换一个」；小岛时点正文 = 重新展开大岛
-        if (entry.choices.size > 1) {
-            builder.setContentIntent(
-                if (collapsed) expandPendingIntent(context, entry.id) else choicePendingIntent(context, entry.id),
-            )
+        // 大岛时点正文 = 打开候选页「换一个」；小岛时点正文 = 重新展开大岛；
+        // 只有一个目标时点正文就是跳转——不然这条常驻通知点了没反应，和右边的按钮同一个动作却两种结果
+        when {
+            entry.choices.size > 1 && collapsed ->
+                builder.setContentIntent(expandPendingIntent(context, entry.id))
+            entry.choices.size > 1 ->
+                builder.setContentIntent(choicePendingIntent(context, entry.id))
+            else ->
+                builder.setContentIntent(confirmPendingIntent(context, entry.id, null, 0))
         }
         val notification = builder
             .build()
