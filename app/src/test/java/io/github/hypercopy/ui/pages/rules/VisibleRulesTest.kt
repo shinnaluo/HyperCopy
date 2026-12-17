@@ -62,6 +62,13 @@ class VisibleRulesTest {
     }
 
     @Test
+    fun emptyListBlamesTheSearchNotTheCategory() {
+        assertEquals(RuleEmptyReason.Filtered, emptyReason("淘宝没有这个词", RuleQuickFilter.All))
+        assertEquals(RuleEmptyReason.NoRules, emptyReason("   ", RuleQuickFilter.All))
+        assertEquals(RuleEmptyReason.Filtered, emptyReason("", RuleQuickFilter.Disabled))
+    }
+
+    @Test
     fun selectAllCoversOnlyTheSearchResult() {
         val visible = show(search = "网盘", batchMode = true)
         assertEquals(listOf("n1"), visible)

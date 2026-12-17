@@ -131,12 +131,16 @@ internal enum class RuleQuickFilter(val labelRes: Int) {
  * 和正上方的分组胶囊一对比，高度差 2dp、配色也是两套语言。
  */
 @Composable
-internal fun QuickFilterRow(selected: RuleQuickFilter, onSelect: (RuleQuickFilter) -> Unit) {
+internal fun QuickFilterRow(
+    selected: RuleQuickFilter,
+    onSelect: (RuleQuickFilter) -> Unit,
+    filters: List<RuleQuickFilter> = RuleQuickFilter.entries,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(SpacingSm),
     ) {
-        RuleQuickFilter.entries.forEach { filter ->
+        filters.forEach { filter ->
             CategoryChip(
                 text = stringResource(filter.labelRes),
                 selected = filter == selected,
@@ -193,3 +197,17 @@ internal fun visibleRules(
     }
     hitQuery && hitQuick
 }
+
+/** 列表空着的原因：本来就没有规则，还是被搜索 / 快筛滤掉了。 */
+internal enum class RuleEmptyReason { NoRules, Filtered }
+
+/**
+ * 空态分两种说法，混在一起就会「搜索没结果却告诉我这一类没有规则」，
+ * 看着像规则丢了。快筛四档里只有「全部」且没写搜索词才算真的没有。
+ */
+internal fun emptyReason(searchText: String, quickFilter: RuleQuickFilter): RuleEmptyReason =
+    if (quickFilter == RuleQuickFilter.All && searchText.isBlank()) {
+        RuleEmptyReason.NoRules
+    } else {
+        RuleEmptyReason.Filtered
+    }

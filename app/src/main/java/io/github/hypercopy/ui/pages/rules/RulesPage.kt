@@ -407,6 +407,14 @@ fun RulesPage(
         }
     }
 
+    // 进入多选态时「启用 / 停用」两档在界面上不再出现，值也一起归位，
+    // 免得退出多选后列表莫名其妙只剩一半
+    LaunchedEffect(batchMode) {
+        if (batchMode && (quickFilter == RuleQuickFilter.Enabled || quickFilter == RuleQuickFilter.Disabled)) {
+            quickFilter = RuleQuickFilter.All
+        }
+    }
+
     LaunchedEffect(editMode, selectedCategory) {
         if (editMode) {
             selectedRuleIds = emptySet()
@@ -657,7 +665,9 @@ fun RulesPage(
                         )
                     }
                 }
-                if (!sortMode && !batchMode) {
+                // 多选态也留着搜索框：v1.144 之后搜索在批量操作里照常生效，
+                // 把控件藏起来只剩一个看不见的过滤条件，用户没法清掉
+                if (!sortMode) {
                     ruleFilterItems(
                         searchText = searchText,
                         quickFilter = quickFilter,
@@ -665,6 +675,12 @@ fun RulesPage(
                         duplicateExtraCount = duplicateExtras.size,
                         onSearchChange = { searchText = it },
                         onQuickFilterChange = { quickFilter = it },
+                        // 启停两档在多选态不生效（刚停用的规则会当场消失），所以干脆不摆出来
+                        quickFilters = if (batchMode) {
+                            listOf(RuleQuickFilter.All, RuleQuickFilter.Duplicated)
+                        } else {
+                            RuleQuickFilter.entries
+                        },
                         // 重复项的处理只在诊断页有一处出口，这里直接带过去
                         onOpenAudit = {
                             context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
@@ -691,7 +707,8 @@ fun RulesPage(
                 } else if (filteredCategoryRules.isEmpty()) {
                     item {
                         // 空是因为「筛掉了」还是「本来没有」要分开说，否则像是规则丢了
-                        if (quickFilter == RuleQuickFilter.All) {
+                        // 搜索词筛空的也算「筛掉了」，别报「这一类还没有规则」
+                        if (emptyReason(searchText, quickFilter) == RuleEmptyReason.NoRules) {
                             EmptyRulesCard(selectedCategory)
                         } else {
                             EmptyTextBlock(

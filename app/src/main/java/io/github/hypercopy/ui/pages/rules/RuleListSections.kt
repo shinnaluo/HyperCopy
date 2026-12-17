@@ -314,6 +314,7 @@ internal fun LazyListScope.ruleFilterItems(
     onSearchChange: (String) -> Unit,
     onQuickFilterChange: (RuleQuickFilter) -> Unit,
     onOpenAudit: () -> Unit,
+    quickFilters: List<RuleQuickFilter> = RuleQuickFilter.entries,
 ) {
     item {
         HyperSearchBar(
@@ -324,7 +325,7 @@ internal fun LazyListScope.ruleFilterItems(
         )
     }
     item {
-        QuickFilterRow(selected = quickFilter, onSelect = onQuickFilterChange)
+        QuickFilterRow(selected = quickFilter, onSelect = onQuickFilterChange, filters = quickFilters)
     }
     // 重复项在这里只标出来，处理统一去诊断页的「规则库体检」——出口只有一个。
     // 筛出来的条数（含每组保留的那条）和「多余几条」不是一个数，两个都要说清楚，
