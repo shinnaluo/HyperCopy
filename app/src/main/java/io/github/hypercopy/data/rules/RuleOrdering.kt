@@ -142,3 +142,37 @@ internal fun insertIntoGroup(rules: List<RuleConfig>, rule: RuleConfig): List<Ru
     result.addAll(rules.subList(lastIndex + 1, rules.size))
     return result
 }
+
+/**
+ * 按拖动结果重排所选分类里的规则，其它分类的位置原样不动。
+ *
+ * 顺序没变就把入参原样返回（同一个实例），调用方靠这个判断「这一趟其实没改东西」，
+ * 别为了一次没落到实处的拖动作去写一遍整个规则库、再让 hook 侧重建一遍触发索引。
+ *
+ * [orderedIds] 里出现重复 id 时只认第一次，否则同一条规则会被填进两个位置，
+ * 后面那条就被顶掉了。
+ */
+internal fun applyCategoryOrder(
+    rules: List<RuleConfig>,
+    categories: Set<RuleCategory>,
+    orderedIds: List<String>,
+): List<RuleConfig> {
+    if (categories.isEmpty()) return rules
+    val categoryRules = rules.filter { it.category in categories }
+    if (categoryRules.isEmpty()) return rules
+    val byId = categoryRules.associateBy { it.id }
+    val seen = HashSet<String>(orderedIds.size)
+    val orderedRules = ArrayList<RuleConfig>(categoryRules.size)
+    for (id in orderedIds) {
+        if (!seen.add(id)) continue
+        byId[id]?.let { orderedRules += it }
+    }
+    for (rule in categoryRules) {
+        if (rule.id !in seen) orderedRules += rule
+    }
+    if (orderedRules.map { it.id } == categoryRules.map { it.id }) return rules
+    val iterator = orderedRules.iterator()
+    return rules.map { rule ->
+        if (rule.category in categories && iterator.hasNext()) iterator.next() else rule
+    }
+}

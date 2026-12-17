@@ -488,7 +488,8 @@ fun RulesPage(
         onSelectionChange = { selectedRuleIds = it },
         onToggleExpand = { expandedCellKey = it },
         onRulesEnabledChange = { targetRules, enabled ->
-            mutateRules { targetRules.forEach { repository.setRuleEnabled(it.id, enabled) } }
+            // 整格批量开关：一次读、一次写。原来逐条 setRuleEnabled，选 20 条就是 20 次全量读写
+            mutateRules { repository.setRulesEnabled(targetRules.map { it.id }.toSet(), enabled) }
         },
         onRuleEnabledChange = { ruleId, enabled ->
             mutateRules { repository.setRuleEnabled(ruleId, enabled) }

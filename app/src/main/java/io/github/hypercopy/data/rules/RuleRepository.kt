@@ -322,16 +322,9 @@ class RuleRepository(private val context: Context) {
     fun reorderRules(categories: Set<RuleCategory>, orderedRuleIds: List<String>) {
         if (categories.isEmpty() || orderedRuleIds.isEmpty()) return
         val currentRules = readRules()
-        val categoryRules = currentRules.filter { it.category in categories }
-        // 先建 id → rule 索引：原来每取一条都 firstOrNull 线性扫一遍，整轮是 O(n²)
-        val byId = categoryRules.associateBy { it.id }
-        val orderedIds = orderedRuleIds.toSet()
-        val orderedRules = orderedRuleIds.mapNotNull { byId[it] } +
-            categoryRules.filterNot { it.id in orderedIds }
-        val categoryIterator = orderedRules.iterator()
-        val rules = currentRules.map { rule ->
-            if (rule.category in categories && categoryIterator.hasNext()) categoryIterator.next() else rule
-        }
+        val rules = applyCategoryOrder(currentRules, categories, orderedRuleIds)
+        // 顺序没变：拖了一下又放回原处、或者长按没拖动，不必写盘也不必重建触发索引
+        if (rules === currentRules) return
         // 拖动改的是数组顺序，层号得跟着重排，否则下次启动按旧 priority 一归位，用户白拖
         persistCompacted(rules)
     }
