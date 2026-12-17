@@ -371,6 +371,9 @@ fun RulesPage(
     }
 
     BackHandler(enabled = editMode && selectedCategory != RulePageCategory.System) {
+        // 编辑模式和多选是同一个「批量态」的两半：只关编辑模式、选中集留着，
+        // 批量条会原地不动，用户按返回像没反应，得再按一次才退得出去
+        selectedRuleIds = emptySet()
         onEditModeChange(false)
     }
 
@@ -416,10 +419,8 @@ fun RulesPage(
     }
 
     LaunchedEffect(editMode, selectedCategory) {
-        if (editMode) {
-            selectedRuleIds = emptySet()
-            if (selectedCategory == RulePageCategory.System) onEditModeChange(false)
-        }
+        // 点「编辑」不该把已经勾好的规则清掉：那本来就是同一件事，清空等于用户白选一遍
+        if (editMode && selectedCategory == RulePageCategory.System) onEditModeChange(false)
     }
 
     /**
