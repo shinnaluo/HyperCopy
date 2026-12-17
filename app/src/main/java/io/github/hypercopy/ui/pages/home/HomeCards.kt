@@ -68,7 +68,13 @@ import androidx.compose.ui.unit.dp
  * 文件里（742 行），页面真正的逻辑其实不到两百行。
  */
 @Composable
-internal fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode: String, enabledRuleCount: Int) {
+internal fun StatusCard(
+    active: Boolean,
+    moduleConnected: Boolean,
+    batteryUnrestricted: Boolean,
+    workMode: String,
+    enabledRuleCount: Int,
+) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         if (maxWidth >= WideLayoutBreakpoint) {
             Row(
@@ -78,6 +84,7 @@ internal fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode:
             ) {
                 MainStatusCard(
                     active = active,
+                    moduleConnected = moduleConnected,
                     batteryUnrestricted = batteryUnrestricted,
                     modifier = Modifier.weight(1f).height(StatCardHeight),
                 )
@@ -100,6 +107,7 @@ internal fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode:
             ) {
                 MainStatusCard(
                     active = active,
+                    moduleConnected = moduleConnected,
                     batteryUnrestricted = batteryUnrestricted,
                     modifier = Modifier.weight(1f).aspectRatio(1f),
                 )
@@ -124,7 +132,12 @@ internal fun StatusCard(active: Boolean, batteryUnrestricted: Boolean, workMode:
 }
 
 @Composable
-internal fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modifier: Modifier = Modifier) {
+internal fun MainStatusCard(
+    active: Boolean,
+    moduleConnected: Boolean,
+    batteryUnrestricted: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val warning = active && !batteryUnrestricted
     val dark = isSystemInDarkTheme()
     val statusColor = when {
@@ -163,11 +176,7 @@ internal fun MainStatusCard(active: Boolean, batteryUnrestricted: Boolean, modif
                 )
                 Text(
                     text = stringResource(
-                        when {
-                            warning -> R.string.status_battery_abnormal
-                            active -> R.string.status_module_connected
-                            else -> R.string.status_module_disconnected
-                        },
+                        statusSubtitleRes(active, moduleConnected, batteryUnrestricted),
                     ),
                     style = MiuixTheme.textStyles.body2,
                     color = subtitleColor,
@@ -296,34 +305,29 @@ internal fun RequirementCard(
     val context = LocalContext.current
     Card {
         Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding)) {
-            if (isShizukuMode) {
-                RequirementRow(
-                    title = stringResource(R.string.permission_shizuku_status),
-                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
-                    ready = permissionGranted,
-                    onClick = { openAppDetails(context) },
-                )
-            } else {
-                val moduleDetail = lsposedVersion(xposedService)
-                RequirementRow(
-                    title = stringResource(R.string.requirement_module),
-                    content = if (xposedService == null) {
-                        stringResource(R.string.requirement_disconnected)
-                    } else if (moduleDetail.isBlank()) {
-                        stringResource(R.string.permission_granted)
-                    } else {
-                        moduleDetail
-                    },
-                    ready = xposedService != null,
-                    onClick = { openLsposedManager(context) },
-                )
-                RequirementRow(
-                    title = stringResource(R.string.permission_root_status),
-                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
-                    ready = permissionGranted,
-                    onClick = { openAppDetails(context) },
-                )
-            }
+            // 模块这一行两种模式都要有：Shizuku / root 只决定「谁去读」，文本本身还是
+            // system 进程里的 hook 交过来的，模块没启用时一行权限写得再绿也白搭
+            val moduleDetail = lsposedVersion(xposedService)
+            RequirementRow(
+                title = stringResource(R.string.requirement_module),
+                content = if (xposedService == null) {
+                    stringResource(R.string.requirement_disconnected)
+                } else if (moduleDetail.isBlank()) {
+                    stringResource(R.string.permission_granted)
+                } else {
+                    moduleDetail
+                },
+                ready = xposedService != null,
+                onClick = { openLsposedManager(context) },
+            )
+            RequirementRow(
+                title = stringResource(
+                    if (isShizukuMode) R.string.permission_shizuku_status else R.string.permission_root_status,
+                ),
+                content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
+                ready = permissionGranted,
+                onClick = { openAppDetails(context) },
+            )
             // 通知这一行答的是「提醒真能弹出来吗」，不是「权限给没给」：
             // 应用级开关开着、某条渠道被单独关掉时，发给它的通知会被系统直接丢掉
             val notificationReady = notificationsEnabled && blockedNotificationChannelName == null

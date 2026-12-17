@@ -182,7 +182,11 @@ fun HomePage(
     }
 
     val permissionGranted = if (isShizukuMode) shizukuGranted else rootGranted
-    val active = if (isShizukuMode) shizukuGranted else xposedService != null && rootGranted
+    // 两条监控方式都要「授权 + 模块连着」才算工作中：读到的文本是 system 进程里的 hook
+    // 交过来的，写回和跳转也要 hook 去做。原来 Shizuku 模式只看授权，模块根本没启用时
+    // 顶卡照样亮绿灯写「模块服务已连接」——权限有了，可什么都没在跑。
+    val moduleConnected = xposedService != null
+    val active = isMonitorActive(permissionGranted, moduleConnected)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -192,6 +196,7 @@ fun HomePage(
         item {
             StatusCard(
                 active = active,
+                moduleConnected = moduleConnected,
                 batteryUnrestricted = batteryUnrestricted,
                 workMode = workMode,
                 enabledRuleCount = enabledRuleCount,
