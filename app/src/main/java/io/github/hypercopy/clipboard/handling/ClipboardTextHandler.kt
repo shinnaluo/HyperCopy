@@ -30,7 +30,6 @@ object ClipboardTextHandler {
     private const val DUPLICATE_WINDOW_MILLIS = 1_500L
 
     /** 候选上限：岛上最多两个按钮，候选页列出三条封顶，和规则侧保持一致。 */
-    private const val MAX_JUMP_CHOICES = 3
 
     /** 设置变化不频繁，但复制可能很密集；1 秒内的快照直接复用，省掉几次 prefs 读取。 */
     private const val SETTINGS_TTL_MILLIS = 1_000L
@@ -107,7 +106,7 @@ object ClipboardTextHandler {
             text = input,
             rules = rules,
             packageManager = appContext.packageManager,
-            limit = MAX_JUMP_CHOICES,
+            limit = Config.MAX_JUMP_CHOICES,
             isGenericBrowser = { packageName -> SystemLinkHandler.isGenericWebPackage(appContext, packageName) },
         )
         val resolved = candidates.firstOrNull()
@@ -196,7 +195,23 @@ object ClipboardTextHandler {
                     return
                 }
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(rule.target.packageName), ruleId = rule.id)
-                startWebViewResolve(appContext, rule, input, settings, source)
+                // 候选照给：同一条链接能去别的 App 打开这件事，跟主规则走的是「直接发 Intent」还是
+                // 「先用无头 WebView 解析一跳」无关。以前这两条路径把候选整个丢掉，岛上一个按钮都没有。
+                startWebViewResolve(
+                    appContext,
+                    rule,
+                    input,
+                    settings,
+                    source,
+                    alternatives = buildAlternatives(
+                        appContext,
+                        input,
+                        candidates.drop(1),
+                        settings,
+                        source,
+                        rule.target.packageName,
+                    ),
+                )
             }
         }
     }
@@ -207,6 +222,7 @@ object ClipboardTextHandler {
         input: String,
         settings: SettingsRepository.ClipboardSettings,
         source: String,
+        alternatives: List<PendingJump>,
     ) {
         val stripTracking = settings.stripTrackingParams
         val rawUrl = rule.resolveInputUrl(input)
@@ -249,6 +265,7 @@ object ClipboardTextHandler {
                         ruleId = rule.id,
                     ),
                     rule.clearClipboardAfterJump,
+                    alternatives = alternatives,
                     sourceText = input,
                 )
             }
@@ -263,6 +280,7 @@ object ClipboardTextHandler {
                 ruleId = rule.id,
             ),
             rule.clearClipboardAfterJump,
+            alternatives = alternatives,
             sourceText = input,
         )
     }
@@ -348,6 +366,21 @@ object ClipboardTextHandler {
         val result = mutableListOf<PendingJump>()
         for (candidate in candidates) {
             val rule = candidate.rule
+            if (rule.actionMode == RuleActionMode.WebViewResolveAndOpen) {
+                // 走无头 WebView 解析的规则原来整类被 continue 掉：它明明也是「这条链接还能去
+                // 那个 App 打开」，却既不给按钮、也进不了候选页，用户只知道少了几个选项。
+                val targetPackageName = rule.target.packageName
+                if (targetPackageName.isBlank()) continue
+                if (targetPackageName == primaryPackage) continue
+                if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) continue
+                result += PendingJump.WebViewJump(
+                    title = rule.name,
+                    url = rule.resolveInputUrl(input),
+                    packageName = targetPackageName,
+                    ruleId = rule.id,
+                )
+                continue
+            }
             val rawIntent = when (rule.actionMode) {
                 RuleActionMode.ParseAndOpen -> candidate.match?.intent
                 RuleActionMode.DirectOpen -> rule.directIntent(input, context.packageManager)

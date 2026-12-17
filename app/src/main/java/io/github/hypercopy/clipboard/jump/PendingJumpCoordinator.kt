@@ -45,8 +45,8 @@ object PendingJumpCoordinator {
     /** 8 秒没动就收成小岛，小岛再留这么久；仍没点就彻底消失。 */
     private const val SMALL_EXPIRE_MILLIS = 5_000L
 
-    /** 候选页最多列这么多条，和规则侧 resolveRuleCandidates 的上限保持一致。 */
-    private const val MAX_CHOICES = 3
+    /** 候选页最多列这么多条。和候选解析共用同一个数，免得两边各改一处。 */
+    private const val MAX_CHOICES = Config.MAX_JUMP_CHOICES
     private const val TRIGGER_AUTO = "auto"
     private const val TRIGGER_CONFIRMED = "confirm"
     private val handler = Handler(Looper.getMainLooper())

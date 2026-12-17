@@ -114,6 +114,15 @@ object Config {
 
     const val CLIPBOARD_TEXT_MAX_LENGTH = 16_384
 
+    /**
+     * 一条链接最多摊开几个跳转目标（命中的那条 + 候选）。
+     *
+     * 这个数原来在两处各写一份：候选解析的 `limit` 和岛/通知侧截断按钮用的 `MAX_CHOICES`。
+     * 两边必须一致——解析多给一条，界面就白跑一次正则；解析少给一条，候选页就少一个选项。
+     * 与其靠注释提醒「改一处记得改另一处」，不如只留一个数。
+     */
+    const val MAX_JUMP_CHOICES = 3
+
     // ---- 短信验证码 ----
 
     const val KEY_SMS_CODE_ENABLED = "sms_code_enabled"
