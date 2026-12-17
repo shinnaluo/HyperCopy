@@ -1,0 +1,47 @@
+package io.github.hypercopy.data.rules
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TemplatePlaceholdersTest {
+    @Test
+    fun `内置变量与合法序号都不报`() {
+        val issues = templateIssues(
+            template = "https://x.com/s/\${r1}?pwd=\${code}&u=\${r2_1}&raw=\${raw:input}",
+            extractionRegexes = listOf("""/s/(\w+)""", """id=(\d+)"""),
+        )
+        assertTrue(issues.isEmpty())
+    }
+
+    @Test
+    fun `变量名拼错要报不认识`() {
+        val issues = templateIssues("https://x.com/\${urll}", listOf("""(a)"""))
+        assertEquals(listOf(TemplateIssue("urll", TemplateIssueReason.UnknownKey)), issues)
+    }
+
+    @Test
+    fun `引用不存在的提取序号要报越界`() {
+        val issues = templateIssues("https://x.com/\${r2}", listOf("""(a)"""))
+        assertEquals(listOf(TemplateIssue("r2", TemplateIssueReason.OutOfRange)), issues)
+    }
+
+    @Test
+    fun `组号超过实际捕获组数要报越界`() {
+        // 第一条正则只有一个组，${r1_2} 永远取不到
+        val issues = templateIssues("https://x.com/\${r1_2}", listOf("""abc(\w+)"""))
+        assertEquals(listOf(TemplateIssue("r1_2", TemplateIssueReason.OutOfRange)), issues)
+    }
+
+    @Test
+    fun `正则编译不过时不误报组号`() {
+        val issues = templateIssues("https://x.com/\${r1_9}", listOf("""(unclosed"""))
+        assertTrue(issues.isEmpty())
+    }
+
+    @Test
+    fun `同一个占位符重复出现只报一次`() {
+        val issues = templateIssues("\${bad}/a/\${bad}", emptyList())
+        assertEquals(listOf(TemplateIssue("bad", TemplateIssueReason.UnknownKey)), issues)
+    }
+}

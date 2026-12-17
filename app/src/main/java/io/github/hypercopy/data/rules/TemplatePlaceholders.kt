@@ -1,0 +1,84 @@
+package io.github.hypercopy.data.rules
+
+/**
+ * 跳转模板里的 `${...}` 占位符体检。
+ *
+ * 引擎侧认不出的占位符一律清成空串（[RuleTarget.resolveTemplate]），这本身是对的兜底：
+ * 宁可拼出缺参数的链接，也别把 `${xxx}` 原样带给目标 App。但对写规则的人来说那就是静默失败——
+ * 模板里打成 `${urll}`、引用 `r1_3` 而第 1 条提取正则只有两组，点跳转只会打开一个少了一截的地址，
+ * 界面上没有任何提示。这里在保存前把「一定取不到值」的占位符挑出来，交给编辑器提示一句。
+ *
+ * 只判定确定性问题：正则编译失败时组数未知，宁可不报也不误报。
+ */
+internal enum class TemplateIssueReason {
+    /** 变量名不认识（拼错，或者本来就没有这个键）。 */
+    UnknownKey,
+
+    /** 序号超出提取正则的范围：`r2` 但只填了一条提取正则，或 `r1_3` 但只有两组。 */
+    OutOfRange,
+}
+
+internal data class TemplateIssue(val key: String, val reason: TemplateIssueReason)
+
+/** 内置变量：引擎一定会塞进参数表，与提取正则无关。 */
+private val BUILTIN_TEMPLATE_KEYS = setOf("input", "redirectUrl", "code")
+
+private val TEMPLATE_PLACEHOLDER = Regex("""\$\{(raw:|urlenc:|url:)?([^}]+)\}""")
+private val SEQUENCE_KEY = Regex("""^r(\d+)$""")
+private val GROUP_KEY = Regex("""^r(\d+)_(\d+)$""")
+private val LEGACY_KEY = Regex("""^p(\d+)$""")
+
+/**
+ * 挑出模板里取不到值的占位符，按首次出现顺序去重。
+ *
+ * @param extractionRegexes 编辑器里填的提取正则（没启用提取时传空表），只用来数捕获组
+ */
+internal fun templateIssues(template: String, extractionRegexes: List<String>): List<TemplateIssue> {
+    val seen = LinkedHashSet<TemplateIssue>()
+    val groupCounts = extractionRegexes.map(::captureGroupCount)
+    val totalGroups = groupCounts.sumOf { it ?: 0 }
+    TEMPLATE_PLACEHOLDER.findAll(template).forEach { match ->
+        val key = match.groupValues[2].trim()
+        if (key.isEmpty() || key in BUILTIN_TEMPLATE_KEYS) return@forEach
+        val issue = when {
+            SEQUENCE_KEY.matches(key) -> {
+                val index = SEQUENCE_KEY.matchEntire(key)!!.groupValues[1].toInt()
+                if (index < 1 || index > extractionRegexes.size) {
+                    TemplateIssue(key, TemplateIssueReason.OutOfRange)
+                } else {
+                    null
+                }
+            }
+
+            GROUP_KEY.matches(key) -> {
+                val groups = GROUP_KEY.matchEntire(key)!!.groupValues
+                val patternIndex = groups[1].toInt()
+                val groupIndex = groups[2].toInt()
+                val count = groupCounts.getOrNull(patternIndex - 1)
+                when {
+                    patternIndex < 1 || patternIndex > extractionRegexes.size ->
+                        TemplateIssue(key, TemplateIssueReason.OutOfRange)
+
+                    // null = 那条正则编译不过，组数不知道，不报
+                    count == null -> null
+                    groupIndex < 1 || groupIndex > count -> TemplateIssue(key, TemplateIssueReason.OutOfRange)
+                    else -> null
+                }
+            }
+
+            LEGACY_KEY.matches(key) -> {
+                val index = LEGACY_KEY.matchEntire(key)!!.groupValues[1].toInt()
+                // 老键按全部提取正则的组数累加编号
+                if (index < 1 || index > totalGroups) TemplateIssue(key, TemplateIssueReason.OutOfRange) else null
+            }
+
+            else -> TemplateIssue(key, TemplateIssueReason.UnknownKey)
+        }
+        if (issue != null) seen += issue
+    }
+    return seen.toList()
+}
+
+/** 一条正则有几个捕获组；编译不过返回 null（调用方据此跳过判定）。 */
+private fun captureGroupCount(pattern: String): Int? =
+    runCatching { Regex(pattern).toPattern().matcher("").groupCount() }.getOrNull()

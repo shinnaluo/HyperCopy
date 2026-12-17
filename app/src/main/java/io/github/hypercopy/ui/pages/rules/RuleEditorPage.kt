@@ -34,6 +34,8 @@ import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTarget
+import io.github.hypercopy.data.rules.TemplateIssueReason
+import io.github.hypercopy.data.rules.templateIssues
 import io.github.hypercopy.data.rules.RuleTargetType
 import io.github.hypercopy.data.rules.toJson
 import io.github.hypercopy.data.rules.triggerPatterns
@@ -48,6 +50,7 @@ import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.toastLong
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -279,6 +282,24 @@ private fun RuleEditorForm(
                                     },
                                 )
                                 return@TextButton
+                            }
+                            // 模板里的占位符取不到值不会报错，只会拼出缺参数的链接：
+                            // 提示一句但不拦，可选参数本来就可能留空
+                            if (usesTemplate) {
+                                templateIssues(
+                                    template = targetTemplate,
+                                    extractionRegexes = if (usesExtraction) extractionRegexes else emptyList(),
+                                ).firstOrNull()?.let { issue ->
+                                    context.toastLong(
+                                        context.getString(
+                                            when (issue.reason) {
+                                                TemplateIssueReason.UnknownKey -> R.string.editor_template_unknown_key
+                                                TemplateIssueReason.OutOfRange -> R.string.editor_template_out_of_range
+                                            },
+                                            issue.key,
+                                        ),
+                                    )
+                                }
                             }
                             if (isLinkDirectOpen && targetTemplate.isBlank() && packageName.isBlank()) {
                                 context.toast(R.string.rule_toast_template_or_package_required)

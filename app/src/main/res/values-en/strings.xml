@@ -222,7 +222,9 @@
     <string name="editor_label_target_template">URL jump template</string>
     <string name="editor_label_open_content_template">Open content template</string>
     <string name="editor_label_package_name_optional">Package name, optional</string>
-    <string name="editor_regex_invalid_trigger">Trigger pattern %1$d does not compile (brackets or escapes incomplete); fix it before saving</string>
+    <string name="editor_template_unknown_key">Placeholder %1$s in the jump template is unknown and will be cleared</string>
+<string name="editor_template_out_of_range">Placeholder %1$s in the jump template has no value; the link will be missing a parameter</string>
+<string name="editor_regex_invalid_trigger">Trigger pattern %1$d does not compile (brackets or escapes incomplete); fix it before saving</string>
 <string name="editor_regex_invalid_extraction">Extraction pattern %1$d does not compile (brackets or escapes incomplete); fix it before saving</string>
 <string name="editor_label_package_name_required">Package name, required</string>
     <string name="editor_action_mode">Action type</string>
