@@ -13,6 +13,8 @@ import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 批量安装的账。
@@ -29,6 +31,24 @@ internal data class CloudBatchTally(
     val packs: Int = 0,
     val keywords: Int = 0,
 )
+
+/** 单条安装的结果。批量里只关心这三档，文案在最后统一拼。 */
+internal enum class CloudInstallOutcome { Changed, Unchanged, Failed }
+
+/** 一条的下场，外加短信包这次新塞进去的词数。 */
+internal data class CloudInstallResult(
+    val outcome: CloudInstallOutcome,
+    val keywords: Int = 0,
+)
+
+/** 把一条结果记进账。抽出来是为了让计数规则能单测，不靠跑真网络。 */
+internal fun CloudBatchTally.record(outcome: CloudInstallOutcome): CloudBatchTally = when (outcome) {
+    CloudInstallOutcome.Changed -> copy(changed = changed + 1)
+    CloudInstallOutcome.Unchanged -> copy(unchanged = unchanged + 1)
+    CloudInstallOutcome.Failed -> copy(failed = failed + 1)
+}
+
+internal fun CloudBatchTally.record(result: CloudInstallResult): CloudBatchTally = record(result.outcome)
 
 /** 批量安装结束后该说哪一句。抽成枚举，文案映射留在界面层。 */
 internal enum class CloudBatchMessage {
@@ -87,8 +107,12 @@ internal class CloudRulesDownloadFlow(
             }
             runCatching { cloudRepository.downloadRule(rule) }
                 .onSuccess { config ->
-                    val written = localRepository.mergeRule(config)
-                    versionStore.save(rule.stableId(), rule.hash)
+                    // 合并要读整库 rules.json 再整份写回，不能在主线程做
+                    val written = withContext(Dispatchers.IO) {
+                        val merged = localRepository.mergeRule(config)
+                        versionStore.save(rule.stableId(), rule.hash)
+                        merged
+                    }
                     refresh()
                     // 内容没变就不说「已添加」，否则用户会以为多出一条
                     context.toast(
@@ -121,51 +145,57 @@ internal class CloudRulesDownloadFlow(
             context.toast(R.string.cloud_toast_no_installed_rules_to_download)
             return
         }
-        var changed = 0
-        var unchanged = 0
-        var failed = 0
-        var packs = 0
         var keywordCount = 0
+        var tally = CloudBatchTally()
         rules.forEach { rule ->
             downloadingIds[rule.fileName] = true
-            if (rule.isSmsPack()) {
-                runCatching { cloudRepository.downloadSmsKeywords(rule) }
-                    .onSuccess { keywords ->
-                        keywordCount += settingsRepository.mergeSmsKeywords(keywords)
-                        packStore.save(rule.stableId(), rule.name, keywords)
-                        packs++
-                    }
-                    .onFailure { failed++ }
-            } else {
-                runCatching { cloudRepository.downloadRule(rule) }
-                    .onSuccess { config ->
-                        // mergeRule 返回 false 是「本地已经一模一样」，不是失败：
-                        // 以前这种不计进成功数，整批都是最新时会报「已添加 0 条」，看着像没装上
-                        if (localRepository.mergeRule(config)) changed++ else unchanged++
-                        versionStore.save(rule.stableId(), rule.hash)
-                    }
-                    .onFailure { failed++ }
+            // 网络和本地落盘都在 IO：十几条规则逐条读写 rules.json，留在主线程会一路卡帧
+            val result = withContext(Dispatchers.IO) { installOne(rule) }
+            // 短信包成功一个算一个包：包已存在、关键词没新增也算装上，不然会误报没装上
+            tally = tally.record(result)
+            if (rule.isSmsPack() && result.outcome != CloudInstallOutcome.Failed) {
+                tally = tally.copy(packs = tally.packs + 1)
             }
+            keywordCount += result.keywords
             downloadingIds[rule.fileName] = false
         }
         refresh()
-        val tally = CloudBatchTally(
-            changed = changed,
-            unchanged = unchanged,
-            failed = failed,
-            packs = packs,
-            keywords = keywordCount,
-        )
         context.toastLong(
             when (cloudBatchMessage(tally, sms = category == RulePageCategory.Sms)) {
-                CloudBatchMessage.AllFailed -> context.getString(R.string.cloud_toast_batch_all_failed, failed)
-                CloudBatchMessage.AllChanged -> context.getString(R.string.cloud_toast_batch_added, changed)
-                CloudBatchMessage.AllLatest -> context.getString(R.string.cloud_toast_batch_latest, unchanged)
-                CloudBatchMessage.Partial -> context.getString(R.string.cloud_toast_batch_partial, changed, failed)
+                CloudBatchMessage.AllFailed -> context.getString(R.string.cloud_toast_batch_all_failed, tally.failed)
+                CloudBatchMessage.AllChanged -> context.getString(R.string.cloud_toast_batch_added, tally.changed)
+                CloudBatchMessage.AllLatest -> context.getString(R.string.cloud_toast_batch_latest, tally.unchanged)
+                CloudBatchMessage.Partial -> context.getString(R.string.cloud_toast_batch_partial, tally.changed, tally.failed)
                 CloudBatchMessage.SmsDone -> context.getString(R.string.cloud_toast_sms_batch_added, tally.packs, keywordCount)
-                CloudBatchMessage.SmsPartial -> context.getString(R.string.cloud_toast_sms_batch_partial, tally.packs, keywordCount, failed)
+                CloudBatchMessage.SmsPartial -> context.getString(R.string.cloud_toast_sms_batch_partial, tally.packs, keywordCount, tally.failed)
             },
         )
+    }
+
+    /**
+     * 装一条，返回下场。批量与单条共用一套合并语义：
+     * `mergeRule` 返回 false 是「本地已经一模一样」，不是失败，所以单独算一档。
+     */
+    private suspend fun installOne(rule: CloudRule): CloudInstallResult {
+        if (rule.isSmsPack()) {
+            return runCatching { cloudRepository.downloadSmsKeywords(rule) }
+                .map { keywords ->
+                    val added = settingsRepository.mergeSmsKeywords(keywords)
+                    packStore.save(rule.stableId(), rule.name, keywords)
+                    CloudInstallResult(CloudInstallOutcome.Changed, added)
+                }
+                .getOrElse { CloudInstallResult(CloudInstallOutcome.Failed) }
+        }
+        return runCatching { cloudRepository.downloadRule(rule) }
+            .map { config ->
+                val merged = localRepository.mergeRule(config)
+                // 和单条一致：hash 只在真的问过远端之后才记；合并抛异常时这里根本走不到
+                versionStore.save(rule.stableId(), rule.hash)
+                CloudInstallResult(
+                    if (merged) CloudInstallOutcome.Changed else CloudInstallOutcome.Unchanged,
+                )
+            }
+            .getOrElse { CloudInstallResult(CloudInstallOutcome.Failed) }
     }
 
     /** 撤包：只回退这个包记下的词，用户自己手填的关键词不动。返回撤掉的词数。 */

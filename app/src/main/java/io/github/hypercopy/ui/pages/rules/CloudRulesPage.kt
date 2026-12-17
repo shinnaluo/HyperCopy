@@ -123,11 +123,19 @@ fun CloudRulesPage(
         }
     }
 
+    // 请求代号：快速连点分类时，先发出去的那次可能后回来，不能让它把当前分类的列表盖掉
+    // （界面上高亮「验证码」、列表里却还是「链接」，再点安装就装错分类）
+    var requestSeq by remember { mutableStateOf(0) }
+
     fun loadRules(category: RulePageCategory, forceRefresh: Boolean = false, showSuccessToast: Boolean = false) {
+        requestSeq += 1
+        val seq = requestSeq
         if (!forceRefresh) {
             rulesCache[category]?.let {
                 cloudRules = it
                 error = null
+                // 上一次请求还在飞也没关系：它的结果会被代号挡掉，这里不能留着它的 loading
+                loading = false
                 scope.launch { refreshDownloadedIds() }
                 return
             }
@@ -136,9 +144,12 @@ fun CloudRulesPage(
             loading = true
             error = null
             if (!forceRefresh) cloudRules = emptyList()
-            runCatching { cloudRepository.listRules(category.folderName()) }
+            val result = runCatching { cloudRepository.listRules(category.folderName()) }
+            // 列表本身有效，缓存照写；但界面状态只有最新的那次请求能改
+            result.onSuccess { rulesCache[category] = it }
+            if (seq != requestSeq) return@launch
+            result
                 .onSuccess {
-                    rulesCache[category] = it
                     cloudRules = it
                     if (showSuccessToast) {
                         context.toast(R.string.cloud_toast_refresh_success)
