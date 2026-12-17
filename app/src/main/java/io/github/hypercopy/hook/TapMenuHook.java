@@ -59,6 +59,8 @@ final class TapMenuHook {
     private static final int MAX_CANDIDATES = 6;
 
     private static volatile boolean installed = false;
+    private static volatile boolean hooked = false;
+    private static volatile String process = "";
     private static volatile long lastTouchAt = 0L;
 
     private static volatile SharedPreferences prefs = null;
@@ -72,24 +74,57 @@ final class TapMenuHook {
     private TapMenuHook() {
     }
 
+    /**
+     * 在来源应用进程里装点击拦截。
+     *
+     * 但默认不装：开关关着的时候，这个进程只挂一个配置监听就收工。作用域里预置了十来个
+     * 常用应用，每个都无条件挂 5 个 hook 的话，等于给所有应用白加一份启动开销；而绝大多数
+     * 用户可能根本不开这个功能。开关一变（设置页写 remote prefs），监听见了就地补装，
+     * 不用等应用重启。
+     */
     static void install(XposedModule module, ClassLoader classLoader, String processName) {
+        if (installed) return;
+        if (appSelf(processName)) return;
+        installed = true;
+        process = processName;
         try {
-            if (installed) return;
-            installed = true;
-            if (appSelf(processName)) {
-                installed = false;
-                return;
+            openPrefs(module);
+            if (enabled) {
+                ensureHooked(module);
+            } else {
+                HookLog.d(module, TAG, "tap menu off in " + processName + ", hooks deferred");
             }
-            int count = 0;
-            count += hookMethod(module, "startActivityForResult", Intent.class, int.class);
-            count += hookMethod(module, "startActivityForResult", Intent.class, int.class, android.os.Bundle.class);
-            count += hookMethod(module, "startActivity", Intent.class);
-            count += hookMethod(module, "startActivity", Intent.class, android.os.Bundle.class);
-            hookTouch(module);
-            HookLog.d(module, TAG, "tap menu hooks installed in " + processName + ": " + count);
         } catch (Throwable throwable) {
             HookLog.w(module, TAG, "install tap menu hooks failed", throwable);
         }
+    }
+
+    private static synchronized void ensureHooked(XposedModule module) {
+        if (hooked) return;
+        hooked = true;
+        int count = 0;
+        count += hookMethod(module, "startActivityForResult", Intent.class, int.class);
+        count += hookMethod(module, "startActivityForResult", Intent.class, int.class, android.os.Bundle.class);
+        count += hookMethod(module, "startActivity", Intent.class);
+        count += hookMethod(module, "startActivity", Intent.class, android.os.Bundle.class);
+        hookTouch(module);
+        HookLog.d(module, TAG, "tap menu hooks installed in " + process + ": " + count);
+    }
+
+    /** 打开 remote prefs 并挂上变更监听：开关和规则表都存在这里，跨进程实时到达。 */
+    private static SharedPreferences openPrefs(XposedModule module) {
+        SharedPreferences opened = prefs;
+        if (opened != null) return opened;
+        opened = module.getRemotePreferences(Config.PREFS_NAME);
+        apply(opened);
+        opened.registerOnSharedPreferenceChangeListener((preferences, key) -> {
+            if (key == null || Config.KEY_TAP_MENU.equals(key) || Config.KEY_TAP_RULES.equals(key)) {
+                apply(preferences);
+                if (enabled) ensureHooked(module);
+            }
+        });
+        prefs = opened;
+        return opened;
     }
 
     private static boolean appSelf(String processName) {
@@ -264,15 +299,7 @@ final class TapMenuHook {
         long now = SystemClock.uptimeMillis();
         if (prefs != null && now - lastReloadAt < RELOAD_INTERVAL_MILLIS) return;
         try {
-            if (prefs == null) {
-                prefs = module.getRemotePreferences(Config.PREFS_NAME);
-                prefs.registerOnSharedPreferenceChangeListener((preferences, key) -> {
-                    if (key == null || Config.KEY_TAP_MENU.equals(key) || Config.KEY_TAP_RULES.equals(key)) {
-                        apply(preferences);
-                    }
-                });
-            }
-            apply(prefs);
+            apply(openPrefs(module));
         } catch (Throwable throwable) {
             HookLog.w(module, TAG, "read tap menu config failed", throwable);
         }
