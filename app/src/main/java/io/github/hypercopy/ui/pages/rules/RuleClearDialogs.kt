@@ -1,13 +1,27 @@
 package io.github.hypercopy.ui.pages.rules
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.ui.framework.SpacingSm
+import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.toast
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 /**
  * 删除 / 清空 / 清理停用 / 分组管理这几个「做了就回不去」的弹窗。
@@ -106,11 +120,15 @@ internal fun RuleClearDialogsHost(
 internal fun RuleGroupManageDialogHost(
     groupRepository: RuleGroupRepository,
     groups: List<RuleGroupDef>,
+    ruleCountOf: (String) -> Int,
     show: Boolean,
     onDismiss: () -> Unit,
     onGroupsChanged: () -> Unit,
 ) {
     val context = LocalContext.current
+    // 删除是不可逆的一步：先弹一句确认，并且告诉用户组里那些规则去哪了
+    var pendingDeleteAll by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val pendingDelete = pendingDeleteAll
     GroupManageDialog(
         show = show,
         groups = groups,
@@ -126,10 +144,42 @@ internal fun RuleGroupManageDialogHost(
             if (groupRepository.move(groupId, delta)) onGroupsChanged()
         },
         onDelete = { groupId ->
-            if (groupRepository.delete(groupId)) {
-                onGroupsChanged()
-                context.toast(R.string.rule_group_manage_deleted)
+            groups.firstOrNull { it.id == groupId }?.let { group ->
+                pendingDeleteAll = group.id to group.name
             }
         },
     )
+    if (pendingDelete != null) {
+        val groupId = pendingDelete.first
+        val groupName = pendingDelete.second
+        val affected = ruleCountOf(groupId)
+        WindowDialog(
+            title = stringResource(R.string.rule_group_delete_title),
+            summary = stringResource(R.string.rule_group_delete_summary, groupName, affected),
+            show = true,
+            onDismissRequest = { pendingDeleteAll = null },
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { pendingDeleteAll = null },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = stringResource(R.string.action_delete),
+                    onClick = {
+                        pendingDeleteAll = null
+                        if (groupRepository.delete(groupId)) {
+                            onGroupsChanged()
+                            context.toast(
+                                context.getString(R.string.rule_group_manage_deleted, groupName, affected),
+                            )
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
+                )
+            }
+        }
+    }
 }

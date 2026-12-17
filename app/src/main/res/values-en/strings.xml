@@ -352,7 +352,9 @@
 <string name="rule_group_manage_rename_failed">Name cannot be empty</string>
 <string name="rule_group_manage_up">Up</string>
 <string name="rule_group_manage_down">Down</string>
-<string name="rule_group_manage_deleted">Group deleted; its rules moved back to Ungrouped</string>
+<string name="rule_group_delete_title">Delete group</string>
+<string name="rule_group_delete_summary">Delete “%1$s”? Its %2$d rules will move to Other; the rules themselves are kept.</string>
+<string name="rule_group_manage_deleted">Deleted “%1$s”; %2$d rules moved to Other</string>
 <string name="rule_share_chooser">Share rules</string>
 <string name="rule_share_subject">HyperCopy rules: %1$d</string>
     <string name="rule_group_primary_summary">Primary %1$s · %2$s</string>

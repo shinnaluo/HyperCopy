@@ -377,7 +377,9 @@
 <string name="rule_group_manage_rename_failed">名称不能为空</string>
 <string name="rule_group_manage_up">上移</string>
 <string name="rule_group_manage_down">下移</string>
-<string name="rule_group_manage_deleted">分组已删除，其中的规则回到未分组</string>
+<string name="rule_group_delete_title">删除分组</string>
+<string name="rule_group_delete_summary">删除「%1$s」？组内 %2$d 条规则会移到「其他」，规则本身不会被删。</string>
+<string name="rule_group_manage_deleted">已删除「%1$s」，组内 %2$d 条规则移到了「其他」</string>
 <string name="rule_share_chooser">分享规则</string>
 <string name="rule_share_subject">HyperCopy 规则 %1$d 条</string>
     <string name="rule_group_primary_summary">首选 %1$s · %2$s</string>
