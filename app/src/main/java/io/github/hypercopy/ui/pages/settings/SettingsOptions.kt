@@ -41,13 +41,24 @@ internal fun logLevelOptions() = listOf(
     LogLevelOption(stringResource(R.string.log_debug), Config.LOG_LEVEL_DEBUG),
 )
 
+/**
+ * 跳转提醒方式的可选项。
+ *
+ * 超级岛只在 MIUI / HyperOS 上真能上岛，别的系统会把参数整段忽略、只剩一条普通通知。
+ * 所以不支持时这个选项直接不出现——和验证码岛那条开关一个口径（那里也是按机型隐藏）。
+ * [jumpNotificationModeLabel] 仍走全量列表，避免历史存下的值在界面上说成「不提醒」。
+ */
 @Composable
-internal fun jumpNotificationModeOptions() = listOf(
+internal fun jumpNotificationModeOptions(islandSupported: Boolean = true) = listOfNotNull(
     JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_none), JumpNotificationMode.None),
     // The three jump notification choices shown in Settings.
     JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_normal), JumpNotificationMode.Normal),
     JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_live), JumpNotificationMode.Live),
-    JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_miui_island), JumpNotificationMode.MiuiIsland),
+    if (islandSupported) {
+        JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_miui_island), JumpNotificationMode.MiuiIsland)
+    } else {
+        null
+    },
 )
 
 /**

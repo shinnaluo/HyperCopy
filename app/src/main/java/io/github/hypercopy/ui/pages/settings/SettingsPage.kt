@@ -75,12 +75,12 @@ internal fun SettingsPage(
         }.getOrDefault("")
     }
     val logLevelOptions = logLevelOptions()
-    val jumpNotificationModeOptions = jumpNotificationModeOptions()
+    val miuiIslandSupported = remember { MiuiDevice.supportsFocusNotification() }
+    val jumpNotificationModeOptions = jumpNotificationModeOptions(miuiIslandSupported)
     val clonedAppUserOptions = clonedAppUserOptions(values.clonedAppUsers)
     val fillDelayOptions = smsFillDelayOptions()
     val notifyMinutesOptions = smsNotifyMinutesOptions()
     val monitorModeOptions = clipboardMonitorModeOptions()
-    val miuiIslandSupported = remember { MiuiDevice.supportsFocusNotification() }
     var showKeywordsDialog by remember { mutableStateOf(false) }
     var showPatternDialog by remember { mutableStateOf(false) }
     var showBlockedPicker by remember { mutableStateOf(false) }

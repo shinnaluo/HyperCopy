@@ -27,7 +27,7 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
         clipboardMonitorModeFromValue(repository.readClipboardMonitorMode()),
     )
     var jumpNotificationMode by mutableStateOf(
-        jumpNotificationModeFromValue(repository.readJumpNotificationMode()),
+        repository.readJumpNotificationModeSetting(),
     )
     var stripTrackingParams by mutableStateOf(repository.readStripTrackingParams())
     var usageOrdering by mutableStateOf(repository.readUsageOrdering())
@@ -52,7 +52,7 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
         clonedAppUserId = repository.readClonedAppUserId()
         miuiIslandBypassRestriction = repository.readMiuiIslandBypassRestriction()
         clipboardMonitorMode = clipboardMonitorModeFromValue(repository.readClipboardMonitorMode())
-        jumpNotificationMode = jumpNotificationModeFromValue(repository.readJumpNotificationMode())
+        jumpNotificationMode = repository.readJumpNotificationModeSetting()
         stripTrackingParams = repository.readStripTrackingParams()
         usageOrdering = repository.readUsageOrdering()
         smsCodeEnabled = repository.readSmsCodeEnabled()

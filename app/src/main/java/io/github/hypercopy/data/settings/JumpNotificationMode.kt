@@ -22,3 +22,20 @@ enum class JumpNotificationMode(val value: String) {
             entries.firstOrNull { it.value == value } ?: None
     }
 }
+
+/**
+ * 这台机器上真正生效的提醒方式。
+ *
+ * 超级岛靠 `miui.focus.*` 参数，只有 MIUI / HyperOS 认；别的系统会把参数整段忽略，
+ * 于是「超级岛」实际退化成一个顶着常驻标记的普通通知。原来验证码那侧会先判
+ * [io.github.hypercopy.MiuiDevice.supportsFocusNotification]，跳转这侧不判——
+ * 同一个前提两处算法不同，用户在不支持的机器上选了超级岛，设置里看着设好了，
+ * 首页还写着「超级岛」，实际拿到的只是普通通知。
+ *
+ * 统一在这里降级：不支持就按实时通知走，渠道、按钮、时限全按同一套。
+ */
+fun effectiveJumpNotificationMode(
+    mode: JumpNotificationMode,
+    islandSupported: Boolean,
+): JumpNotificationMode =
+    if (mode == JumpNotificationMode.MiuiIsland && !islandSupported) JumpNotificationMode.Normal else mode

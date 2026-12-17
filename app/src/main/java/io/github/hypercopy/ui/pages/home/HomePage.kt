@@ -55,7 +55,6 @@ import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.isBatteryUnrestricted
-import io.github.hypercopy.ui.framework.jumpNotificationModeFromValue
 import io.github.hypercopy.ui.framework.openBatterySettings
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -105,7 +104,7 @@ fun HomePage(
     // 应用级开关开着、但真会用到的那条渠道被单独关掉时记下它，首页要把名字说出来
     var blockedChannel by remember { mutableStateOf<String?>(null) }
     var jumpNotificationMode by remember {
-        mutableStateOf(jumpNotificationModeFromValue(settingsRepository.readJumpNotificationMode()))
+        mutableStateOf(settingsRepository.readJumpNotificationModeSetting())
     }
     // 邮箱验证码开着、但 QQ 邮箱 App 自己的通知关着时，才在权限栏里提醒一句：
     // 通知监听收不到通知就等于这条主通道断了
@@ -332,7 +331,7 @@ internal data class HomeStatus(
 
 internal fun readHomeStatus(context: Context, settings: SettingsRepository): HomeStatus {
     val events = runCatching { EventLogRepository.read(context) }.getOrDefault(emptyList())
-    val jumpNotificationMode = jumpNotificationModeFromValue(settings.readJumpNotificationMode())
+    val jumpNotificationMode = settings.readJumpNotificationModeSetting()
     // 两个总开关在这里各读一次：下面要用好几处，每处再读一遍 prefs 只是多几次取值
     val smsCodeEnabled = settings.readSmsCodeEnabled()
     val mailCodeEnabled = settings.readMailCodeEnabled()

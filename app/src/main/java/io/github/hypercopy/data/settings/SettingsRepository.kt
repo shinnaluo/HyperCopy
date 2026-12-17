@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.libxposed.service.XposedService
@@ -127,9 +128,17 @@ class SettingsRepository(private val context: Context) {
         ) ?: Config.DEFAULT_JUMP_NOTIFICATION_MODE
     }
 
-    /** 跳转提醒方式的类型化读法：协调器里只对枚举做判断，不再逐处比字符串。 */
+    /**
+     * 跳转提醒方式的类型化读法：协调器里只对枚举做判断，不再逐处比字符串。
+     *
+     * 这里顺手做机型降级：不支持焦点通知的机器上，「超级岛」按实时通知走——
+     * 否则参数会被系统整段忽略，界面说岛、实际是普通通知。
+     */
     fun readJumpNotificationModeSetting(): JumpNotificationMode =
-        JumpNotificationMode.from(readJumpNotificationMode())
+        effectiveJumpNotificationMode(
+            JumpNotificationMode.from(readJumpNotificationMode()),
+            MiuiDevice.supportsFocusNotification(),
+        )
 
     fun persistJumpNotificationMode(value: String) {
         preferences().edit { putString(Config.KEY_JUMP_NOTIFICATION_MODE, value) }
