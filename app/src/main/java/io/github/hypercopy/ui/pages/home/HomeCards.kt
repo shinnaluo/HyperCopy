@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.pages.home
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,7 @@ import io.github.hypercopy.ui.framework.StatCardHeight
 import io.github.hypercopy.ui.framework.StatusColors
 import io.github.hypercopy.ui.framework.WideLayoutBreakpoint
 import io.github.hypercopy.ui.pages.settings.jumpNotificationModeLabel
+import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.libxposed.service.XposedService
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -286,6 +288,8 @@ internal fun RequirementCard(
     xposedService: XposedService?,
     jumpNotificationMode: JumpNotificationMode,
     showQqMailNotifyReminder: Boolean,
+    /** 邮箱验证码的授权码失效了：这件事原来只有通知一条路，通知被关就等于没人知道。 */
+    showMailAuthReminder: Boolean,
     showSmsPermissionReminder: Boolean,
     onRequestSmsPermission: () -> Unit,
 ) {
@@ -343,6 +347,16 @@ internal fun RequirementCard(
                     content = stringResource(R.string.mail_code_qq_app_notify_blocked),
                     ready = false,
                     onClick = { MailCodeAccess.openMailAppNotificationSettings(context) },
+                )
+            }
+
+            // 授权码失效：后台每一轮都在失败、一封码也收不到，而界面上别处没有任何痕迹
+            if (showMailAuthReminder) {
+                RequirementRow(
+                    title = stringResource(R.string.mail_code_auth_failed_title),
+                    content = stringResource(R.string.mail_code_progress_status_auth),
+                    ready = false,
+                    onClick = { context.startActivity(Intent(context, MailCodeActivity::class.java)) },
                 )
             }
 
