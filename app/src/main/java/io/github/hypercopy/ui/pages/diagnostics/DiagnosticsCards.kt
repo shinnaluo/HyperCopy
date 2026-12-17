@@ -49,7 +49,9 @@ internal fun readDiagnosticsConfig(settings: SettingsRepository): DiagnosticsCon
     systemLinkHandling = runCatching { settings.readSystemLinkHandling() }.getOrDefault(false),
     smsKeywords = runCatching { settings.readSmsCodeKeywords() }.getOrDefault(""),
     smsPattern = runCatching { settings.readSmsCodePattern() }.getOrDefault(""),
-    systemLinkUserId = runCatching { settings.readClonedAppUserId() }.getOrDefault(0),
+    // 必须是 SystemLinkHandler 真正读的那个键：这一栏的结论要能代表「交给系统」会发生什么。
+    // 以前这里抄成了分身检测的用户号，两处设置不一样时，诊断页测的是另一个用户空间。
+    systemLinkUserId = runCatching { settings.readSystemLinkUserId() }.getOrDefault(0),
 )
 
 /** 超级岛到底有没有被系统剥掉，以前只写日志；这里直接给结论，省得用户猜。 */
