@@ -558,7 +558,11 @@
     <string name="mail_code_progress_status_auth">授权失败，请重新生成授权码</string>
     <string name="mail_code_progress_status_network">网络失败，下一轮自动重试</string>
     <string name="mail_code_progress_status_none">未配置</string>
-    <string name="mail_code_check_now">立即检查一次</string>
+    <string name="mail_code_next_poll">下次自动检查</string>
+<string name="mail_code_next_poll_off">关着的时候不会自动检查，只有通知监听那条通道在跑</string>
+<string name="mail_code_next_poll_unconfigured">地址和授权码填齐、打开开关后才会排定时检查</string>
+<string name="mail_code_next_poll_pending">打开开关或点一次「立即检查」后开始排</string>
+<string name="mail_code_check_now">立即检查一次</string>
     <string name="mail_code_check_running">正在检查…</string>
     <string name="mail_code_others_title">其他邮箱</string>
     <string name="mail_code_net_ease">网易邮箱</string>

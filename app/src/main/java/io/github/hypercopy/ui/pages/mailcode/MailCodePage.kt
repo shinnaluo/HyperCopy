@@ -25,8 +25,10 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.mail.MailCodeAccess
 import io.github.hypercopy.mail.MailCodePoller
 import io.github.hypercopy.mail.MailPackages
+import io.github.hypercopy.mail.MailPollPolicy
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
+import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +81,18 @@ fun MailCodePage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // 定时检查什么时候会跑：三种「跑不起来」的原因分开说，别让用户盯着「上次检查」干等
+    val nextPollText = when {
+        !info.enabled -> stringResource(R.string.mail_code_next_poll_off)
+        !info.imapConfigured -> stringResource(R.string.mail_code_next_poll_unconfigured)
+        else -> MailPollPolicy.nextPollAtMillis(
+            lastPollAt = info.lastPollAt,
+            hour = java.time.LocalTime.now().hour,
+            emptyStreak = info.emptyStreak,
+        )?.let { AppTimeText.dateTime(it) }
+            ?: stringResource(R.string.mail_code_next_poll_pending)
+    }
+
     val statusReady = info.status == Config.MAIL_STATUS_OK
     val statusText = stringResource(
         when (info.status) {
@@ -125,6 +139,7 @@ fun MailCodePage(
                 statusReady = statusReady,
                 statusAt = info.statusAt,
                 lastPollAt = info.lastPollAt,
+                nextPollText = nextPollText,
                 checking = checking,
                 onCheckNow = {
                     if (!checking) {
@@ -219,6 +234,11 @@ internal data class MailCodeInfo(
     val lastPollAt: Long = 0L,
     val ocrEnabled: Boolean = false,
     val extraPackages: String = "",
+    /** 总开关；关着的时候定时检查根本不会排，界面要说清楚这件事。 */
+    val enabled: Boolean = false,
+    /** 地址 + 授权码是否齐全：缺一样闹钟也排不上，和「关着」是两回事。 */
+    val imapConfigured: Boolean = false,
+    val emptyStreak: Int = 0,
 )
 
 /**
@@ -238,4 +258,7 @@ internal fun readMailCodeInfo(settings: SettingsRepository, context: Context): M
     ocrEnabled = runCatching { settings.readMailOcrEnabled() }.getOrDefault(false),
     // 直接存原始字符串，解析交给 MailPackages，省得两处各写一遍规则
     extraPackages = runCatching { settings.readMailExtraPackages() }.getOrDefault(""),
+    enabled = runCatching { settings.readMailCodeEnabled() }.getOrDefault(false),
+    imapConfigured = runCatching { settings.hasMailImapAccount() }.getOrDefault(false),
+    emptyStreak = runCatching { settings.readMailEmptyStreak() }.getOrDefault(0),
 )

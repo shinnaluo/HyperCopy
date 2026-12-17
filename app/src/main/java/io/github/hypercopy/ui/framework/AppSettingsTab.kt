@@ -184,11 +184,12 @@ internal fun AppSettingsTab(
             onMailCodeEnabledChange = { enabled ->
                 settingsState.mailCodeEnabled = enabled
                 settingsRepository.persistMailCodeEnabled(enabled)
-                // 关掉就把闹钟撤了；打开时顺带把退避清零，立刻按最勤的节奏排一轮
+                // 关掉就直接撤闹钟，不用绕 schedule：那边虽然也会因为开关关着而撤，
+                // 但读起来像「关掉了还排一轮」，改起来容易改错方向
                 if (enabled) {
                     MailCodePoller.resetBackoff(context.applicationContext)
                 } else {
-                    MailCodePoller.schedule(context.applicationContext)
+                    MailCodePoller.cancel(context.applicationContext)
                 }
             },
             onOpenMailCode = {

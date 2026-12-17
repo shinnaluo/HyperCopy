@@ -23,6 +23,7 @@ import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Theme
+import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -108,6 +109,8 @@ internal fun MailProgressCard(
     statusReady: Boolean,
     statusAt: Long,
     lastPollAt: Long,
+    /** 下一轮定时检查的预计时刻；关着 / 没配齐 / 还没跑过的情形由调用方换成一句说明。 */
+    nextPollText: String,
     checking: Boolean,
     onCheckNow: () -> Unit,
 ) {
@@ -133,6 +136,11 @@ internal fun MailProgressCard(
                 summary = AppTimeText.dateTime(statusAt),
             )
         }
+        SettingsRow(
+            icon = MiuixIcons.Timer,
+            title = stringResource(R.string.mail_code_next_poll),
+            summary = nextPollText,
+        )
         SettingsActionWithArrow(
             icon = MiuixIcons.Refresh,
             title = stringResource(R.string.mail_code_check_now),

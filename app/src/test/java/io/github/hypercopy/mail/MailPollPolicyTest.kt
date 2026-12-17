@@ -1,6 +1,7 @@
 package io.github.hypercopy.mail
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,5 +64,25 @@ class MailPollPolicyTest {
     fun streakDoesNotOverflowIntoNonsense() {
         // 长时间空转之后连击不该无限增长，否则以后改成浮点或移位会溢出
         assertEquals(30, MailPollPolicy.nextStreak(previous = 30, hadMessages = false))
+    }
+
+    @Test
+    fun nextPollFollowsTheSameIntervalTheSchedulerUses() {
+        val last = 1_700_000_000_000L
+        assertEquals(
+            last + MailPollPolicy.timerIntervalMillis(hour = 10, emptyStreak = 0),
+            MailPollPolicy.nextPollAtMillis(last, hour = 10, emptyStreak = 0),
+        )
+        // 白天最勤是 15 分钟
+        assertEquals(15L * 60_000L, MailPollPolicy.nextPollAtMillis(last, hour = 10, emptyStreak = 0)!! - last)
+        // 夜里整点一次
+        assertEquals(60L * 60_000L, MailPollPolicy.nextPollAtMillis(last, hour = 2, emptyStreak = 0)!! - last)
+        // 空查攒多了退到上限，也不会超过一小时
+        assertEquals(60L * 60_000L, MailPollPolicy.nextPollAtMillis(last, hour = 10, emptyStreak = 12)!! - last)
+    }
+
+    @Test
+    fun nextPollIsUnknownBeforeTheFirstRun() {
+        assertNull(MailPollPolicy.nextPollAtMillis(0L, hour = 10, emptyStreak = 0))
     }
 }

@@ -53,6 +53,21 @@ internal object MailPollPolicy {
     }
 
     /**
+     * 下一次定时检查大约落在什么时刻。
+     *
+     * 闹钟是「每轮结束再排下一轮」，所以起点就是上一轮的开始时刻；没跑过（`lastPollAt <= 0`）
+     * 就没有可说的时刻。界面靠这个函数回答「它到底什么时候会查」，不然用户只能干等。
+     *
+     * @param lastPollAt 上一轮检查的开始时刻（毫秒）
+     * @param hour 本地时间的小时（0–23）
+     * @param emptyStreak 连续空查轮数
+     */
+    fun nextPollAtMillis(lastPollAt: Long, hour: Int, emptyStreak: Int): Long? {
+        if (lastPollAt <= 0L) return null
+        return lastPollAt + timerIntervalMillis(hour, emptyStreak)
+    }
+
+    /**
      * 亮屏 / 回前台补查的冷却时间（毫秒）。
      *
      * 空查连击越长，冷却越久：从 2 分钟一路涨到 15 分钟。
