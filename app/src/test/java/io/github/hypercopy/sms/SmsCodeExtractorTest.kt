@@ -208,4 +208,50 @@ class SmsCodeExtractorTest {
         assertNull(SmsCodeExtractor.extract("Your verification code is AB12CD", digitsOnly = true))
         assertEquals("482913", SmsCodeExtractor.extract("Your verification code is 482913", digitsOnly = true))
     }
+
+    @Test
+    fun doesNotTakeShortLinkPathAsCode() {
+        // 「验证码：」后面紧跟的短链路径本身就是 4~24 位字母数字，形状和码一样。
+        // 以前会把这个路径当码复制/填入，用户粘进去永远错。
+        assertNull(
+            SmsCodeExtractor.extract("【淘宝】验证码：请查收。详情 https://m.tb.cn/h5Gk9QpLzA2 查看"),
+        )
+    }
+
+    @Test
+    fun doesNotTakeDigitsInsideUrlAsCode() {
+        assertNull(SmsCodeExtractor.extract("您的验证码已发送，请在 https://x.cn/123456 查看"))
+    }
+
+    @Test
+    fun doesNotTakeBareShortLinkPathAsCode() {
+        // 短信里的短链经常不写协议
+        assertNull(SmsCodeExtractor.extract("验证码请查收 m.tb.cn/h5Gk9QpLzA2"))
+    }
+
+    @Test
+    fun stillPicksCodeWhenSmsAlsoCarriesLink() {
+        assertEquals(
+            "482913",
+            SmsCodeExtractor.extract(
+                "您的验证码 482913，5 分钟内有效。下载 App https://a.app.qq.com/o/simple.jsp?pkgname=com.taobao",
+            ),
+        )
+    }
+
+    @Test
+    fun stillJoinsSplitCodeBesideLink() {
+        assertEquals(
+            "794706",
+            SmsCodeExtractor.extract("【某某】验证码 7 9 4 7 0 6，详见 https://x.cn/9F8e7D6c"),
+        )
+    }
+
+    @Test
+    fun linkRightAfterEnglishKeywordIsIgnored() {
+        assertEquals(
+            "8731",
+            SmsCodeExtractor.extract("Your code is 8731. Open https://example.com/verify/9931AbCd"),
+        )
+    }
 }

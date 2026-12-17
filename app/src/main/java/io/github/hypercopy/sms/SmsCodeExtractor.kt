@@ -198,6 +198,46 @@ object SmsCodeExtractor {
     }
 
     /**
+     * 链接的三种写法：带协议的、`www.` 开头的、以及短信里最常见的裸域名（`m.tb.cn/h5Gk9QpL`）。
+     *
+     * 裸域名那种最容易出事：短链路径本来就是「4 到 24 位字母数字」，和验证码同一个形状，
+     * 又常常紧跟在「验证码：」后面（`验证码请查收 https://m.tb.cn/h5Gk9QpLzA2`），
+     * 于是被当成码写进剪贴板、弹到岛上、再自动填进输入框——用户粘进去永远提示错误。
+     */
+    private val URL_PATTERNS = listOf(
+        Regex("""(?i)\b(?:https?|ftp)://[^\s\u4e00-\u9fa5]+"""),
+        Regex("""(?i)\bwww\.[^\s\u4e00-\u9fa5]+"""),
+        Regex("""(?i)(?<![\w@.])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,6}(?=[:/?#]|\b)(?:[:/?#][^\s\u4e00-\u9fa5]*)?"""),
+    )
+
+    /**
+     * 链接里显式写着码的参数：`?code=887766`、`&otp=4821`。
+     *
+     * 这是唯一「链接里确实有码」的写法——邮件按钮就是靠它把码带过去的。
+     * 路径里的随机串（`/h5Gk9QpLzA2`）看着像码，其实与验证码无关。
+     */
+    private val QUERY_CODE = Regex("""(?i)[?&](?:code|otp|vcode|verification_?code|authcode)=([a-zA-Z0-9]{4,12})""")
+
+    /**
+     * 把链接整段收掉，只留下链接里显式写着的那枚码。
+     *
+     * 短链路径本身就是「4 到 24 位字母数字」，和验证码同一个形状，又常紧跟关键词
+     * （`验证码：请查收，详情 https://m.tb.cn/h5Gk9QpLzA2`），原来会被当成码写进剪贴板、
+     * 弹上岛、再自动填进输入框——用户粘进去永远错。所以整段链接先收掉：
+     * 有 `?code=` 这类显式参数就换成 ` code 887766 `，让紧邻规则照常认出码；没有就换成一个空格。
+     */
+    private fun maskUrls(text: String): String {
+        var masked = text
+        for (pattern in URL_PATTERNS) {
+            masked = pattern.replace(masked) { match ->
+                val code = QUERY_CODE.find(match.value)?.groupValues?.getOrNull(1)
+                if (code != null) " code $code " else " "
+            }
+        }
+        return masked
+    }
+
+    /**
      * @param extraKeywords 用户在设置里追加的关键词。
      * @param customPattern 用户自定义的验证码正则，null 或非法时用内置的。
      * @return 命中的验证码；没有任何关键词或没有任何候选时返回 null。
@@ -211,7 +251,7 @@ object SmsCodeExtractor {
         if (text.isBlank()) return null
         // 全角数字（`１２３４５６`）先归一成半角：少数国产 App 的邮件模板就是这么写的，
         // 不转的话所有数字正则都认不出来
-        val normalized = normalizeWidth(text)
+        val normalized = maskUrls(normalizeWidth(text))
         // 自定义关键词排前面：用户特意加的，命中优先于内置那些通用词
         val keywords = if (extraKeywords.isEmpty()) {
             KEYWORDS
