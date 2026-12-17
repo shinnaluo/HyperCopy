@@ -316,7 +316,10 @@ object PendingJumpCoordinator {
         HyperLog.d(TAG, "jump notification actions target=${entry.jump.packageName} count=${actions.size} collapsed=$collapsed titles=${actions.joinToString { it.title }}")
         if (pending?.id != entry.id) return
         val appIcon = AppIconCache.loadNow(context, entry.jump.packageName)
-        val builder = NotificationCompat.Builder(context, channelId(mode))
+        // 岛挂着的时候用户把提醒改成「无」：收岛/展开这两个定时回调按更新后的方式重发，
+        // 没有渠道就什么都不发，别刚关掉提醒又冒出一条通知。挂着的那条交给过期定时器收走。
+        val channelId = channelId(mode) ?: return
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(layout.title)
             .setContentText(layout.content)
@@ -674,10 +677,11 @@ object PendingJumpCoordinator {
 
     private fun createChannel(context: Context, mode: JumpNotificationMode) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        AppNotificationChannels.ensure(context, channelId(mode))
+        AppNotificationChannels.ensureForMode(context, mode)
     }
 
-    private fun channelId(mode: JumpNotificationMode): String = AppNotificationChannels.idForJumpMode(mode.value)
+    /** 「不提醒」没有渠道，返回 null；调用方据此直接不发。 */
+    private fun channelId(mode: JumpNotificationMode): String? = AppNotificationChannels.idForJumpMode(mode)
 
     private fun NotificationCompat.Builder.requestPromotedOngoing(): NotificationCompat.Builder {
         runCatching {
@@ -698,11 +702,13 @@ object PendingJumpCoordinator {
      * 这种时候直接跳过去，链接至少能打开。
      */
     private fun canPostJumpNotification(context: Context, mode: JumpNotificationMode): Boolean {
+        // 没有渠道就是「不提醒」，不该发
+        val channelId = channelId(mode) ?: return false
         val manager = NotificationManagerCompat.from(context)
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         // 渠道还没建过时是 null，交给 createChannel 之后正常发
-        val importance = runCatching { manager.getNotificationChannel(channelId(mode))?.importance }.getOrNull()
+        val importance = runCatching { manager.getNotificationChannel(channelId)?.importance }.getOrNull()
         return shouldPostJumpNotification(
             permissionGranted = granted,
             notificationsEnabled = manager.areNotificationsEnabled(),

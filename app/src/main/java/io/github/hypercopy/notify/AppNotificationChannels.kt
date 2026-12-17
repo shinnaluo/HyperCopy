@@ -3,8 +3,8 @@ package io.github.hypercopy.notify
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import io.github.hypercopy.Config
 import io.github.hypercopy.R
+import io.github.hypercopy.data.settings.JumpNotificationMode
 
 /**
  * 通知渠道的唯一定义处。
@@ -33,18 +33,40 @@ object AppNotificationChannels {
     // 邮箱轮询在后台线程发通知，UI 线程也会发验证码通知，这个集合两边都会碰
     private val ready = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
-    fun idForJumpMode(notificationMode: String): String {
-        return when (notificationMode) {
-            Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND -> JUMP_ISLAND
-            Config.JUMP_NOTIFICATION_MODE_NORMAL -> JUMP_NORMAL
-            else -> JUMP_LIVE
-        }
+    /**
+     * 某种跳转提醒方式落在哪个渠道；「不提醒」没有渠道，返回 null。
+     *
+     * 以前是按字符串比对、`else` 一律当实时通知，传进来一个 `none` 或写错的值都会
+     * 落到实时渠道上——现在只有这四种枚举值，漏写一种编译就过不去。
+     */
+    fun idForJumpMode(mode: JumpNotificationMode): String? = when (mode) {
+        JumpNotificationMode.None -> null
+        JumpNotificationMode.Normal -> JUMP_NORMAL
+        JumpNotificationMode.Live -> JUMP_LIVE
+        JumpNotificationMode.MiuiIsland -> JUMP_ISLAND
+    }
+
+    /**
+     * 用户选中某种提醒方式时就把它的渠道建出来。
+     *
+     * 渠道原来只在「真发第一条通知」时才建，于是刚切到超级岛、还一次都没触发过跳转的人，
+     * 去系统设置里想单独调这条提醒会发现根本没有它，只看到上一次用过的那个旧渠道，
+     * 看起来像是切换没生效。切换时建出来，系统列表里看到的就是当前正在用的那一条。
+     */
+    fun ensureForMode(context: Context, mode: JumpNotificationMode) {
+        val id = idForJumpMode(mode) ?: return
+        ensure(context, id)
     }
 
     /** 建一次就够，重复调用每次都是一次系统 IPC。 */
     fun ensure(context: Context, id: String) {
         if (!ready.add(id)) return
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager == null) {
+            // 拿不到服务不能算「已经建过」，否则这个进程里再也不会重试
+            ready.remove(id)
+            return
+        }
         if (manager.getNotificationChannel(id) != null) return
         val quiet = id == FOREGROUND_SERVICE
         // 前台服务是"我在跑"的常驻提示，不能响不能震；其余渠道是给人看的提醒，走 HIGH

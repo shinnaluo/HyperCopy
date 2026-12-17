@@ -16,6 +16,7 @@ import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.mail.MailCodePoller
+import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
@@ -115,6 +116,9 @@ internal fun AppSettingsTab(
             onJumpNotificationModeChange = {
                 settingsState.jumpNotificationMode = it
                 settingsRepository.persistJumpNotificationMode(it.value)
+                // 选中就把这条渠道建出来：等第一条通知才建的话，用户这时候去系统设置里
+                // 想单独调它，看到的只有上一次用过的旧渠道，像切换没生效
+                AppNotificationChannels.ensureForMode(context, it)
                 if (it != JumpNotificationMode.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
