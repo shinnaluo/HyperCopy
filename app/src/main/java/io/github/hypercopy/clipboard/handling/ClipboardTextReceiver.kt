@@ -19,10 +19,16 @@ private const val TAG = "HyperCopy"
  * 加签名级权限连模块自己都发不进来，见 AndroidManifest 里那段注释），
  * 也就是说任何 App 都能往这里发广播。权限上堵不住，就在入口做兜底：
  * - 同一来源 1 秒只认一条：挡住「某个 App 循环广播」把 CPU、活动记录一起刷满；
- * - 超过 8KB 的文本直接丢：规则匹配用的是一串正则，超长文本能让一次广播卡住好几秒。
+ * - 超过上限的文本直接丢：规则匹配用的是一串正则，超长文本能让一次处理卡住好几秒。上限与
+ *   hook、处理侧共用一个常量。
  */
-private object BroadcastGate {
-    private const val MAX_TEXT_LENGTH = 8 * 1024
+internal object BroadcastGate {
+    /**
+     * 这里以前写死 8KB，但 hook 与处理侧的上限都是 [Config.CLIPBOARD_TEXT_MAX_LENGTH]（16KB）——
+     * 中间这段文本被 hook 送出来了、处理侧也愿意收，却在入口被静默丢掉，只在调试日志里留一行。
+     * 上限现在只认一个来源，不再各写一套。
+     */
+    private const val MAX_TEXT_LENGTH = Config.CLIPBOARD_TEXT_MAX_LENGTH
     private const val MIN_INTERVAL_MILLIS = 1_000L
     private const val MAX_TRACKED_SOURCES = 16
     private val lastAcceptedAt = LinkedHashMap<String, Long>()

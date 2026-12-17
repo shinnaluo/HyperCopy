@@ -473,7 +473,7 @@
     <string name="event_matched">已跳转</string>
     <string name="event_no_match">未命中规则</string>
     <string name="event_skipped">已跳过</string>
-    <string name="event_timeout">解析超时</string>
+    <string name="event_timeout">解析失败</string>
     <string name="event_launch_failed">启动失败</string>
     <string name="event_monitor_restarted">监听已重建</string>
     <string name="event_monitor_stopped">监听已停止</string>
@@ -482,6 +482,7 @@
     <string name="event_detail_app_list">App 名单 · %1$s</string>
     <string name="event_detail_system_link">系统链接 · %1$s</string>
     <string name="event_detail_no_match">未识别链接 · %1$s</string>
+    <string name="event_detail_parse_failed">%1$s · 解析不到跳转参数</string>
     <string name="event_detail_ignored">同 App 不跳 · %1$s</string>
     <string name="event_detail_matched">%1$s → %2$s</string>
     <string name="event_detail_permission_lost">Shizuku 授权已失效</string>

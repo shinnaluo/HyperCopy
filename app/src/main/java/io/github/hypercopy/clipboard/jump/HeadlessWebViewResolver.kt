@@ -10,6 +10,8 @@ import android.webkit.WebViewClient
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.toViewIntent
+import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.isWebUrl
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -191,6 +193,15 @@ object HeadlessWebViewResolver {
 
         private fun fallback() {
             if (finished) return
+            // 解析没做成（超时，或上一次解析还占着实例）就按原链接打开：这条路以前完全不留痕，
+            // 活动记录里看着像「命中规则、跳转成功」，实际打开的是没解析过的短链。
+            runCatching {
+                EventLogRepository.record(
+                    context,
+                    EventKind.Timeout,
+                    url.take(64),
+                )
+            }
             finishWithLaunch(url, packageName)
         }
 

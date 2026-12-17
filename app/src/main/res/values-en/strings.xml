@@ -420,7 +420,7 @@
     <string name="event_matched">Jumped</string>
     <string name="event_no_match">No rule matched</string>
     <string name="event_skipped">Skipped</string>
-    <string name="event_timeout">Resolve timeout</string>
+    <string name="event_timeout">Resolve failed</string>
     <string name="event_launch_failed">Launch failed</string>
     <string name="event_monitor_restarted">Monitor restarted</string>
     <string name="event_monitor_stopped">Monitor stopped</string>
@@ -428,6 +428,7 @@
     <string name="event_detail_app_list">App list · %1$s</string>
     <string name="event_detail_system_link">System link · %1$s</string>
     <string name="event_detail_no_match">Unrecognized link · %1$s</string>
+    <string name="event_detail_parse_failed">%1$s · no jump parameters</string>
     <string name="event_detail_ignored">Same app, no jump · %1$s</string>
     <string name="event_detail_matched">%1$s → %2$s</string>
     <string name="event_detail_permission_lost">Shizuku grant is no longer valid</string>

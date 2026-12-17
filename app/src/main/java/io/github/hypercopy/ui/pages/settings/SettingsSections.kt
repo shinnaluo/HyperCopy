@@ -15,19 +15,27 @@ import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.AppRecording
-import top.yukonga.miuix.kmp.icon.extended.Carrier
-import top.yukonga.miuix.kmp.icon.extended.Community
+import top.yukonga.miuix.kmp.icon.extended.Alarm
+import top.yukonga.miuix.kmp.icon.extended.Blocklist
 import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
+import top.yukonga.miuix.kmp.icon.extended.Email
 import top.yukonga.miuix.kmp.icon.extended.File
-import top.yukonga.miuix.kmp.icon.extended.Forward
+import top.yukonga.miuix.kmp.icon.extended.Filter
+import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.HorizontalSplit
+import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.ListView
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.extended.Lock
+import top.yukonga.miuix.kmp.icon.extended.Messages
+import top.yukonga.miuix.kmp.icon.extended.Notes
+import top.yukonga.miuix.kmp.icon.extended.Paste
+import top.yukonga.miuix.kmp.icon.extended.Recent
+import top.yukonga.miuix.kmp.icon.extended.Report
+import top.yukonga.miuix.kmp.icon.extended.Sort
 import top.yukonga.miuix.kmp.icon.extended.Theme
 import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.extended.Unlock
 import top.yukonga.miuix.kmp.icon.extended.Unpin
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -63,13 +71,13 @@ internal fun NotifySettingsCard(
             summary = stringResource(R.string.jump_notification_mode_summary),
             items = jumpNotificationModeOptions.map { it.label },
             selectedIndex = jumpNotificationModeOptions.indexOfFirst { it.value == jumpNotificationMode }.coerceAtLeast(0),
-            startAction = { SettingsIcon(imageVector = MiuixIcons.Community) },
+            startAction = { SettingsIcon(imageVector = MiuixIcons.Alarm) },
             insideMargin = SettingsItemMargin,
             onSelectedIndexChange = { onJumpNotificationModeChange(jumpNotificationModeOptions[it].value) },
         )
         if (jumpNotificationMode == JumpNotificationMode.MiuiIsland && clipboardMonitorMode == ClipboardMonitorMode.Shizuku) {
             SwitchAction(
-                icon = MiuixIcons.Community,
+                icon = MiuixIcons.Unlock,
                 title = stringResource(R.string.miui_island_bypass_restriction),
                 summary = stringResource(R.string.miui_island_bypass_restriction_summary),
                 checked = miuiIslandBypassRestriction,
@@ -100,7 +108,7 @@ internal fun MailCodeSettingsCard(
 ) {
     Card {
         SettingsRow(
-            icon = MiuixIcons.Forward,
+            icon = MiuixIcons.Email,
             title = stringResource(R.string.settings_mail_code),
             summary = stringResource(
                 if (mailCodeEnabled) R.string.settings_mail_code_granted else R.string.settings_mail_code_summary,
@@ -172,7 +180,7 @@ internal fun SmsSettingsCard(
 ) {
     Card {
         SwitchAction(
-            icon = MiuixIcons.Carrier,
+            icon = MiuixIcons.Messages,
             title = stringResource(R.string.settings_sms_code),
             summary = stringResource(R.string.settings_sms_code_summary),
             checked = smsCodeEnabled,
@@ -181,7 +189,7 @@ internal fun SmsSettingsCard(
         if (smsCodeEnabled) {
             if (!smsCodeNotifyGranted) {
                 SettingsActionWithArrow(
-                    icon = MiuixIcons.Theme,
+                    icon = MiuixIcons.Lock,
                     title = stringResource(R.string.settings_sms_code_notify_permission),
                     summary = stringResource(R.string.settings_sms_code_notify_permission_summary),
                     onClick = onRequestSmsCodeNotifyPermission,
@@ -265,7 +273,7 @@ internal fun SmsSettingsCard(
             )
         }
         SettingsActionWithArrow(
-            icon = MiuixIcons.Search,
+            icon = MiuixIcons.Blocklist,
             title = stringResource(R.string.settings_sms_code_guard),
             summary = stringResource(R.string.settings_sms_code_guard_summary),
             onClick = onOpenSmsCodeGuard,
@@ -311,26 +319,26 @@ internal fun JumpSettingsCard(
             summary = stringResource(R.string.clipboard_monitor_mode_summary),
             items = monitorModeOptions.map { it.label },
             selectedIndex = monitorModeOptions.indexOfFirst { it.value == clipboardMonitorMode }.coerceAtLeast(0),
-            startAction = { SettingsIcon(imageVector = MiuixIcons.Community) },
+            startAction = { SettingsIcon(imageVector = MiuixIcons.Paste) },
             insideMargin = SettingsItemMargin,
             onSelectedIndexChange = { onClipboardMonitorModeChange(monitorModeOptions[it].value) },
         )
         SwitchAction(
-            icon = MiuixIcons.Delete,
+            icon = MiuixIcons.Filter,
             title = stringResource(R.string.settings_strip_tracking),
             summary = stringResource(R.string.settings_strip_tracking_summary),
             checked = stripTrackingParams,
             onCheckedChange = { onStripTrackingParamsChange(!stripTrackingParams) },
         )
         SwitchAction(
-            icon = MiuixIcons.Refresh,
+            icon = MiuixIcons.Sort,
             title = stringResource(R.string.settings_usage_ordering),
             summary = stringResource(R.string.settings_usage_ordering_summary),
             checked = usageOrdering,
             onCheckedChange = { onUsageOrderingChange(!usageOrdering) },
         )
         SwitchAction(
-            icon = MiuixIcons.Copy,
+            icon = MiuixIcons.HorizontalSplit,
             title = stringResource(R.string.detect_cloned_app),
             summary = stringResource(R.string.detect_cloned_app_summary),
             checked = detectClonedApp,
@@ -342,7 +350,7 @@ internal fun JumpSettingsCard(
                 summary = stringResource(R.string.cloned_app_user_summary),
                 items = clonedAppUserOptions.map { it.label },
                 selectedIndex = clonedAppUserOptions.indexOfFirst { it.userId == clonedAppUserId }.coerceAtLeast(0),
-                startAction = { SettingsIcon(imageVector = MiuixIcons.Copy) },
+                startAction = { SettingsIcon(imageVector = MiuixIcons.HorizontalSplit) },
                 insideMargin = SettingsItemMargin,
                 onSelectedIndexChange = { onClonedAppUserIdChange(clonedAppUserOptions[it].userId) },
             )
@@ -382,14 +390,14 @@ internal fun AppearanceSettingsCard(
             onClick = onOpenTheme,
         )
         SwitchAction(
-            icon = MiuixIcons.Unpin,
+            icon = MiuixIcons.Recent,
             title = stringResource(R.string.hide_from_recents),
             summary = stringResource(R.string.hide_from_recents_summary),
             checked = hideFromRecents,
             onCheckedChange = { onHideFromRecentsChange(!hideFromRecents) },
         )
         SwitchAction(
-            icon = MiuixIcons.AppRecording,
+            icon = MiuixIcons.Hide,
             title = stringResource(R.string.hide_desktop_icon),
             summary = stringResource(R.string.hide_desktop_icon_summary),
             checked = desktopIconHidden,
@@ -423,7 +431,7 @@ internal fun MaintenanceSettingsCard(
 ) {
     Card {
         SettingsActionWithArrow(
-            icon = MiuixIcons.Search,
+            icon = MiuixIcons.Report,
             title = stringResource(R.string.settings_diagnostics),
             summary = stringResource(R.string.settings_diagnostics_summary),
             onClick = onOpenDiagnostics,
@@ -433,7 +441,7 @@ internal fun MaintenanceSettingsCard(
             summary = stringResource(R.string.log_level_summary),
             items = logLevelOptions.map { it.label },
             selectedIndex = logLevelOptions.indexOfFirst { it.value == logLevel }.coerceAtLeast(0),
-            startAction = { SettingsIcon(imageVector = MiuixIcons.File) },
+            startAction = { SettingsIcon(imageVector = MiuixIcons.Notes) },
             insideMargin = SettingsItemMargin,
             onSelectedIndexChange = { onLogLevelChange(logLevelOptions[it].value) },
         )
@@ -445,7 +453,7 @@ internal fun MaintenanceSettingsCard(
             onCheckedChange = { onAutoCheckUpdateChange(!autoCheckUpdate) },
         )
         SettingsActionWithArrow(
-            icon = MiuixIcons.Community,
+            icon = MiuixIcons.Info,
             title = stringResource(R.string.settings_about),
             summary = stringResource(R.string.settings_about_summary, versionLabel),
             onClick = onOpenAbout,

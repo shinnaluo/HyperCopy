@@ -19,7 +19,7 @@ enum class EventKind {
     /** 被 App 名单或「同 App 不跳」挡掉。 */
     Skipped,
 
-    /** WebView 解析超时，已回退到原始链接。 */
+    /** 网页解析失败（超时或解析不到跳转参数），已退到系统链接。 */
     Timeout,
 
     /** Intent 启动失败。 */

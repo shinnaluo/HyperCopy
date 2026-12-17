@@ -71,7 +71,13 @@ val RowHighlightRadius = 12.dp
 
 /** 底部浮动 Dock 的圆角；内层标签取同样的半径减掉 Dock 自身内边距，内外才是同心圆。 */
 val DockCornerRadius = 26.dp
-val DockTabCornerRadius = DockCornerRadius - 7.dp
+
+/** Dock 的高度与内侧留白。以前是 [AppDock] 里的裸 `62.dp` / `7.dp`，内层圆角又单独减一次 7。 */
+val DockHeight = 62.dp
+val DockVerticalInset = 7.dp
+val DockElevation = 12.dp
+
+val DockTabCornerRadius = DockCornerRadius - DockVerticalInset
 
 /** 底栏浮在内容上方，页面内容底部要留出它的高度，最后一项才不会被挡住。 */
 val DockInset = 96.dp

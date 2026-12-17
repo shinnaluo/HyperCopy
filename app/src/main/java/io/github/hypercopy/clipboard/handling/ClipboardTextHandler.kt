@@ -196,7 +196,7 @@ object ClipboardTextHandler {
                     return
                 }
                 record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(rule.target.packageName), ruleId = rule.id)
-                startWebViewResolve(appContext, rule, input, settings.stripTrackingParams)
+                startWebViewResolve(appContext, rule, input, settings, source)
             }
         }
     }
@@ -205,8 +205,10 @@ object ClipboardTextHandler {
         context: Context,
         rule: RuleConfig,
         input: String,
-        stripTracking: Boolean,
+        settings: SettingsRepository.ClipboardSettings,
+        source: String,
     ) {
+        val stripTracking = settings.stripTrackingParams
         val rawUrl = rule.resolveInputUrl(input)
         val resolveUrl = if (stripTracking) {
             runCatching { stripTrackingParams(rawUrl) }.getOrElse {
@@ -225,7 +227,16 @@ object ClipboardTextHandler {
                     requireMatch = false,
                     extraParameters = mapOf("input" to input, "redirectUrl" to redirectedUrl),
                 ) ?: run {
+                    // 以前这里直接 return：活动记录里已经写着「命中规则」，用户却什么都没等到，
+                    // 也没有任何地方说明是解析失败。现在记一条，并退到「交给能打开这个链接的 App」。
                     HyperLog.d(TAG, "redirect parse no parameters: $redirectedUrl")
+                    record(
+                        context,
+                        EventKind.Timeout,
+                        R.string.event_detail_parse_failed,
+                        rule.name,
+                    )
+                    fallbackToSystemLink(context, redirectedUrl, settings, source)
                     return@launch
                 }
                 val targetPackageName = jumpPackageName(context, rule.target.packageName, intent)
@@ -295,6 +306,26 @@ object ClipboardTextHandler {
         if (shouldIgnoreJump(source, systemJump.packageName, settings.ignoreJumpApp)) return false
         record(context, EventKind.Matched, R.string.event_detail_system_link, context.packageLabel(systemJump.packageName))
         submitJump(context, systemJump, settings.systemLinkClearClipboardAfterJump, sourceText = input)
+        return true
+    }
+
+    /**
+     * 规则解析不到跳转参数时的兜底：把这条链接交给系统里能处理它的 App。
+     *
+     * 和 [submitSystemLink] 的区别是不再记一条「命中」——命中的记录已经在进入解析前写过了，
+     * 这里只负责把链接送出去（送不出去就算了，反正上面已经留了「解析失败」）。
+     */
+    private fun fallbackToSystemLink(
+        context: Context,
+        url: String,
+        settings: SettingsRepository.ClipboardSettings,
+        source: String,
+    ): Boolean {
+        if (!settings.systemLinkHandling) return false
+        val jump = SystemLinkHandler.createJump(context, url) ?: return false
+        if (shouldIgnoreJump(source, jump.packageName, settings.ignoreJumpApp)) return false
+        HyperLog.d(TAG, "fallback to system link after parse failed: ${jump.packageName}")
+        submitJump(context, jump, settings.systemLinkClearClipboardAfterJump, sourceText = url)
         return true
     }
 

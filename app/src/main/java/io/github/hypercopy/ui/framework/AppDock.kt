@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.extended.AppRecording
-import top.yukonga.miuix.kmp.icon.extended.Backup
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -38,9 +38,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /** 底部 Dock 与页面底色：从 AppScreen 里拆出来的纯展示部分，不依赖页面状态。 */
 
 internal enum class Tab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val labelRes: Int) {
-    Home(MiuixIcons.Backup, R.string.tab_home),
+    Home(MiuixIcons.Home, R.string.tab_home),
     // 云规则不是独立 Tab 了，改成规则页里的一个分区（分类胶囊里的「云规则」）
-    Rules(MiuixIcons.AppRecording, R.string.tab_rules),
+    Rules(MiuixIcons.ListView, R.string.tab_rules),
     Settings(MiuixIcons.Settings, R.string.tab_settings),
 }
 
@@ -69,9 +69,9 @@ internal fun FloatingDock(
         modifier = modifier
             .padding(start = SpacingLg, end = SpacingLg, top = SpacingSm, bottom = SpacingMd)
             .fillMaxWidth()
-            .height(62.dp)
+            .height(DockHeight)
             .shadow(
-                elevation = 12.dp,
+                elevation = DockElevation,
                 shape = shape,
                 ambientColor = Color.Black.copy(alpha = 0.14f),
                 spotColor = Color.Black.copy(alpha = 0.20f),
@@ -79,7 +79,7 @@ internal fun FloatingDock(
             .clip(shape)
             .background(Brush.verticalGradient(listOf(glassTop, glassBottom)))
             .border(HairlineWidth, Brush.verticalGradient(listOf(borderTop, borderBottom)), shape)
-            .padding(horizontal = SpacingSm, vertical = 7.dp),
+            .padding(horizontal = SpacingSm, vertical = DockVerticalInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.forEach { tab ->

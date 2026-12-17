@@ -16,14 +16,16 @@ import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.StatusColors
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Forward
+import top.yukonga.miuix.kmp.icon.extended.Email
+import top.yukonga.miuix.kmp.icon.extended.ListView
+import top.yukonga.miuix.kmp.icon.extended.Lock
+import top.yukonga.miuix.kmp.icon.extended.Messages
 import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Theme
+import top.yukonga.miuix.kmp.icon.extended.Scan
 import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -49,13 +51,13 @@ internal fun MailQqCard(
 ) {
     Card {
         SettingsRow(
-            icon = MiuixIcons.Forward,
+            icon = MiuixIcons.Email,
             title = stringResource(R.string.mail_code_qq_title),
             summary = stringResource(R.string.mail_code_qq_ready),
             trailing = { SettingsStatus(stringResource(R.string.mail_code_status_ready)) },
         )
         SettingsActionWithArrow(
-            icon = MiuixIcons.Theme,
+            icon = MiuixIcons.Lock,
             title = stringResource(R.string.mail_code_notify_access),
             summary = stringResource(
                 if (notificationGranted) R.string.mail_code_notify_access_granted
@@ -65,7 +67,7 @@ internal fun MailQqCard(
         )
         // 邮件 App 自己的通知才是主通道：它关着，通知监听一条都收不到
         SettingsActionWithArrow(
-            icon = MiuixIcons.Community,
+            icon = MiuixIcons.Messages,
             title = stringResource(R.string.mail_code_qq_app_notify),
             summary = when (qqMailBlocked) {
                 null -> stringResource(R.string.mail_code_qq_app_notify_missing)
@@ -93,7 +95,7 @@ internal fun MailQqCard(
         )
         // 图片码只走 IMAP 这条路：通知里没有图片可认
         SwitchAction(
-            icon = MiuixIcons.Theme,
+            icon = MiuixIcons.Scan,
             title = stringResource(R.string.mail_code_ocr_title),
             summary = stringResource(R.string.mail_code_ocr_summary),
             checked = ocrEnabled,
@@ -176,7 +178,7 @@ internal fun MailOthersCard() {
 internal fun MailClientsCard(extraPackages: String, onEditPackages: () -> Unit) {
     Card {
         SettingsActionWithArrow(
-            icon = MiuixIcons.Community,
+            icon = MiuixIcons.Messages,
             title = stringResource(R.string.mail_extra_packages_title),
             summary = if (extraPackages.isBlank()) {
                 stringResource(R.string.mail_extra_packages_summary_empty)
@@ -189,7 +191,7 @@ internal fun MailClientsCard(extraPackages: String, onEditPackages: () -> Unit) 
             onClick = onEditPackages,
         )
         SettingsRow(
-            icon = MiuixIcons.Forward,
+            icon = MiuixIcons.ListView,
             title = stringResource(R.string.mail_clients_builtin_title),
             summary = stringResource(R.string.mail_clients_builtin_summary),
         )

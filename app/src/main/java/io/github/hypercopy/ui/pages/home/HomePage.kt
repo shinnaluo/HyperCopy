@@ -70,6 +70,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.unit.dp
@@ -252,7 +253,7 @@ fun HomePage(
                 }
                 val newestEvent = latestEvent
                 SettingsActionWithArrow(
-                    icon = MiuixIcons.Link,
+                    icon = MiuixIcons.Notes,
                     title = stringResource(R.string.events_title),
                     summary = when {
                         eventCount <= 0 -> stringResource(R.string.home_events_empty)
