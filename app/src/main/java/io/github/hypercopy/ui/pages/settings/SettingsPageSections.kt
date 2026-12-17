@@ -75,6 +75,9 @@ internal fun LazyListScope.settingsNotifySection(
             jumpNotificationModeOptions = jumpNotificationModeOptions,
             onJumpNotificationModeChange = callbacks.onJumpNotificationModeChange,
             clipboardMonitorMode = values.clipboardMonitorMode,
+            // 只有「会真的走岛」才算数：短信开关关着、或者开着写剪贴板时，
+            // 验证码根本不会走岛，这时候不该为了它把开关露出来
+            smsIslandActive = values.smsCodeEnabled && values.smsCodeIsland && !values.smsCodeClipboard,
             miuiIslandBypassRestriction = values.miuiIslandBypassRestriction,
             onMiuiIslandBypassRestrictionChange = callbacks.onMiuiIslandBypassRestrictionChange,
         )

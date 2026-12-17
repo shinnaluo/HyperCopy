@@ -56,12 +56,30 @@ internal val NotifyCardText = intArrayOf(
     R.string.miui_island_bypass_restriction_summary,
 )
 
+/**
+ * 「绕过超级岛限制」这一行什么时候出现。
+ *
+ * 这个开关不只管跳转岛：验证码通知走岛时 [io.github.hypercopy.sms.SmsCodeNotifier] 也读它。
+ * 以前只在「跳转提醒方式 = 超级岛」时才露出来——只用验证码岛、跳转提醒设成「无」的人，
+ * 在系统会拦第三方焦点通知的机器上既看不到岛出现，也找不到这个开关。
+ * 它依赖 Shizuku（断网走 app_process），所以模式不是 Shizuku 时仍然不显示。
+ */
+internal fun shouldShowIslandBypassSwitch(
+    jumpNotificationMode: JumpNotificationMode,
+    smsIslandActive: Boolean,
+    clipboardMonitorMode: ClipboardMonitorMode,
+): Boolean {
+    if (clipboardMonitorMode != ClipboardMonitorMode.Shizuku) return false
+    return jumpNotificationMode == JumpNotificationMode.MiuiIsland || smsIslandActive
+}
+
 @Composable
 internal fun NotifySettingsCard(
     jumpNotificationMode: JumpNotificationMode,
     jumpNotificationModeOptions: List<JumpNotificationModeOption>,
     onJumpNotificationModeChange: (JumpNotificationMode) -> Unit,
     clipboardMonitorMode: ClipboardMonitorMode,
+    smsIslandActive: Boolean,
     miuiIslandBypassRestriction: Boolean,
     onMiuiIslandBypassRestrictionChange: (Boolean) -> Unit,
 ) {
@@ -75,7 +93,7 @@ internal fun NotifySettingsCard(
             insideMargin = SettingsItemMargin,
             onSelectedIndexChange = { onJumpNotificationModeChange(jumpNotificationModeOptions[it].value) },
         )
-        if (jumpNotificationMode == JumpNotificationMode.MiuiIsland && clipboardMonitorMode == ClipboardMonitorMode.Shizuku) {
+        if (shouldShowIslandBypassSwitch(jumpNotificationMode, smsIslandActive, clipboardMonitorMode)) {
             SwitchAction(
                 icon = MiuixIcons.Unlock,
                 title = stringResource(R.string.miui_island_bypass_restriction),
