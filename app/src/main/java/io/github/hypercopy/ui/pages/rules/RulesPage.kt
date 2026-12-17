@@ -299,20 +299,17 @@ fun RulesPage(
         conflictRuleIds,
         groupNamesByKey,
     ) {
-        if (sortMode || batchMode) {
+        if (sortMode) {
             displayedCategoryRules
         } else {
-            displayedCategoryRules.filter { rule ->
-                val hitQuery = searchText.isBlank() ||
-                    rule.matchesQuery(searchText, groupNamesByKey[rule.groupKey])
-                val hitQuick = when (quickFilter) {
-                    RuleQuickFilter.All -> true
-                    RuleQuickFilter.Enabled -> rule.enabled
-                    RuleQuickFilter.Disabled -> !rule.enabled
-                    RuleQuickFilter.Duplicated -> rule.id in conflictRuleIds
-                }
-                hitQuery && hitQuick
-            }
+            visibleRules(
+                rules = displayedCategoryRules,
+                searchText = searchText,
+                quickFilter = quickFilter,
+                batchMode = batchMode,
+                conflictRuleIds = conflictRuleIds,
+                groupNameOf = { groupNamesByKey[it] },
+            )
         }
     }
     val filteredSystemLinkApps = remember(systemLinkApps, searchText) {
@@ -383,6 +380,10 @@ fun RulesPage(
 
     // 云规则分区没有排序/编辑这些动作，顶栏据此换成「刷新 + 云端菜单」
     LaunchedEffect(showCloud) { onCloudActiveChange(showCloud) }
+
+    // 选中集只能落在看得见的规则上：搜索词一改，被筛掉的选中项跟着退出，
+    // 别让「批量停用」作用到屏幕上根本看不见的规则
+    LaunchedEffect(visibleRuleIds) { selectedRuleIds = selectedRuleIds.intersect(visibleRuleIds) }
 
     LaunchedEffect(selectedCategory, categoryRuleIds, showCloud) {
         selectedRuleIds = selectedRuleIds.intersect(categoryRuleIds)

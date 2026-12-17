@@ -165,3 +165,31 @@ internal fun RuleConfig.matchesQuery(query: String, groupName: String?): Boolean
         triggerRegexes.any { it.contains(q, ignoreCase = true) } ||
         extractionRegexes.any { it.contains(q, ignoreCase = true) }
 }
+
+/**
+ * 当前这一屏实际显示的规则（搜索词 + 快筛四档）。
+ *
+ * 多选态下「启用 / 停用」两档快筛不再生效：刚停用的那几条会当场从列表里消失，
+ * 勾选框跟着页面一起跳，后面的批量动作就落到看不见的规则上了。
+ *
+ * 但搜索词和「重复」两档跟启停无关，多选态照常过滤——原来整块过滤在多选态下被跳过，
+ * 一勾选整页就从搜索结果变回全部分类的规则，看着像页面自己刷新了一遍，
+ * 「全选」也就从「选搜索结果」悄悄变成了「选整个分类」。
+ */
+internal fun visibleRules(
+    rules: List<RuleConfig>,
+    searchText: String,
+    quickFilter: RuleQuickFilter,
+    batchMode: Boolean,
+    conflictRuleIds: Set<String>,
+    groupNameOf: (String?) -> String?,
+): List<RuleConfig> = rules.filter { rule ->
+    val hitQuery = rule.matchesQuery(searchText, groupNameOf(rule.groupKey))
+    val hitQuick = when (quickFilter) {
+        RuleQuickFilter.All -> true
+        RuleQuickFilter.Duplicated -> rule.id in conflictRuleIds
+        RuleQuickFilter.Enabled -> batchMode || rule.enabled
+        RuleQuickFilter.Disabled -> batchMode || !rule.enabled
+    }
+    hitQuery && hitQuick
+}
