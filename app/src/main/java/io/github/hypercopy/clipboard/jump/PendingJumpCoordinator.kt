@@ -19,6 +19,8 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
+import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
@@ -519,6 +521,19 @@ object PendingJumpCoordinator {
                     reason = reason,
                 )
             }.onFailure { HyperLog.w(TAG, "record jump history failed: ${it.message}") }
+            // 活动记录也要知道这次没跳成：那张表的「命中」是发跳转之前就写好的，
+            // 只看它的话失败和成功长得一模一样——这一段注释一直这么写，但以前只有跳转历史一侧落了库。
+            if (result == JumpResult.FAILED) {
+                val appLabel = context.packageLabel(jump.packageName)
+                runCatching {
+                    EventLogRepository.record(
+                        context,
+                        EventKind.LaunchFailed,
+                        context.getString(R.string.event_detail_matched, jump.title.ifBlank { appLabel }, appLabel),
+                        ruleId = jump.ruleId,
+                    )
+                }.onFailure { HyperLog.w(TAG, "record launch failed event failed: ${it.message}") }
+            }
         }
         recordUsage(context, jump, launched && !openAppOnly)
     }
