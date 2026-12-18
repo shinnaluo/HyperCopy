@@ -16,6 +16,7 @@ class RuleTransferCountTest {
         packageName: String = "com.quark.clouddrive",
         regex: String = "pan\\.quark\\.cn",
         enabled: Boolean = true,
+        template: String = "app://open?url=${'$'}{input}",
     ) = RuleConfig(
         id = id,
         name = name,
@@ -24,7 +25,7 @@ class RuleTransferCountTest {
         parameterRegex = "",
         target = RuleTarget(
             type = RuleTargetType.Url,
-            template = "app://open?url=${'$'}{input}",
+            template = template,
             packageName = packageName,
         ),
         groupKey = "netdisk",
@@ -45,8 +46,9 @@ class RuleTransferCountTest {
 
     @Test
     fun sameIdWithDifferentContentIsUpdated() {
-        val existing = listOf(rule("a", enabled = true))
-        val result = RuleTransfer.countImport(plan(rule("a", enabled = false)), existing)
+        // 注意：只差开关不算「内容变了」——开关属于用户意愿，覆盖时沿用本地（见 ImportKeepEnabledTest）
+        val existing = listOf(rule("a", template = "app://open?url=${'$'}{input}&from=old"))
+        val result = RuleTransfer.countImport(plan(rule("a")), existing)
 
         assertEquals(1, result.updated)
         assertEquals(0, result.added)

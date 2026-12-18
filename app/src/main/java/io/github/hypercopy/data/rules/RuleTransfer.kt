@@ -105,10 +105,16 @@ object RuleTransfer {
                     pool.add(rule)
                     added++
                 }
-                pool[index] == rule -> unchanged++
                 else -> {
-                    pool[index] = rule
-                    updated++
+                    // 覆盖时要保留本地的开关状态，计数也得按同一份结果算，
+                    // 否则确认框说「覆盖 1 条」、点下去却什么也没变
+                    val merged = keepLocalEnabled(rule, pool[index])
+                    if (merged == pool[index]) {
+                        unchanged++
+                    } else {
+                        pool[index] = merged
+                        updated++
+                    }
                 }
             }
         }
@@ -121,6 +127,16 @@ object RuleTransfer {
      * 云端规则页下载的规则 id 是 `cloud_link_文件名`，导入包里是规则原始 id，
      * 同一条规则走两条路径会变成两份，所以 id 对不上时还要按内容再认一次。
      */
+    /**
+     * 覆盖一条已有规则时，开关状态沿用本地那份。
+     *
+     * `enabled` 是唯一纯属「用户意愿」的字段：他把某条规则手动关掉（跳错了、不想用），
+     * 之后导入一份新的规则包/下载一条云端规则，本意是拿新内容，不是让被关掉的规则自己复活。
+     * 内容（正则、模板、目标）仍然按新的那份覆盖。
+     */
+    internal fun keepLocalEnabled(incoming: RuleConfig, existing: RuleConfig): RuleConfig =
+        if (existing.enabled == incoming.enabled) incoming else incoming.copy(enabled = existing.enabled)
+
     internal fun indexOfSameRule(existing: List<RuleConfig>, rule: RuleConfig): Int {
         val byId = existing.indexOfFirst { it.id == rule.id }
         if (byId >= 0) return byId

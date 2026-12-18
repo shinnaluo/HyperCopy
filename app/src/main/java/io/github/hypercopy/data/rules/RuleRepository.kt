@@ -99,8 +99,10 @@ class RuleRepository(private val context: Context) {
         val current = readRules().toMutableList()
         val index = RuleTransfer.indexOfSameRule(current, normalized)
         val rules = if (index >= 0) {
-            if (current[index] == normalized) return false
-            current[index] = normalized
+            // 云端下发同样只更新内容，不把用户手动关掉的规则重新打开
+            val next = RuleTransfer.keepLocalEnabled(normalized, current[index])
+            if (current[index] == next) return false
+            current[index] = next
             current
         } else {
             // 云端规则同样要落进它自己那一组，别一路追加到整库末尾
@@ -215,10 +217,15 @@ class RuleRepository(private val context: Context) {
                     merged.add(rule)
                     added++
                 }
-                merged[index] == rule -> unchanged++
                 else -> {
-                    merged[index] = rule
-                    updated++
+                    // 内容按新的一份更新，但开关沿用本地：用户手动关掉的规则不该被导入悄悄打开
+                    val next = RuleTransfer.keepLocalEnabled(rule, merged[index])
+                    if (next == merged[index]) {
+                        unchanged++
+                    } else {
+                        merged[index] = next
+                        updated++
+                    }
                 }
             }
         }
