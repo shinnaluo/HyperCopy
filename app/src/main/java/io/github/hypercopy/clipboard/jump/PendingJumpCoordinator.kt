@@ -17,6 +17,7 @@ import io.github.hypercopy.AppIconCache
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
 import io.github.hypercopy.data.events.EventKind
@@ -696,13 +697,11 @@ object PendingJumpCoordinator {
             // 否则用户在最需要这条链接的时刻反而什么都没有
             if (shouldRestoreClipboardAfterFailure(clearClipboardAfterJump, launched)) {
                 val restored = runCatching {
-                    io.github.hypercopy.clipboard.AppClipboard.copyVerified(
-                        context.applicationContext,
-                        expectedText,
-                        io.github.hypercopy.Config.CLIP_LABEL_TEXT,
-                    )
+                    AppClipboard.copyVerified(context.applicationContext, expectedText, Config.CLIP_LABEL_TEXT)
                 }.getOrDefault(false)
                 HyperLog.d(TAG, "jump failed after clipboard clear, restore=$restored")
+                // 还原也失败：链接确实没了，得让用户当场知道，否则他只会以为「点了下没反应」
+                if (!restored) handler.post { context.toast(R.string.toast_jump_failed_clipboard_cleared) }
             }
             onLaunched(launched)
         }

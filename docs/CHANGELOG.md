@@ -1,3 +1,8 @@
+## v1.211
+
+- v1.209 加的「跳转失败把链接放回剪贴板」只在后台记了一行日志：App 侧后台写剪贴板本来就可能被系统拒，还原也失败时链接确实没了，用户那边只看到「点了下没反应」。现在还原失败会在主线程补一句提示（「跳转失败，剪贴板已清空」），还原成功不打扰。新增字符串 `toast_jump_failed_clipboard_cleared`（中英各一份）。
+- `RestoreClipboardDecisionTest` 追加 2 条：提示文案两种语言都有、提示只挂在还原失败的分支上（还原成功不弹）。
+
 ## v1.210
 
 - WebView 类跳转（解析后才跳）清剪贴板时不带原文，靠 `launchAfterClipboardClear` 的默认值去取 `lastTriggerText`；解析要等网页加载，中间用户再复制一次这个可变字段就被改掉——要么该清的没清（比对不上），要么把用户刚复制的那条当成旧的清掉。现在 `submit`/`confirm` 把 `sourceText` 一路透传到 `HeadlessWebViewResolver`（`resolveAndLaunch`/`preload`/`Preload`/`Resolver`），清空前比对的是这次触发的原文；`launch()` 里 Intent / SystemLink 两路也改成显式传原文，不再依赖可变兜底。

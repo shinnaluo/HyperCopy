@@ -31,6 +31,30 @@ class RestoreClipboardDecisionTest {
     }
 
     @Test
+    fun `还原也失败时要给用户一句提示 两个语言都得有`() {
+        listOf(
+            "src/main/res/values/strings.xml",
+            "src/main/res/values-en/strings.xml",
+        ).forEach { path ->
+            val file = File(path)
+            if (!file.exists()) return@forEach
+            assertTrue(path, file.readText().contains("name=\"toast_jump_failed_clipboard_cleared\""))
+        }
+    }
+
+    @Test
+    fun `只有还原失败才提示 还原成功不打扰`() {
+        val file = File("src/main/java/io/github/hypercopy/clipboard/jump/PendingJumpCoordinator.kt")
+        if (!file.exists()) return
+        val text = file.readText()
+        // 提示必须挂在 restored 为 false 的分支上
+        assertTrue(
+            Regex("""if \(!restored\) handler\.post \{ context\.toast\(R\.string\.toast_jump_failed_clipboard_cleared\) \}""")
+                .containsMatchIn(text),
+        )
+    }
+
+    @Test
     fun `跳转收尾那条路上真的接了还原`() {
         val file = File("src/main/java/io/github/hypercopy/clipboard/jump/PendingJumpCoordinator.kt")
         if (!file.exists()) return
