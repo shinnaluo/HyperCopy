@@ -42,7 +42,7 @@ object SmsCodeExtractor {
         "登入码", "认证码", "识别码", "短信口令", "动态密码", "交易码", "上网密码", "随机码", "动态口令",
         "驗證碼", "校驗碼", "檢驗碼", "確認碼", "激活碼", "動態碼",
         "登入碼", "認證碼", "識別碼",
-        "code", "otp", "verification", "one-time", "one time",
+        "code", "codes", "passcode", "otp", "verification", "one-time", "one time",
     )
 
     /**
@@ -138,6 +138,15 @@ object SmsCodeExtractor {
     private val LONG_TOKEN_PATTERN = Regex(
         """(?<![a-zA-Z0-9])[a-zA-Z0-9]{9,24}(?![a-zA-Z0-9])(?!\.[0-9])""",
     )
+
+    /**
+     * 被空格拆成小段的码：`12 34 56`、`123 456`。
+     *
+     * [ADJACENT_PATTERN] 要求第一段就有 4 位，所以这种「两三位一段」的英文模板它够不着，
+     * 以前是靠「去掉全部空白再看一遍」凑过去的——英文在那儿会被黏成一整句，
+     * 关键词判不了整词（`postcode` 的坑），所以专门补这条形状。
+     */
+    private val SPLIT_GROUP = Regex("""[0-9]{2,4}(?: +[0-9]{2,4})+""")
 
     /** 空格拆开的长码最多拼到这么多位，再多基本不是验证码。 */
     private const val MAX_JOINED = 18
@@ -293,6 +302,7 @@ object SmsCodeExtractor {
             // 去空白视图的紧邻检查排在后半段：专治 `code 1234 5678 9012` 这种被空格拆开的长码，
             // 但不能抢在普通 4-8 位判断前面
             pickAdjacent(text, keywords)
+                ?: pickSplitAdjacent(text, keywords)
                 ?: pick(text, keyword, DIGIT_PATTERN, digitsOnly)
                 ?: pick(compact, keyword, DIGIT_PATTERN, digitsOnly)
                 ?: pickAdjacent(compact, keywords)
@@ -338,6 +348,29 @@ object SmsCodeExtractor {
             }
         }
         return best
+    }
+
+    /**
+     * 紧跟关键词、但被空格拆成两三位的码：`Your code is 12 34 56`。
+     *
+     * 英文模板里这种拆法很常见（人眼更容易读），[ADJACENT_PATTERN] 只管第一段 4 位以上，
+     * 所以单独认一次：跳过同样的分隔符之后，连续几段 2–4 位数字、只用空格隔开，拼起来当一枚码。
+     */
+    private fun pickSplitAdjacent(text: String, keywords: List<String>): String? {
+        for (keyword in keywords) {
+            for (start in allIndices(text, keyword)) {
+                val end = start + keyword.length
+                if (end > text.length) continue
+                // 段与关键词之间同样只允许分隔符和「is / 为」这类连接词：`code is 12 34 56`
+                val match = SPLIT_GROUP.find(text, end) ?: continue
+                if (!isGap(text.substring(end, match.range.first))) continue
+                val digits = match.value.replace(" ", "")
+                if (digits.length !in 4..MAX_JOINED) continue
+                if (isDateLike(digits)) continue
+                return digits
+            }
+        }
+        return null
     }
 
     /**
@@ -419,11 +452,12 @@ object SmsCodeExtractor {
         var best: String? = null
         var bestIndex = Int.MAX_VALUE
         for (keyword in keywords) {
-            val index = text.indexOf(keyword, 0, ignoreCase = true)
-            if (index in 0 until bestIndex) {
+            // 走 allIndices 而不是裸 indexOf：英文关键词要按整词判，
+            // 否则 `postcode` 里的 `code` 也会被当成定位点
+            val index = allIndices(text, keyword).firstOrNull() ?: continue
+            if (index < bestIndex) {
                 bestIndex = index
                 best = keyword
-                if (index == 0) break
             }
         }
         return best
@@ -523,15 +557,35 @@ object SmsCodeExtractor {
     private fun allIndices(text: String, keyword: String): List<Int> {
         if (keyword.isEmpty()) return emptyList()
         val indices = mutableListOf<Int>()
-        // 必须和 scanFirstKeyword 一样忽略大小写，否则原文写的是 `CODE`、
-        // 这里拿小写 `code` 去找会找不到，定位就白做了
+        val needsWord = hasAsciiLetters(keyword)
+        // 必须忽略大小写，否则原文写的是 `CODE`、这里拿小写 `code` 去找会找不到，定位就白做了
         var index = text.indexOf(keyword, 0, ignoreCase = true)
         while (index >= 0) {
-            indices.add(index)
+            if (!needsWord || isWholeWord(text, index, index + keyword.length)) indices.add(index)
             index = text.indexOf(keyword, index + keyword.length, ignoreCase = true)
         }
         return indices
     }
+
+    /** 关键词里带英文字母就要按整词判，中文关键词（`验证码`）不需要这层。 */
+    private fun hasAsciiLetters(keyword: String): Boolean =
+        keyword.any { it in 'a'..'z' || it in 'A'..'Z' }
+
+    /**
+     * 英文关键词必须是整词。
+     *
+     * `code` 做子串匹配会吃进 `postcode`、`barcode`、`zipcode`、`encode`：
+     * 「Your parcel was delivered to postcode 200433」就是一条普通物流通知，
+     * 邮编却因为「紧跟在 code 后面」被当成验证码写进剪贴板、弹上岛、再自动填进输入框。
+     * 左右两边都不能紧挨着字母，才算这个词真的出现了。
+     */
+    private fun isWholeWord(text: String, start: Int, end: Int): Boolean {
+        if (start > 0 && text[start - 1].isAsciiLetter()) return false
+        if (end < text.length && text[end].isAsciiLetter()) return false
+        return true
+    }
+
+    private fun Char.isAsciiLetter(): Boolean = this in 'a'..'z' || this in 'A'..'Z'
 
     private fun distance(a: Int, b: Int): Int = if (a >= b) a - b else b - a
 

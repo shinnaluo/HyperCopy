@@ -254,4 +254,38 @@ class SmsCodeExtractorTest {
             SmsCodeExtractor.extract("Your code is 8731. Open https://example.com/verify/9931AbCd"),
         )
     }
+
+    @Test
+    fun `英文邮编不是验证码`() {
+        // `postcode` 里的 `code` 是子串，不是关键词：这条就是普通物流通知
+        assertNull(
+            SmsCodeExtractor.extract("Your parcel was delivered to postcode 200433 today."),
+        )
+    }
+
+    @Test
+    fun `英文条码不是验证码`() {
+        assertNull(SmsCodeExtractor.extract("Item 3, barcode 6901234567890 has been shipped."))
+    }
+
+    @Test
+    fun `整词 code 仍然认`() {
+        assertEquals("482913", SmsCodeExtractor.extract("Your verification code: 482913"))
+    }
+
+    @Test
+    fun `复数 codes 也认`() {
+        assertEquals("771234", SmsCodeExtractor.extract("Use one of your backup codes: 771234"))
+    }
+
+    @Test
+    fun `passcode 认`() {
+        assertEquals("4821", SmsCodeExtractor.extract("Your passcode is 4821"))
+    }
+
+    @Test
+    fun `中文关键词不受整词限制`() {
+        assertEquals("123456", SmsCodeExtractor.extract("验证码：123456"))
+    }
+
 }
