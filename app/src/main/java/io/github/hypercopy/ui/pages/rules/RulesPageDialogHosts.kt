@@ -81,7 +81,9 @@ internal fun RulesPageDialogHosts(wiring: RulesPageDialogWiring, mutator: RuleMu
             }
         },
         onToggleCell = { cell, checked ->
-            mutator.mutate { cell.rules.forEach { wiring.repository.setRuleEnabled(it.id, checked) } }
+            // 整格开关要一次读一次写：逐条 setRuleEnabled 是每条约一次整库读 + 一次全量序列化写盘，
+            // 网盘类这种 9 条一组的合并行点一下就写 9 遍，还要顺带触发 9 次触发索引同步。
+            mutator.mutate { wiring.repository.setRulesEnabled(cell.rules.map { it.id }.toSet(), checked) }
         },
         onVariantPicked = { groupId, pickedPackage ->
             // 补充候选应用：复制组首规则的匹配条件，只换目标包名，插到第一优先级末尾

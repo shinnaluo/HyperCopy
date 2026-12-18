@@ -1,3 +1,8 @@
+## v1.197
+
+- 规则页合并行的整格开关原来是逐条调用 `setRuleEnabled`：每一条都是一次整库读 + 一次全量序列化写盘 + 一次触发索引同步。网盘类这种一格 9 条的组，点一下开关就写 9 遍盘、让 system_server 重编 9 次触发正则。改成调用批量接口 `setRulesEnabled(ids, enabled)`：一次读、一次写，状态本来就一致的条目直接跳过。
+- 新增 `CellToggleBatchTest` 2 条源码守卫（整格开关必须走 `setRulesEnabled`；不许再出现 `cell.rules.forEach { … setRuleEnabled … }`）。
+
 ## v1.196
 
 - 剪贴板只有富文本时，hook 侧先从 `href` 里抠出那条链接再转发；抠不到再退回全文第一个非命名空间的网页链接，最后一个链接都没有才按老办法交出整段 HTML。此前注释写着「至少还能从中抽出链接」，实际是整篇 HTML 原样发出去，App 侧取「第一个 http(s) 链接」会拿到 `<html xmlns="http://www.w3.org/1999/xhtml">` 的命名空间，点下去打开一个不存在的页面，顺带每次往广播里塞最多 16 KB 标签。
