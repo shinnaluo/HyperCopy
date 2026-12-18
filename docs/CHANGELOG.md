@@ -1,3 +1,19 @@
+## v1.253 — UI 不统一（第七轮）：同一个「保存」，一处是主色一处是默认色
+
+弹窗里的「主操作」在这项目里其实已经定了规矩：确认类按钮用
+`ButtonDefaults.textButtonColorsPrimary()`，危险类（删除、清空）用 `StatusColors.Danger`，
+取消永远不上色。分组管理弹窗的「保存」就是主色。
+
+但邮箱页和设置页共用的那个单输入框弹窗 `SmsCodeTextDialog`（关键词、正则、分组名都走它，5 个
+调用点）里，「保存」是默认色。同样一句「保存」，在分组重命名里一眼能看出是主操作，在这里和
+「取消」长得一模一样——用户得读文字才知道点哪个。
+
+改法只动这一处：给 `SmsCodeTextDialog` 的「保存」补上主色，导入 `ButtonDefaults`。
+
+- `ui/components/SmsCodeDialogs.kt`：`保存` 按钮加 `colors = ButtonDefaults.textButtonColorsPrimary()`。
+- 新增 `DialogPrimaryActionTest`：按 `TextButton(` 切块扫各弹窗文件，「保存 / 确认」类按钮必须带
+  `colors =`（至于是主色还是危险色由业务定），另加一条钉住这个弹窗的保存按钮走主色。
+
 ## v1.252 — 前后逻辑冲突（第六轮）：「有没有新版本」和「跳过过哪一版」两把尺子
 
 上一轮给更新提示加了「跳过此版本」，记的是 `result.release.version` 这个原始字符串，弹窗前

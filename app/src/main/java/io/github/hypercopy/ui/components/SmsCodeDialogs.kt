@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -63,6 +64,7 @@ internal fun SmsCodeTextDialog(
                     text = stringResource(R.string.action_save),
                     onClick = { onSave(value) },
                     modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
         }
