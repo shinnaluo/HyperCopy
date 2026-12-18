@@ -39,8 +39,12 @@ class UpdateSkipVersionTest {
         val screen = source("src/main/java/io/github/hypercopy/ui/framework/AppScreen.kt") ?: return
         assertTrue(
             "检查到新版本要先比一次跳过记录，否则跳过等于没记",
-            screen.contains("result.release.version != skipped") ||
-                screen.contains("readSkippedUpdateVersion()") && screen.contains("skipped"),
+            screen.contains("readSkippedUpdateVersion()") && screen.contains("skipped"),
+        )
+        assertTrue(
+            "比跳过记录要和「有没有新版本」用同一把尺子，别直接比字符串",
+            screen.contains("!isSameVersion(result.release.version, skipped)") &&
+                !screen.contains("result.release.version != skipped"),
         )
         assertTrue(
             "弹窗状态要带上版本号，按钮才知道该记哪一版",

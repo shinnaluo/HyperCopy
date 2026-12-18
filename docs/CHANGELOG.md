@@ -1,3 +1,24 @@
+## v1.252 — 前后逻辑冲突（第六轮）：「有没有新版本」和「跳过过哪一版」两把尺子
+
+上一轮给更新提示加了「跳过此版本」，记的是 `result.release.version` 这个原始字符串，弹窗前
+直接比字符串相等；而同一个弹窗要不要出现，前半句「有没有新版本」是交给
+`UpdateRepository.compareVersions` 按数字段比的——它会把 `v` 前缀去掉、把缺的段补 0，所以
+`v1.252` 和 `1.252`、`v1.252` 和 `v1.252.0` 都被当成同一版。
+
+两把尺子放在同一条链路上就出问题：用户点了「跳过此版本」，跳过记录是 `v1.252`；GitHub 那边
+tag 改成 `1.252`（少个 v，正常会发生在手写 tag、或按别的规范重发时），数字段比较仍判「已经
+是最新」；但只要 tag 补成 `v1.252.0` 这类写法，数字上仍然等于已经装着的版本、或者等于跳过
+记录里的版本，字符串却已经不等——用户明明跳过的那一版，又原样弹了一次，跳过等于没记。
+
+改法是把「这是哪一版」收成一份实现：新增 `data/update/VersionCompare.kt`，`compareVersionStrings`
+按数字段比，`isSameVersion` 判是否同一版（空串不等于任何版本——没跳过时一定要弹）。更新检查
+和弹窗前的跳过判断都调它，`UpdateRepository` 里私有那份删掉。
+
+- 新增 `data/update/VersionCompare.kt`（`compareVersionStrings` / `isSameVersion`）。
+- `UpdateRepository`：判更新改调 `compareVersionStrings`，删私有 `compareVersions` / `versionParts`。
+- `AppScreen`：跳过判断由 `release.version != skipped` 改成 `!isSameVersion(release.version, skipped)`。
+- `UpdateSkipVersionTest`：原断言允许两种写法，收紧成必须走 `isSameVersion`、且不许再出现直接比字符串。
+
 ## v1.251 — 功能欠缺（第五轮）：更新提示只有「关闭」，没有「跳过此版本」
 
 设置里「自动检查更新」是默认开着的，每次冷启动都会拉一次 GitHub Release。发现新版本就弹一个

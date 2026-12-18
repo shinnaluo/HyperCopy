@@ -25,7 +25,7 @@ class UpdateRepository(private val context: Context) {
             val release = fetchLatestRelease() ?: return UpdateCheckResult.Failed(context.getString(R.string.update_check_no_release))
             val currentVersion = currentVersionName()
 
-            if (compareVersions(release.version, currentVersion) > 0) {
+            if (compareVersionStrings(release.version, currentVersion) > 0) {
                 UpdateCheckResult.HasUpdate(release, currentVersion)
             } else {
                 UpdateCheckResult.NoUpdate(currentVersion)
@@ -83,27 +83,6 @@ class UpdateRepository(private val context: Context) {
         val versionName = packageInfo.versionName ?: "0"
         val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
         return if (versionName == "0") versionCode.toString() else versionName
-    }
-
-    private fun compareVersions(left: String, right: String): Int {
-        val leftParts = versionParts(left)
-        val rightParts = versionParts(right)
-        val max = maxOf(leftParts.size, rightParts.size)
-        for (index in 0 until max) {
-            val l = leftParts.getOrElse(index) { 0 }
-            val r = rightParts.getOrElse(index) { 0 }
-            if (l != r) return l.compareTo(r)
-        }
-        return 0
-    }
-
-    private fun versionParts(version: String): List<Int> {
-        return version
-            .trim()
-            .removePrefix("v")
-            .removePrefix("V")
-            .split('.', '-', '_')
-            .mapNotNull { it.takeWhile(Char::isDigit).toIntOrNull() }
     }
 
     private companion object {

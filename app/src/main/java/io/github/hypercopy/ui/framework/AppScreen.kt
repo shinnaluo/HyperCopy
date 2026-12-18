@@ -44,6 +44,7 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.data.update.UpdateCheckResult
+import io.github.hypercopy.data.update.isSameVersion
 import io.github.hypercopy.data.update.UpdateRepository
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
@@ -155,7 +156,8 @@ fun AppScreen(
             // 跳过过的版本不再弹：以前弹窗只有「关闭」，关掉下一次冷启动照样弹同一个版本，
             // 用户不想升级就只能连自动检查一起关掉，等于把新版本提醒也丢了
             val skipped = settingsRepository.readSkippedUpdateVersion()
-            if (result is UpdateCheckResult.HasUpdate && result.release.version != skipped) {
+            // 和「有没有新版本」一样按数字段比：tag 少个 v 或补成 v1.252.0 时，不能把跳过过的那一版又弹一次
+            if (result is UpdateCheckResult.HasUpdate && !isSameVersion(result.release.version, skipped)) {
                 updateDialog = UpdateDialogState(
                     title = context.getString(R.string.update_new_version),
                     message = context.getString(
