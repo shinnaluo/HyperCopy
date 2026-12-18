@@ -90,7 +90,14 @@ object ImapClient {
                 when (val login = session.command("LOGIN ${quote(address)} ${quote(authCode)}")) {
                     is Reply.No -> {
                         HyperLog.d(TAG, "imap login rejected: ${login.detail.take(80)}")
-                        Outcome.AuthFailed
+                        // 不是每个 NO 都等于授权码坏了：QQ 在连接数超限、邮箱被锁、系统忙时会回
+                        // `NO [LIMIT]` / `NO [UNAVAILABLE]` / `NO [INUSE]`。以前一律当成授权失败，
+                        // 一次服务器忙就让首页挂上「授权已失效」，还弹一条让用户去重新生成授权码。
+                        if (isAuthFailureReply(login.detail)) {
+                            Outcome.AuthFailed
+                        } else {
+                            Outcome.NetworkFailed
+                        }
                     }
 
                     is Reply.Error -> Outcome.NetworkFailed
@@ -640,3 +647,30 @@ internal fun parseUidValidity(lines: List<String>): Long =
  */
 internal fun shouldResetCursor(known: Long, observed: Long): Boolean =
     known > 0L && observed > 0L && known != observed
+
+/**
+ * 这条 `NO` 到底是不是「授权码不对」。
+ *
+ * 只有明确指向凭据的回复才算授权失败：QQ 在授权码错误/被重置时给的是
+ * `NO [AUTHENTICATIONFAILED] Login fail. Please enter your authorization code to login`。
+ * 其余 NO 多半是临时的——连接数超限 `[LIMIT]`、邮箱被别的客户端占用 `[INUSE]`、
+ * 系统忙 `[UNAVAILABLE]`——下一轮重试就好，不该把首页顶成「授权已失效」再弹一条让用户重生成授权码。
+ *
+ * 拿不准时一律按临时失败处理：多等一轮只损失 15 分钟；误报一次则要用户白折腾一次授权码。
+ */
+internal fun isAuthFailureReply(detail: String): Boolean {
+    if (detail.isBlank()) return false
+    val upper = detail.uppercase()
+    return AUTH_FAILURE_MARKERS.any { upper.contains(it) }
+}
+
+private val AUTH_FAILURE_MARKERS = listOf(
+    "AUTHENTICATIONFAILED",
+    "AUTHENTICATION FAILED",
+    "LOGIN FAIL",
+    "LOGINFAIL",
+    "INVALID USER",
+    "INVALID PASSWORD",
+    "AUTHORIZATION CODE",
+    "授权码",
+)
