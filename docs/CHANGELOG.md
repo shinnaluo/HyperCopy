@@ -1,3 +1,9 @@
+## v1.196
+
+- 剪贴板只有富文本时，hook 侧先从 `href` 里抠出那条链接再转发；抠不到再退回全文第一个非命名空间的网页链接，最后一个链接都没有才按老办法交出整段 HTML。此前注释写着「至少还能从中抽出链接」，实际是整篇 HTML 原样发出去，App 侧取「第一个 http(s) 链接」会拿到 `<html xmlns="http://www.w3.org/1999/xhtml">` 的命名空间，点下去打开一个不存在的页面，顺带每次往广播里塞最多 16 KB 标签。
+- 新增 `hook/HookHtmlLink.java`（纯正则、不碰 Android，可 JVM 单测）：`href` 优先、`&amp;` 等基本实体还原、末尾中英文标点裁掉、跳过 `www.w3.org` 命名空间。
+- 新增 `HookHtmlLinkTest` 5 条（href 优先于命名空间、实体还原、无 href 时退回全文首个链接、只有命名空间时返回 null、空输入）。
+
 ## v1.195
 
 - 热路径上的正则别再每次重新编译：`SmsCodeExtractor.stripSpaces` 每识别一条文本要压两三次空白，`ImapClient` 每封邮件每次轮询要把正文过 7 个正则、每个 Part 的类型参数再编一个、编码词主题再编一个——这些模式都固定，全都提到属性上（参数名那几个用 `ConcurrentHashMap` 缓存，按名字只编一次）。

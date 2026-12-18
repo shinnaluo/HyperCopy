@@ -940,7 +940,19 @@ public class HookEntry extends XposedModule {
             CharSequence text = item.getText();
             if (text != null && text.length() > 0) return text;
         }
-        // 富文本兜底：只有 HTML 的剪贴板至少还能从中抽出链接
+        // 富文本兜底：只有 HTML 的剪贴板，先从 href 里抠出那条链接再转发。
+        // 直接把整篇 HTML 当文本发出去的话，App 侧取「第一个 http(s) 链接」会抠到
+        // <html xmlns="http://www.w3.org/1999/xhtml"> 这种命名空间，跳去一个不存在的页面。
+        for (int index = 0; index < count; index++) {
+            ClipData.Item item = clipData.getItemAt(index);
+            if (item == null) continue;
+            CharSequence html = item.getHtmlText();
+            if (html == null || html.length() == 0) continue;
+            String link = HookHtmlLink.firstWebUrl(html.toString());
+            if (link != null) return link;
+        }
+        // 富文本里一个网页链接都没有（比如复制了一段带样式的纯文字）：还是按老办法把 HTML 交出去，
+        // 别为了抠链接把这类复制整条丢掉。
         for (int index = 0; index < count; index++) {
             ClipData.Item item = clipData.getItemAt(index);
             if (item == null) continue;
