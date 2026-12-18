@@ -264,13 +264,21 @@ internal fun RuleGroupHeader(
 }
 
 /**
+ * 目录行左缩进：基准 + 每级步进。
+ *
+ * 层级本身已经由「第 N 优先级」小标题和那根引导线交代清楚，缩进只是辅助，所以每级的步进
+ * 只需要「看得出来是下一级」，不该再吃掉标题的宽度。原来每级 26dp，三级 = base + 78dp；
+ * 而这个缩进目前只有优先级弹窗在传非 0 值，那个弹窗的内容区在 360dp 屏上约 284dp，
+ * 减掉 78dp 缩进、右侧「设为第一」标注（约 56dp）和行尾开关（约 52dp），标题只剩三四个字。
+ * 收到 16dp（三级合计 52dp）——层级照旧看得清，标题能多留两个字。
+ */
+private const val TocRowBaseIndent = 4
+private const val TocRowIndentStep = 16
+
+/**
  * 书籍目录页式的一条：编号 + 名称 + 右侧标注。
  * 组内优先级的层级靠左侧缩进和「第 N 优先级」小标题区分，同层多条 = 同层候选 App。
  */
-/** 目录行左缩进：基准 + 每级步进。层级越深越靠右，但幅度控制在看得清又不至于和右侧断开。 */
-private const val TocRowBaseIndent = 4
-private const val TocRowIndentStep = 26
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RuleTocRow(
