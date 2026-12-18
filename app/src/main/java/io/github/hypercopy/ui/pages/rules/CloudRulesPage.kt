@@ -33,7 +33,6 @@ import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.CloudIgnoreStore
 import io.github.hypercopy.data.rules.CLOUD_RULE_ID_PREFIX
-import io.github.hypercopy.data.rules.CloudRuleException
 import io.github.hypercopy.data.rules.CloudRulesRepository
 import io.github.hypercopy.data.rules.CloudVersionStore
 import io.github.hypercopy.data.rules.RuleRepository
@@ -169,7 +168,13 @@ fun CloudRulesPage(
                         context.toast(R.string.cloud_toast_refresh_success)
                     }
                 }
-                .onFailure { error = (it as? CloudRuleException)?.message ?: context.getString(R.string.cloud_load_failed) }
+                .onFailure {
+                    val message = context.getString(cloudRuleErrorTextRes(it))
+                    error = message
+                    // 错误卡只在列表为空时画，所以「已经有内容、这次刷新失败」在界面上是无声的：
+                    // 列表还挂着上一份数据，用户以为刷新成功了
+                    if (cloudRules.isNotEmpty()) context.toast(message)
+                }
             loading = false
         }
     }

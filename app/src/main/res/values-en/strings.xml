@@ -279,6 +279,9 @@
     <string name="cloud_rules_count">%1$d %2$s rules</string>
     <string name="cloud_loading">Loading cloud rules...</string>
     <string name="cloud_load_failed">Load failed</string>
+    <string name="cloud_error_network">No network. Check your connection and try again.</string>
+    <string name="cloud_error_parse_failed">Could not read the cloud content. Try again later.</string>
+    <string name="cloud_error_download_failed">Download did not finish. Try again later.</string>
     <string name="cloud_empty">No cloud rules yet</string>
     <string name="cloud_empty_hint">The repository has no uploaded rules yet. You can submit them at https://github.com/shinnaluo/HyperCopy_Rules.</string>
     <string name="cloud_no_match">No matching rules</string>

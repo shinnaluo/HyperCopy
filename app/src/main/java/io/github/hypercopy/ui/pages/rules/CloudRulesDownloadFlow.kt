@@ -4,7 +4,6 @@ import android.content.Context
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.CloudIgnoreStore
-import io.github.hypercopy.data.rules.CloudRuleException
 import io.github.hypercopy.data.rules.CloudRulesRepository
 import io.github.hypercopy.data.rules.CloudVersionStore
 import io.github.hypercopy.data.rules.RuleRepository
@@ -268,6 +267,6 @@ internal class CloudRulesDownloadFlow(
 
     private fun downloadFailedText(error: Throwable): String = context.getString(
         R.string.cloud_toast_download_failed,
-        (error as? CloudRuleException)?.message ?: error.message,
+        context.getString(cloudRuleErrorTextRes(error)),
     )
 }

@@ -301,6 +301,9 @@
     <string name="cloud_rules_count">%1$d 条%2$s规则</string>
     <string name="cloud_loading">正在加载云端规则…</string>
     <string name="cloud_load_failed">加载失败</string>
+    <string name="cloud_error_network">网络没通，检查连接后再试</string>
+    <string name="cloud_error_parse_failed">云端内容解析失败，稍后再试</string>
+    <string name="cloud_error_download_failed">下载没成功，稍后再试</string>
     <string name="cloud_empty">云端暂无规则</string>
     <string name="cloud_empty_hint">仓库还没有上传规则。可在 https://github.com/shinnaluo/HyperCopy_Rules 提交。</string>
     <string name="cloud_no_match">没有匹配的规则</string>
