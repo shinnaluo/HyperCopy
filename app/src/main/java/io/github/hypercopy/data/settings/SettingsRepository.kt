@@ -87,6 +87,20 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putBoolean(Config.KEY_AUTO_CHECK_UPDATE, value) }
     }
 
+    /**
+     * 用户点过「跳过此版本」的版本号，空串表示没跳过。
+     *
+     * 只按版本号相等判：GitHub 那边真出了新版本，字符串就变了，提示自然重新出现，
+     * 所以这里不需要存「跳过时间」之类会过期的字段。
+     */
+    fun readSkippedUpdateVersion(): String {
+        return preferences().getString(Config.KEY_SKIPPED_UPDATE_VERSION, "") ?: ""
+    }
+
+    fun persistSkippedUpdateVersion(version: String) {
+        preferences().edit { putString(Config.KEY_SKIPPED_UPDATE_VERSION, version) }
+    }
+
     fun readHideFromRecents(): Boolean {
         return preferences().getBoolean(Config.KEY_HIDE_FROM_RECENTS, Config.DEFAULT_HIDE_FROM_RECENTS)
     }

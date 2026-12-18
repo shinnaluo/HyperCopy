@@ -335,6 +335,8 @@
     <string name="toast_shizuku_permission_denied">Shizuku permission denied</string>
     <string name="update_new_version">New version found</string>
     <string name="update_current_latest_version">Current version: %1$s\nLatest version: %2$s</string>
+    <string name="update_skip_version">Skip this version</string>
+    <string name="update_skipped">Skipped %1$s, this version will not be shown again</string>
     <string name="notification_channel_jump_normal_name">Normal jump notification</string>
     <string name="notification_channel_jump_normal_description">Normal jump confirmation after copied content matches a rule</string>
     <string name="notification_channel_jump_live_name">Live jump notification</string>

@@ -6,6 +6,8 @@ object Config {
     const val PREFS_NAME = "hypercopy_settings"
     const val KEY_LOG_LEVEL = "log_level"
     const val KEY_AUTO_CHECK_UPDATE = "auto_check_update"
+    /** 用户点过「跳过此版本」的那个版本号：再检查到同一个版本就不再弹。 */
+    const val KEY_SKIPPED_UPDATE_VERSION = "skipped_update_version"
     const val KEY_HIDE_FROM_RECENTS = "hide_from_recents"
     /**
      * 桌面图标隐藏。

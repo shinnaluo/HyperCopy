@@ -358,6 +358,8 @@
     <string name="toast_shizuku_permission_denied">Shizuku 授权被拒绝</string>
     <string name="update_new_version">发现新版本</string>
     <string name="update_current_latest_version">当前版本：%1$s\n最新版本：%2$s</string>
+    <string name="update_skip_version">跳过此版本</string>
+    <string name="update_skipped">已跳过 %1$s，不再提示这个版本</string>
     <string name="notification_channel_jump_normal_name">跳转普通通知</string>
     <string name="notification_channel_jump_normal_description">复制命中规则后的普通跳转确认</string>
     <string name="notification_channel_jump_live_name">跳转实时通知</string>

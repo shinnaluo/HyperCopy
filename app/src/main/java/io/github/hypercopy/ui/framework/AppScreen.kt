@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -151,7 +152,10 @@ fun AppScreen(
     LaunchedEffect(Unit) {
         if (settingsState.autoCheckUpdate) {
             val result = withContext(Dispatchers.IO) { updateRepository.checkLatestRelease() }
-            if (result is UpdateCheckResult.HasUpdate) {
+            // 跳过过的版本不再弹：以前弹窗只有「关闭」，关掉下一次冷启动照样弹同一个版本，
+            // 用户不想升级就只能连自动检查一起关掉，等于把新版本提醒也丢了
+            val skipped = settingsRepository.readSkippedUpdateVersion()
+            if (result is UpdateCheckResult.HasUpdate && result.release.version != skipped) {
                 updateDialog = UpdateDialogState(
                     title = context.getString(R.string.update_new_version),
                     message = context.getString(
@@ -160,6 +164,7 @@ fun AppScreen(
                         result.release.version,
                     ),
                     url = result.release.url,
+                    version = result.release.version,
                     showOpenButton = true,
                 )
             }
@@ -534,25 +539,40 @@ fun AppScreen(
                     show = true,
                     onDismissRequest = { updateDialog = null },
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(SpacingSm),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        TextButton(
-                            text = stringResource(R.string.action_close),
-                            onClick = { updateDialog = null },
-                            modifier = Modifier.weight(1f),
-                        )
-
-                        if (dialog.showOpenButton && dialog.url != null) {
+                    Column {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(SpacingSm),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             TextButton(
-                                text = stringResource(R.string.action_open),
-                                onClick = {
-                                    updateDialog = null
-                                    uriHandler.openUri(dialog.url)
-                                },
+                                text = stringResource(R.string.action_close),
+                                onClick = { updateDialog = null },
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+
+                            if (dialog.showOpenButton && dialog.url != null) {
+                                TextButton(
+                                    text = stringResource(R.string.action_open),
+                                    onClick = {
+                                        updateDialog = null
+                                        uriHandler.openUri(dialog.url)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                )
+                            }
+                        }
+
+                        // 「关闭」只管这一次，下次冷启动还会提醒；不想升级又不想被反复打断就得有这一档
+                        dialog.version?.let { version ->
+                            TextButton(
+                                text = stringResource(R.string.update_skip_version),
+                                onClick = {
+                                    settingsRepository.persistSkippedUpdateVersion(version)
+                                    updateDialog = null
+                                    context.toast(context.getString(R.string.update_skipped, version))
+                                },
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -570,6 +590,8 @@ private data class UpdateDialogState(
     val title: String,
     val message: String,
     val url: String? = null,
+    /** 这一版到底是不是哪个版本：点「跳过此版本」时按它记账，为空就不显示那一档。 */
+    val version: String? = null,
     val showOpenButton: Boolean = false,
 )
 
