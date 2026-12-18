@@ -1,0 +1,44 @@
+package io.github.hypercopy
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+/**
+ * 两类「看着还在、其实永远不会跑」的代码，别再长回来。
+ *
+ * 一是纯转发的包装函数：`jumpNotificationModeFromValue` 只是把
+ * `JumpNotificationMode.from` 包了一层，实际调用方都直接用 from，留着只会让人以为
+ * 这里还有什么额外处理。
+ *
+ * 二是 `WebViewClient.shouldOverrideUrlLoading(WebView, String)`：API 24 起框架只回调
+ * WebResourceRequest 那个重载，本模块 minSdk 33，字符串版永远等不到调用。
+ */
+class DeadCodeGuardTest {
+
+    private fun source(path: String): String? = File(path).takeIf { it.exists() }?.readText()
+
+    @Test
+    fun `跳转通知模式不再有转发包装`() {
+        val text = source("src/main/java/io/github/hypercopy/ui/framework/UiStrings.kt") ?: return
+        assertFalse(
+            "取模式统一用 JumpNotificationMode.from",
+            text.contains("jumpNotificationModeFromValue"),
+        )
+    }
+
+    @Test
+    fun `WebViewClient 不再覆盖过时的字符串重载`() {
+        listOf(
+            "src/main/java/io/github/hypercopy/clipboard/jump/HeadlessWebViewResolver.kt",
+            "src/main/java/io/github/hypercopy/ui/pages/rules/RuleBrowserPage.kt",
+        ).forEach { path ->
+            val text = source(path) ?: return@forEach
+            assertFalse(
+                "$path 里的 shouldOverrideUrlLoading(view, url: String) 永远不会被回调",
+                text.contains("shouldOverrideUrlLoading(view: WebView, url: String)")
+                    || text.contains("shouldOverrideUrlLoading(view: WebView, url: String): Boolean"),
+            )
+        }
+    }
+}

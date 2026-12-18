@@ -165,11 +165,6 @@ object HeadlessWebViewResolver {
                     return handleUrl(request.url.toString())
                 }
 
-                @Deprecated("Deprecated in Java")
-                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                    return handleUrl(url)
-                }
-
                 override fun onPageFinished(view: WebView, url: String) {
                     view.evaluateJavascript(AUTO_CLICK_ONCE_JS, null)
                 }

@@ -1,7 +1,6 @@
 package io.github.hypercopy.ui.framework
 
 import io.github.hypercopy.Config
-import io.github.hypercopy.data.settings.JumpNotificationMode
 
 enum class AppColorMode(val value: String) {
     System(Config.COLOR_MODE_SYSTEM),
@@ -24,5 +23,3 @@ fun clipboardMonitorModeFromValue(value: String): ClipboardMonitorMode = when (v
     Config.CLIPBOARD_MONITOR_MODE_SHIZUKU -> ClipboardMonitorMode.Shizuku
     else -> ClipboardMonitorMode.LSPosed
 }
-
-fun jumpNotificationModeFromValue(value: String): JumpNotificationMode = JumpNotificationMode.from(value)

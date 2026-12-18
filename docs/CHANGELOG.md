@@ -1,3 +1,12 @@
+## v1.218
+
+- 自查「无用代码」：从入口（`App`、`MainActivity`、各 Receiver、hook）反向清点。678 条字符串 **0 条未引用**；39 个 `Config.KEY_*` 全部有引用；`SettingsRepository` 的 92 个方法里查出的 4 个「未被外部调用」都是内部互调（`readJumpNotificationMode`/`mergeKeywords`/`applyDesktopIconComponent`/`desktopIconComponent`），不算死代码；没有未引用的顶层常量与类。
+- 真正清掉两处：
+  - `UiStrings.jumpNotificationModeFromValue`——只是 `JumpNotificationMode.from` 的一层转发，调用方全都直接用 `from`，从未被调用，连同它的 import 一起删除。
+  - `HeadlessWebViewResolver` 与 `RuleBrowserPage` 里的 `shouldOverrideUrlLoading(view: WebView, url: String)` 覆盖。这是 API 24 就弃用的字符串重载，框架在 API 24+ 只回调 `WebResourceRequest` 版，本模块 `minSdk = 33`，这两个方法永远不会被执行；`HeadlessWebViewResolver` 里那处还挂着 `@Deprecated("Deprecated in Java")` 压警告，属于自我维持的死分支。
+- 补 `DeadCodeGuardTest`（2 条）：`UiStrings` 不得再出现该转发包装；两个页面不得再覆盖字符串重载。
+- 单测 525 → 527。
+
 ## v1.217
 
 - 自查「UI 不统一」：全量比对了按钮种类（全 App 只有 `TextButton` 一种，无 `Button` 混用）、写剪贴板的圆角/字号来源（都走 `AppDimens`，无裸 `11.sp`/`RoundedCornerShape(50)` 之类）、颜色（只有主题里那 6 个状态色是字面量，页面无硬编码色）、分组标题（统一 `GroupHeader`）。发现一处口径回退：系统链接详情页在「应用取不到」时自己拼了一段灰色小字当空态——没有标题、留白用的是卡片内边距 `CardInnerPadding` 而不是页面留白 `PagePadding`，和记录页/候选页的「标题 + 说明」两行空态不是一套东西。

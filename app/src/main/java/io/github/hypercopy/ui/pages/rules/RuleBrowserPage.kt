@@ -123,12 +123,6 @@ private fun LearningWebView(url: String, onPageUrlChange: (String) -> Unit, onAp
                         return true
                     }
 
-                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                        if (isWebUrl(url)) return false
-                        onAppJump(url)
-                        return true
-                    }
-
                     override fun onPageFinished(view: WebView, url: String) {
                         onPageUrlChange(url)
                     }
