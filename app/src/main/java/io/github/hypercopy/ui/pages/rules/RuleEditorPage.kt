@@ -52,6 +52,7 @@ import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import java.util.UUID
+import io.github.hypercopy.data.AppIoScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -362,7 +363,14 @@ private fun RuleEditorForm(
                                     context.toast(R.string.toast_open_target_failed)
                                     return@TextButton
                                 }
-                                ActivityLaunchStrategy.launch(context, probe.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                // 特权模式下这一步要 fork shell 并等它退出（上限 5 秒）：
+                                // 放在点击回调里就是主线程干等，按钮点下去界面会僵住
+                                AppIoScope.launch {
+                                    ActivityLaunchStrategy.launch(
+                                        context.applicationContext,
+                                        probe.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )

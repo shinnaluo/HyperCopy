@@ -24,6 +24,7 @@ import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
+import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
@@ -33,6 +34,7 @@ import io.github.hypercopy.notify.FocusIslandSlot
 import io.github.hypercopy.ui.activities.JumpChoiceActivity
 import io.github.hypercopy.ui.framework.toast
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.launch
 
 object PendingJumpCoordinator {
     private const val TAG = "HyperCopy"
@@ -239,10 +241,14 @@ object PendingJumpCoordinator {
      * 把 App 拉起来，剪贴板保持原样，让用户在 App 里直接点解析。
      */
     private fun openTargetAppOnly(context: Context, jump: PendingJump.IntentJump, userId: Int?) {
-        HyperLog.d(TAG, "target cannot handle link intent, open app only: target=${jump.packageName}")
-        val opened = ActivityLaunchStrategy.openApp(context, jump.packageName, userId)
-        handler.post {
-            context.toast(if (opened) R.string.toast_jump_open_app_only else R.string.toast_open_target_failed)
+        // 特权模式下 openApp 要 fork 一个 shell（su / Shizuku）并等它退出，超时上限 5 秒。
+        // 这条兜底是从「确认」按钮的回调里直接进来的——那是主线程，等 5 秒就是界面冻住 5 秒。
+        AppIoScope.launch {
+            HyperLog.d(TAG, "target cannot handle link intent, open app only: target=${jump.packageName}")
+            val opened = ActivityLaunchStrategy.openApp(context.applicationContext, jump.packageName, userId)
+            handler.post {
+                context.toast(if (opened) R.string.toast_jump_open_app_only else R.string.toast_open_target_failed)
+            }
         }
     }
 

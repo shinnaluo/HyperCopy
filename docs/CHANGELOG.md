@@ -1,3 +1,9 @@
+## v1.191
+
+- 特权启动不再冻界面。`RootActivityLauncher` / `ShizukuActivityLauncher` 是同步返回布尔的：里面 fork 一个 shell（`su -c` / Shizuku `sh -c`）再 `waitFor`，超时上限 5 秒。这条路上有两处是从「用户点一下」的回调里直接进的：一是规则编辑器里的「测试跳转」，二是跳转时目标应用不认这类链接、退化成「只把 App 拉起来」的兜底。前者是 Compose 点击回调，后者是岛上/候选页按钮的确认路径——都在主线程，点下去最多僵 5 秒。
+- 两处都改成先 `AppIoScope.launch` 再发起启动，结果照旧（`launch` 自己弹 toast 的那句仍在后台线程发，`openTargetAppOnly` 的提示挪回主线程）。
+- 新增 `PrivilegedLaunchOffMainTest` 2 条（兜底拉起、规则页测试跳转都必须在后台发起），单测 434 → 436。
+
 ## v1.190
 
 - 剪贴板入口的限流改用单调时钟。`BroadcastGate` 判的是「这个来源离上一条过了多久」，却拿 `System.currentTimeMillis()` 算差值；用户把系统时间往回一调，差值变负，`now - last < 1000` 恒成立，这个来源就被一直限流到墙钟追上来为止——那段时间剪贴板监听整个失效，日志里还只说「被限流」，看着像正常的节流。`ClipboardTextHandler` 的去重早就为了这个换成 `elapsedRealtime` 并写了注释，入口这层漏了。
