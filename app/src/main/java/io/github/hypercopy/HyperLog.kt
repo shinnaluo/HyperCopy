@@ -13,6 +13,10 @@ import io.github.hypercopy.data.FileStamp
  *
  * 另外在内存里留最近 [MAX_LINES] 行：用户报「没跳转」时 logcat 早就滚掉了，
  * 而抓 logcat 需要连电脑，所以诊断页可以直接把这段缓冲导出成文件。
+ *
+ * 缓冲同时落到 `files/hypercopy_log.txt`，进程重启后由 [init] 读回最近这么多行。
+ * 只放内存是不行的：用户发现异常、打开 App 去导日志，进程往往是刚被系统重建过的，
+ * 导出来就是「level=… lines=0」这种空文件——明明出了问题，却什么都没留下。
  */
 object HyperLog {
     @Volatile
@@ -29,12 +33,41 @@ object HyperLog {
 
     private const val CRASH_FILE = "hypercopy_crash.txt"
 
+    /** 落盘的那份日志。只留尾部，导出的就是最近这一段，不会无限长。 */
+    private const val LOG_FILE = "hypercopy_log.txt"
+
+    /** 文件超过这么多字节就裁一次：中文一个字 3 字节，240 KB 大约 8 万汉字。 */
+    private const val TRIM_AT_BYTES = 240_000L
+
+    /** 裁剪后保留的字符数，大约是 [MAX_LINES] 行的三倍余量。 */
+    private const val KEEP_CHARS = 60_000
+
+    /** 落盘放在单独的线程上：热路径上同步写文件，复制一次卡一下。 */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "HyperCopy-LogWriter").apply { isDaemon = true }
+    }
+
     private val buffer = ArrayDeque<String>(MAX_LINES)
     private val bufferLock = Any()
 
     fun init(context: Context) {
         this.context = context.applicationContext
         refreshLevel()
+        restoreFromDisk()
+    }
+
+    /** 把上次运行落盘的那段读回内存缓冲，导出时前后两次运行能接上。 */
+    private fun restoreFromDisk() {
+        val appContext = context ?: return
+        val stored = runCatching {
+            val file = java.io.File(appContext.filesDir, LOG_FILE)
+            if (file.exists()) tailLines(file.readText(), MAX_LINES) else emptyList()
+        }.getOrDefault(emptyList())
+        if (stored.isEmpty()) return
+        synchronized(bufferLock) {
+            buffer.clear()
+            stored.forEach { buffer.addLast(it) }
+        }
     }
 
     /** 设置里的日志级别变了之后调用一次。 */
@@ -143,5 +176,35 @@ object HyperLog {
             if (buffer.size >= MAX_LINES) buffer.removeFirst()
             buffer.addLast(line)
         }
+        if (context == null) return
+        runCatching { writer.execute { appendToDisk(line) } }
     }
+
+    /** 追加一行；文件超长就从尾部裁一次。异常一律吞掉——日志不该把主流程带崩。 */
+    private fun appendToDisk(line: String) {
+        val appContext = context ?: return
+        runCatching {
+            val file = java.io.File(appContext.filesDir, LOG_FILE)
+            file.appendText(line + "\n")
+            if (file.length() > TRIM_AT_BYTES) {
+                file.writeText(trimToTail(file.readText(), KEEP_CHARS))
+            }
+        }
+    }
+}
+
+/** 取文本的最后 [maxLines] 个非空行：读回落盘日志时只要最近这一段。 */
+internal fun tailLines(text: String, maxLines: Int): List<String> {
+    if (maxLines <= 0) return emptyList()
+    val all = text.split('\n').filter { it.isNotBlank() }
+    return if (all.size <= maxLines) all else all.takeLast(maxLines)
+}
+
+/** 从尾部截到 [maxChars] 个字符，并从第一个整行开始，避免把半行留在文件开头。 */
+internal fun trimToTail(text: String, maxChars: Int): String {
+    if (maxChars <= 0) return ""
+    if (text.length <= maxChars) return text
+    val tail = text.takeLast(maxChars)
+    val cut = tail.indexOf('\n')
+    return if (cut >= 0) tail.substring(cut + 1) else tail
 }
