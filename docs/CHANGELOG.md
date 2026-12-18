@@ -1,3 +1,8 @@
+## v1.195
+
+- 热路径上的正则别再每次重新编译：`SmsCodeExtractor.stripSpaces` 每识别一条文本要压两三次空白，`ImapClient` 每封邮件每次轮询要把正文过 7 个正则、每个 Part 的类型参数再编一个、编码词主题再编一个——这些模式都固定，全都提到属性上（参数名那几个用 `ConcurrentHashMap` 缓存，按名字只编一次）。
+- `stripSpaces` 从 `private` 放成 `internal`，并补 `SmsCodeStripTest` 3 条：普通空白、零宽字符与全角空格、无空白原样返回，确认提成常量后行为不变。
+
 ## v1.194
 
 - 冷启动别再同步读日志：`HyperLog.init` 原来在 `Application.onCreate` 里就把 `hypercopy_log.txt` 整份读进来（上限 240 KB）再按行切一遍，而绝大多数启动根本不会导出日志。现在把读回排到写日志的同一条后台线程的最前面，冷启动不再白等这几毫秒。

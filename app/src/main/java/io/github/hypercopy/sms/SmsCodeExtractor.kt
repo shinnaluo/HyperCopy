@@ -239,6 +239,14 @@ object SmsCodeExtractor {
     private val QUERY_CODE = Regex("""(?i)[?&](?:code|otp|vcode|verification_?code|authcode)=([a-zA-Z0-9]{4,12})""")
 
     /**
+     * 空白与零宽字符。
+     *
+     * 识别一条文本要压两三次（原文一次、关键词命中一次、候选一次），
+     * 以前每次调用都就地 new 一个 Regex，白编译；模式固定，留一个常量即可。
+     */
+    private val SPACE_RUN = Regex("[\\s\u3000\u200b\u200c\u200d\ufeff]+")
+
+    /**
      * 把链接整段收掉，只留下链接里显式写着的那枚码。
      *
      * 短链路径本身就是「4 到 24 位字母数字」，和验证码同一个形状，又常紧跟关键词
@@ -670,8 +678,7 @@ object SmsCodeExtractor {
      * 零宽字符（`&#8203;` 解码出来的那些）视觉上什么都不显示，却能把一串数字切成两段，
      * 正则里的「连续数字」直接断掉。HTML 邮件防爬会插这东西。
      */
-    private fun stripSpaces(text: String): String =
-        text.replace(Regex("[\\s\u3000\u200b\u200c\u200d\ufeff]+"), "")
+    internal fun stripSpaces(text: String): String = text.replace(SPACE_RUN, "")
 
     /**
      * 全角数字与字母归一成半角。

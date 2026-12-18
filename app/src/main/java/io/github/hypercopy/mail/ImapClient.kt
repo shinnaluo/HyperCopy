@@ -309,7 +309,7 @@ object ImapClient {
         val value = raw?.trim().orEmpty()
         if (value.isEmpty()) return ""
         return decodeHeader(value)
-            .replace(Regex("\\s+"), " ")
+            .replace(HEADER_SPACES, " ")
             .trim()
             .take(60)
     }
@@ -451,8 +451,16 @@ object ImapClient {
             .map { it.trimStart('\r', '\n') }
     }
 
+    /**
+     * 参数名就那么几个（boundary / charset / name / filename），编译好的正则按名字留一份。
+     *
+     * 一封多段邮件每个 Part 都要问一次 content-type 参数，原来每次都新编一个正则。
+     * 并发下可能算两遍，结果一样，不必加锁。
+     */
+    private val parameterRegexes = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+
     private fun parameter(contentType: String, name: String): String? {
-        val regex = Regex("(?i)$name\\s*=\\s*\"?([^\";\\r\\n]+)\"?")
+        val regex = parameterRegexes.getOrPut(name) { Regex("(?i)$name\\s*=\\s*\"?([^\";\\r\\n]+)\"?") }
         return regex.find(contentType)?.groupValues?.getOrNull(1)?.trim()
     }
 
@@ -542,12 +550,34 @@ object ImapClient {
 
     private val NAMED_ENTITIES_REGEX = Regex(ENTITIES.keys.joinToString("|") { Regex.escape(it) })
 
+    /**
+     * `stripHtml` / `parseFrom` 用到的固定正则，全部提到属性上。
+     *
+     * 以前每封邮件都在函数体里就地 new 一遍：轮询一次收件箱要清洗几十封 HTML 正文，
+     * 等于白编译上百个正则。这些模式不随参数变化，编译一次就够。
+     */
+    private val SCRIPT_STYLE_TAG = Regex("(?is)<(script|style)[^>]*>.*?</\\1>")
+    private val BR_TAG = Regex("(?i)<br\\s*/?>")
+    private val INLINE_TAG = Regex(
+        """(?i)</?(?:b|i|u|s|em|strong|span|font|a|small|big|mark|sub|sup|wbr|abbr|cite|code|label)(?:\s[^>]*)?/?>""",
+    )
+    private val ANY_TAG = Regex("(?s)<[^>]+>")
+    private val HEX_ENTITY = Regex("&#[xX]([0-9a-fA-F]{1,6});")
+    private val DEC_ENTITY = Regex("&#(\\d{1,6});")
+    private val ZERO_WIDTH = Regex("[\\u200b\\u200c\\u200d\\ufeff]")
+    private val INLINE_SPACES = Regex("[ \\t\\u00a0]+")
+    private val NEWLINE_RUN = Regex("\\s*\\n\\s*")
+    private val HEADER_SPACES = Regex("\\s+")
+
+    /** 主题里的 `=?UTF-8?B?...?=` 编码词。 */
+    private val ENCODED_WORD = Regex("(?i)=\\?([^?]+)\\?([BbQq])\\?([^?]*)\\?=")
+
     private fun stripHtml(html: String): String {
         return html
-            .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
-            .replace(Regex("(?i)<br\\s*/?>"), " ")
-            .replace(Regex("""(?i)</?(?:b|i|u|s|em|strong|span|font|a|small|big|mark|sub|sup|wbr|abbr|cite|code|label)(?:\s[^>]*)?/?>"""), "")
-            .replace(Regex("(?s)<[^>]+>"), " ")
+            .replace(SCRIPT_STYLE_TAG, " ")
+            .replace(BR_TAG, " ")
+            .replace(INLINE_TAG, "")
+            .replace(ANY_TAG, " ")
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
             .replace("&lt;", "<")
@@ -557,24 +587,23 @@ object ImapClient {
             // 夹在关键词和码中间时还会把两者的距离撑开
             .replace(NAMED_ENTITIES_REGEX) { ENTITIES[it.value] ?: it.value }
             // 十六进制数字实体（`&#x2014;`），零宽字符也有用这种写法插的
-            .replace(Regex("&#[xX]([0-9a-fA-F]{1,6});")) { match ->
+            .replace(HEX_ENTITY) { match ->
                 match.groupValues[1].toIntOrNull(16)?.toChar()?.toString().orEmpty()
             }
             // 数字实体放在零宽字符清理之前：`&#8203;` 要先变回真正的零宽字符才清得掉
-            .replace(Regex("&#(\\d{1,6});")) { match ->
+            .replace(DEC_ENTITY) { match ->
                 match.groupValues[1].toIntOrNull()?.toChar()?.toString().orEmpty()
             }
-            .replace(Regex("[\u200b\u200c\u200d\ufeff]"), "")
-            .replace(Regex("[ \\t\\u00a0]+"), " ")
-            .replace(Regex("\\s*\\n\\s*"), "\n")
+            .replace(ZERO_WIDTH, "")
+            .replace(INLINE_SPACES, " ")
+            .replace(NEWLINE_RUN, "\n")
             .trim()
     }
 
     /** 主题里的 `=?UTF-8?B?...?=` 编码词，不解码的话中文主题会是一串乱码。 */
     private fun decodeHeader(value: String): String {
         if (!value.contains("=?")) return value
-        val regex = Regex("(?i)=\\?([^?]+)\\?([BbQq])\\?([^?]*)\\?=")
-        return regex.replace(value) { match ->
+        return ENCODED_WORD.replace(value) { match ->
             val charset = match.groupValues[1]
             val encoding = match.groupValues[2].uppercase()
             val data = match.groupValues[3]
