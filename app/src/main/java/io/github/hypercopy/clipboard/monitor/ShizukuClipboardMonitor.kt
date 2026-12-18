@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.notify.MonitorStopNotice
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.events.EventKind
@@ -161,6 +162,9 @@ object ShizukuClipboardMonitor {
                     context.getString(R.string.event_detail_monitor_stopped, MAX_RESTART_ATTEMPTS),
                 )
             }
+            // 光写记录不够：不翻记录的用户会以为监听还在跑（首页顶卡只看权限与模块连接）
+            runCatching { MonitorStopNotice.post(context, MAX_RESTART_ATTEMPTS) }
+                .onFailure { HyperLog.d(TAG, "monitor stop notice failed", it) }
             return
         }
         val attempt = ++restartAttempts

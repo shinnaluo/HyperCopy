@@ -342,6 +342,8 @@
     <string name="notification_jump_text">Tap \"Jump\" to enter the app</string>
     <string name="notification_channel_foreground_service_name">Background clipboard monitor</string>
     <string name="notification_channel_foreground_service_description">Persistent notification shown while Shizuku clipboard monitoring is enabled</string>
+    <string name="notification_channel_monitor_status_name">Monitor status</string>
+    <string name="notification_channel_monitor_status_description">One reminder when clipboard monitoring stops unexpectedly and needs a restart</string>
     <string name="notification_foreground_service_title">HyperCopy clipboard monitor</string>
     <string name="notification_foreground_service_checking">Checking Shizuku status and permission</string>
     <string name="notification_foreground_service_running_shizuku">Monitoring started through Shizuku</string>
@@ -441,6 +443,8 @@
     <string name="event_detail_permission_lost">Shizuku grant is no longer valid</string>
     <string name="event_detail_monitor_restarted">Restart #%1$d succeeded</string>
     <string name="event_detail_monitor_stopped">Gave up after %1$d failed restarts</string>
+    <string name="monitor_stopped_title">Clipboard monitor stopped</string>
+    <string name="monitor_stopped_text">Gave up after %1$d failed restarts; copied content is no longer processed. Open the app to start monitoring again</string>
     <string name="event_sms_code">Code captured</string>
 
     <string name="settings_sms_code">SMS codes</string>

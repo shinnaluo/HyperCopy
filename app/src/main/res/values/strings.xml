@@ -367,6 +367,8 @@
     <string name="notification_jump_more"> · 共 %1$d 个目标</string>
     <string name="notification_channel_foreground_service_name">后台剪贴板监听</string>
     <string name="notification_channel_foreground_service_description">Shizuku 剪贴板监听运行时显示的常驻通知</string>
+    <string name="notification_channel_monitor_status_name">监听状态提醒</string>
+    <string name="notification_channel_monitor_status_description">剪贴板监听意外停止、需要你重新启动时提醒一次</string>
     <string name="notification_foreground_service_title">HyperCopy 剪贴板监听</string>
     <string name="notification_foreground_service_checking">正在检查 Shizuku 状态和权限</string>
     <string name="notification_foreground_service_running_shizuku">监听已启动，正在通过 Shizuku 监听剪贴板</string>
@@ -495,6 +497,8 @@
     <string name="event_detail_permission_lost">Shizuku 授权已失效</string>
     <string name="event_detail_monitor_restarted">第 %1$d 次重建成功</string>
     <string name="event_detail_monitor_stopped">连续 %1$d 次重建失败，已停止监听</string>
+    <string name="monitor_stopped_title">剪贴板监听已停止</string>
+    <string name="monitor_stopped_text">连续 %1$d 次重建失败，复制的内容不会再被处理。打开 App 可以重新启动监听</string>
     <string name="event_sms_code">已提验证码</string>
 
     <string name="settings_sms_code">短信验证码</string>

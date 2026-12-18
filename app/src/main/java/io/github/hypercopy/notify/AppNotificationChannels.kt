@@ -34,6 +34,9 @@ object AppNotificationChannels {
      */
     const val FOREGROUND_SERVICE = "clipboard_monitor_service_v2"
 
+    /** 监听意外停掉的提醒：和前台服务那条「我在跑」分开，后者是静默的最小重要性。 */
+    const val MONITOR_STATUS = "hypercopy_monitor_status"
+
     // 邮箱轮询在后台线程发通知，UI 线程也会发验证码通知，这个集合两边都会碰
     private val ready = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
@@ -118,6 +121,7 @@ object AppNotificationChannels {
             JUMP_NORMAL -> R.string.notification_channel_jump_normal_name
             JUMP_ISLAND -> R.string.notification_channel_jump_miui_island_name
             FOREGROUND_SERVICE -> R.string.notification_channel_foreground_service_name
+            MONITOR_STATUS -> R.string.notification_channel_monitor_status_name
             else -> R.string.notification_channel_jump_live_name
         }
     }
@@ -129,6 +133,7 @@ object AppNotificationChannels {
             JUMP_NORMAL -> R.string.notification_channel_jump_normal_description
             JUMP_ISLAND -> R.string.notification_channel_jump_miui_island_description
             FOREGROUND_SERVICE -> R.string.notification_channel_foreground_service_description
+            MONITOR_STATUS -> R.string.notification_channel_monitor_status_description
             else -> R.string.notification_channel_jump_live_description
         }
     }
