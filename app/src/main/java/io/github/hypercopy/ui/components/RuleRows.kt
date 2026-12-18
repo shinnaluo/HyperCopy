@@ -274,6 +274,15 @@ internal fun RuleGroupHeader(
 private const val TocRowBaseIndent = 4
 private const val TocRowIndentStep = 26
 
+/**
+ * 右侧还要写标签（「冲突」这类）时，标题最多留这么宽，剩下的让给标签。
+ *
+ * 没有标签的时候不该套这个上限：以前这里是个无条件写死的 180dp，规则名长一点就被截成
+ * 「淘宝短链 · 分享链…」，而它右边正空着几十 dp 用不上。没标签时改成吃满剩余宽度，
+ * 真的放不下才省略号。
+ */
+private val TocRowTitleReservedWidth = 180.dp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RuleTocRow(
@@ -349,6 +358,7 @@ internal fun RuleTocRow(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(end = SpacingSm),
                 )
+                val hasTrailingLabel = trailingLabel.isNotBlank()
                 Text(
                     text = title,
                     fontSize = RuleTitleSize,
@@ -356,7 +366,12 @@ internal fun RuleTocRow(
                     color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 180.dp),
+                    // 有标签时给标签留出固定位置；没有标签就吃满剩余宽度，别让写死的上限白白截断
+                    modifier = if (hasTrailingLabel) {
+                        Modifier.widthIn(max = TocRowTitleReservedWidth)
+                    } else {
+                        Modifier.weight(1f, fill = false)
+                    },
                 )
                 // 停用状态原来只靠文字变淡和右侧开关的关态，一进多选态开关换成勾选框就彻底看不出来了，
                 // 这里补一枚小标签，两种状态都一直显示
@@ -377,9 +392,10 @@ internal fun RuleTocRow(
                         modifier = Modifier.padding(start = SpacingXs),
                     )
                 }
-                // 原来是目录页那种点线，列表一长满屏都是小圆点；直接把剩余宽度留成空白更干净
-                Spacer(modifier = Modifier.weight(1f))
-                if (trailingLabel.isNotBlank()) {
+                // 原来是目录页那种点线，列表一长满屏都是小圆点；直接把剩余宽度留成空白更干净。
+                // 撑开剩余宽度的 Spacer 只在真有右侧标签时才需要，否则它会把标题能用的宽度分走一半
+                if (hasTrailingLabel) {
+                    Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = trailingLabel,
                         style = MiuixTheme.textStyles.body2,

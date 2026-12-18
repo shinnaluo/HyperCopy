@@ -1,3 +1,9 @@
+## v1.224
+
+- 查「布局逻辑复杂」：规则列表的目录行 `RuleTocRow` 里，标题宽度被写死成 `widthIn(max = 180.dp)`。规则名一长就截成「淘宝短链 · 分享链…」，而那一行右边其实还空着几十 dp——因为负责把右侧标签顶到边上的 `Spacer(weight(1f))` 无条件存在，把剩余宽度分走了一半。
+- 改成按内容判定：没有右侧标签时标题 `weight(1f, fill = false)` 吃满剩余宽度，真放不下才省略号；只有真要写「冲突」这类标签时才收紧到具名常量 `TocRowTitleReservedWidth`（180dp），Spacer 也跟着只在有标签时出现。
+- 新增 `RuleTitleWidthTest` 钉住「不许再出现写死的 180dp」。
+
 ## v1.223
 
 - 查「反应慢」：断网会话的就绪/退出等待（`MiuiXmsfNetworkBlocker`）用的是墙钟截止时间。用户改时间或 NTP 回调一次，等待循环就可能被拉到几秒，而这段等待正好卡在发通知之前——岛迟迟不出，用户只当没反应。改用 `SystemClock.elapsedRealtime()`。
