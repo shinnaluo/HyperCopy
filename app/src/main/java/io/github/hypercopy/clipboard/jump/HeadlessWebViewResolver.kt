@@ -36,6 +36,7 @@ object HeadlessWebViewResolver {
         clearClipboardAfterJump: Boolean = false,
         userId: Int? = null,
         onLaunched: (Boolean) -> Unit = {},
+        expectedText: String = "",
     ) {
         handler.post {
             Resolver(
@@ -43,6 +44,7 @@ object HeadlessWebViewResolver {
                 url,
                 packageName,
                 clearClipboardAfterJump,
+                expectedText,
                 userId,
                 launchWhenResolved = true,
                 onLaunched = onLaunched,
@@ -50,8 +52,14 @@ object HeadlessWebViewResolver {
         }
     }
 
-    fun preload(context: Context, url: String, packageName: String, clearClipboardAfterJump: Boolean = false): Preload {
-        val preload = Preload(context.applicationContext, url, packageName, clearClipboardAfterJump)
+    fun preload(
+        context: Context,
+        url: String,
+        packageName: String,
+        clearClipboardAfterJump: Boolean = false,
+        expectedText: String = "",
+    ): Preload {
+        val preload = Preload(context.applicationContext, url, packageName, clearClipboardAfterJump, expectedText)
         handler.post { preload.start() }
         return preload
     }
@@ -61,6 +69,8 @@ object HeadlessWebViewResolver {
         private val url: String,
         private val packageName: String,
         private val clearClipboardAfterJump: Boolean,
+        /** 这次触发跳转的剪贴板原文，清空时拿它比对，别误清用户后来的复制。 */
+        private val expectedText: String,
         private var userId: Int? = null,
     ) {
         private val confirmed = AtomicBoolean(false)
@@ -78,6 +88,7 @@ object HeadlessWebViewResolver {
                 url,
                 packageName,
                 clearClipboardAfterJump,
+                expectedText,
                 userId,
                 launchWhenResolved = false,
                 onResolved = { intent ->
@@ -107,6 +118,7 @@ object HeadlessWebViewResolver {
             PendingJumpCoordinator.launchAfterClipboardClear(
                 context,
                 clearClipboardAfterJump,
+                expectedText,
                 onLaunched = { launched -> callback?.invoke(launched) },
             ) {
                 ActivityLaunchStrategy.launch(context.applicationContext, intent, userId)
@@ -126,6 +138,7 @@ object HeadlessWebViewResolver {
         private val url: String,
         private val packageName: String,
         private val clearClipboardAfterJump: Boolean,
+        private val expectedText: String,
         private val userId: Int?,
         private val launchWhenResolved: Boolean,
         private val onResolved: ((android.content.Intent) -> Unit)? = null,
@@ -216,6 +229,7 @@ object HeadlessWebViewResolver {
                 PendingJumpCoordinator.launchAfterClipboardClear(
                     context,
                     clearClipboardAfterJump,
+                    expectedText,
                     onLaunched = onLaunched,
                 ) {
                     ActivityLaunchStrategy.launch(context, intent, userId)

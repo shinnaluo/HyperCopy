@@ -78,12 +78,12 @@ object PendingJumpCoordinator {
         if (sourceText.isNotBlank()) lastTriggerText = sourceText
         val mode = SettingsRepository(appContext).readJumpNotificationModeSetting()
         if (mode == JumpNotificationMode.None) {
-            launch(appContext, jump, clearClipboardAfterJump)
+            launch(appContext, jump, clearClipboardAfterJump, sourceText)
             return
         }
         if (!canPostJumpNotification(appContext, mode)) {
             HyperLog.d(TAG, "jump notification unavailable, launch directly")
-            launch(appContext, jump, clearClipboardAfterJump)
+            launch(appContext, jump, clearClipboardAfterJump, sourceText)
             return
         }
 
@@ -101,6 +101,7 @@ object PendingJumpCoordinator {
                 jump.url,
                 jump.packageName,
                 clearClipboardAfterJump,
+                expectedText = sourceText,
             )
         }
         // 三段时限：
@@ -220,6 +221,7 @@ object PendingJumpCoordinator {
                         entry.clearClipboardAfterJump,
                         userId,
                         onLaunched,
+                        entry.sourceText,
                     )
                 }
             }
@@ -259,13 +261,19 @@ object PendingJumpCoordinator {
         HyperLog.d(TAG, "jump notification expired")
     }
 
-    private fun launch(context: Context, jump: PendingJump, clearClipboardAfterJump: Boolean) {
+    private fun launch(
+        context: Context,
+        jump: PendingJump,
+        clearClipboardAfterJump: Boolean,
+        sourceText: String,
+    ) {
         val configuredUserId = selectedClonedAppUserId(context)
         when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(context, jump.intent)) {
                 launchAfterClipboardClear(
                     context,
                     clearClipboardAfterJump,
+                    sourceText,
                     onLaunched = { launched -> recordJump(context, jump, launched) },
                 ) { ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId) }
             } else {
@@ -279,10 +287,12 @@ object PendingJumpCoordinator {
                 clearClipboardAfterJump,
                 configuredUserId,
                 onLaunched = { launched -> recordJump(context, jump, launched) },
+                expectedText = sourceText,
             )
             is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
                 context,
                 clearClipboardAfterJump,
+                sourceText,
                 onLaunched = { opened -> recordJump(context, jump, launched = opened) },
             ) {
                 val repository = SystemLinkRepository(context)

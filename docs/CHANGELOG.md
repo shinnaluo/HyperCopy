@@ -1,3 +1,8 @@
+## v1.210
+
+- WebView 类跳转（解析后才跳）清剪贴板时不带原文，靠 `launchAfterClipboardClear` 的默认值去取 `lastTriggerText`；解析要等网页加载，中间用户再复制一次这个可变字段就被改掉——要么该清的没清（比对不上），要么把用户刚复制的那条当成旧的清掉。现在 `submit`/`confirm` 把 `sourceText` 一路透传到 `HeadlessWebViewResolver`（`resolveAndLaunch`/`preload`/`Preload`/`Resolver`），清空前比对的是这次触发的原文；`launch()` 里 Intent / SystemLink 两路也改成显式传原文，不再依赖可变兜底。
+- 新增 `WebViewClearTextTest` 3 条：解析器两处清空都带 `expectedText`、两个入口都收了原文、协调器 WebView 入口都传了原文且直接跳转那条路不再读 `lastTriggerText`。
+
 ## v1.209
 
 - 「跳转后清空剪贴板」的清理发生在启动之前（Shizuku 那条路本来就要靠「拉起目标应用」那一下顺手清），于是启动失败时剪贴板已经被清成空：用户最需要这条链接的时刻反而什么都没有，记录里还写着「启动失败」。新增 `shouldRestoreClipboardAfterFailure`，在 `launchAfterClipboardClear` 的回调里按结果补一次还原（`AppClipboard.copyVerified`，label 用 `hypercopy:self`，不会回流成一次复制）。
