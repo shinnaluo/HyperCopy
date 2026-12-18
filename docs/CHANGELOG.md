@@ -1,3 +1,20 @@
+## v1.248 — 要求多余权限（第一轮）：依赖替我们要了一条网络状态权限
+
+这轮把「源码清单」和「装出来的合并清单」对了一遍，对不上：源码里 11 条 uses-permission，
+合并后的 `AndroidManifest.xml` 是 12 条。多出来的是 `android.permission.ACCESS_NETWORK_STATE`，
+合并报告里写得很清楚——来自 `com.google.android.datatransport:transport-backend-cct`
+（ML Kit 的遥测链路，再由 `androidx.profileinstaller` 带进来）。
+
+本模块没有一处读网络状态：云规则和 IMAP 只发请求不判网，图片验证码用的是随包分发的本地模型。
+留着的唯一效果是装出来的 APK 权限列表上多一行、审核的人以为要联网探测——对一个 LSPosed
+模块，这种「多要一条」的代价比普通应用大。所以按名删掉：`tools:node="remove"`。
+
+另一条 `moe.shizuku.manager.permission.API_V23` 是 Shizuku API 自己必要的签名权限，用来向
+Shizuku 管理器申请授权，删了 Shizuku 模式就废，保留。
+
+- `AndroidManifest.xml` 加 `xmlns:tools`，用 `tools:node="remove"` 挡掉 `ACCESS_NETWORK_STATE`。
+- `ManifestPermissionAuditTest` 补 1 条：这条 remove 指令不许被删（否则依赖一升级又悄悄跑回来）。
+
 ## v1.247 — 代码质量低（第八轮）：两处编译器提醒了很久的写法
 
 这一轮先把编译告警拉出来当线索（`--rerun-tasks` 能看到完整 `w:` 列表），剩下没修的基本都是

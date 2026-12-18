@@ -57,6 +57,17 @@ class ManifestPermissionAuditTest {
     }
 
     @Test
+    fun `依赖塞进来的网络状态权限按名删掉`() {
+        val text = manifest() ?: return
+        assertTrue(
+            "ML Kit 的 datatransport 会把 ACCESS_NETWORK_STATE 合并进来，模块自己既不判网也不上传，应 tools:node=remove",
+            Regex(
+                """<uses-permission\s+android:name="android\.permission\.ACCESS_NETWORK_STATE"\s+tools:node="remove"\s*/>""",
+            ).containsMatchIn(text),
+        )
+    }
+
+    @Test
     fun `自定义权限一律 signature 级别`() {
         val text = manifest() ?: return
         val blocks = Regex("""<permission\s+android:name="([^"]+)"\s+android:protectionLevel="([^"]+)"""")
