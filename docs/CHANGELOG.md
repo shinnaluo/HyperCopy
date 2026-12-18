@@ -1,3 +1,9 @@
+## v1.189
+
+- 连着复制两次时，第二次不再被静默丢掉。透明 Activity 在清单里是 `singleTask`：第一次那个还没销毁时又来一次复制，系统不走 `onCreate`，而是把新 Intent 送到 `onNewIntent`——这个方法从来没被重写过。于是第二次的 token 永远没人消费、文本没人读；而这个已经 `handled = true` 的实例就算重新拿到焦点，也会被自己的防重入挡回去。结果就是「复制了，什么都没发生」，日志里连一行都没有。
+- 现在重写了 `onNewIntent`：`setIntent()` 换成新那份（不换的话后面读 action/token 还是第一次的），清掉 `handled`，重新校验 token 与 Shizuku 模式；已经在前台就立刻处理，没焦点就等 `onWindowFocusChanged`。动作分发抽成 `dispatchAction()`，两条入口共用一份判断。
+- 新增 `ClipboardFloatingReuseTest` 1 条（守 `onNewIntent`、`setIntent(intent)`、`handled = false` 三件事），单测 431 → 432。
+
 ## v1.188
 
 - Shizuku 那条「清完再跳」的收尾不再压在主线程上。透明 Activity 清完剪贴板后回调过来时，`clearByApp`（读剪贴板）和 `launch()`（过 binder 起 Activity）都是在主线程上直接跑的；超时那条路更明显——等满 1.2 秒后，清空和启动仍然全在主线程里做。这个文件开头就写着「主线程上不许等」，实现只在入口处挪到了后台，收尾这一段漏了。现在两条路的收尾都交给 `clearHandler`。

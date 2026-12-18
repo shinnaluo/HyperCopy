@@ -1,6 +1,7 @@
 package io.github.hypercopy.clipboard.handling
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -35,6 +36,35 @@ class ClipboardFloatingActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
+        dispatchAction()
+    }
+
+    /**
+     * `singleTask` 的复用路径：第一次的透明 Activity 还没销毁时又来了一次复制，
+     * 系统不再走 onCreate，而是把第二次的 Intent 送到这里。
+     *
+     * 以前没重写这个方法：新 Intent 没人接，[consumeStartToken] 不会跑，第二次复制的
+     * token 一直挂着不被消费——文本静默丢掉，日志里连一行都不留；而这个已经 `handled`
+     * 的实例就算再拿到焦点也会被自己的防重入挡回去。现在换了 Intent 就把状态重置，
+     * 已经在前台的话立刻处理，没焦点就等 onWindowFocusChanged。
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // 不 setIntent 的话，下面读 intent 里的 action/token 拿到的还是第一次那份
+        setIntent(intent)
+        handled = false
+        if (!consumeStartToken()) {
+            finish()
+            return
+        }
+        if (!SettingsRepository(applicationContext).isShizukuMode()) {
+            finish()
+            return
+        }
+        if (hasWindowFocus()) dispatchAction()
+    }
+
+    private fun dispatchAction() {
         when (intent.getStringExtra(ClipboardFocusRequester.EXTRA_ACTION)) {
             ClipboardFocusRequester.ACTION_CLEAR_CLIPBOARD -> clearClipboardAndFinish()
             else -> readClipboardAndFinish()
