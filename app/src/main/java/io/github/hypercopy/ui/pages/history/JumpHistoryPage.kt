@@ -71,6 +71,7 @@ fun JumpHistoryPage(
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
     onEntryClick: (JumpHistoryEntry) -> Unit = {},
+    onRetryEntry: (JumpHistoryEntry) -> Unit = {},
     onEventClick: (EventEntry) -> Unit = {},
 ) {
     if (loading && entries.isEmpty() && events.isEmpty()) {
@@ -202,6 +203,18 @@ fun JumpHistoryPage(
                                 entry.link.takeIf { it.isNotBlank() },
                             ),
                             onClick = { onEntryClick(entry) },
+                            // 只给「启动了但没起来」的那种失败留重试：这条记录页在前台，
+                            // 不受当初后台起 Activity 的限制，同一个链接常常一次就成
+                            trailing = if (shouldOfferRetry(entry.result, entry.reason, entry.link)) {
+                                {
+                                    TextButton(
+                                        text = stringResource(R.string.history_retry),
+                                        onClick = { onRetryEntry(entry) },
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                             // 长按的语义是「拿走这条链接」：没有链接时说一声，
                             // 不要把应用名或包名塞进剪贴板——用户以为复制到了链接，粘出去才发现是别的
                             onLongClick = {
@@ -338,6 +351,7 @@ private fun HistoryRow(
     lines: List<String>,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val base = Modifier.fillMaxWidth()
     val inner = Modifier.padding(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding)
@@ -376,5 +390,6 @@ private fun HistoryRow(
                 )
             }
         }
+        trailing?.let { it() }
     }
 }

@@ -324,6 +324,8 @@
 
     <string name="toast_open_target_failed">Failed to open target app</string>
     <string name="toast_jump_open_app_only">Target app does not accept such links; app opened, link kept in clipboard</string>
+    <string name="history_retry">Retry</string>
+    <string name="history_retry_started">Retried the jump</string>
     <string name="toast_jump_failed_clipboard_cleared">Jump failed, clipboard was cleared</string>
     <string name="toast_jump_expired">Jump prompt expired, copy the link again</string>
     <string name="toast_shizuku_unavailable">Shizuku unavailable. Start Shizuku first.</string>

@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.clipboard.AppClipboard
+import io.github.hypercopy.clipboard.jump.PendingJumpCoordinator
+import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.events.EventEntry
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryEntry
@@ -24,6 +26,7 @@ import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.pages.history.JumpHistoryPage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 活动记录页的一次读盘结果：链接明细 + 最近事件，两个文件一起读、一起上屏。 */
@@ -74,6 +77,27 @@ class JumpHistoryActivity : ComponentActivity() {
                                 context.toast(
                                     if (copied) R.string.jump_history_copied else R.string.clipboard_copy_failed,
                                 )
+                            }
+                        },
+                        onRetryEntry = { entry ->
+                            // 启动要过 binder、特权模式下还要 fork shell：不能压在点击回调上
+                            AppIoScope.launch {
+                                val launched = runCatching {
+                                    PendingJumpCoordinator.retry(
+                                        applicationContext,
+                                        entry.link,
+                                        entry.packageName,
+                                    )
+                                }.getOrDefault(false)
+                                withContext(Dispatchers.Main) {
+                                    context.toast(
+                                        if (launched) {
+                                            R.string.history_retry_started
+                                        } else {
+                                            R.string.toast_open_target_failed
+                                        },
+                                    )
+                                }
                             }
                         },
                         onEventClick = { event ->

@@ -1,3 +1,8 @@
+## v1.212
+
+- 记录页里「启动失败」那条只能复制链接，没有别的出路：用户得重新复制、等岛、再点一次，而失败的原因多半是后台不让起 Activity——记录页本身是前台页面，从这里重试根本不受那条限制。新增 `shouldOfferRetry(result, reason, link)`（只对 `failed` + `launch_failed` 且有链接的记录出现按钮）与 `PendingJumpCoordinator.retry(context, link, packageName)`（按系统链接口径构造浏览 Intent，走 `ActivityLaunchStrategy`，照样认分身用户设置）；`JumpHistoryPage` 的 `HistoryRow` 加了尾部插槽，失败行右侧出现「重试」，点击结果落 toast（已重新发起 / 打开目标应用失败）。启动仍走 `AppIoScope`，不压点击回调。
+- 新增 `JumpRetryPolicyTest` 4 条：启动失败且有链接才给重试、目标不接这类链接不给、成功与老记录不给、没有链接不给。
+
 ## v1.211
 
 - v1.209 加的「跳转失败把链接放回剪贴板」只在后台记了一行日志：App 侧后台写剪贴板本来就可能被系统拒，还原也失败时链接确实没了，用户那边只看到「点了下没反应」。现在还原失败会在主线程补一句提示（「跳转失败，剪贴板已清空」），还原成功不打扰。新增字符串 `toast_jump_failed_clipboard_cleared`（中英各一份）。

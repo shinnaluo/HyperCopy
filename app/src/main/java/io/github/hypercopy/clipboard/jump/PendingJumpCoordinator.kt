@@ -19,6 +19,7 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.privileged.ActivityLaunchStrategy
+import io.github.hypercopy.clipboard.privileged.toViewIntent
 import io.github.hypercopy.clipboard.privileged.MiuiXmsfNetworkBlocker
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
@@ -671,6 +672,22 @@ object PendingJumpCoordinator {
     /** 候选页里选了一条：按序号走同一条确认路径，剪贴板清理、结果记录都不另写一份。 */
     internal fun choose(context: Context, id: Long, index: Int, userId: Int? = null) {
         confirm(context.applicationContext, id, userId, index)
+    }
+
+    /**
+     * 记录页「重试」：同一个链接再启一次，不再走通知/岛那套。
+     *
+     * 失败记录里通常只留得下链接和目标包名（规则模板早就不在了），所以这里按系统链接的
+     * 口径直接构造浏览 Intent；目标应用不接这类链接就返回 false，别让用户以为点了没反应。
+     */
+    fun retry(context: Context, link: String, packageName: String): Boolean {
+        if (link.isBlank()) return false
+        val appContext = context.applicationContext
+        val intent = link.toViewIntent(packageName)
+        if (!ActivityLaunchStrategy.canHandle(appContext, intent)) return false
+        val launched = ActivityLaunchStrategy.launch(appContext, intent, selectedClonedAppUserId(appContext))
+        HyperLog.d(TAG, "retry jump link=$link target=$packageName launched=$launched")
+        return launched
     }
 
     /** 上一次跳转的 id，候选页在内存里对不上时用它兜底。 */
