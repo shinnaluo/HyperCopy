@@ -1,3 +1,9 @@
+## v1.236
+
+- 作用域声明纠错：`res/values/arrays.xml` 的 `xposed_scope` 一直写着 `android`（那是「一个叫 android 的 App」，并不存在），而模块 hook 的 `com.android.server.clipboard.ClipboardService` 跑在 system_server 里、`META-INF/xposed/scope.list` 写的是 `system`。两处对不上：新式管理器按 scope.list 走没问题，只读 meta-data 的老式路径会拿到一个不存在的包名。现改为 `system`，两份声明一致。
+- 新增 `XposedScopeConsistencyTest` 2 条守卫：两处作用域必须相等，且必须是 `system`。
+- 本轮死代码全量扫描（未使用 private/internal 函数、常量、类型、Java 成员、字符串、drawable/xml/array）结果为空，未做删减。
+
 ## v1.235
 
 - 日志标签收成一处：`HyperLog.TAG`。原来 33 个文件各自 `private const val TAG = "HyperCopy"`，另有十来处直接把字面量塞进 `HyperLog.d("HyperCopy", …)`；本地声明全删、改成 `import io.github.hypercopy.HyperLog.TAG`（调用点一个字没动），四个伴生 `TAG` 与 `SystemLinkRepository` 的小写 `tag` 改为引用统一常量，对外名字与值都不变。

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!--
+        老式管理器（只读 meta-data 的 Xposed/LSPosed 兼容路径）看的这一份。
+        模块 hook 的是 com.android.server.clipboard.ClipboardService，跑在 system_server 里，
+        所以作用域是 system —— 原来这里写的是 android（那是「一个叫 android 的 App」，
+        根本不存在），和 META-INF/xposed/scope.list 里的 system 对不上。
+    -->
     <string-array name="xposed_scope">
-        <item>android</item>
+        <item>system</item>
     </string-array>
 </resources>
