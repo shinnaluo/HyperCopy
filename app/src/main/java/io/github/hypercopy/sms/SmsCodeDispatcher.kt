@@ -102,7 +102,9 @@ object SmsCodeDispatcher {
         // 填进去了就什么都不发。用户不用再被通知一次，多一条横幅只会跟着短信那条一起
         // 挡住输入框；顺手把上一条没消的也撤掉。
         if (filled) {
-            SmsCodeNotifier.cancel(context)
+            // 只撤「挂着的就是这条码」的那条通知：通知只有一个 id，短信和邮件共用，
+            // 无脑撤会把另一条还没用的码一起撤掉
+            SmsCodeNotifier.cancelAfterFill(context, code)
         } else {
             SmsCodeNotifier.show(
                 context,

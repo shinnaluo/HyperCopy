@@ -57,6 +57,16 @@ object SmsCodeNotifier {
     private val showSeq = AtomicLong(0L)
 
     /**
+     * 现在挂在 [NOTIFICATION_ID] 上的是哪一条码。
+     *
+     * 通知只有一个 id，短信和邮件共用：填入成功时如果无脑 `cancel`，撤掉的可能根本不是
+     * 刚刚这条——两个站点几秒内各发一条码，B 填进去了，撤走的却是还没用的 A。
+     * 记着是谁在挂，撤之前比一下。
+     */
+    @Volatile
+    private var postedCode: String = ""
+
+    /**
      * 最多等这么久：跳转岛最长 13 秒（大岛 8 + 小岛 5），再久就该先让用户看到码了。
      *
      * 上限要给 [ISLAND_DEFER_GUARD_MILLIS] 留出余量。原来写的是 13 秒整，而实际排的延时要
@@ -83,6 +93,8 @@ object SmsCodeNotifier {
         channel: String = AppNotificationChannels.SMS_CODE,
     ) {
         AppNotificationChannels.ensure(context, channel)
+        // 这条走到最后一定会 post 一次（带岛样式或不带），先记下现在挂的是哪条码
+        postedCode = code
         val source = company.ifBlank { sender }
         val text = when {
             source.isBlank() && clipboardWritten -> context.getString(R.string.sms_code_notification_text)
@@ -220,7 +232,27 @@ object SmsCodeNotifier {
     }
 
     fun cancel(context: Context) {
+        postedCode = ""
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
+    }
+
+    /**
+     * 填入成功后撤通知：只撤「挂着的正是这条码」的那条。
+     *
+     * 通知只有一个 id、短信和邮件共用，无脑撤会把另一条还没用的码一起撤掉——
+     * 用户看着通知消失，手里那条码也没了。
+     *
+     * @return 真的撤了才返回 true；撤的是别家的码就什么都不做。
+     */
+    fun cancelAfterFill(context: Context, code: String): Boolean {
+        if (!shouldCancelPostedNotification(postedCode, code)) {
+            if (postedCode.isNotEmpty()) {
+                HyperLog.d(TAG, "keep notification of another code, filled len=${code.length}")
+            }
+            return false
+        }
+        cancel(context)
+        return true
     }
 }
 
@@ -232,3 +264,12 @@ object SmsCodeNotifier {
  */
 internal fun islandDeferDelay(waitingMillis: Long, guardMillis: Long, maxMillis: Long): Long =
     (waitingMillis.coerceAtLeast(0L) + guardMillis.coerceAtLeast(0L)).coerceAtMost(maxMillis)
+
+/**
+ * 填入成功之后该不该撤那条通知。
+ *
+ * 通知共用一个 id，短信和邮件都会往上挂：这条码填进去了，不等于通知上挂的就是这条码。
+ * 只认「挂着的码就是刚填进去的码」，别的码继续留着——用户还没用上。
+ */
+internal fun shouldCancelPostedNotification(postedCode: String, filledCode: String): Boolean =
+    postedCode.isNotEmpty() && postedCode == filledCode

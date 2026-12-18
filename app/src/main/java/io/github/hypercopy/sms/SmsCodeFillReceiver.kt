@@ -36,7 +36,7 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
             try {
                 if (copyOnly) {
                     PrivilegedClipboard.write(context, code)
-                    SmsCodeNotifier.cancel(context)
+                    SmsCodeNotifier.cancelAfterFill(context, code)
                     return@Thread
                 }
                 val settings = SettingsRepository(context)
@@ -47,7 +47,7 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                     manual = true,
                 )
                 if (injected) {
-                    SmsCodeNotifier.cancel(context)
+                    SmsCodeNotifier.cancelAfterFill(context, code)
                 } else {
                     // 注入没交出去（当时没有可打的输入框 / system_server 没回话）：
                     // 别静默，通知留着让用户重试，同时补一次剪贴板给个兜底
