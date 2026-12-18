@@ -150,11 +150,10 @@ object ClipboardTextHandler {
                 val intent = if (settings.stripTrackingParams) match.intent.stripTrackingParamsOrSelf() else match.intent
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
-                    HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
-                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(targetPackageName))
+                    recordIgnoredSameApp(appContext, source, targetPackageName)
                     return
                 }
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(targetPackageName), ruleId = rule.id)
+                recordMatched(appContext, rule, targetPackageName)
                 submitJump(
                     appContext,
                     PendingJump.IntentJump(
@@ -173,11 +172,10 @@ object ClipboardTextHandler {
                 val intent = if (settings.stripTrackingParams) directIntent.stripTrackingParamsOrSelf() else directIntent
                 val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
                 if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
-                    HyperLog.d(TAG, "ignore jump in target app before notification: source=$source target=$targetPackageName")
-                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(targetPackageName))
+                    recordIgnoredSameApp(appContext, source, targetPackageName)
                     return
                 }
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(targetPackageName), ruleId = rule.id)
+                recordMatched(appContext, rule, targetPackageName)
                 submitJump(
                     appContext,
                     PendingJump.IntentJump(
@@ -193,10 +191,10 @@ object ClipboardTextHandler {
             }
             RuleActionMode.WebViewResolveAndOpen -> {
                 if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) {
-                    record(appContext, EventKind.Skipped, R.string.event_detail_ignored, appContext.packageLabel(rule.target.packageName))
+                    recordIgnoredSameApp(appContext, source, rule.target.packageName)
                     return
                 }
-                record(appContext, EventKind.Matched, R.string.event_detail_matched, rule.name, appContext.packageLabel(rule.target.packageName), ruleId = rule.id)
+                recordMatched(appContext, rule, rule.target.packageName)
                 // 候选照给：同一条链接能去别的 App 打开这件事，跟主规则走的是「直接发 Intent」还是
                 // 「先用无头 WebView 解析一跳」无关。以前这两条路径把候选整个丢掉，岛上一个按钮都没有。
                 startWebViewResolve(
@@ -401,6 +399,29 @@ object ClipboardTextHandler {
             )
         }
         return result
+    }
+
+    /**
+     * 命中「同 App 不跳」：记一笔说明这次为什么没跳。
+     *
+     * 三个分支（解析式 / 直接跳 / WebView 解析）本来各抄一遍日志和记录，
+     * 其中 WebView 那支还漏了日志——排查时才发现只有它没有痕迹。
+     */
+    private fun recordIgnoredSameApp(context: Context, source: String, targetPackageName: String) {
+        HyperLog.d(TAG, "ignore jump in target app: source=$source target=$targetPackageName")
+        record(context, EventKind.Skipped, R.string.event_detail_ignored, context.packageLabel(targetPackageName))
+    }
+
+    /** 命中一条规则：三处分支写的是同一句，换文案时不该只改到其中两处。 */
+    private fun recordMatched(context: Context, rule: RuleConfig, targetPackageName: String) {
+        record(
+            context,
+            EventKind.Matched,
+            R.string.event_detail_matched,
+            rule.name,
+            context.packageLabel(targetPackageName),
+            ruleId = rule.id,
+        )
     }
 
     private fun shouldIgnoreJump(source: String, targetPackageName: String, ignoreJumpApp: Boolean): Boolean {

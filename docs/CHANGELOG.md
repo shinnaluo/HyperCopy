@@ -1,3 +1,9 @@
+## v1.225
+
+- 查「代码质量低」：`ClipboardTextHandler.handle` 的三个分支（解析式 / 直接跳 / WebView 解析）把「命中记录」和「同 App 不跳」两句 `record(...)` 各抄了一遍，一共六处。抄的过程中已经抄歪了——WebView 那一支的「跳过」少了 `HyperLog` 日志，排查时只有它没痕迹。
+- 抽出 `recordIgnoredSameApp(context, source, target)` 与 `recordMatched(context, rule, target)` 两个 helper，三个分支都改成调用；跳过路径现在三条一致地带日志。
+- 新增 `SameAppSkipRecordTest`：`event_detail_ignored` / `event_detail_matched` 在文件里各只许出现一次（在 helper 内），三个分支必须走 helper。
+
 ## v1.224
 
 - 查「布局逻辑复杂」：规则列表的目录行 `RuleTocRow` 里，标题宽度被写死成 `widthIn(max = 180.dp)`。规则名一长就截成「淘宝短链 · 分享链…」，而那一行右边其实还空着几十 dp——因为负责把右侧标签顶到边上的 `Spacer(weight(1f))` 无条件存在，把剩余宽度分走了一半。
