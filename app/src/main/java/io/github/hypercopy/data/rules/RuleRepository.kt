@@ -240,6 +240,21 @@ class RuleRepository(private val context: Context) {
      *
      * 返回改动的条数，0 表示本来就是干净的。
      */
+    /**
+     * 删分组之后收尾：把组内规则的 `groupKey` 清掉，让「移到『其他』」这件事在数据上也成立。
+     *
+     * 不清理的话这些规则仍挂着指向已删分组的 key，分组一旦被重建（恢复备份/重新导入分组表），
+     * 它们会自己跳回去。返回被清掉的条数。
+     */
+    fun detachGroup(groupId: String): Int {
+        if (groupId.isBlank()) return 0
+        val rules = readRules()
+        val detached = detachGroupKey(rules, groupId)
+        val changed = rules.count { it.groupKey == groupId }
+        if (changed > 0) persistRules(detached)
+        return changed
+    }
+
     fun realignGroupKeys(knownGroupIds: Set<String>): Int {
         if (knownGroupIds.isEmpty()) return 0
         val rules = readRules()

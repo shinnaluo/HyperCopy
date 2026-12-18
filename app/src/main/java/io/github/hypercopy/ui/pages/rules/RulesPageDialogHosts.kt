@@ -175,6 +175,9 @@ internal fun RulesPageDialogHosts(wiring: RulesPageDialogWiring, mutator: RuleMu
             .filter { it.categoryId == wiring.activeCategoryId }
             .sortedBy { it.sort },
         ruleCountOf = { groupId -> wiring.rules.count { it.groupKey == groupId } },
+        onDetachGroupRules = { groupId ->
+            mutator.mutate { wiring.repository.detachGroup(groupId) }
+        },
         show = wiring.showGroupManage,
         onDismiss = wiring.onDismissGroupManage,
         // 分组配置文件不大，但也没必要在点击回调（主线程）里读盘

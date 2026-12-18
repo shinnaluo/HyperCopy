@@ -126,6 +126,8 @@ internal fun RuleGroupManageDialogHost(
     groupRepository: RuleGroupRepository,
     groups: List<RuleGroupDef>,
     ruleCountOf: (String) -> Int,
+    /** 分组删掉之后要顺手把组内规则的 groupKey 清掉，否则提示里的「移到『其他』」只是显示上的。 */
+    onDetachGroupRules: (String) -> Unit,
     show: Boolean,
     onDismiss: () -> Unit,
     onGroupsChanged: () -> Unit,
@@ -175,6 +177,7 @@ internal fun RuleGroupManageDialogHost(
                     onClick = {
                         pendingDeleteAll = null
                         if (groupRepository.delete(groupId)) {
+                            onDetachGroupRules(groupId)
                             onGroupsChanged()
                             context.toast(
                                 context.getString(R.string.rule_group_manage_deleted, groupName, affected),
