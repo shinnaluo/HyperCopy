@@ -152,9 +152,14 @@ fun CloudRulesPage(
             loading = true
             error = null
             if (!forceRefresh) cloudRules = emptyList()
+            // 本地簿记（规则库 + 三本账）和网络列表并行取，但要等它回来再让列表露面：
+            // 以前是先把列表画出来、再补簿记，首帧整屏都写着「下载」，几十毫秒后齐刷刷跳成
+            // 「已安装」，看着像卡了一下，还容易让人以为规则没装上又点一遍
+            val installJob = launch { refreshDownloadedIds() }
             val result = runCatching { cloudRepository.listRules(category.folderName()) }
             // 列表本身有效，缓存照写；但界面状态只有最新的那次请求能改
             result.onSuccess { rulesCache[category] = it }
+            installJob.join()
             if (seq != requestSeq) return@launch
             result
                 .onSuccess {
@@ -165,7 +170,6 @@ fun CloudRulesPage(
                 }
                 .onFailure { error = (it as? CloudRuleException)?.message ?: context.getString(R.string.cloud_load_failed) }
             loading = false
-            refreshDownloadedIds()
         }
     }
 
