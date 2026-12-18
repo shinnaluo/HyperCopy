@@ -35,8 +35,15 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
         Thread {
             try {
                 if (copyOnly) {
-                    PrivilegedClipboard.write(context, code)
-                    SmsCodeNotifier.cancelAfterFill(context, code)
+                    // 写不进去就别撤通知：以前这里不看返回值，特权通道没连上（没开 Shizuku/root、
+                    // appops 拦了后台写）时通知照样消失，剪贴板里却是空的——用户手里那条码就没了。
+                    val copied = PrivilegedClipboard.write(context, code)
+                    if (copied) {
+                        SmsCodeNotifier.cancelAfterFill(context, code)
+                    } else {
+                        HyperLog.d("HyperCopy", "copy from notification failed, keep it")
+                        toast(context, context.getString(R.string.clipboard_copy_failed))
+                    }
                     return@Thread
                 }
                 val settings = SettingsRepository(context)
