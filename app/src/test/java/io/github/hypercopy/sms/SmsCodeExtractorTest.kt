@@ -288,4 +288,31 @@ class SmsCodeExtractorTest {
         assertEquals("123456", SmsCodeExtractor.extract("验证码：123456"))
     }
 
+
+    @Test
+    fun `关键词被方括号包住仍按紧邻取码`() {
+        // 以前 `】` 挡在中间，「紧跟关键词」失效，退回打分后被 6 位订单号顶掉
+        assertEquals("4821", SmsCodeExtractor.extract("【验证码】4821，订单号 903412"))
+    }
+
+    @Test
+    fun `关键词被圆括号包住`() {
+        assertEquals("123456", SmsCodeExtractor.extract("验证码（123456）请勿告知他人"))
+    }
+
+    @Test
+    fun `关键词被引号包住再加冒号`() {
+        assertEquals("771234", SmsCodeExtractor.extract("「验证码」：771234"))
+    }
+
+    @Test
+    fun `授权码也算关键词`() {
+        assertEquals("482913", SmsCodeExtractor.extract("您的支付授权码为 482913，请勿泄露"))
+    }
+
+    @Test
+    fun `繁体授权码也算关键词`() {
+        assertEquals("665544", SmsCodeExtractor.extract("您的授權碼為 665544"))
+    }
+
 }
