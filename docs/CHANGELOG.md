@@ -1,3 +1,8 @@
+## v1.198
+
+- 诊断页「测试」按钮原来在点击回调里同步跑在主线程：读整库规则（磁盘 + JSON 解析）、给「链接」「文本」两档各编译一遍正则、再问一次 PackageManager。规则多时点一下明显卡顿。同卡片里的「交给系统打开」早就挪到 IO 了，这里漏了。改为在 `rememberCoroutineScope` 的协程里用 `withContext(Dispatchers.IO)` 一次算完四档结论再上屏。
+- 新增 `RuleTestOffMainTest` 2 条源码守卫（判定必须 `scope.launch` + `Dispatchers.IO`；不许再在点击回调里直接算链接档结论）。
+
 ## v1.197
 
 - 规则页合并行的整格开关原来是逐条调用 `setRuleEnabled`：每一条都是一次整库读 + 一次全量序列化写盘 + 一次触发索引同步。网盘类这种一格 9 条的组，点一下开关就写 9 遍盘、让 system_server 重编 9 次触发正则。改成调用批量接口 `setRulesEnabled(ids, enabled)`：一次读、一次写，状态本来就一致的条目直接跳过。

@@ -123,14 +123,27 @@ internal fun RuleTestSection(
             smsResult = emptyHint
             return
         }
-        linkResult = judge(RulePageCategory.Detail, value)
-        textResult = judge(RulePageCategory.Text, value)
-        systemResult = if (userId >= 0) {
-            context.getString(R.string.rule_test_system_ready, userId)
-        } else {
-            context.getString(R.string.rule_test_system_ready_current)
+        // 四档判定要读整库规则（磁盘 + JSON 解析）、再为「链接」「文本」各编译一遍正则，
+        // 还要问一次 PackageManager。以前这四件事全在点击回调里跑在主线程上，
+        // 规则一多就是点一下卡一下——同一张卡片的「交给系统打开」早就挪到 IO 了，这里漏了。
+        scope.launch {
+            val results = withContext(Dispatchers.IO) {
+                listOf(
+                    judge(RulePageCategory.Detail, value),
+                    judge(RulePageCategory.Text, value),
+                    if (userId >= 0) {
+                        context.getString(R.string.rule_test_system_ready, userId)
+                    } else {
+                        context.getString(R.string.rule_test_system_ready_current)
+                    },
+                    judgeSms(value),
+                )
+            }
+            linkResult = results[0]
+            textResult = results[1]
+            systemResult = results[2]
+            smsResult = results[3]
         }
-        smsResult = judgeSms(value)
     }
 
     fun openWithSystem() {
