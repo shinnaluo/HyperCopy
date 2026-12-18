@@ -1,3 +1,22 @@
+## v1.258 — 「移动分组」弹窗里的分类胶囊和列表高度都是另写的一套
+
+这个弹窗是规则页多选之后「移到别的分组」的入口，里面有上下两级：上面一排分类胶囊、下面一列分组。
+两处都跟 App 里其它地方不一样：
+
+- 上面那排胶囊是就地手搓的：`clip(RoundedCornerShape(ChipCornerRadius))` + 主色底 + `vertical = 6.dp`，
+  合计 30dp 高，选中态是**主色填充**。而全 App 唯一的胶囊组件 `CategoryChip`（分类菜单栏、规则快筛
+  都用它）是 32dp、选中态是**中性底**。同一个「一排可点的分类」在两处相差 2dp 高、两种配色，
+  而且改一处不会同步到另一处。
+- 下面那个分组的 `LazyColumn` 写死 `heightIn(max = 260.dp)`。另外四个弹窗里的同类列表
+  （选应用、选 Activity、分组管理、优先级）走的都是 `DialogListMaxHeight`(320dp)，只有这里少了 60dp，
+  用户在同一个 App 里选分组能看到的条数比选应用少。
+
+改法：胶囊换成语义相同的 `CategoryChip`（顺带删掉随之不用的 `Box`、`ChipCornerRadius`、`dp` 导入）；
+列表高度换成 `DialogListMaxHeight`。行为不变——点胶囊换分类时依旧把二级选择清空。
+
+`DialogListHeightTest` 两条：整个 `src/main` 里不许再出现 `heightIn(max = <数字>`；
+「移动分组」弹窗那一段必须走 `CategoryChip` 与 `DialogListMaxHeight`。
+
 ## v1.257 — 清剪贴板那条快路其实每次都走成超时：回执投到了正在等它的那条线程上
 
 「跳完清剪贴板」在 LSPosed 模式下是发一条有序广播，system_server 里的模块比对内容后清空，

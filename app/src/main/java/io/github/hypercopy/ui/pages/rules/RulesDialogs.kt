@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -27,15 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleCategoryDef
-import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.ruleSkipPreview
-import io.github.hypercopy.ui.framework.ChipCornerRadius
+import io.github.hypercopy.ui.components.CategoryChip
+import io.github.hypercopy.ui.components.categoryDisplayName
+import io.github.hypercopy.ui.framework.DialogListMaxHeight
 import io.github.hypercopy.ui.framework.RowHighlightRadius
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
@@ -91,33 +90,20 @@ internal fun RuleMoveGroupDialog(
                 horizontalArrangement = Arrangement.spacedBy(SpacingSm),
             ) {
                 dialogCategories.forEach { category ->
-                    val picked = category.id == pickedCategoryId
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(ChipCornerRadius))
-                            .background(
-                                if (picked) {
-                                    MiuixTheme.colorScheme.primary
-                                } else {
-                                    MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
-                                },
-                            )
-                            .clickable {
-                                pickedCategoryId = category.id
-                                pickedGroupId = null
-                            }
-                            .padding(horizontal = SpacingMd, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = categoryDisplayName(context, category),
-                            style = MiuixTheme.textStyles.body2,
-                            color = if (picked) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.primary,
-                            maxLines = 1,
-                        )
-                    }
+                    // 和规则页快筛、分类胶囊同一套：以前这里手搓了一版「主色底 + 6dp 竖距」的胶囊，
+                    // 高度 30dp 而别处 32dp，选中色是主色而别处是中性底，同一个 App 里两套胶囊语言
+                    CategoryChip(
+                        text = categoryDisplayName(context, category),
+                        selected = category.id == pickedCategoryId,
+                        // 换分类要顺手清掉二级选择：上一个分类里的分组继续挂在那儿是错的
+                        onClick = {
+                            pickedCategoryId = category.id
+                            pickedGroupId = null
+                        },
+                    )
                 }
             }
-            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = DialogListMaxHeight)) {
                 if (pickedGroups.isEmpty()) {
                     item(key = "mv_empty") {
                         Text(
