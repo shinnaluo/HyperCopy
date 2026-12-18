@@ -1,3 +1,13 @@
+## v1.242 — 布局逻辑复杂（第三轮）：包名格两抄变一处
+
+规则编辑页里「目标包名」这一格原来写了两份：链接类分支一份、非链接类分支一份，两份只差
+`labelRes` 用「必填」还是「选填」；而「非链接 + 直接打开某个 App」那层里又把同一格抄了第二遍，
+所以实际是三份一样的 `PackageNameField`，被 `if (category == Link)` 与 `if (openMode == DirectApp)`
+两层嵌套包着。现在只剩一份，`CategoryOpenModeSelector` 只在非链接类时先出现，必填与否交给纯函数
+`targetPackageLabelRes(category, openMode)`。界面顺序与文案不变。
+
+- 新增 `TargetPackageLabelTest`（2 条）。
+
 ## v1.241
 
 - 整页加载态收成一处：新增 `ui/components/LoadingPage.kt`（`LoadingPage` 与带「加载中」字样的 `LoadingPageWithDefaultLabel`，和 `EmptyPage` 同一角色）。原来六个页面各写一份进度圈——记录页 `Box` + `padding(top)`、应用列表 `align(Center)`、系统链接详情页多套一层 `Column`、云端规则页多一句话，进不同页面的「正在读」都不一样。六处全部改调统一组件，顺手清掉因此无用的 `CircularProgressIndicator`/`Box`/`Alignment` 导入。

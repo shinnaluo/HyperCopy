@@ -226,31 +226,18 @@ private fun RuleEditorForm(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    if (category == RuleCategory.Link) {
-                        PackageNameField(
-                            value = packageName,
-                            onValueChange = { packageName = it },
-                            labelRes = R.string.editor_label_package_name_optional,
-                            onPickClick = { showPackagePicker = true },
-                        )
-                    } else {
+                    // 非链接类要先选「怎么打开」，再填包名；链接类直接填。
+                    // 包名这一格原来在两个分支里各抄了一遍（只差 label 的必填/选填），
+                    // 现在只有一份，必填与否交给下面那个纯函数判。
+                    if (category != RuleCategory.Link) {
                         CategoryOpenModeSelector(selected = openMode, onSelected = { openMode = it })
-                        if (openMode == CategoryOpenMode.DirectApp) {
-                            PackageNameField(
-                                value = packageName,
-                                onValueChange = { packageName = it },
-                                labelRes = R.string.editor_label_package_name_required,
-                                onPickClick = { showPackagePicker = true },
-                            )
-                        } else {
-                            PackageNameField(
-                                value = packageName,
-                                onValueChange = { packageName = it },
-                                labelRes = R.string.editor_label_package_name_optional,
-                                onPickClick = { showPackagePicker = true },
-                            )
-                        }
                     }
+                    PackageNameField(
+                        value = packageName,
+                        onValueChange = { packageName = it },
+                        labelRes = targetPackageLabelRes(category, openMode),
+                        onPickClick = { showPackagePicker = true },
+                    )
                     if (packageName.isNotBlank()) {
                         TargetComponentRow(
                             className = componentClass,
@@ -594,4 +581,18 @@ internal fun RuleConfig.withPreservedAuditFields(original: RuleConfig?): RuleCon
         this
     } else {
         copy(enabled = original.enabled, createdAt = original.createdAt)
+    }
+
+/**
+ * 「目标包名」那一格的标题：什么时候是必填。
+ *
+ * 只有非链接类选了「直接打开某个 App」时包名才有意义且有必填要求；链接类与「用链接打开」
+ * 都是选填。以前这条判断散在编辑页的两个分支里（同一个 `PackageNameField` 抄了两遍），
+ * 现在收成一个能单测的纯函数。
+ */
+internal fun targetPackageLabelRes(category: RuleCategory, openMode: CategoryOpenMode): Int =
+    if (category != RuleCategory.Link && openMode == CategoryOpenMode.DirectApp) {
+        R.string.editor_label_package_name_required
+    } else {
+        R.string.editor_label_package_name_optional
     }
