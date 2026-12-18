@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -126,37 +127,37 @@ internal fun RuleSelectionBar(
                 }
             }
             if (hasBulkActions) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpacingSm),
-                ) {
+                // 动作最多四个，原来四个挤一行、各 weight(1f)：360dp 屏上每个只剩七十多 dp，
+                // 「批量换应用」五个字（英文 “App for all” 更长）只能折行或截断。
+                // 现在一行最多两个，见 [BULK_ACTIONS_PER_ROW]
+                val actions = buildList {
                     if (onSetEnabledClick != null) {
-                        TextButton(
-                            text = stringResource(R.string.rule_action_enable),
-                            onClick = { onSetEnabledClick(true) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = stringResource(R.string.rule_action_disable),
-                            onClick = { onSetEnabledClick(false) },
-                            modifier = Modifier.weight(1f),
-                        )
+                        add(stringResource(R.string.rule_action_enable) to { onSetEnabledClick(true) })
+                        add(stringResource(R.string.rule_action_disable) to { onSetEnabledClick(false) })
                     }
                     if (onChangePackageClick != null) {
                         // 批量条里写「批量换应用」：单条规则卡上的「改应用」和组标题的「换首选」都是同一件事，
                         // 但作用范围不同，按钮文案得跟着范围走，否则用户点下去不知道会改一条还是一批
-                        TextButton(
-                            text = stringResource(R.string.rule_action_change_package_batch),
-                            onClick = onChangePackageClick,
-                            modifier = Modifier.weight(1f),
-                        )
+                        add(stringResource(R.string.rule_action_change_package_batch) to onChangePackageClick)
                     }
                     if (onMoveToGroupClick != null) {
-                        TextButton(
-                            text = stringResource(R.string.rule_action_move_group_short),
-                            onClick = onMoveToGroupClick,
-                            modifier = Modifier.weight(1f),
-                        )
+                        add(stringResource(R.string.rule_action_move_group_short) to onMoveToGroupClick)
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
+                    bulkActionRows(actions).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(SpacingSm),
+                        ) {
+                            row.forEach { (label, action) ->
+                                TextButton(text = label, onClick = action, modifier = Modifier.weight(1f))
+                            }
+                            // 最后一行不满两个时补空位，按钮宽度才和上一行对得上
+                            repeat(BULK_ACTIONS_PER_ROW - row.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
