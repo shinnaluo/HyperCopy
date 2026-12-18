@@ -33,6 +33,17 @@ class ColdStartOffMainTest {
     }
 
     @Test
+    fun `绑定服务时同步日志级别不在主线程`() {
+        val app = read("src/main/java/io/github/hypercopy/App.kt")
+        if (app.isEmpty()) return
+        val bind = app.substringAfter("override fun onServiceBind", "")
+            .substringBefore("override fun onServiceDied", "")
+        if (bind.isEmpty()) return
+        assertTrue("同步应放进后台块", bind.substringAfter("AppIoScope.launch").contains("syncLogLevelToLsposed("))
+        assertFalse("主线程那一段不该再直接调它", bind.substringBefore("AppIoScope.launch").contains("syncLogLevelToLsposed("))
+    }
+
+    @Test
     fun `分享文本读取不再裸起线程`() {
         val activity = read("src/main/java/io/github/hypercopy/ui/framework/MainActivity.kt")
         if (activity.isEmpty()) return

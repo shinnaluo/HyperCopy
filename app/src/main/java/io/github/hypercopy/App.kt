@@ -44,7 +44,13 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
 
     override fun onServiceBind(service: XposedService) {
         xposedService = service
-        SettingsRepository(this).syncLogLevelToLsposed(service)
+        // 远程 prefs 那一下是两次 binder 往返（取 remote prefs + commit 落盘），而这个回调
+        // 就落在主线程上——冷启动时它正好压在最敏感的那段路径上。日志级别晚几十毫秒同步给
+        // hook 侧没有任何影响（下一次打日志前写到就够了），挪到 IO 去等。
+        AppIoScope.launch {
+            runCatching { SettingsRepository(this@App).syncLogLevelToLsposed(service) }
+                .onFailure { HyperLog.d(HyperLog.TAG, "sync log level to lsposed failed", it) }
+        }
         listeners.forEach { it(service) }
     }
 

@@ -1,3 +1,40 @@
+## v1.256 — 权限复核（第二轮）没有可删的；顺手把服务绑定回调里的 binder 挪出主线程
+
+先把权限这条线重新过了一遍：合并后的清单是 12 条（源码 11 条 + 自定义 4 条，去掉上一轮按名删除的
+`ACCESS_NETWORK_STATE` 之后），逐条对到调用方上——
+
+- `INTERNET`：云端规则、IMAP、更新检查；
+- `QUERY_ALL_PACKAGES`：规则目标包名/图标/装没装，都是「用户随手填的任意包名」，`<queries>` 那种
+  按 intent 声明覆盖不到；
+- `POST_NOTIFICATIONS`：跳转岛、验证码、监听状态三条链路；
+- `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`：`ClipboardMonitorForegroundService`
+  真的走 `startForeground(..., TYPE_SPECIAL_USE)`；
+- `RECEIVE_SMS`：`SmsCodeReceiver`；
+- `RECEIVE_BOOT_COMPLETED`：`BootReceiver` 重排邮件闹钟 + 重挂监听；
+- 自定义那 4 条（`CLEAR_CLIPBOARD` / `SYNC_TRIGGERS` / `WRITE_CLIPBOARD` / `INJECT_TEXT`）都是
+  hook 侧 `registerReceiver(..., requiredPermission)` 要校验的发送方权限，模块自己也得持有；
+- 依赖带进来的两条：`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（androidx core 的
+  `registerReceiver` 兼容层自带）、`moe.shizuku.manager.permission.API_V23`（Shizuku 库）。
+
+结论是没有多余的一条——这一轮不动清单。按八类顺序接到「反应慢」，找到一处：
+
+`App.onServiceBind` 里同步日志级别是这么写的：`SettingsRepository(this).syncLogLevelToLsposed(service)`。
+进到里面是 `service.getRemotePreferences(...).edit().putInt(...).commit()`——取 remote prefs 一次
+binder、`commit()` 再落一次盘，而这个回调就在主线程上，冷启动时正好压在最敏感的那一段。日志级别
+晚几十毫秒同步给 hook 没有任何影响（下一次打日志前写完就够了），改成：
+
+```kotlin
+AppIoScope.launch {
+    runCatching { SettingsRepository(this@App).syncLogLevelToLsposed(service) }
+        .onFailure { HyperLog.d(HyperLog.TAG, "sync log level to lsposed failed", it) }
+}
+```
+
+`listeners.forEach` 仍留在主线程同步执行——UI 那一侧要在拿到服务后立刻刷新状态。
+
+`ColdStartOffMainTest` 补第 3 条：`onServiceBind` 里 `syncLogLevelToLsposed` 必须出现在
+`AppIoScope.launch` 之后的块里，主线程那一段不许直接调它。
+
 ## v1.255 — 代码质量低（第九轮）：把「没命中」那一段从 handle() 里请出来
 
 `ClipboardTextHandler.handle()` 一直是这个文件里最长的一只：设置快照、App 名单、候选解析、
