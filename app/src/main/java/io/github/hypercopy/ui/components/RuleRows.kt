@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -274,15 +272,6 @@ internal fun RuleGroupHeader(
 private const val TocRowBaseIndent = 4
 private const val TocRowIndentStep = 26
 
-/**
- * 右侧还要写标签（「冲突」这类）时，标题最多留这么宽，剩下的让给标签。
- *
- * 没有标签的时候不该套这个上限：以前这里是个无条件写死的 180dp，规则名长一点就被截成
- * 「淘宝短链 · 分享链…」，而它右边正空着几十 dp 用不上。没标签时改成吃满剩余宽度，
- * 真的放不下才省略号。
- */
-private val TocRowTitleReservedWidth = 180.dp
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RuleTocRow(
@@ -359,49 +348,51 @@ internal fun RuleTocRow(
                     modifier = Modifier.padding(end = SpacingSm),
                 )
                 val hasTrailingLabel = trailingLabel.isNotBlank()
-                Text(
-                    text = title,
-                    fontSize = RuleTitleSize,
-                    fontWeight = FontWeight.Medium,
-                    color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // 有标签时给标签留出固定位置；没有标签就吃满剩余宽度，别让写死的上限白白截断
-                    modifier = if (hasTrailingLabel) {
-                        Modifier.widthIn(max = TocRowTitleReservedWidth)
-                    } else {
-                        Modifier.weight(1f, fill = false)
-                    },
-                )
-                // 停用状态原来只靠文字变淡和右侧开关的关态，一进多选态开关换成勾选框就彻底看不出来了，
-                // 这里补一枚小标签，两种状态都一直显示
-                if (!enabled) {
-                    DisabledTag()
-                } else if (partiallyDisabled) {
-                    PartialDisabledTag()
-                }
-                if (selectionMode && partiallySelected) {
-                    PartialSelectedTag()
-                }
-                // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
-                if (expandable) {
+                // 标题 + 状态标签一起吃掉「编号之后、右侧标签之前」的全部宽度。
+                // 以前标题宽度有两套互斥算法：没标签时 weight 不填充，有标签时套一个写死的
+                // 180dp 上限再拿 Spacer 顶开——上限和真实可用宽度无关，折叠屏展开（580dp）
+                // 或有标签的行只要名字长一点，就会被截在 180dp，右边还空着一大片。
+                // 现在只有一套：这段整体 weight(1f) 占满剩余，标题在里面 weight 不填充——
+                // 名字短就紧跟标签，名字长就按这一行真正的可用宽度截断，标签永远贴右。
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (expanded) "▾" else "▸",
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(start = SpacingXs),
+                        text = title,
+                        fontSize = RuleTitleSize,
+                        fontWeight = FontWeight.Medium,
+                        color = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    // 停用状态原来只靠文字变淡和右侧开关的关态，一进多选态开关换成勾选框就彻底看不出来了，
+                    // 这里补一枚小标签，两种状态都一直显示
+                    if (!enabled) {
+                        DisabledTag()
+                    } else if (partiallyDisabled) {
+                        PartialDisabledTag()
+                    }
+                    if (selectionMode && partiallySelected) {
+                        PartialSelectedTag()
+                    }
+                    // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
+                    if (expandable) {
+                        Text(
+                            text = if (expanded) "▾" else "▸",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(start = SpacingXs),
+                        )
+                    }
                 }
                 // 原来是目录页那种点线，列表一长满屏都是小圆点；直接把剩余宽度留成空白更干净。
-                // 撑开剩余宽度的 Spacer 只在真有右侧标签时才需要，否则它会把标题能用的宽度分走一半
+                // 标签是上面那段 weight 的兄弟节点：上面占满了剩余宽度，它自然落在最右边
                 if (hasTrailingLabel) {
-                    Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = trailingLabel,
                         style = MiuixTheme.textStyles.body2,
                         color = if (trailingHighlight) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
-                        modifier = Modifier.padding(end = SpacingMd),
+                        modifier = Modifier.padding(start = SpacingXs, end = SpacingMd),
                     )
                 }
             }
