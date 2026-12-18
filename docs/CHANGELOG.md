@@ -1,3 +1,9 @@
+## v1.239
+
+- 两个接收器不再裸起线程：`SmsCodeFillReceiver`（点验证码通知的「填入」/通知本体）原来一次点击就 `Thread { … }.start()`，建线程的时间正好摊在「用户点完在等结果」这段里；`MailCodePollReceiver` 每次闹钟响也起一个新线程，而 IMAP 那一步要跑好几秒。两处统一改走 `AppIoScope`，`goAsync()` 的牌仍在 `finally` 里还。
+- 新增 `ReceiverBackgroundDispatchTest` 2 条守卫：这两个接收器不许再出现裸 `Thread {`、必须 `goAsync()` 且 `pending.finish()` 在 finally 里。
+- 本轮另外两个预设疑点核对后判定不是问题，未改动：`HyperLog.d` 的字符串拼接在剪贴板工作线程上，量级是纳秒；`buildAlternatives` 只搬运包名，标签与图标由渲染侧经 `PackageLabelCache`/`AppIconCache` 取，没有重复取同一个包。
+
 ## v1.238
 
 - 修一处读写口径不一致：「WebView 解析一跳」只对链接类规则有意义，编辑页原本只在保存时把非链接类落回「直接打开」，而读取侧（`ruleConfigFromJson`）照原样采纳。于是规则包 / 备份导入 / 老数据里带「文本类 + WebView 解析」时，运行时真的拿 WebView 去加载一段普通文字，编辑页打开却显示「直接打开」——看到的行为和实际的不是一回事。新增 `normalizedActionMode(category, actionMode)`，读取与保存共用；`RuleConfig.kt` 的 `ruleConfigFromJson` 改成块体以便先取分类。

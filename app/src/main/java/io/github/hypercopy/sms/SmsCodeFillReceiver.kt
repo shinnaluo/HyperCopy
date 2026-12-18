@@ -7,10 +7,12 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import io.github.hypercopy.Config
+import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.settings.SettingsRepository
+import kotlinx.coroutines.launch
 
 /**
  * 通知上的动作入口，两条路：
@@ -32,7 +34,9 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
         if (code.isBlank()) return
         val copyOnly = intent.getBooleanExtra(Config.EXTRA_SMS_CODE_COPY_ONLY, false)
         val pending = goAsync()
-        Thread {
+        // 走 AppIoScope：以前每点一次通知按钮就 new 一个线程。这条是「用户点完在等结果」的
+        // 路径，建线程的时间也摊在等待里；同样的活儿全 App 其它地方都在 AppIoScope 上跑。
+        AppIoScope.launch {
             try {
                 if (copyOnly) {
                     // 写不进去就别撤通知：以前这里不看返回值，特权通道没连上（没开 Shizuku/root、
@@ -44,7 +48,7 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                         HyperLog.d(HyperLog.TAG, "copy from notification failed, keep it")
                         toast(context, context.getString(R.string.clipboard_copy_failed))
                     }
-                    return@Thread
+                    return@launch
                 }
                 val settings = SettingsRepository(context)
                 if (settings.readSmsCodeClipboard()) PrivilegedClipboard.write(context, code)
@@ -70,7 +74,7 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
             } finally {
                 pending.finish()
             }
-        }.start()
+        }
     }
 
     /** 广播回调在子线程，Toast 得回主线程弹。 */
