@@ -1,3 +1,11 @@
+## v1.220
+
+- 自查「反应慢」：沿第一次复制后的冷路径走了一遍（hook 广播 → `ClipboardTextReceiver` → `ClipboardTextHandler` → 规则判定 → 通知/岛）。绝大多数热点此前已收口并逐项复核无问题：设置 1s TTL 缓存、`readRules` 三层缓存（stat 500ms / 进程内实例 / 写盘未落时读内存）、使用次数排序结果按规则实例缓存、`cachedRegex` LRU 256、`RuleTarget.isInstalled` 60s、系统链接 `genericWebPackages` 与 handler 查询都有 TTL、`AppIconCache` 96px LruCache、`HyperLog.d` 先判级别再拼串。
+- 找到并修掉一处真会拖慢冷启动首条的手活：`ClipboardEventProbe.record` 在 `onReceive` 里、`goAsync` 之前执行，等于在广播主线程上打开一个 SharedPreferences 文件（冷启动时是实打实的读盘），而这只是「记一笔最近收到什么」。
+- 顺手把每条广播新建线程换成进程内单线程执行器。以前 `Thread(...).start()` 每条广播建一个线程；而入口限流是按来源算的，两条不同来源的广播会真的并发跑进 `ClipboardTextHandler`——那里的「上一条文本」「按使用次数排好的规则」都是普通字段，并发下既可能重复弹一条通知，也让规则重排白算两遍。单线程执行器让线程只建一次、处理天然串行。
+- 补 `ClipboardReceiverWorkerTest`（2 条）：必须用单线程执行器且不再每条广播新建 `Thread`；探针记录必须出现在 `worker.execute` 之后（即不在广播主线程）。
+- 单测 530 → 532。
+
 ## v1.219
 
 - 自查「代码质量低」：挑调用链最长的一处（提交 → 确认 → 启动 → 回落）逐行看。`PendingJumpCoordinator` 里 `confirm()` 和 `launch()` 各自写了一份几乎相同的 `when (jump)`（Intent / WebView / 系统链接三分支，同样的 `launchAfterClipboardClear` + `recordJump` 回调），两份已经走偏：直接跳那条会先查「目标 App 在这个用户下装没装」，点通知那条不查，同一个系统链接换个入口行为就不一样。

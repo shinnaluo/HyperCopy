@@ -71,12 +71,14 @@ class ClipboardTextReceiver : BroadcastReceiver() {
         // 广播是系统进程发来的前台广播，onReceive 有超时；读盘、判监听模式、跑规则、发通知全部挪到工作线程，
         // 主线程只做取 extra 这类纯内存操作，冷启动时不占主线程时间。
         val appContext = context.applicationContext
-        // 先记「收到了什么」：这段文本能不能走到规则判定是下一步的事，
-        // 但只要这里没打上时间，就说明 hook 压根没把文本送过来
-        ClipboardEventProbe.record(appContext, source, text.length)
         val pendingResult = goAsync()
-        Thread({
+        worker.execute {
             try {
+                // 先记「收到了什么」：这段文本能不能走到规则判定是下一步的事，
+                // 但只要这里没打上时间，就说明 hook 压根没把文本送过来。
+                // 这一步放在工作线程里：它要打开一个 SharedPreferences 文件，
+                // 冷启动的第一次会在广播主线程上读盘。
+                ClipboardEventProbe.record(appContext, source, text.length)
                 val mode = SettingsRepository(appContext).readClipboardMonitorMode()
                 if (mode == Config.CLIPBOARD_MONITOR_MODE_LSPOSED) {
                     ClipboardTextHandler.handle(appContext, text, source)
@@ -96,6 +98,21 @@ class ClipboardTextReceiver : BroadcastReceiver() {
             } finally {
                 runCatching { pendingResult.finish() }
             }
-        }, "HyperCopy-ClipboardReceiver").start()
+        }
+    }
+
+    private companion object {
+        /**
+         * 处理剪贴板的单条工作线程，进程内共用。
+         *
+         * 以前是每条广播都新建一个 Thread：连着复制几条就要创建几个线程，而且两条来自
+         * 不同来源的广播（入口限流是按来源算的）会真的并发跑进 [ClipboardTextHandler]，
+         * 那个对象里的「上一条文本」「按使用次数排好的规则」都是普通字段，并发下既可能
+         * 重复发一条通知，也会让规则重排算两遍。换成单线程执行器：线程只建一次，
+         * 处理天然串行。
+         */
+        val worker: java.util.concurrent.Executor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "HyperCopy-ClipboardReceiver").apply { isDaemon = true }
+        }
     }
 }

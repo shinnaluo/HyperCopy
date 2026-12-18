@@ -1,0 +1,37 @@
+package io.github.hypercopy.clipboard.handling
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 入口广播只许交给一条常驻工作线程。
+ *
+ * 以前每条广播 `Thread(...).start()` 新建一个线程：连着复制几条就建几个，而且入口限流是
+ * 按来源算的，两条来自不同来源的广播会真的并发跑进 `ClipboardTextHandler`——那里面的
+ * 「上一条文本」「按使用次数排好的规则」都是普通字段，并发下既可能重复发一条通知，
+ * 也让规则白白重排两遍。
+ */
+class ClipboardReceiverWorkerTest {
+
+    private val path = "src/main/java/io/github/hypercopy/clipboard/handling/ClipboardTextReceiver.kt"
+
+    private fun source(): String? = File(path).takeIf { it.exists() }?.readText()
+
+    @Test
+    fun `广播处理走单线程执行器 不再每次新建线程`() {
+        val text = source() ?: return
+        assertTrue("应当用单线程执行器", text.contains("Executors.newSingleThreadExecutor"))
+        assertFalse("不要再每条广播新建 Thread", text.contains("}, \"HyperCopy-ClipboardReceiver\").start()"))
+    }
+
+    @Test
+    fun `收到即记录也放在工作线程里`() {
+        val text = source() ?: return
+        val body = text.substringAfter("override fun onReceive(")
+        val recordIndex = body.indexOf("ClipboardEventProbe.record(")
+        val submitIndex = body.indexOf("worker.execute")
+        assertTrue("探针记录不能留在广播主线程", submitIndex in 0 until recordIndex)
+    }
+}
