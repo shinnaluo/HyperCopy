@@ -1,3 +1,23 @@
+## v1.254 — 无用代码（第八轮）：五条早就不用的 import
+
+这轮把源码当成「引用图」过了一遍：904 个函数声明里只有一个名字只出现一次——`onModuleLoaded`，
+那是 Xposed 框架回调，必须留；`Config` 的每个键都还有读或写；Java 侧字段也都有引用。真正的死
+东西在 import 上，一共五条：
+
+- `RuleRows.kt` 的 `sp`：v1.250 把目录行标题宽度改成一个 `weight` 之后，这个文件里再没有
+  `12.sp` 这种写法，`dp` 还在用（11 处）。
+- `AppDock.kt` 的 `dp`：dock 的尺寸全部走常量了，文件里没有一处 `xx.dp`。
+- `AppScreen.kt` 的 `width`：`Modifier.width(...)` 在这个文件里已经没了（宽度改成 `weight`）。
+- `SettingsPageSections.kt` 的 `Composable`：这个文件只剩参数转发和分节调用，没有再声明
+  composable，`@Composable` 一处都没有。
+- `SettingsPageSections.kt` 的 `JumpNotificationMode`：跳转通知模式已经改成传字符串/枚举值，
+  文件里不再出现这个类型名。
+
+这些不影响行为，但会让「某个符号到底谁在用」变模糊——尤其是 `dp`/`sp`/`width` 这类常见名，
+读代码时得先确认一遍才知道是漏删还是刚加。删掉后新增 `UnusedImportTest` 守门：取每条 import
+的最后一段符号名，在整份文件里按词边界数一次，只出现一次（就是 import 那一行）就算没用；
+属性委托的 `getValue`/`setValue` 是隐式调用，按约定放行。
+
 ## v1.253 — UI 不统一（第七轮）：同一个「保存」，一处是主色一处是默认色
 
 弹窗里的「主操作」在这项目里其实已经定了规矩：确认类按钮用

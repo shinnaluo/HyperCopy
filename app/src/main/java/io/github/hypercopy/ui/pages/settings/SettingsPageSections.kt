@@ -1,10 +1,8 @@
 package io.github.hypercopy.ui.pages.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
-import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.MonitorModeOption
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
