@@ -1,3 +1,9 @@
+## v1.234
+
+- 冷启动主线程收口：`App.onCreate` 里的 IMAP 兜底闹钟（`MailCodePoller.schedule` 内含一次到 AlarmManagerService 的 binder 调用）挪进已有的 `AppIoScope.launch`，与触发索引同步同一批后台跑；失败只记一条日志。
+- 分享进来的规则文件不再每次 `new` 一个裸线程，改走 `AppIoScope`：连着打开几个文件时以前是几个线程同时读、谁后回来谁覆盖。
+- 新增 `ColdStartOffMainTest` 2 条守卫（闹钟必须在后台块里、`MainActivity` 不许出现裸 `thread {`）。
+
 ## v1.233
 
 - UI 不统一（第二轮）：规则行上的状态标签（已停用 / 部分停用 / 部分选中）是 `RuleRows.kt` 里的私有实现，尺寸全是裸值——`11.sp` 字号是全 App 唯一一处不走 `AppDimens` 的，圆角 6dp、内边距 6/1dp 同样写死。提到 `ui/components/RowStateTag.kt`，尺寸收进 `AppDimens`（`StateTagFontSize` / `StateTagCornerRadius` / `StateTagPadding*`），两套规则行调同一个组件。

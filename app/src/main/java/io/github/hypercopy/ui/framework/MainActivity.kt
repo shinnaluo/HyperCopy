@@ -22,12 +22,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.mail.MailCodePoller
+import kotlinx.coroutines.launch
 import java.util.Locale
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
-import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     /** 分享 / 打开文件送进来的规则文本。放在 Activity 上，onNewIntent 才能续到同一份状态。 */
@@ -119,7 +120,9 @@ class MainActivity : ComponentActivity() {
         }
         val uri: Uri? = intent.data ?: intent.getParcelableExtra(Intent.EXTRA_STREAM)
         if (uri == null) return
-        thread {
+        // 走 AppIoScope 而不是每次分享都 new 一个裸线程：连着打开几个规则文件时，
+        // 以前就是几个线程同时读、谁先回来谁覆盖
+        AppIoScope.launch {
             val text = runCatching {
                 contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
             }.getOrNull()

@@ -18,10 +18,15 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
         installCrashLogger()
         XposedServiceHelper.registerListener(this)
         ClipboardMonitorController.startForCurrentMode(this)
-        // 邮箱验证码的 IMAP 兜底闹钟：进程一起来就重排一次（重启、升级后系统闹钟会被清掉）
-        MailCodePoller.schedule(this)
-        // 启动时把触发索引同步给 hook（重启后 hook 内存为空，靠这一次补回，避免退化成全量转发）
-        AppIoScope.launch { TriggerIndexSync.sync(this@App) }
+        AppIoScope.launch {
+            // 邮箱验证码的 IMAP 兜底闹钟：进程一起来就重排一次（重启、升级后系统闹钟会被清掉）。
+            // 读配置是现成的，但 `setAndAllowWhileIdle` 是一次到 AlarmManagerService 的 binder 调用，
+            // 冷启动主线程上没有理由等它 —— 排晚几十毫秒对「下一次检查」毫无影响。
+            runCatching { MailCodePoller.schedule(this@App) }
+                .onFailure { HyperLog.d("HyperCopy", "schedule mail poll at startup failed", it) }
+            // 启动时把触发索引同步给 hook（重启后 hook 内存为空，靠这一次补回，避免退化成全量转发）
+            TriggerIndexSync.sync(this@App)
+        }
     }
 
     /**
