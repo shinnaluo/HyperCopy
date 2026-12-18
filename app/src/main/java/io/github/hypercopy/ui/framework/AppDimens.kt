@@ -82,7 +82,7 @@ val DockTabCornerRadius = DockCornerRadius - DockVerticalInset
 /** 底栏浮在内容上方，页面内容底部要留出它的高度，最后一项才不会被挡住。 */
 val DockInset = 96.dp
 
-/** 首页大状态卡的固定行高：宽屏三卡并排、窄屏右侧两张各占一半，都按这个高度排。 */
+/** 首页大状态卡的固定行高：宽屏三卡并排、窄屏状态卡独占一行 + 两张数字格并排，三处都按这个高度排。 */
 val StatCardHeight = 112.dp
 
 /**

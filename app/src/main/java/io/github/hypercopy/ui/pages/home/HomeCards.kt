@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -100,30 +99,30 @@ internal fun StatusCard(
                 )
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SpacingMd),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // 窄屏以前是「左边一张正方形状态卡、右边两张各占一半」：正方形意味着卡片高度由屏幕宽度
+            // 决定，折叠屏展开到 580dp 时状态卡会长到 270dp 高，里面只有两行字；字号放大时右边那两张
+            // 各只有一半高度，反而装不下。现在三张卡都用同一个 StatCardHeight，状态卡独占一行，
+            // 两张数字格并排放在下面 —— 高度和宽屏一致，不再跟着宽度走。
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
                 MainStatusCard(
                     active = active,
                     moduleConnected = moduleConnected,
                     batteryUnrestricted = batteryUnrestricted,
-                    modifier = Modifier.weight(1f).aspectRatio(1f),
+                    modifier = Modifier.fillMaxWidth().height(StatCardHeight),
                 )
-                Column(
-                    modifier = Modifier.weight(1f).aspectRatio(1f),
-                    verticalArrangement = Arrangement.spacedBy(SpacingMd),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SpacingMd),
                 ) {
                     StatCard(
                         title = stringResource(R.string.home_work_mode),
                         content = workModeLabel(workMode),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(StatCardHeight),
                     )
                     StatCard(
                         title = stringResource(R.string.home_rule_count),
                         content = stringResource(R.string.home_enabled_rule_count, enabledRuleCount),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(StatCardHeight),
                     )
                 }
             }
