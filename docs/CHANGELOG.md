@@ -1,3 +1,8 @@
+## v1.214
+
+- 「超级岛 + Shizuku + 绕过岛限制」那条路每次发通知都要走一遍断网会话：Shizuku 下 fork 一个 `app_process`、轮询等它就绪（超时 1.5 秒）、发完还要等它退出。收成小岛、再展开是同一条通知在换内容，却照样重走一遍——用户正要点那两个按钮，反而被这个会话挡在后面。新增 `shouldStartIslandNetworkBlock(mode, shizukuMode, bypassEnabled, alreadyPosted)`：只在「这条通知第一次上岛」时断网，`Entry` 加 `posted` 标记，收岛/展开只更新通知不再 fork。
+- 新增 `MiuiIslandBlockPolicyTest` 5 条：四条件齐备才断网、收岛/展开不断网、非 Shizuku 不断网、没开绕过不断网、非超级岛模式不断网。
+
 ## v1.213
 
 - 删掉 `PendingJumpCoordinator.lastTriggerText`（`@Volatile` 全局兜底原文）。v1.210 把「这次触发的原文」透传到 Intent / SystemLink / WebView 三条跳转路之后，它只剩 `launchAfterClipboardClear` 的默认值这一个读者，而这个默认值本身就是当初误清的根因：WebView 那条路解析要等网页，中间再复制一次基准就被换掉。现在 `expectedText` 改成必填参数，`submit` 里那句赋值一并去掉——清空剪贴板的比对基准只有一处来源。

@@ -32,6 +32,7 @@ import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.notify.shouldStartIslandNetworkBlock
 import io.github.hypercopy.notify.FocusIslandSlot
 import io.github.hypercopy.ui.activities.JumpChoiceActivity
 import io.github.hypercopy.ui.framework.toast
@@ -386,9 +387,15 @@ object PendingJumpCoordinator {
         }
         // Normal notification mode reaches notify() below without live or MIUI extras.
         val notificationManager = NotificationManagerCompat.from(context)
-        val shouldBypassMiuiIslandRestriction = mode == JumpNotificationMode.MiuiIsland &&
-            settingsRepository.isShizukuMode() &&
-            settingsRepository.readMiuiIslandBypassRestriction()
+        // 断网会话只在「这条通知第一次出现」时值得走：Shizuku 下要 fork 一个 app_process、
+        // 等它就绪（最多 1.5 秒）才开始 notify，收岛/展开再走一遍等于把用户正要点的那两个
+        // 按钮往后拖。断网窗口本来就是给「首次上岛」用的。
+        val shouldBypassMiuiIslandRestriction = shouldStartIslandNetworkBlock(
+            mode = mode,
+            shizukuMode = settingsRepository.isShizukuMode(),
+            bypassEnabled = settingsRepository.readMiuiIslandBypassRestriction(),
+            alreadyPosted = entry.posted,
+        )
         if (shouldBypassMiuiIslandRestriction) {
             MiuiXmsfNetworkBlocker.notifyWithTemporaryBlock(context) {
                 notificationManager.notify(NOTIFICATION_ID, notification)
@@ -396,6 +403,7 @@ object PendingJumpCoordinator {
         } else {
             notificationManager.notify(NOTIFICATION_ID, notification)
         }
+        entry.posted = true
     }
 
     /**
@@ -768,6 +776,8 @@ object PendingJumpCoordinator {
         var collapseRunnable: Runnable = Runnable {},
         /** 大岛 8 秒到点后收成小岛；点小岛可再展开，展开后清零。 */
         var collapsed: Boolean = false,
+        /** 这条通知已经真正发出去过一次；收岛/展开只是更新同一条，不再重走断网会话。 */
+        var posted: Boolean = false,
     ) {
         /** 0 是命中的那条规则，1 起是候选；最多 MAX_CHOICES 条。 */
         val choices: List<PendingJump>
