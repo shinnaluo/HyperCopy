@@ -1,3 +1,9 @@
+## v1.202
+
+- `ClipboardFocusRequester.request` 的防抖用墙上时钟算差值：系统校时或手动改时间往回跳一次，`now - last` 变成负数，负数小于 800ms 窗口就等于「刚请求过」——之后每一次复制都被吞掉，直到真实时间追上那个旧值（可能几十分钟），表现是复制链接后一直没反应。改用 `SystemClock.elapsedRealtime()`，并把判定抽成纯函数 `shouldRequestNow(now, lastRequestAt, debounceMillis)`：时钟回退、刚重启（单调时钟归零）都放行，只有真的窗口内才吞。
+- 同一文件里前台包缓存的时间戳一并换成单调时钟。
+- 新增 `ClipboardRequestDebounceTest` 4 条（窗口内吞、过窗口放行、时钟回退放行、从未请求放行）。
+
 ## v1.201
 
 - 跳转历史里的链接原来只存 180 字。历史页点一条记录会把 `link` 复制到剪贴板，淘宝/京东那种带 `ut_sk`、`spm` 长跟踪参数的分享链接经常正好切在半截参数上——复制出去的是一个打不开的地址。上限改到 2048（`clipJumpLink`，抽成不碰 Android 的纯函数），正常长度原样返回、不做任何改写。

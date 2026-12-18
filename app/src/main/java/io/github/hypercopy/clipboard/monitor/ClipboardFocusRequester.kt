@@ -5,6 +5,7 @@ import io.github.hypercopy.withinWindow
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.handling.ClipboardFloatingActivity
 import io.github.hypercopy.clipboard.privileged.IntentAmStartCommand
@@ -33,8 +34,10 @@ object ClipboardFocusRequester {
     private var lastForegroundAt = 0L
 
     fun request(context: Context) {
-        val now = System.currentTimeMillis()
-        if (now - lastRequestAt < REQUEST_DEBOUNCE_MILLIS) return
+        // 单调时钟：这段差值算的是「隔了多久」，墙上时钟被改过（校时、手动改、时区脚本）
+        // 会算出负数，负数小于窗口就等于把所有复制事件无限期吞掉，直到真实时间追上那个旧值。
+        val now = SystemClock.elapsedRealtime()
+        if (!shouldRequestNow(now, lastRequestAt, REQUEST_DEBOUNCE_MILLIS)) return
         lastRequestAt = now
         val token = UUID.randomUUID().toString()
         pendingToken = token
@@ -102,12 +105,12 @@ object ClipboardFocusRequester {
     fun rememberForegroundPackage(packageName: String) {
         if (packageName.isBlank()) return
         lastForegroundPackage = packageName
-        lastForegroundAt = System.currentTimeMillis()
+        lastForegroundAt = SystemClock.elapsedRealtime()
     }
 
     private fun cachedForegroundPackage(): String {
         if (lastForegroundPackage.isEmpty()) return ""
-        val fresh = withinWindow(System.currentTimeMillis(), lastForegroundAt, FOREGROUND_CACHE_TTL_MILLIS)
+        val fresh = withinWindow(SystemClock.elapsedRealtime(), lastForegroundAt, FOREGROUND_CACHE_TTL_MILLIS)
         return if (fresh) lastForegroundPackage else ""
     }
 
@@ -178,4 +181,17 @@ object ClipboardFocusRequester {
     const val EXTRA_ACTION = "io.github.hypercopy.extra.FLOATING_ACTION"
     const val ACTION_READ_CLIPBOARD = "read_clipboard"
     const val ACTION_CLEAR_CLIPBOARD = "clear_clipboard"
+}
+/**
+ * 这次要不要真去拉一次透明 Activity。
+ *
+ * 用单调时钟算差值：墙上时钟往回跳一次（校时、用户改时间、时区脚本）会让 `now - last` 变成负数，
+ * 负数小于防抖窗口就等于「刚请求过」，于是后面每一次复制都被吞掉，直到真实时间追上那个旧值——
+ * 表现是复制链接后一直没反应，重启 App 才好。同理，重启后单调时钟归零，`now` 比记下的值小，
+ * 也必须放行，否则开机后的第一次复制会被吞掉。
+ */
+internal fun shouldRequestNow(now: Long, lastRequestAt: Long, debounceMillis: Long): Boolean {
+    if (lastRequestAt <= 0L) return true
+    if (now < lastRequestAt) return true
+    return now - lastRequestAt >= debounceMillis
 }
