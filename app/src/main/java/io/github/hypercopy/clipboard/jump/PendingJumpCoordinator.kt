@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -722,7 +721,6 @@ object PendingJumpCoordinator {
     }
 
     private fun createChannel(context: Context, mode: JumpNotificationMode) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         AppNotificationChannels.ensureForMode(context, mode)
     }
 
@@ -751,8 +749,10 @@ object PendingJumpCoordinator {
         // 没有渠道就是「不提醒」，不该发
         val channelId = channelId(mode) ?: return false
         val manager = NotificationManagerCompat.from(context)
-        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
         // 渠道还没建过时是 null，交给 createChannel 之后正常发
         val importance = runCatching { manager.getNotificationChannel(channelId)?.importance }.getOrNull()
         return shouldPostJumpNotification(

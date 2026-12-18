@@ -1,3 +1,10 @@
+## v1.227
+
+- 查「无用代码」第二轮：`mail/` 与 `island/` 两个目录逐个符号核过（函数、常量、私有方法、`onNotificationPosted` 之类的框架回调都在用），没有僵尸代码；drawable/color/dimen/style/array 也没有孤儿。真正的死代码在通知权限这条链上：`minSdk = 33`，但三处还留着围着 `SDK_INT` 打转的判断。
+- `AppNotificationChannels.canDeliver` 与 `PendingJumpCoordinator.canPostJumpNotification` 里 `SDK_INT < TIRAMISU || checkSelfPermission(...)`：左边恒假，读起来像「低版本默认放行」，实际永远走右边。直接写成 `checkSelfPermission`。
+- `PendingJumpCoordinator.createChannel` 的 `if (SDK_INT < O) return`：O = 26，永远不成立，删除；随带清掉不再使用的 `android.os.Build` 导入。
+- 新增 `NoDeadSdkCheckTest`：这两个文件里不许再出现 `SDK_INT`，权限判断必须是 `POST_NOTIFICATIONS`。
+
 ## v1.226
 
 - 查「前后逻辑冲突」第二轮：三张记录表的保留口径。事件表和跳转表都是 3 天 + 100 条，代码里一致；但事件表还有一条 `MAX_SMS_CODES = 30`，它是个**硬上限**——一天收三十几条验证码时，最早的码会先于 3 天期限被删。而记录页底部写着「只保留最近 3 天、最多 100 条」，代码注释写的是「验证码单独留 30 条保底，总量超上限时才动它」。同一件事三处说法，用户看到码没了只会以为丢数据。

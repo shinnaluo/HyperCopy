@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.hypercopy.R
@@ -100,8 +99,11 @@ object AppNotificationChannels {
      * `checkSelfPermission` 会漏掉后两种：`notify()` 照样成功，系统直接把通知丢掉。
      */
     fun canDeliver(context: Context, id: String): Boolean {
-        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        // minSdk 33 起 POST_NOTIFICATIONS 是运行时权限，没有「低版本默认允许」这条路可走
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
         val enabled = runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true)
         val importance = runCatching {
             context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(id)?.importance
