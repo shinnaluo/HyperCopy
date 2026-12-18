@@ -25,6 +25,7 @@ import io.github.hypercopy.data.systemlink.SystemLinkDomain
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.EmptyPage
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
@@ -95,20 +96,13 @@ fun SystemLinkAppDetailPage(
 
         val app = systemLinkApp
         if (app == null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(CardInnerPadding),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.rule_system_empty_description),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
+            // 空态统一走 EmptyPage：以前这里自己拼一段灰色小字，留白用的是卡片内边距，
+            // 跟记录页、候选页的「标题 + 说明」两行空态不是一套东西。
+            EmptyPage(
+                title = stringResource(R.string.system_link_app_unavailable_title),
+                summary = stringResource(R.string.rule_system_empty_description),
+                modifier = Modifier.padding(paddingValues),
+            )
             return@SecondaryPageScaffold
         }
 

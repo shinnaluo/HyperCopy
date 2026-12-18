@@ -730,4 +730,5 @@
 <string name="rule_toast_already_enabled_all">选中的规则都已经是启用状态</string>
 <string name="rule_toast_already_disabled_all">选中的规则都已经是停用状态</string>
 <string name="rule_toast_save_failed">保存失败</string>
+    <string name="system_link_app_unavailable_title">应用不可用</string>
 </resources>

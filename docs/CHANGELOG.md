@@ -1,3 +1,10 @@
+## v1.217
+
+- 自查「UI 不统一」：全量比对了按钮种类（全 App 只有 `TextButton` 一种，无 `Button` 混用）、写剪贴板的圆角/字号来源（都走 `AppDimens`，无裸 `11.sp`/`RoundedCornerShape(50)` 之类）、颜色（只有主题里那 6 个状态色是字面量，页面无硬编码色）、分组标题（统一 `GroupHeader`）。发现一处口径回退：系统链接详情页在「应用取不到」时自己拼了一段灰色小字当空态——没有标题、留白用的是卡片内边距 `CardInnerPadding` 而不是页面留白 `PagePadding`，和记录页/候选页的「标题 + 说明」两行空态不是一套东西。
+- 该空态改走 `EmptyPage`：标题用新文案「应用不可用」，说明沿用原有 `rule_system_empty_description`，留白交回 `PagePadding`。中英文案各补一份 `system_link_app_unavailable_title`。
+- 补 `EmptyStateUnifiedTest`（3 条）：详情页 `app == null` 那一支必须走 `EmptyPage` 且不得再出现 `body2` 灰色小字；`EmptyPage` 的标题/说明/按钮三档样式与 `PagePadding` 必须固定；新文案中英两版都在。
+- 单测 522 → 525。
+
 ## v1.216
 
 - 自查「前后逻辑冲突」：把验证码链路（去重窗口 → 写剪贴板 → hook 拦 `setPrimaryClip` → 回流判定）整条推了一遍。逐点核过 `SmsCodeDeduplicator` 的 30s/15min/60s/10min 四窗口、`PrivilegedClipboard.write` 统一带 `hypercopy:sms-code` 标记与敏感标志、hook 侧 `isSelfOriginatedClip` 先于取文本执行、清空路径写空文本因长度检查被拦下，链路自洽，未发现需要改的行为，本轮**不改功能**。

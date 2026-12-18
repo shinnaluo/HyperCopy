@@ -702,4 +702,5 @@
 <string name="rule_toast_already_enabled_all">All selected rules are already enabled</string>
 <string name="rule_toast_already_disabled_all">All selected rules are already disabled</string>
 <string name="rule_toast_save_failed">Save failed</string>
+    <string name="system_link_app_unavailable_title">App unavailable</string>
 </resources>
