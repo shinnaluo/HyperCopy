@@ -1,3 +1,8 @@
+## v1.240
+
+- 本轮核对「权限/暴露面」，两处预设疑点都不是问题：首页只在自己是 Shizuku 模式、且用户刚切过模式时才 `waitForAvailable` + `requestIfNeeded`，root 那条同样只在用户切模式时 fork 一次 `su`；`ClipboardClearAfterJump.planClipboardClear` 按模式选通道，root 模式下不会走 Shizuku。
+- 新增 `ManifestExportSurfaceTest` 2 条守卫：对外可见的组件只能是那七个（桌面入口 + 别名、ShizukuProvider、透明中转页、hook 回传的剪贴板接收器、系统短信/开机广播），其余一律 `exported="false"`。理由：这个模块带 Shizuku/root 能力，任何一个组件被顺手标成导出都是给全机应用开新入口。
+
 ## v1.239
 
 - 两个接收器不再裸起线程：`SmsCodeFillReceiver`（点验证码通知的「填入」/通知本体）原来一次点击就 `Thread { … }.start()`，建线程的时间正好摊在「用户点完在等结果」这段里；`MailCodePollReceiver` 每次闹钟响也起一个新线程，而 IMAP 那一步要跑好几秒。两处统一改走 `AppIoScope`，`goAsync()` 的牌仍在 `finally` 里还。

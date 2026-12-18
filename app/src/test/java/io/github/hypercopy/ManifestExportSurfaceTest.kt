@@ -1,0 +1,66 @@
+package io.github.hypercopy
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 对外可见的组件只许是这七个。
+ *
+ * 这个模块带着 Shizuku / root 能力，还常驻在 system_server 里：
+ * 任何一个 Activity / Receiver 被标成 `exported="true"`，都等于给全机应用开了一个新入口。
+ * 现在这份名单里每一个都有非导不可的理由（见下方注释），加人先改这里就得先想清楚。
+ *
+ * `exported="false"` 的一律保持，避免「顺手改成 true 调试」之后忘了改回来。
+ */
+class ManifestExportSurfaceTest {
+
+    private fun manifest(): String? {
+        val file = File("src/main/AndroidManifest.xml")
+        return if (file.exists()) file.readText() else null
+    }
+
+    private data class Component(val kind: String, val name: String, val exported: String?)
+
+    private fun components(text: String): List<Component> =
+        Regex("""<(activity|activity-alias|receiver|service|provider)\b([^>]*)>""")
+            .findAll(text)
+            .map { match ->
+                val attrs = match.groupValues[2]
+                Component(
+                    kind = match.groupValues[1],
+                    name = Regex("""android:name="([^"]+)"""").find(attrs)?.groupValues?.get(1).orEmpty(),
+                    exported = Regex("""android:exported="([^"]+)"""").find(attrs)?.groupValues?.get(1),
+                )
+            }
+            .toList()
+
+    /** 每个都必须导出：桌面入口、Shizuku 服务发现、hook 回传剪贴板、系统短信/开机广播、透明中转页。 */
+    private val expectedExported = setOf(
+        "rikka.shizuku.ShizukuProvider",
+        ".ui.framework.MainActivity",
+        ".ui.framework.MainActivityAlias",
+        ".clipboard.handling.ClipboardFloatingActivity",
+        ".clipboard.handling.ClipboardTextReceiver",
+        ".sms.SmsCodeReceiver",
+        ".startup.BootReceiver",
+    )
+
+    @Test
+    fun `导出的组件就是这份名单`() {
+        val text = manifest() ?: return
+        val exported = components(text).filter { it.exported == "true" }.map { it.name }.toSet()
+        assertEquals(expectedExported, exported)
+    }
+
+    @Test
+    fun `其余组件一律不导出`() {
+        val text = manifest() ?: return
+        val others = components(text).filter { it.name !in expectedExported }
+        assertTrue("清单里应当还有别的组件", others.isNotEmpty())
+        others.forEach { component ->
+            assertEquals("${component.name} 不该导出", "false", component.exported)
+        }
+    }
+}
