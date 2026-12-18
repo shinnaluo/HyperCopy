@@ -39,4 +39,21 @@ class PendingStateTest {
         assertEquals(5, resolveLaunchUserId(null, 5))
         assertNull(resolveLaunchUserId(null, null))
     }
+
+    @Test
+    fun choicesBelongToTheSameJump() {
+        assertEquals(true, jumpChoicesMatch(7L, 7L))
+    }
+
+    @Test
+    fun choicesOfANewerJumpAreNotShownToTheOldPage() {
+        // 页面是给 id 7 开的，岛已经被 id 8 顶掉：别把 8 的候选摆上去
+        assertEquals(false, jumpChoicesMatch(8L, 7L))
+    }
+
+    @Test
+    fun pageWithoutAnIdStillSeesTheCurrentJump() {
+        assertEquals(true, jumpChoicesMatch(8L, 0L))
+        assertEquals(false, jumpChoicesMatch(null, 0L))
+    }
 }

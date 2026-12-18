@@ -599,9 +599,16 @@ object PendingJumpCoordinator {
         )
     }
 
-    /** 候选页要展示的列表；过期或没有候选时返回空。 */
-    internal fun peekChoices(context: Context): List<JumpChoiceInfo> {
+    /**
+     * 候选页要展示的列表；过期或没有候选时返回空。
+     *
+     * [id] 是这一页是给哪一次跳转开的：页面开着时又复制了新链接，[pending] 已经换成新的那条，
+     * 这时候原来会把这**新链接**的候选摆给旧页面看，点下去 `confirm` 又拿旧 id 比对成
+     * 「已过期」——看着有候选、点了说过期。对不上就返回空，让页面显示它已经准备好的空态。
+     */
+    internal fun peekChoices(context: Context, id: Long = 0L): List<JumpChoiceInfo> {
         val entry = pending ?: return emptyList()
+        if (!jumpChoicesMatch(entry.id, id)) return emptyList()
         val appContext = context.applicationContext
         val choices = entry.choices.mapIndexed { index, jump ->
             JumpChoiceInfo(
@@ -791,6 +798,18 @@ internal fun jumpOutcome(launched: Boolean, openAppOnly: Boolean): JumpOutcome =
     openAppOnly -> JumpOutcome(JumpResult.OPEN_APP_ONLY, JumpResult.REASON_TARGET_REJECTS)
     launched -> JumpOutcome(JumpResult.OK, "")
     else -> JumpOutcome(JumpResult.FAILED, JumpResult.REASON_LAUNCH_FAILED)
+}
+
+/**
+ * 候选页手上那条（[requestedId]）是不是现在挂着的那条（[pendingId]）。
+ *
+ * 0 表示「页面没带 id」：旧版本的通知点进来、或者页面自己兜底去问当前那条，
+ * 这种没有指定对象的情况按放行处理，行为和以前一致。
+ */
+internal fun jumpChoicesMatch(pendingId: Long?, requestedId: Long): Boolean = when {
+    pendingId == null -> false
+    requestedId == 0L -> true
+    else -> pendingId == requestedId
 }
 
 /** 点按钮时的三种情形：没有待跳的、点到被顶掉的旧岛、正好是当前这条。 */

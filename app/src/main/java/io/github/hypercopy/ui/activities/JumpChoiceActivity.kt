@@ -38,7 +38,8 @@ class JumpChoiceActivity : ComponentActivity() {
         pendingIdState.value = intent?.getLongExtra(Config.EXTRA_PENDING_JUMP_ID, 0L) ?: 0L
         setContent {
             val intentId = pendingIdState.value
-            val choices = remember(intentId) { PendingJumpCoordinator.peekChoices(applicationContext) }
+            // 带上 intentId：页面开着时又复制了新链接，这一页显示旧链接的候选才对得上点下去的动作
+            val choices = remember(intentId) { PendingJumpCoordinator.peekChoices(applicationContext, intentId) }
             HyperCopyTheme(registryOwner = this@JumpChoiceActivity) {
                 SecondaryPageScaffold(
                     title = stringResource(R.string.jump_choice_title),
