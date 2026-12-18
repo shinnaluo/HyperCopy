@@ -1,3 +1,9 @@
+## v1.216
+
+- 自查「前后逻辑冲突」：把验证码链路（去重窗口 → 写剪贴板 → hook 拦 `setPrimaryClip` → 回流判定）整条推了一遍。逐点核过 `SmsCodeDeduplicator` 的 30s/15min/60s/10min 四窗口、`PrivilegedClipboard.write` 统一带 `hypercopy:sms-code` 标记与敏感标志、hook 侧 `isSelfOriginatedClip` 先于取文本执行、清空路径写空文本因长度检查被拦下，链路自洽，未发现需要改的行为，本轮**不改功能**。
+- 补 `ClipboardLabelInvariantTest`（4 条）：`CLIP_LABEL_TEXT`/`CLIP_LABEL_SMS_CODE` 必须以 `hypercopy:` 开头；`CLIP_LABEL_CLEAR` 必须是空串且两处清空都写成「空 label + 空文本」；两处 `newPlainText` 的 label 只能是这三种之一；`sendTextIfNeeded` 里 `isSelfOriginatedClip` 必须出现在 `extractPlainText` 之前。防止以后新增写入点时漏带前缀，把自家写入回流成一次「用户复制」。
+- 单测 518 → 522。
+
 ## v1.215
 
 - 清单权限逐条对照真实调用点做了一遍审计：`INTERNET`（IMAP 收信）、`QUERY_ALL_PACKAGES`（图标/应用名/`resolveActivity`，Android 11+ 不加就查不到别的应用）、`POST_NOTIFICATIONS`、`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`（Shizuku 监听前台服务，`foregroundServiceType="specialUse"` 已在 service 上声明）、`RECEIVE_SMS`（无 system_server 通道时的兜底）、`RECEIVE_BOOT_COMPLETED`（`BootReceiver` 重排 IMAP 轮询与监听），四条自定义 `signature` 权限分别用在「清空剪贴板 / 触发索引同步 / 写剪贴板 / 注入按键」这四对广播的收发两端——hook 在 system_server 里注册时当 broadcastPermission（约束发送方），App 发广播时当 receiverPermission（约束接收方），uid 1000 在 `checkComponentPermission` 里直接放行，所以系统进程收得到、别的应用收不到。**没有发现多余权限**，未改动清单。
