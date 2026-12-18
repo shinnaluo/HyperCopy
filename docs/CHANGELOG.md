@@ -1,3 +1,16 @@
+## v1.245 — UI 不统一（第六轮）：弹窗里那对按钮的间距只剩一种
+
+弹窗底部「取消 / 确认」这对按钮是三拨写的。规则类的几处（导入、清空、冲突处理、规则集浏览）
+用 `Arrangement.spacedBy(SpacingSm)`，也就是 8dp；输入框弹窗（关键词、正则、分组名）和更新提示
+却在两颗等宽按钮中间塞 `Spacer(Modifier.width(20.dp))`。同一个动作、同样是两颗半宽按钮，
+一处挤在一起、一处拉开一大块，并排截两张图就是两套界面。
+
+现在两处 20dp 的间隔都改成和其余弹窗一样的 `spacedBy(SpacingSm)`，顺带清掉因此不再用的
+`Spacer` / `width` / `dp` 导入。8dp 是 App 里已有的那一档 `SpacingSm`，不新增常数。
+
+- 改 `ui/components/SmsCodeDialogs.kt`、`ui/framework/AppScreen.kt`（更新提示弹窗）。
+- 新增 `DialogButtonGapTest`（2 条：界面层不许再出现 20dp 的裸间隔顶按钮、这两处必须 spacedBy(SpacingSm)）。
+
 ## v1.244 — 前后逻辑冲突（第五轮）：判「已装」和判「重了」用同一套口径
 
 云端列表判「这条已经装过」用的是「包名 + 名字主干」——从规则包导入的同一条规则名字常带括号备注

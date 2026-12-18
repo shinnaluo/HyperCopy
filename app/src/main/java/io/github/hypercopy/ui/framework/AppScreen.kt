@@ -7,6 +7,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.pager.HorizontalPager
@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -535,7 +534,10 @@ fun AppScreen(
                     show = true,
                     onDismissRequest = { updateDialog = null },
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(SpacingSm),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         TextButton(
                             text = stringResource(R.string.action_close),
                             onClick = { updateDialog = null },
@@ -543,7 +545,6 @@ fun AppScreen(
                         )
 
                         if (dialog.showOpenButton && dialog.url != null) {
-                            Spacer(Modifier.width(20.dp))
                             TextButton(
                                 text = stringResource(R.string.action_open),
                                 onClick = {
