@@ -1,3 +1,8 @@
+## v1.209
+
+- 「跳转后清空剪贴板」的清理发生在启动之前（Shizuku 那条路本来就要靠「拉起目标应用」那一下顺手清），于是启动失败时剪贴板已经被清成空：用户最需要这条链接的时刻反而什么都没有，记录里还写着「启动失败」。新增 `shouldRestoreClipboardAfterFailure`，在 `launchAfterClipboardClear` 的回调里按结果补一次还原（`AppClipboard.copyVerified`，label 用 `hypercopy:self`，不会回流成一次复制）。
+- 新增 `RestoreClipboardDecisionTest` 4 条（清空过且没启动起来才还原、跳成功不还原、本来不清空就无从还原、收尾路径真的接了还原）。
+
 ## v1.208
 
 - 规则编译结果只按「规则列表实例」缓存，而「按使用次数排序」（`orderRulesByUsage`）每次都重建一个新列表：每跳一次 `usageVersion` 就变，下一次复制的列表身份必然对不上，于是**整库八九十条正则重新编译一遍**，几十毫秒固定开销正好压在「复制完等岛弹出来」这条路上。新增按规则实例（`IdentityHashMap`）的二级缓存，重排只是换个容器；规则真被改过时是新实例，自然重新编译，不会拿错结果。列表身份那层缓存保留，规则没动时仍然一次都不用查表。

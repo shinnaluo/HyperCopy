@@ -681,7 +681,21 @@ object PendingJumpCoordinator {
             onLaunched(launch())
             return
         }
-        ClipboardClearAfterJump.launchAfterClear(context, expectedText, launch, onLaunched)
+        ClipboardClearAfterJump.launchAfterClear(context, expectedText, launch) { launched ->
+            // 清空发生在启动之前，启动失败时链接已经被清掉了：把原文放回去，
+            // 否则用户在最需要这条链接的时刻反而什么都没有
+            if (shouldRestoreClipboardAfterFailure(clearClipboardAfterJump, launched)) {
+                val restored = runCatching {
+                    io.github.hypercopy.clipboard.AppClipboard.copyVerified(
+                        context.applicationContext,
+                        expectedText,
+                        io.github.hypercopy.Config.CLIP_LABEL_TEXT,
+                    )
+                }.getOrDefault(false)
+                HyperLog.d(TAG, "jump failed after clipboard clear, restore=$restored")
+            }
+            onLaunched(launched)
+        }
     }
 
     private fun createChannel(context: Context, mode: JumpNotificationMode) {

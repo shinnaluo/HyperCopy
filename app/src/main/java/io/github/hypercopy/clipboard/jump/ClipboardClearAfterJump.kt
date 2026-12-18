@@ -45,6 +45,17 @@ internal fun planClipboardClear(
 }
 
 /**
+ * 跳转失败时要不要把清掉的链接放回去。
+ *
+ * 「跳转后清空剪贴板」的前提是**跳过去了**：链接已经交给目标 App，剪贴板留着它是脏数据。
+ * 但清空发生在启动之前（Shizuku 那条路要靠「拉起目标应用」的那一下顺手清），所以启动失败时
+ * 剪贴板已经被清成空——用户最需要这条链接的那一刻，它没了，记录里还写着「启动失败」。
+ * 这里按结果补一次还原，只在「本来就要求清空」且确实没启动起来时做。
+ */
+internal fun shouldRestoreClipboardAfterFailure(clearClipboardAfterJump: Boolean, launched: Boolean): Boolean =
+    clearClipboardAfterJump && !launched
+
+/**
  * 一次收尾只许发生一回。
  *
  * Shizuku 那条路上「透明 Activity 清了」和「等超时」是两条独立来源，谁先到都可能，
