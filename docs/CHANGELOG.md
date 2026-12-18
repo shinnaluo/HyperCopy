@@ -1,3 +1,9 @@
+## v1.207
+
+- 验证码链路原来一律照弹通知，不看通知到底能不能出现在用户眼前。系统层面通知被关时（整个 App 的通知关掉，或只关掉「验证码」这条渠道），`notify()` 依旧成功、系统直接把通知丢掉；如果这时又没开「写入剪贴板」、自动填入也失败（没开 Shizuku/root），超级岛同样出不来——用户能看到的只剩活动记录，体感就是「验证码没来」。跳转链路早就按「权限 + 应用开关 + 渠道」三件事判过能不能发（`shouldPostJumpNotification`），验证码这条没跟上。
+- 抽出纯函数 `canDeliverNotification` 作为唯一口径（`shouldPostJumpNotification` 改为直接委托，行为不变），新增 `AppNotificationChannels.canDeliver(context, id)`；验证码处理链在「没填进去 + 没按设置写剪贴板 + 通知发不出去」时退一步把码写进剪贴板，这是唯一还能递到用户手里的手段，且复制别的内容就被覆盖。
+- 新增 `NotificationDeliveryTest` 6 条（三项全正常/任一不成立、填进去了不兜底、已写过不重复、发得出去不越权写、三条路都断才写）。
+
 ## v1.206
 
 - 应用语言切换在 v1.24 就撤掉了（只跟随系统），但整条读取链一直留着：`Config.KEY_APP_LANGUAGE` / `APP_LANGUAGE_*`、`AppLanguage` 枚举与 `appLanguageFromValue`、`SettingsRepository.readAppLanguage()`、以及 `HyperCopyTheme` 里那层按 Locale 重造 `ContextWrapper` 的包装。危害不是多几行：老设备或那个年代导出的备份里若存着 `app_language = en`，界面会被强制包成英文渲染，而设置里已经没有开关能改回来。整条链删掉，界面回到「跟随系统」。

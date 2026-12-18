@@ -786,12 +786,11 @@ internal fun shouldPostJumpNotification(
     permissionGranted: Boolean,
     notificationsEnabled: Boolean,
     channelImportance: Int?,
-): Boolean {
-    if (!permissionGranted) return false
-    if (!notificationsEnabled) return false
-    // NotificationManager.IMPORTANCE_NONE = 0：用户把这条渠道关了
-    return channelImportance == null || channelImportance != 0
-}
+): Boolean = io.github.hypercopy.notify.canDeliverNotification(
+    permissionGranted = permissionGranted,
+    notificationsEnabled = notificationsEnabled,
+    channelImportance = channelImportance,
+)
 
 /** 一条跳转记录该写什么结果、什么理由；抽成纯函数，语义有单测兜着。 */
 internal data class JumpOutcome(val result: String, val reason: String)

@@ -1,8 +1,13 @@
 package io.github.hypercopy.notify
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.JumpNotificationMode
 
@@ -88,6 +93,22 @@ object AppNotificationChannels {
      * 渠道的显示名资源。别处要指认「是哪一条渠道被关了」时用同一份名字，
      * 免得首页自己再写一套中文名，改一处忘一处。
      */
+    /**
+     * 发给这条渠道的通知现在能不能落到用户眼前。
+     *
+     * 权限给了、应用级开关开着、这条渠道没被单独关掉，三者缺一不可——只看
+     * `checkSelfPermission` 会漏掉后两种：`notify()` 照样成功，系统直接把通知丢掉。
+     */
+    fun canDeliver(context: Context, id: String): Boolean {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val enabled = runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true)
+        val importance = runCatching {
+            context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(id)?.importance
+        }.getOrNull()
+        return canDeliverNotification(granted, enabled, importance)
+    }
+
     fun nameRes(id: String): Int {
         return when (id) {
             SMS_CODE -> R.string.sms_code_channel_name

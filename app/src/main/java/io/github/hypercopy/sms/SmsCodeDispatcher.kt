@@ -9,6 +9,7 @@ import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.notify.shouldFallbackToClipboard
 
 /**
  * 一条验证码的完整处理链：提取 → 去重 → 写剪贴板 → 记一笔 → 弹通知 →（可选）填入。
@@ -76,7 +77,7 @@ object SmsCodeDispatcher {
         val writeClipboard = settings.readSmsCodeClipboard()
         val autoFill = settings.readSmsCodeAutoFill()
 
-        val copied = if (writeClipboard) PrivilegedClipboard.write(context, code) else false
+        var copied = if (writeClipboard) PrivilegedClipboard.write(context, code) else false
         HyperLog.d(TAG, "code extracted len=${code.length}, copied=$copied")
         // 活动记录就是验证码的唯一历史：只留「来源」和码本身，时间由事件带着；
         // 复制/填入的过程细节没必要写给用户看
@@ -97,6 +98,18 @@ object SmsCodeDispatcher {
         } else {
             false
         }
+        // 三条路都断了就退一步写剪贴板：既没填进去、也没按设置写剪贴板，而通知根本发不出去
+        // （整个 App 的通知被关，或验证码渠道被关）。这时超级岛也出不来，用户能看到的只剩
+        // 活动记录——得主动打开 App 才找得到码，体感就是「验证码没来」。
+        // 写剪贴板是这里唯一还能把码递到用户手里的手段，而且是临时的，复制别的东西就覆盖了。
+        val deliverable = AppNotificationChannels.canDeliver(
+            context,
+            if (fromMail) AppNotificationChannels.MAIL_CODE else AppNotificationChannels.SMS_CODE,
+        )
+        if (shouldFallbackToClipboard(filled, copied, deliverable)) {
+            copied = PrivilegedClipboard.write(context, code)
+            HyperLog.d(TAG, "notification undeliverable, fallback to clipboard copied=$copied")
+        }
         // 活动记录就是验证码的唯一历史：来源和码都在那一条 EventEntry 里，
         // 再单独存一张记录表等于把同一件事写两遍，清空时还得记得清第三处。
         // 填进去了就什么都不发。用户不用再被通知一次，多一条横幅只会跟着短信那条一起
@@ -112,8 +125,10 @@ object SmsCodeDispatcher {
                 sourceName(context, sender, fromMail),
                 company,
                 settings.readSmsCodeNotifyMinutes(),
-                // 没开写剪贴板时才用超级岛：开了的话普通通知已经带「填入」，够了
-                island = !writeClipboard && settings.readSmsCodeIsland() && MiuiDevice.supportsFocusNotification(),
+                // 没开写剪贴板时才用超级岛：开了的话普通通知已经带「填入」，够了；
+                // 通知都发不出去时也不必再套岛的样式
+                island = deliverable && !writeClipboard &&
+                    settings.readSmsCodeIsland() && MiuiDevice.supportsFocusNotification(),
                 // 没复制成功就别在文案里说「已复制」
                 clipboardWritten = copied,
                 channel = if (fromMail) AppNotificationChannels.MAIL_CODE else AppNotificationChannels.SMS_CODE,
