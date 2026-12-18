@@ -1,6 +1,7 @@
 package io.github.hypercopy.clipboard.privileged
 
 import android.content.Context
+import android.os.SystemClock
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuProcess
@@ -85,8 +86,8 @@ object MiuiXmsfNetworkBlocker {
     }
 
     private fun waitForReady(process: Process, reader: java.io.BufferedReader): Boolean {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
-        while (System.currentTimeMillis() < deadline) {
+        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MILLIS
+        while (SystemClock.elapsedRealtime() < deadline) {
             val exited = runCatching {
                 process.exitValue()
                 true
@@ -100,8 +101,8 @@ object MiuiXmsfNetworkBlocker {
     }
 
     private fun waitForExit(process: Process): Boolean {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
-        while (System.currentTimeMillis() < deadline) {
+        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MILLIS
+        while (SystemClock.elapsedRealtime() < deadline) {
             if (runCatching { process.exitValue(); true }.getOrDefault(false)) return true
             runCatching { Thread.sleep(20L) }
         }

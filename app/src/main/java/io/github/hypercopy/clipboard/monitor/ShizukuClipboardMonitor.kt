@@ -1,6 +1,7 @@
 package io.github.hypercopy.clipboard.monitor
 
 import android.content.Context
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import io.github.hypercopy.HyperLog
@@ -113,7 +114,7 @@ object ShizukuClipboardMonitor {
             onRunningChanged = { running ->
                 if (generation == startGeneration) {
                     if (running) {
-                        runningSince = System.currentTimeMillis()
+                        runningSince = SystemClock.elapsedRealtime()
                         updateStatus(runningStatus, onStatusChanged)
                         if (restartAttempts > 0) {
                             runCatching {
@@ -125,7 +126,7 @@ object ShizukuClipboardMonitor {
                             }
                         }
                     } else {
-                        val lasted = if (runningSince > 0L) System.currentTimeMillis() - runningSince else 0L
+                        val lasted = if (runningSince > 0L) SystemClock.elapsedRealtime() - runningSince else 0L
                         runningSince = 0L
                         if (lasted >= STABLE_RUNNING_MILLIS) restartAttempts = 0
                         updateStatus(Status.Stopped, onStatusChanged)
