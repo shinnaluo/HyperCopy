@@ -1,3 +1,9 @@
+## v1.206
+
+- 应用语言切换在 v1.24 就撤掉了（只跟随系统），但整条读取链一直留着：`Config.KEY_APP_LANGUAGE` / `APP_LANGUAGE_*`、`AppLanguage` 枚举与 `appLanguageFromValue`、`SettingsRepository.readAppLanguage()`、以及 `HyperCopyTheme` 里那层按 Locale 重造 `ContextWrapper` 的包装。危害不是多几行：老设备或那个年代导出的备份里若存着 `app_language = en`，界面会被强制包成英文渲染，而设置里已经没有开关能改回来。整条链删掉，界面回到「跟随系统」。
+- 导入备份/恢复默认后 `applyDerivedSettings` 顺手清掉残留的 `app_language` 键，免得旧备份反复把死键灌回来。
+- 新增 `LanguageOverrideRemovedTest` 3 条守卫（主题不再重建 Context、配置里没有语言键、仓库只保留清理遗留键那一处）。
+
 ## v1.205
 
 - 导入规则包 / 下载云端规则覆盖已有条目时，整条原样替换，连 `enabled` 也换掉了：用户手动关掉的规则（跳错了、暂时不想用）在导入一份新规则包后自己又开起来，而导入的本意只是拿新内容。现在覆盖时开关沿用本地那份（`RuleTransfer.keepLocalEnabled`），内容仍按新的覆盖；`importRules`、`countImport`、`mergeRule` 三处共用同一份判定，确认框里「覆盖 N 条 / 没变化 N 条」与点下去的真实结果保持同口径。

@@ -95,10 +95,6 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putBoolean(Config.KEY_HIDE_FROM_RECENTS, value) }
     }
 
-    fun readAppLanguage(): String {
-        return preferences().getString(Config.KEY_APP_LANGUAGE, Config.DEFAULT_APP_LANGUAGE) ?: Config.DEFAULT_APP_LANGUAGE
-    }
-
     fun readColorMode(): String {
         return preferences().getString(Config.KEY_COLOR_MODE, Config.DEFAULT_COLOR_MODE) ?: Config.DEFAULT_COLOR_MODE
     }
@@ -525,6 +521,14 @@ class SettingsRepository(private val context: Context) {
      * 不重放的话设置页显示已经改好、实际行为还是旧的，只有等用户手动再拨一次开关才会对。
      */
     fun applyDerivedSettings() {
+        // 语言切换在 v1.24 就撤掉了（只跟随系统），但老版本、或者那个年代导出的备份里
+        // 可能还留着 app_language：界面上没有任何入口能把它改回去，留着只会让设置文件夹一条
+        // 读不到出处的键，顺手清掉。
+        runCatching {
+            if (preferences().contains(LEGACY_KEY_APP_LANGUAGE)) {
+                preferences().edit { remove(LEGACY_KEY_APP_LANGUAGE) }
+            }
+        }
         runCatching { applyDesktopIconComponent(readDesktopIconHidden()) }
         HyperLog.invalidateLevel()
         runCatching { syncLogLevelToLsposed(App.xposedService, readLogLevel()) }
@@ -547,6 +551,9 @@ class SettingsRepository(private val context: Context) {
          * 新增这类凭据时往这里加一条，导出侧不用再改。
          */
         val SECRET_KEYS = setOf(Config.KEY_MAIL_QQ_AUTH_CODE)
+
+        /** 早就没人读的键：v1.24 之前的应用语言（切换入口已撤掉）。 */
+        const val LEGACY_KEY_APP_LANGUAGE = "app_language"
     }
 }
 

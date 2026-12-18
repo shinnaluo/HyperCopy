@@ -3,12 +3,6 @@ package io.github.hypercopy.ui.framework
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.settings.JumpNotificationMode
 
-enum class AppLanguage(val value: String) {
-    System(Config.APP_LANGUAGE_SYSTEM),
-    Chinese(Config.APP_LANGUAGE_ZH),
-    English(Config.APP_LANGUAGE_EN),
-}
-
 enum class AppColorMode(val value: String) {
     System(Config.COLOR_MODE_SYSTEM),
     Light(Config.COLOR_MODE_LIGHT),
@@ -18,12 +12,6 @@ enum class AppColorMode(val value: String) {
 enum class ClipboardMonitorMode(val value: String) {
     LSPosed(Config.CLIPBOARD_MONITOR_MODE_LSPOSED),
     Shizuku(Config.CLIPBOARD_MONITOR_MODE_SHIZUKU),
-}
-
-fun appLanguageFromValue(value: String): AppLanguage = when (value) {
-    Config.APP_LANGUAGE_ZH -> AppLanguage.Chinese
-    Config.APP_LANGUAGE_EN -> AppLanguage.English
-    else -> AppLanguage.System
 }
 
 fun appColorModeFromValue(value: String): AppColorMode = when (value) {

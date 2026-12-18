@@ -14,7 +14,6 @@ object Config {
      * 组件状态由它推出来，导入后重放一次就能对上。
      */
     const val KEY_HIDE_DESKTOP_ICON = "hide_desktop_icon"
-    const val KEY_APP_LANGUAGE = "app_language"
     const val KEY_COLOR_MODE = "color_mode"
     const val KEY_CLIPBOARD_MONITOR_MODE = "clipboard_monitor_mode"
     const val KEY_JUMP_NOTIFICATION_MODE = "jump_notification_mode"
@@ -64,9 +63,6 @@ object Config {
     const val LOG_LEVEL_BASIC = 1
     const val LOG_LEVEL_DEBUG = 2
 
-    const val APP_LANGUAGE_SYSTEM = "system"
-    const val APP_LANGUAGE_ZH = "zh"
-    const val APP_LANGUAGE_EN = "en"
 
     const val COLOR_MODE_SYSTEM = "system"
     const val COLOR_MODE_LIGHT = "light"
@@ -87,7 +83,6 @@ object Config {
     const val DEFAULT_AUTO_CHECK_UPDATE = true
     const val DEFAULT_HIDE_FROM_RECENTS = false
     const val DEFAULT_HIDE_DESKTOP_ICON = false
-    const val DEFAULT_APP_LANGUAGE = APP_LANGUAGE_SYSTEM
     const val DEFAULT_COLOR_MODE = COLOR_MODE_SYSTEM
     const val DEFAULT_CLIPBOARD_MONITOR_MODE = CLIPBOARD_MONITOR_MODE_LSPOSED
     const val DEFAULT_JUMP_NOTIFICATION_MODE = JUMP_NOTIFICATION_MODE_NONE
