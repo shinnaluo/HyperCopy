@@ -3,9 +3,7 @@ package io.github.hypercopy.ui.framework
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -36,7 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -195,10 +192,7 @@ fun AppScreen(
     val applyClipboardMonitorMode: (ClipboardMonitorMode) -> Unit = { mode ->
         settingsState.clipboardMonitorMode = mode
         settingsRepository.persistClipboardMonitorMode(mode.value)
-        if (mode == ClipboardMonitorMode.Shizuku &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (mode == ClipboardMonitorMode.Shizuku && notificationPermissionNeeded(context)) {
             shizukuNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             ClipboardMonitorController.onModeChanged(context.applicationContext, mode.value)
@@ -596,15 +590,6 @@ internal fun openSmsCodeGuard(context: Context) {
  * 只看权限不够——权限给了但用户在系统设置里把本应用的通知关掉，照样什么都看不到。
  * 应用级开关统一问 [areNotificationsEnabled]，省得这里再算一遍算岔。
  */
-internal fun smsCodeNotifyAllowed(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) != PackageManager.PERMISSION_GRANTED
-    ) {
-        return false
-    }
-    return areNotificationsEnabled(context)
-}
+internal fun smsCodeNotifyAllowed(context: Context): Boolean =
+    !notificationPermissionNeeded(context) && areNotificationsEnabled(context)
 

@@ -2,15 +2,12 @@ package io.github.hypercopy.ui.framework
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
@@ -55,6 +52,13 @@ internal fun AppSettingsTab(
     val smsNotifyPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { onSmsCodeNotifyGrantedChange(smsCodeNotifyAllowed(context)) }
+    // 已经授权就不要再走一次申请流程：每个开关各写一段时，有的查有的不查，
+    // 拨动开关会白跑一次授权回调（minSdk 33 起 POST_NOTIFICATIONS 也不需要判版本）
+    val requestNotificationPermissionIfNeeded = {
+        if (notificationPermissionNeeded(context)) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     SettingsPage(
             values = SettingsValues(
@@ -119,9 +123,7 @@ internal fun AppSettingsTab(
                 // 选中就把这条渠道建出来：等第一条通知才建的话，用户这时候去系统设置里
                 // 想单独调它，看到的只有上一次用过的旧渠道，像切换没生效
                 AppNotificationChannels.ensureForMode(context, it)
-                if (it != JumpNotificationMode.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+                if (it != JumpNotificationMode.None) requestNotificationPermissionIfNeeded()
             },
             onOpenTheme = { context.startActivity(Intent(context, ThemeSettingsActivity::class.java)) },
             onStripTrackingParamsChange = {
@@ -135,10 +137,11 @@ internal fun AppSettingsTab(
             onSmsCodeEnabledChange = { enabled ->
                 settingsState.smsCodeEnabled = enabled
                 settingsRepository.persistSmsCodeEnabled(enabled)
-                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (enabled) {
+                    requestNotificationPermissionIfNeeded()
+                    // 只在真没有时才要：已经给过还每次拨开关都申请一遍，等于白跑
+                    if (smsPermissionNeeded(context)) smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
                 }
-                if (enabled) smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
             },
             onSmsCodeAutoFillChange = {
                 settingsState.smsCodeAutoFill = it
@@ -173,12 +176,7 @@ internal fun AppSettingsTab(
                 settingsRepository.persistSmsCodeNotifyMinutes(it)
             },
             onRequestSmsCodeNotifyPermission = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS,
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
+                if (notificationPermissionNeeded(context)) {
                     smsNotifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     // 权限有了但还是不弹，说明是被系统设置里关掉的，只能跳过去手动开
@@ -191,6 +189,9 @@ internal fun AppSettingsTab(
                 // 关掉就直接撤闹钟，不用绕 schedule：那边虽然也会因为开关关着而撤，
                 // 但读起来像「关掉了还排一轮」，改起来容易改错方向
                 if (enabled) {
+                    // 邮箱验证码的主要出口是通知和超级岛，没有通知权限等于白开；
+                    // 短信那条一直在申请，这条以前漏了
+                    requestNotificationPermissionIfNeeded()
                     MailCodePoller.resetBackoff(context.applicationContext)
                 } else {
                     MailCodePoller.cancel(context.applicationContext)
