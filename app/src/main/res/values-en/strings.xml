@@ -703,4 +703,5 @@
 <string name="rule_toast_already_disabled_all">All selected rules are already disabled</string>
 <string name="rule_toast_save_failed">Save failed</string>
     <string name="system_link_app_unavailable_title">App unavailable</string>
+    <string name="jump_result_expired">Not handled (island collapsed)</string>
 </resources>

@@ -731,4 +731,5 @@
 <string name="rule_toast_already_disabled_all">选中的规则都已经是停用状态</string>
 <string name="rule_toast_save_failed">保存失败</string>
     <string name="system_link_app_unavailable_title">应用不可用</string>
+    <string name="jump_result_expired">未处理（岛已收起）</string>
 </resources>

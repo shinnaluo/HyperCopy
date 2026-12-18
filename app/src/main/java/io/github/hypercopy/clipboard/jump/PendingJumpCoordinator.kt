@@ -209,6 +209,29 @@ object PendingJumpCoordinator {
         FocusIslandSlot.releaseJump()
         entry.cancel(context)
         HyperLog.d(TAG, "jump notification expired")
+        // 岛/通知到点自己收了，用户一下都没点。这不算失败，但确实是「命中过、没走成」：
+        // 以前这种情况一步记录都不留，用户回头只觉得「刚才复制了个链接，好像没反应」。
+        // 记成 expired，记录页能看到是哪条链接、命中的哪个 App，并且可以直接再跳一次。
+        val jump = entry.jump
+        notificationHandler.post {
+            runCatching {
+                JumpHistoryRepository(context).record(
+                    ruleName = jump.title,
+                    appLabel = context.packageLabel(jump.packageName),
+                    packageName = jump.packageName,
+                    link = linkOf(jump),
+                    result = JumpResult.EXPIRED,
+                    reason = "",
+                )
+            }.onFailure { HyperLog.w(TAG, "record expired jump failed: ${it.message}") }
+        }
+    }
+
+    /** 三种跳转各自把「用户实际要去哪儿」取出来，记录和重试都靠它。 */
+    private fun linkOf(jump: PendingJump): String = when (jump) {
+        is PendingJump.IntentJump -> jump.intent.data?.toString().orEmpty()
+        is PendingJump.WebViewJump -> jump.url
+        is PendingJump.SystemLinkJump -> jump.url
     }
 
     private fun launch(
@@ -495,11 +518,7 @@ object PendingJumpCoordinator {
         launched: Boolean,
         openAppOnly: Boolean = false,
     ) {
-        val link = when (jump) {
-            is PendingJump.IntentJump -> jump.intent.data?.toString().orEmpty()
-            is PendingJump.WebViewJump -> jump.url
-            is PendingJump.SystemLinkJump -> jump.url
-        }
+        val link = linkOf(jump)
         val outcome = jumpOutcome(launched, openAppOnly)
         val result = outcome.result
         val reason = outcome.reason

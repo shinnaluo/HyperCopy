@@ -272,6 +272,7 @@ private fun jumpOutcomeText(entry: JumpHistoryEntry): String? {
     val label = when (entry.result) {
         JumpResult.OPEN_APP_ONLY -> stringResource(R.string.jump_result_open_app_only)
         JumpResult.FAILED -> stringResource(R.string.jump_result_failed)
+        JumpResult.EXPIRED -> stringResource(R.string.jump_result_expired)
         else -> return null
     }
     val reason = when (entry.reason) {

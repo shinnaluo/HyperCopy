@@ -1,3 +1,13 @@
+## v1.221
+
+- 自查「功能欠缺」：重点翻超级岛/通知上的操作口径。三条候选线索里两条已具备——候选多于两条时可以点正文进候选页挑（`choicePendingIntent`），验证码注入失败时通知仍留着「填入」按钮、再点一次等于在 App 前台重试；真正缺的是第三处。
+- 缺的那处：岛/通知到点自己收走（单候选 5s、多候选 8s 再收成小岛 5s），用户一下都没点时**一步记录都不留**。这一层以前只写一行日志，记录页里既看不到「这条链接其实命中过淘宝」，也没有任何再跳一次的入口——体感就是「复制了没反应」，而且无从查证。
+- 补上：`expire()` 落一条 `JumpResult.EXPIRED = "expired"` 的跳转记录（走 `notificationHandler`，不占主线程），记录页显示为「未处理（岛已收起）」，并且**给重试按钮**——过期不是失败，只是当时没手，从记录页点一次等于把链接重新推一遍。
+- 同时把「从 jump 取链接」抽成 `linkOf(jump)`，`recordJump` 与 `expire` 共用，避免两处各写一遍 `when (jump)`。
+- 取舍说明：这会让「命中但没点」也进记录（记录上限仍是 3 天/100 条滚动），换来可追溯 + 可重试；若觉得吵，可以改成只记最近若干条或加设置项关掉。
+- 补 `JumpExpiredRecordTest`（3 条）：expire 要记 `EXPIRED` 且不在主线程、要带链接；`expired` 有链接才给重试（`failed` + `target_rejects` 仍不给）；文案中英两版都在。
+- 单测 532 → 535。
+
 ## v1.220
 
 - 自查「反应慢」：沿第一次复制后的冷路径走了一遍（hook 广播 → `ClipboardTextReceiver` → `ClipboardTextHandler` → 规则判定 → 通知/岛）。绝大多数热点此前已收口并逐项复核无问题：设置 1s TTL 缓存、`readRules` 三层缓存（stat 500ms / 进程内实例 / 写盘未落时读内存）、使用次数排序结果按规则实例缓存、`cachedRegex` LRU 256、`RuleTarget.isInstalled` 60s、系统链接 `genericWebPackages` 与 handler 查询都有 TTL、`AppIconCache` 96px LruCache、`HyperLog.d` 先判级别再拼串。
