@@ -100,6 +100,29 @@ private fun compileRule(rule: RuleConfig): CompiledRule {
  * `https?://` 兜底时，浏览器不是并列选项——它只是兜底，专属 App 能接就不该出现在岛上。
  * 传进来而不是在这里判包名，是因为「哪些包算通用浏览器」得问 PackageManager，属于调用方的活。
  */
+/**
+ * 命中了、但目标 App 没装的那第一条规则。
+ *
+ * [resolveRuleCandidates] 遇到没装的包是直接 `continue` 的（退让链靠这个行为才成立），
+ * 于是用户看到的是「复制过去什么都没发生，记录里也空着」——分不清是规则写错了，还是那个
+ * App 早被卸载了。这个函数只在候选为空时补一条说明，不改变跳转决策。
+ */
+fun firstMissingTargetMatch(
+    text: String,
+    rules: List<RuleConfig>,
+    packageManager: PackageManager? = null,
+): RuleConfig? {
+    // 没有 PackageManager 就无从判断装没装，宁可不说话也不要误报
+    if (packageManager == null) return null
+    return compileRules(rules).firstOrNull { compiled ->
+        val rule = compiled.rule
+        rule.enabled &&
+            rule.target.packageName.isNotBlank() &&
+            !rule.target.isInstalled(packageManager) &&
+            compiled.matches(text)
+    }?.rule
+}
+
 fun resolveRuleCandidates(
     text: String,
     rules: List<RuleConfig>,

@@ -1,3 +1,9 @@
+## v1.237
+
+- 命中规则但目标 App 没装时不再静默：`resolveRuleCandidates` 对未安装的包是直接跳过的（退让链需要这个行为），于是用户复制后什么都没发生、记录里也只有一条「未识别链接」，分不清是规则写错还是 App 被卸了。新增 `RuleEngine.firstMissingTargetMatch(text, rules, packageManager)`，`ClipboardTextHandler` 只在候选为空、系统链接也没接走、且输入像链接时查一次，命中就记一条「目标 App 未安装：规则名 → App 名」（新增中英文案 `event_detail_target_missing`）。不改变任何跳转决策。
+- 新增 `MissingTargetRecordTest` 2 条：没有 PackageManager 时不误报；记录顺序在「未识别链接」之前。
+- 说明：验证码通知单一 id 的取舍本轮评估后不动——`postedCode` 已经把「撤错通知」挡掉了，改成按来源分 id 只会让同一场景冒出两条通知。
+
 ## v1.236
 
 - 作用域声明纠错：`res/values/arrays.xml` 的 `xposed_scope` 一直写着 `android`（那是「一个叫 android 的 App」，并不存在），而模块 hook 的 `com.android.server.clipboard.ClipboardService` 跑在 system_server 里、`META-INF/xposed/scope.list` 写的是 `system`。两处对不上：新式管理器按 scope.list 走没问题，只读 meta-data 的老式路径会拿到一个不存在的包名。现改为 `system`，两份声明一致。

@@ -709,4 +709,5 @@
     <string name="system_link_app_unavailable_title">App unavailable</string>
     <string name="jump_result_expired">Not handled (island collapsed)</string>
     <string name="event_source_unknown">Unknown source</string>
+    <string name="event_detail_target_missing">Target app not installed: %1$s → %2$s</string>
 </resources>

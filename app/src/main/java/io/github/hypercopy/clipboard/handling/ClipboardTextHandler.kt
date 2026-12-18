@@ -22,6 +22,7 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
+import io.github.hypercopy.data.rules.firstMissingTargetMatch
 import io.github.hypercopy.data.rules.resolveRuleCandidates
 import io.github.hypercopy.data.AppIoScope
 import kotlinx.coroutines.launch
@@ -131,6 +132,19 @@ object ClipboardTextHandler {
             if (submitSystemLink(appContext, input, settings, source)) return
             // 普通文字也算「未命中」会把记录刷满，只看像链接的输入
             if (looksLikeUrl(input)) {
+                // 命中了、但目标 App 没装：以前和「没命中」一样静默，用户只能自己猜。
+                // 只在候选真的为空时才查这一下，不影响正常跳转。
+                val missing = firstMissingTargetMatch(input, rules, appContext.packageManager)
+                if (missing != null) {
+                    record(
+                        appContext,
+                        EventKind.NoMatch,
+                        R.string.event_detail_target_missing,
+                        missing.name,
+                        appContext.packageLabel(missing.target.packageName),
+                    )
+                    return
+                }
                 record(appContext, EventKind.NoMatch, R.string.event_detail_no_match, source.ifBlank { preview(input) })
             }
             return
