@@ -1,3 +1,24 @@
+## v1.249 — 反应慢（第一轮）：拉起透明 Activity 的 fork 压在唯一的 logcat 读取线程上
+
+Shizuku 模式下剪贴板是靠 `logcat -T … ClipboardService:E` 读出来的，全进程只有一条读取线程
+（`ShizukuLogcatClipboardDetector.readLoop`）。每读到一行命中日志，它就在**这条线程上**调
+`ClipboardFocusRequester.request()`，而那个函数里是同步的 `ShizukuProcess.start(...)` +
+`waitFor(3s)`：先 `dumpsys window` 取前台包（WMS 全量 dump，比 `am start` 贵得多），再
+`am start` 拉起透明 Activity。几百毫秒到一秒多都算正常。
+
+后果是这条线程在 fork 期间完全不读 logcat。用户连着复制第二条链接时，那行日志只是躺在管道
+里，要等第一条的 fork 返回才被读到——再叠上它自己那一次 fork，岛要隔一两秒才弹。用户感受就是
+「第二条复制了没反应」，再多复制几次还可能因为跨过了 800ms 防抖窗口而连弹两下。
+
+改法：`request()` 只留「要不要发」这一句判断（读一次单调时钟，必须在事件发生时判，否则短时间
+连按会把队列塞满、逐个 fork），真正拉起挪进单线程队列 `launchExecutor`，读取线程立刻回去读
+下一行；队列是单线程的，多次请求仍然按顺序执行，不会并发 fork。`pendingToken` 因为改在拉起线程
+写、透明 Activity 线程读，补了 `@Volatile`。
+
+- `ClipboardFocusRequester`：`request` 拆出 `startFloatingActivity`，经 `launchExecutor` 派发。
+- 新增 `ClipboardLaunchOffReaderTest`（3 条）：`request` 里不许直接 `startByShizuku`/`startActivity`、
+  防抖必须判在派发之前、拉起实现仍只有 `startFloatingActivity` 一处。
+
 ## v1.248 — 要求多余权限（第一轮）：依赖替我们要了一条网络状态权限
 
 这轮把「源码清单」和「装出来的合并清单」对了一遍，对不上：源码里 11 条 uses-permission，

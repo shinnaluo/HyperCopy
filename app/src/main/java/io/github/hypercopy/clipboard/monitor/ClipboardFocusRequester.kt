@@ -11,6 +11,7 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.handling.ClipboardFloatingActivity
 import io.github.hypercopy.clipboard.privileged.IntentAmStartCommand
 import java.util.UUID
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 object ClipboardFocusRequester {
@@ -24,6 +25,9 @@ object ClipboardFocusRequester {
     private const val FOREGROUND_CACHE_TTL_MILLIS = 1_500L
 
     private var lastRequestAt = 0L
+
+    /** 写在拉起线程、读在透明 Activity 的线程上，要 volatile。 */
+    @Volatile
     private var pendingToken: String? = null
     private var pendingClearToken: String? = null
     private var pendingClearCallback: ((Boolean) -> Unit)? = null
@@ -33,12 +37,35 @@ object ClipboardFocusRequester {
     @Volatile
     private var lastForegroundAt = 0L
 
+    /**
+     * 拉起透明 Activity 的那条 shell 要 fork 一个进程（Shizuku 模式下还可能先跑一次
+     * dumpsys window），耗时几百毫秒到一秒多很正常，超时上限 3 秒。
+     *
+     * 这个调用以前卡在 Shizuku 监听唯一的 logcat 读取线程上：那一次 fork 没返回，后面的
+     * 剪贴板日志就一条都读不到。用户连着复制两条链接时，第二条要等第一条的 fork 结束才被
+     * 发现，再叠上它自己那一次 fork——表现就是「第二条复制了半天没弹」。
+     *
+     * 所以只有「要不要发」这个判断留在事件发生的线程上（它只读一次单调时钟），真正的
+     * 拉起挪到这条单线程队列：读取线程立刻回去读下一行，多次请求也仍然按顺序执行。
+     */
+    private val launchExecutor by lazy {
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "HyperCopy-ClipboardLaunch").apply { isDaemon = true }
+        }
+    }
+
     fun request(context: Context) {
         // 单调时钟：这段差值算的是「隔了多久」，墙上时钟被改过（校时、手动改、时区脚本）
         // 会算出负数，负数小于窗口就等于把所有复制事件无限期吞掉，直到真实时间追上那个旧值。
         val now = SystemClock.elapsedRealtime()
         if (!shouldRequestNow(now, lastRequestAt, REQUEST_DEBOUNCE_MILLIS)) return
         lastRequestAt = now
+        val appContext = context.applicationContext
+        launchExecutor.execute { startFloatingActivity(appContext) }
+    }
+
+    /** 真正拉起透明 Activity：fork shell（或直接 startActivity），会阻塞到 fork 结束。 */
+    private fun startFloatingActivity(context: Context) {
         val token = UUID.randomUUID().toString()
         pendingToken = token
         if (ShizukuPermission.isGranted() && startByShizuku(context, token, ACTION_READ_CLIPBOARD, needSource = true)) return
