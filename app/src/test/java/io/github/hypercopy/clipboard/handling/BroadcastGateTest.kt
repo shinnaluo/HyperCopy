@@ -51,4 +51,23 @@ class BroadcastGateTest {
         // lru-0 的记录已被挤掉，1 秒内再来一条也会被放行
         assertTrue(BroadcastGate.shouldAccept("lru-0", "x", 30_100L))
     }
+
+    @Test
+    fun `时间往回跳不会把来源永久锁死`() {
+        // 墙钟被往回调：差值变负。以前只判 `< MIN_INTERVAL`，负值恒成立 → 这个来源一直被限流，
+        // 剪贴板监听整段时间失效，日志里只说「被限流」
+        assertTrue(BroadcastGate.shouldAccept("clock-back", "x", 50_000L))
+        assertTrue(BroadcastGate.shouldAccept("clock-back", "y", 20_000L))
+    }
+
+    @Test
+    fun `入口限流读单调时钟`() {
+        val file = java.io.File("src/main/java/io/github/hypercopy/clipboard/handling/ClipboardTextReceiver.kt")
+        if (!file.exists()) return
+        val source = file.readText()
+        assertTrue(
+            "入口限流必须用 SystemClock.elapsedRealtime()，墙钟回跳会让来源一直被限流",
+            source.contains("BroadcastGate.shouldAccept(source, text, SystemClock.elapsedRealtime())"),
+        )
+    }
 }

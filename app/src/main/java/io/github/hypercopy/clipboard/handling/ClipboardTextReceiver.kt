@@ -3,6 +3,7 @@ package io.github.hypercopy.clipboard.handling
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import io.github.hypercopy.Config
 import io.github.hypercopy.ErrorSummary
 import io.github.hypercopy.HyperLog
@@ -41,7 +42,11 @@ internal object BroadcastGate {
         val key = source.take(64)
         synchronized(lastAcceptedAt) {
             val last = lastAcceptedAt[key]
-            if (last != null && now - last < MIN_INTERVAL_MILLIS) {
+            // 差值必须落在 0..MIN_INTERVAL 之间才算「刚来过」。负值说明时间往回跳了：
+            // 以前只判 `< MIN_INTERVAL`，一个负数差值会让这个来源一直被限流，
+            // 直到墙钟追上来为止——那段时间剪贴板监听整个失效，日志还只说「被限流」
+            val delta = if (last == null) Long.MAX_VALUE else now - last
+            if (delta in 0 until MIN_INTERVAL_MILLIS) {
                 HyperLog.d(TAG, "clipboard broadcast throttled source=$key")
                 return false
             }
@@ -60,7 +65,9 @@ class ClipboardTextReceiver : BroadcastReceiver() {
         if (intent.action != Config.ACTION_HANDLE_CLIPBOARD_TEXT) return
         val text = intent.getStringExtra(Config.EXTRA_CLIPBOARD_TEXT) ?: return
         val source = intent.getStringExtra(Config.EXTRA_CLIPBOARD_SOURCE) ?: "unknown"
-        if (!BroadcastGate.shouldAccept(source, text, System.currentTimeMillis())) return
+        // 限流算的是「离上一条过了多久」，得用单调时钟：墙钟被用户往回一调，
+        // 差值变负，这个来源就会一直被限流（ClipboardTextHandler 的去重早就是这么做的）
+        if (!BroadcastGate.shouldAccept(source, text, SystemClock.elapsedRealtime())) return
         // 广播是系统进程发来的前台广播，onReceive 有超时；读盘、判监听模式、跑规则、发通知全部挪到工作线程，
         // 主线程只做取 extra 这类纯内存操作，冷启动时不占主线程时间。
         val appContext = context.applicationContext
