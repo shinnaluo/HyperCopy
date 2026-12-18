@@ -35,10 +35,13 @@ class NoTriggerTextFallbackTest {
             "launchAfterClipboardClear 的 expectedText 不能带默认值",
             !Regex("""expectedText: String = """).containsMatchIn(text),
         )
-        // 每个调用点都要显式传一个原文实参
-        val callSites = Regex("""launchAfterClipboardClear\(\s*\n\s*\w+,\s*\n\s*[\w.]+,\s*\n\s*[\w.]+,""")
-            .findAll(text).count()
-        val allCalls = Regex("""launchAfterClipboardClear\(""").findAll(text).count() - 1 // 去掉定义处
-        assertTrue("调用点都要传三个实参：$callSites / $allCalls", callSites == allCalls)
+        // 每个调用点都要显式传原文（包装函数自己那一处定义不算）
+        val calls = text.substringBefore("internal fun launchAfterClipboardClear(")
+        val markers = Regex("""launchAfterClipboardClear\(""").findAll(calls).toList()
+        assertTrue("至少要有跳转的调用点", markers.isNotEmpty())
+        markers.forEach { m ->
+            val snippet = calls.substring(m.range.last, minOf(calls.length, m.range.last + 160))
+            assertTrue("调用点没把原文传进去：${snippet.take(80)}", snippet.contains("sourceText"))
+        }
     }
 }

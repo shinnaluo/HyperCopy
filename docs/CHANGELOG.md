@@ -1,3 +1,11 @@
+## v1.219
+
+- 自查「代码质量低」：挑调用链最长的一处（提交 → 确认 → 启动 → 回落）逐行看。`PendingJumpCoordinator` 里 `confirm()` 和 `launch()` 各自写了一份几乎相同的 `when (jump)`（Intent / WebView / 系统链接三分支，同样的 `launchAfterClipboardClear` + `recordJump` 回调），两份已经走偏：直接跳那条会先查「目标 App 在这个用户下装没装」，点通知那条不查，同一个系统链接换个入口行为就不一样。
+- 抽出唯一分发点 `dispatchJump(context, jump, clearClipboardAfterJump, sourceText, userId, preload)`：两条入口只负责算 `userId`（点击路径还要把 `entry.preload` 传进去复用已解析的 WebView）和决定用哪份原文，三分支逻辑只留一份，系统链接分支的两路都带上「先查是否已装」。
+- 行为差异说明：点通知走系统链接时现在也会先判「该用户下是否已装」，未装直接算没打开，不再白起一次特权调用；其余路径行为不变。
+- 补 `JumpDispatchSingleEntryTest`（3 条）：`when (jump)` 只允许分发与记录两处、`confirm` 里不得再自己分发、`launchAfterClipboardClear` 的调用点只允许分发函数里的两处。同时把 `NoTriggerTextFallbackTest` 里那条按换行排版匹配调用点的断言改成按实参位次判断（重构后调用点排版变了，原断言会因为排版格式而不是语义失败）。
+- 单测 527 → 530。
+
 ## v1.218
 
 - 自查「无用代码」：从入口（`App`、`MainActivity`、各 Receiver、hook）反向清点。678 条字符串 **0 条未引用**；39 个 `Config.KEY_*` 全部有引用；`SettingsRepository` 的 92 个方法里查出的 4 个「未被外部调用」都是内部互调（`readJumpNotificationMode`/`mergeKeywords`/`applyDesktopIconComponent`/`desktopIconComponent`），不算死代码；没有未引用的顶层常量与类。

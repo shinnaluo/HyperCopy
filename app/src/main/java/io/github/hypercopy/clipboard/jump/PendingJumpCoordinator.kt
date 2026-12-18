@@ -183,50 +183,7 @@ object PendingJumpCoordinator {
         // 从候选页挑一条却跳进主用户，同一个链接换个入口就换了登录态。
         val userId = resolveLaunchUserId(selectedUserId, selectedClonedAppUserId(appContext))
         HyperLog.d(TAG, "confirm choice=$choice target=${jump.packageName} user=$userId")
-        when (jump) {
-            is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(appContext, jump.intent)) {
-                // 结果必须等真正启动完再记：清空剪贴板这一步可能要等广播回执或目标应用上前台
-                launchAfterClipboardClear(
-                    appContext,
-                    entry.clearClipboardAfterJump,
-                    entry.sourceText,
-                    onLaunched = { launched -> recordJump(appContext, jump, launched) },
-                ) { ActivityLaunchStrategy.launch(appContext, jump.intent, userId) }
-            } else {
-                // 预检就不过：结果不是「跳过去了」，记成「只打开了应用」，理由一并落库
-                recordJump(appContext, jump, launched = false, openAppOnly = true)
-                openTargetAppOnly(appContext, jump, userId)
-            }
-            is PendingJump.WebViewJump -> {
-                // 以前这里在解析前就按「成功」记一条：目标没起来、解析失败也照样是绿的。
-                // 现在等真正启动完再落记录，和 Intent 跳转同一个口径。
-                val onLaunched: (Boolean) -> Unit = { launched ->
-                    recordJump(appContext, jump, launched)
-                }
-                val preload = entry.preload
-                if (preload != null) {
-                    preload.continueLaunch(appContext, userId, onLaunched)
-                } else {
-                    HeadlessWebViewResolver.resolveAndLaunch(
-                        appContext,
-                        jump.url,
-                        jump.packageName,
-                        entry.clearClipboardAfterJump,
-                        userId,
-                        onLaunched,
-                        entry.sourceText,
-                    )
-                }
-            }
-            is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
-                appContext,
-                entry.clearClipboardAfterJump,
-                entry.sourceText,
-                onLaunched = { opened -> recordJump(appContext, jump, launched = opened) },
-            ) {
-                SystemLinkRepository(appContext).openLink(userId ?: jump.userId, jump.url)
-            }
-        }
+        dispatchJump(appContext, jump, entry.clearClipboardAfterJump, entry.sourceText, userId, entry.preload)
     }
 
     /**
@@ -260,39 +217,62 @@ object PendingJumpCoordinator {
         clearClipboardAfterJump: Boolean,
         sourceText: String,
     ) {
-        val configuredUserId = selectedClonedAppUserId(context)
+        dispatchJump(context, jump, clearClipboardAfterJump, sourceText, selectedClonedAppUserId(context))
+    }
+
+    /**
+     * 三种跳转的唯一分发点。
+     *
+     * 以前这里有两份几乎一样的 `when (jump)`：一份给「没有通知、直接跳」，一份给「点了通知」。
+     * 两份各自演化，已经出现过差异——直接跳那条会先查目标 App 在不在该用户下，点击那条不查，
+     * 同一个系统链接换个入口行为就不一样。现在只留这一份，两条入口只是把 userId 和
+     * 预加载的 WebView 传进来。
+     *
+     * 结果一律等真正启动完才记账（`onLaunched` 里落库）：提前记会写出「跳转成功」但目标没起来。
+     */
+    private fun dispatchJump(
+        context: Context,
+        jump: PendingJump,
+        clearClipboardAfterJump: Boolean,
+        sourceText: String,
+        userId: Int?,
+        preload: HeadlessWebViewResolver.Preload? = null,
+    ) {
+        val onLaunched: (Boolean) -> Unit = { launched -> recordJump(context, jump, launched) }
         when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(context, jump.intent)) {
-                launchAfterClipboardClear(
-                    context,
-                    clearClipboardAfterJump,
-                    sourceText,
-                    onLaunched = { launched -> recordJump(context, jump, launched) },
-                ) { ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId) }
+                launchAfterClipboardClear(context, clearClipboardAfterJump, sourceText, onLaunched) {
+                    ActivityLaunchStrategy.launch(context, jump.intent, userId)
+                }
             } else {
+                // 预检就不过：结果不是「跳过去了」，记成「只打开了应用」，理由一并落库
                 recordJump(context, jump, launched = false, openAppOnly = true)
-                openTargetAppOnly(context, jump, configuredUserId)
+                openTargetAppOnly(context, jump, userId)
             }
-            is PendingJump.WebViewJump -> HeadlessWebViewResolver.resolveAndLaunch(
-                context,
-                jump.url,
-                jump.packageName,
-                clearClipboardAfterJump,
-                configuredUserId,
-                onLaunched = { launched -> recordJump(context, jump, launched) },
-                expectedText = sourceText,
-            )
+            is PendingJump.WebViewJump -> if (preload != null) {
+                preload.continueLaunch(context, userId, onLaunched)
+            } else {
+                HeadlessWebViewResolver.resolveAndLaunch(
+                    context,
+                    jump.url,
+                    jump.packageName,
+                    clearClipboardAfterJump,
+                    userId,
+                    onLaunched,
+                    sourceText,
+                )
+            }
             is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
                 context,
                 clearClipboardAfterJump,
                 sourceText,
-                onLaunched = { opened -> recordJump(context, jump, launched = opened) },
+                onLaunched = onLaunched,
             ) {
                 val repository = SystemLinkRepository(context)
-                val userId = configuredUserId ?: jump.userId
+                val targetUserId = userId ?: jump.userId
                 // 目标 App 在这个用户下没装就别硬跳，直接算没打开
-                (jump.packageName.isBlank() || repository.isPackageInstalledForUser(userId, jump.packageName)) &&
-                    repository.openLink(userId, jump.url)
+                (jump.packageName.isBlank() || repository.isPackageInstalledForUser(targetUserId, jump.packageName)) &&
+                    repository.openLink(targetUserId, jump.url)
             }
         }
     }
