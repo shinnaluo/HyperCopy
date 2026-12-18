@@ -1,5 +1,6 @@
 package io.github.hypercopy.data.rules
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.edit
@@ -24,7 +25,6 @@ import java.util.concurrent.TimeUnit
  * 超过窗口再发一次，避免 hook 侧真的丢了索引后一直退化成全量转发。
  */
 object TriggerIndexSync {
-    private const val TAG = "HyperCopy"
     private const val DEBOUNCE_MILLIS = 250L
 
     private const val KEY_TRIGGER_FINGERPRINT = "trigger_index_fingerprint"

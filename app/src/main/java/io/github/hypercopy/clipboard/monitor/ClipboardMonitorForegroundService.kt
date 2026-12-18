@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.monitor
 
+import io.github.hypercopy.HyperLog.TAG
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -18,7 +19,6 @@ import io.github.hypercopy.R
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.ui.framework.MainActivity
 
-private const val TAG = "HyperCopy"
 
 class ClipboardMonitorForegroundService : Service() {
     private var screenOffPaused = false

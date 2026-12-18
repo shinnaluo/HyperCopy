@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.jump
 
+import io.github.hypercopy.HyperLog.TAG
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -39,7 +40,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.launch
 
 object PendingJumpCoordinator {
-    private const val TAG = "HyperCopy"
     private const val NOTIFICATION_ID = 2001
     private const val EXPIRE_MILLIS = 5_000L
 

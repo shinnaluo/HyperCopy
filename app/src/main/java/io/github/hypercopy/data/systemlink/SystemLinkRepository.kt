@@ -30,7 +30,7 @@ data class AndroidUser(
 )
 
 class SystemLinkRepository(private val context: Context) {
-    private val tag = "HyperCopy"
+    private val tag = HyperLog.TAG
     private val settingsRepository = SettingsRepository(context.applicationContext)
 
     fun readApps(userId: Int): List<SystemLinkApp> {

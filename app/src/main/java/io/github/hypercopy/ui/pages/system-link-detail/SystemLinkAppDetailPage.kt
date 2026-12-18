@@ -64,7 +64,7 @@ fun SystemLinkAppDetailPage(
         val apps = withContext(Dispatchers.IO) {
             runCatching { systemLinkRepository.readApps(userId) }
                 .getOrElse { throwable ->
-                    HyperLog.d("HyperCopy", "load system links failed", throwable)
+                    HyperLog.d(HyperLog.TAG, "load system links failed", throwable)
                     emptyList()
                 }
         }
@@ -125,7 +125,7 @@ fun SystemLinkAppDetailPage(
                             withContext(Dispatchers.IO) {
                                 runCatching {
                                     systemLinkRepository.setLinkHandlingAllowed(userId, app.packageName, enabled)
-                                }.onFailure { HyperLog.d("HyperCopy", "toggle app system link failed", it) }
+                                }.onFailure { HyperLog.d(HyperLog.TAG, "toggle app system link failed", it) }
                             }
                             loadApp()
                         }
@@ -149,7 +149,7 @@ fun SystemLinkAppDetailPage(
                                 withContext(Dispatchers.IO) {
                                     runCatching {
                                         systemLinkRepository.setDomainEnabled(userId, app.packageName, domain.host, enabled)
-                                    }.onFailure { HyperLog.d("HyperCopy", "toggle domain link failed", it) }
+                                    }.onFailure { HyperLog.d(HyperLog.TAG, "toggle domain link failed", it) }
                                 }
                                 loadApp()
                             }

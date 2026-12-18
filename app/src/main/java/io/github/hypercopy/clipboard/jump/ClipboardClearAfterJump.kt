@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.jump
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -75,7 +76,6 @@ internal class ClearOnce {
  * 这里只关心「把这段文字从剪贴板拿掉，且别误伤用户后来复制的东西」。
  */
 internal object ClipboardClearAfterJump {
-    private const val TAG = "HyperCopy"
 
     /** 有序广播的回执一般不慢；超时就当没清成，退到 App 侧。 */
     private const val LSPOSED_TIMEOUT_MILLIS = 500L

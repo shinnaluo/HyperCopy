@@ -1,5 +1,6 @@
 package io.github.hypercopy.mail
 
+import io.github.hypercopy.HyperLog.TAG
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.google.android.gms.tasks.Tasks
@@ -33,7 +34,6 @@ import java.util.concurrent.TimeUnit
  * （logo、横幅），重试也白花时间。
  */
 object MailImageOcr {
-    private const val TAG = "HyperCopy"
 
     /** 识别器是个重对象，懒加载一次复用；首次调用会加载模型，约几百毫秒。 */
     private val recognizer by lazy {

@@ -109,7 +109,7 @@ fun DiagnosticsPage(
                             .toSet(),
                     ),
                 )
-            }.onFailure { HyperLog.e("HyperCopy", "refreshRuleStats failed", it) }.getOrNull()
+            }.onFailure { HyperLog.e(HyperLog.TAG, "refreshRuleStats failed", it) }.getOrNull()
         } ?: return
         ruleCount = stats.count
         duplicateExtras = stats.extras
@@ -140,7 +140,7 @@ fun DiagnosticsPage(
                     usage = usage,
                     orderByUsage = usageOrdering,
                 )
-            }.onFailure { HyperLog.e("HyperCopy", "diagnoseRules failed", it) }.getOrNull()
+            }.onFailure { HyperLog.e(HyperLog.TAG, "diagnoseRules failed", it) }.getOrNull()
         }
     }
 

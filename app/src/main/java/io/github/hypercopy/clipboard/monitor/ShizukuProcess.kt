@@ -1,9 +1,9 @@
 package io.github.hypercopy.clipboard.monitor
 
+import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.HyperLog
 
 object ShizukuProcess {
-    private const val TAG = "HyperCopy"
 
     fun start(command: Array<String>): Process? {
         return runCatching {

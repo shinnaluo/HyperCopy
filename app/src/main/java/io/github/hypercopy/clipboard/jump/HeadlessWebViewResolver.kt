@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.jump
 
+import io.github.hypercopy.HyperLog.TAG
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
@@ -16,7 +17,6 @@ import io.github.hypercopy.isWebUrl
 import java.util.concurrent.atomic.AtomicBoolean
 
 object HeadlessWebViewResolver {
-    private const val TAG = "HyperCopy"
     private const val TIMEOUT_MILLIS = 3_000L
     private val handler = Handler(Looper.getMainLooper())
 

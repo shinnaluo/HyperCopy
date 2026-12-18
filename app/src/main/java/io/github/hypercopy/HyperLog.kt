@@ -19,6 +19,15 @@ import io.github.hypercopy.data.FileStamp
  * 导出来就是「level=… lines=0」这种空文件——明明出了问题，却什么都没留下。
  */
 object HyperLog {
+    /**
+     * 全 App 唯一的日志标签。
+     *
+     * 以前每个文件自己写一份 `private const val TAG = "HyperCopy"`（33 份），另有十来处
+     * 直接把字面量塞进 `HyperLog.d("HyperCopy", ...)`。tag 是拿 logcat 过滤的抓手，真改名时
+     * 漏一处就等于那条日志再也搜不到，所以只留这一处。
+     */
+    const val TAG = "HyperCopy"
+
     @Volatile
     private var context: Context? = null
 

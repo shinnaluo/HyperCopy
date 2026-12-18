@@ -1,5 +1,6 @@
 package io.github.hypercopy.data.history
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import io.github.hypercopy.data.JsonListStore
 import org.json.JSONArray
@@ -105,7 +106,6 @@ class JumpHistoryRepository(private val context: Context) {
     }
 
     companion object {
-        private const val TAG = "HyperCopy"
         const val FILE_NAME = "jump_history.json"
         const val MAX_ENTRIES = 100
         private const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000

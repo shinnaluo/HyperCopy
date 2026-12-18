@@ -1,5 +1,6 @@
 package io.github.hypercopy.mail
 
+import io.github.hypercopy.HyperLog.TAG
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -32,7 +33,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   [MailCodeNotificationListener] 起来时会顺手重排一次（见那里）。
  */
 object MailCodePoller {
-    private const val TAG = "HyperCopy"
     private const val REQUEST_CODE = 4211
 
     private const val NOTIFICATION_ID = 1202

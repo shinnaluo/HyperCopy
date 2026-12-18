@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.handling
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,7 +12,6 @@ import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 
-private const val TAG = "HyperCopy"
 
 /**
  * 入口闸门。

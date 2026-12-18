@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.handling
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.os.SystemClock
 import io.github.hypercopy.Config
@@ -26,7 +27,6 @@ import io.github.hypercopy.data.AppIoScope
 import kotlinx.coroutines.launch
 
 object ClipboardTextHandler {
-    private const val TAG = "HyperCopy"
     private const val DUPLICATE_WINDOW_MILLIS = 1_500L
 
     /** 候选上限：岛上最多两个按钮，候选页列出三条封顶，和规则侧保持一致。 */

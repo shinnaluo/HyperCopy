@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.handling
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,7 +12,6 @@ import io.github.hypercopy.data.rules.extractFirstInputUrl
 import io.github.hypercopy.data.settings.SettingsRepository
 
 object SystemLinkHandler {
-    private const val TAG = "HyperCopy"
     private const val GENERIC_WEB_URL = "https://www.example.com/"
 
     /** 通用浏览器集合基本不变，却每次复制都要问一遍 PackageManager，缓存一分钟。 */

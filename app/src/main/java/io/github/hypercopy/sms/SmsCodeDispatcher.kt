@@ -1,5 +1,6 @@
 package io.github.hypercopy.sms
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.os.SystemClock
 import io.github.hypercopy.HyperLog
@@ -25,7 +26,6 @@ import io.github.hypercopy.notify.shouldFallbackToClipboard
  * 上图片识别、要不要扩关键词的唯一依据，不然一直在猜。
  */
 object SmsCodeDispatcher {
-    private const val TAG = "HyperCopy"
 
     fun dispatch(context: Context, body: String, sender: String) = handle(context, body, sender, fromMail = false)
 

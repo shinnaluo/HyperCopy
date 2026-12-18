@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -19,7 +20,6 @@ import io.github.hypercopy.HyperLog
  * 不校验的版本，写失败照样弹「已复制」，是同一个坑。
  */
 object AppClipboard {
-    private const val TAG = "HyperCopy"
 
     /** 清空剪贴板（跳转后清理）。label 用固定常量，避免被当成一次用户复制记录。 */
     fun clear(context: Context) {

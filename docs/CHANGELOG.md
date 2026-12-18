@@ -1,3 +1,8 @@
+## v1.235
+
+- 日志标签收成一处：`HyperLog.TAG`。原来 33 个文件各自 `private const val TAG = "HyperCopy"`，另有十来处直接把字面量塞进 `HyperLog.d("HyperCopy", …)`；本地声明全删、改成 `import io.github.hypercopy.HyperLog.TAG`（调用点一个字没动），四个伴生 `TAG` 与 `SystemLinkRepository` 的小写 `tag` 改为引用统一常量，对外名字与值都不变。
+- 新增 `LogTagSingleSourceTest` 2 条守卫：除 `HyperLog.kt` 外不许再出现这份字面量（User-Agent、导出文件 `exportedBy`、注释白名单除外）。
+
 ## v1.234
 
 - 冷启动主线程收口：`App.onCreate` 里的 IMAP 兜底闹钟（`MailCodePoller.schedule` 内含一次到 AlarmManagerService 的 binder 调用）挪进已有的 `AppIoScope.launch`，与触发索引同步同一批后台跑；失败只记一条日志。

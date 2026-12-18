@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.privileged
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.content.Intent
 import io.github.hypercopy.HyperLog
@@ -8,7 +9,6 @@ import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.data.settings.SettingsRepository
 
 object ActivityLaunchStrategy {
-    private const val TAG = "HyperCopy"
 
     /**
      * 目标应用是否注册了能接住这个 Intent 的入口。

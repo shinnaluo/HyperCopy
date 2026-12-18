@@ -1,5 +1,6 @@
 package io.github.hypercopy.data.events
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.os.SystemClock
 import io.github.hypercopy.data.JsonListStore
@@ -91,7 +92,6 @@ data class CodeMissSummary(val total: Int, val imageMiss: Int) {
  * 复制很密集时不会每次都落盘。
  */
 object EventLogRepository {
-    private const val TAG = "HyperCopy"
     private const val FILE_NAME = "hypercopy_events.json"
 
     /**

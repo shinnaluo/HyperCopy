@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.monitor
 
+import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.withinWindow
 
 import android.content.ComponentName
@@ -13,7 +14,6 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 object ClipboardFocusRequester {
-    private const val TAG = "HyperCopy"
     private const val REQUEST_DEBOUNCE_MILLIS = 800L
     private const val SHIZUKU_COMMAND_TIMEOUT_MILLIS = 3_000L
 

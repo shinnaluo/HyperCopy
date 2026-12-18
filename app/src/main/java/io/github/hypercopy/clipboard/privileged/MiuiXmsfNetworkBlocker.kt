@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.privileged
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.os.SystemClock
 import io.github.hypercopy.HyperLog
@@ -7,7 +8,6 @@ import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuProcess
 
 object MiuiXmsfNetworkBlocker {
-    private const val TAG = "HyperCopy"
     private const val XMSF_PACKAGE = "com.xiaomi.xmsf"
     private const val BINDER_COMMAND_CLASS = "io.github.hypercopy.clipboard.privileged.MiuiXmsfFirewallBinderCommand"
     private const val BLOCK_MILLIS = 80L

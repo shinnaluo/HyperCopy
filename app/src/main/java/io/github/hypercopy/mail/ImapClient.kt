@@ -1,5 +1,6 @@
 package io.github.hypercopy.mail
 
+import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import java.io.ByteArrayOutputStream
@@ -31,7 +32,6 @@ import javax.net.ssl.SSLSocketFactory
  * 完全不同，混成一句「检查失败」等于什么都没说。
  */
 object ImapClient {
-    private const val TAG = "HyperCopy"
     private const val TIMEOUT_MS = 15_000
 
     /** 单封邮件最多解析这么多个 part，防畸形邮件把一轮轮询拖住。 */

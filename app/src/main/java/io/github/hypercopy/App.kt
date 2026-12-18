@@ -23,7 +23,7 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
             // 读配置是现成的，但 `setAndAllowWhileIdle` 是一次到 AlarmManagerService 的 binder 调用，
             // 冷启动主线程上没有理由等它 —— 排晚几十毫秒对「下一次检查」毫无影响。
             runCatching { MailCodePoller.schedule(this@App) }
-                .onFailure { HyperLog.d("HyperCopy", "schedule mail poll at startup failed", it) }
+                .onFailure { HyperLog.d(HyperLog.TAG, "schedule mail poll at startup failed", it) }
             // 启动时把触发索引同步给 hook（重启后 hook 内存为空，靠这一次补回，避免退化成全量转发）
             TriggerIndexSync.sync(this@App)
         }

@@ -21,6 +21,6 @@ class ClipboardChangeProbe(context: Context) {
     }
 
     private companion object {
-        const val TAG = "HyperCopy"
+        const val TAG = HyperLog.TAG
     }
 }

@@ -1,12 +1,12 @@
 package io.github.hypercopy.clipboard.handling
 
+import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.HyperLog
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 
 object OneRedirectResolver {
-    private const val TAG = "HyperCopy"
     private const val TIMEOUT_MILLIS = 2_000
 
     fun resolve(url: String): String {

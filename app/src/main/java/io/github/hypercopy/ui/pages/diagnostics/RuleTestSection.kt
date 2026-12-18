@@ -94,7 +94,7 @@ internal fun RuleTestSection(
             if (ActivityLaunchStrategy.canHandle(context, intent)) return hit
             return context.getString(R.string.rule_test_target_reject, hit)
         }.getOrElse {
-            HyperLog.e("HyperCopy", "rule test failed", it)
+            HyperLog.e(HyperLog.TAG, "rule test failed", it)
             context.getString(R.string.rule_test_failed, it.message ?: it.javaClass.simpleName)
         }
     }
@@ -108,7 +108,7 @@ internal fun RuleTestSection(
                 context.getString(R.string.sms_code_test_miss)
             }
         }.getOrElse {
-            HyperLog.e("HyperCopy", "sms code test failed", it)
+            HyperLog.e(HyperLog.TAG, "sms code test failed", it)
             context.getString(R.string.rule_test_failed, it.message ?: it.javaClass.simpleName)
         }
     }

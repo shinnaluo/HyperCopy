@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.monitor
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -8,7 +9,6 @@ import rikka.shizuku.Shizuku
 import java.util.concurrent.atomic.AtomicBoolean
 
 object ShizukuPermission {
-    private const val TAG = "HyperCopy"
     private const val REQUEST_CODE = 3001
     private const val BINDER_WAIT_TIMEOUT_MS = 3_000L
     private val permissionLock = Any()

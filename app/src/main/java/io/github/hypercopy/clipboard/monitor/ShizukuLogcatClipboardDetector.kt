@@ -57,6 +57,6 @@ class ShizukuLogcatClipboardDetector(
     }
 
     private companion object {
-        const val TAG = "HyperCopy"
+        const val TAG = HyperLog.TAG
     }
 }

@@ -1,5 +1,6 @@
 package io.github.hypercopy.sms
 
+import io.github.hypercopy.HyperLog.TAG
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -22,7 +23,6 @@ import java.util.concurrent.TimeUnit
  * 调用方必须在**后台线程**执行：注入是异步广播 + 等待结果，主线程上等会卡住广播回调。
  */
 object PrivilegedClipboard {
-    private const val TAG = "HyperCopy"
 
     /** system_server 要走一次广播调度 + 剪贴板服务，800ms 在低端机上偶尔不够。 */
     private const val TIMEOUT_MILLIS = 1_200L

@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.privileged
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Intent
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
@@ -7,7 +8,6 @@ import io.github.hypercopy.clipboard.monitor.ShizukuProcess
 import java.util.concurrent.TimeUnit
 
 object ShizukuActivityLauncher {
-    private const val TAG = "HyperCopy"
     private const val TIMEOUT_SECONDS = 5L
 
     fun launch(intent: Intent, userId: Int = 0): Boolean {

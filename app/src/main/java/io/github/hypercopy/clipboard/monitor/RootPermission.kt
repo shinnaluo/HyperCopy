@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.monitor
 
+import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.withinWindow
 
 import io.github.hypercopy.HyperLog
@@ -19,7 +20,6 @@ import java.util.concurrent.TimeUnit
  * 而默认的 LSPosed 模式走的正是这条分支。
  */
 object RootPermission {
-    private const val TAG = "HyperCopy"
     private const val TIMEOUT_SECONDS = 5L
 
     /** 结论缓存时长：够挡住来回切页面的重复探测，又不至于授权被吊销了还在骗自己。 */

@@ -1,5 +1,6 @@
 package io.github.hypercopy.notify
 
+import io.github.hypercopy.HyperLog.TAG
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -19,7 +20,6 @@ import io.github.hypercopy.ui.framework.MainActivity
  * 只在「放弃」这一刻发一次：重建过程中的每一次失败都有下一次，不该打扰。
  */
 object MonitorStopNotice {
-    private const val TAG = "HyperCopy"
 
     /** 与跳转 2001、验证码 1201、邮箱授权 1202 分开，互不顶替。 */
     const val NOTIFICATION_ID = 1203

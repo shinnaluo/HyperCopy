@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.privileged
 
+import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.clipboard.monitor.ShizukuProcess
@@ -9,7 +10,6 @@ import java.util.concurrent.TimeUnit
 data class ShellResult(val exitCode: Int, val output: String)
 
 object PrivilegedShell {
-    private const val TAG = "HyperCopy"
     private const val TIMEOUT_SECONDS = 8L
 
     fun run(settingsRepository: SettingsRepository, command: String): ShellResult {

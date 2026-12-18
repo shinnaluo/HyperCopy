@@ -193,7 +193,7 @@ class MailCodeNotificationListener : NotificationListenerService() {
     }
 
     private companion object {
-        const val TAG = "HyperCopy"
+        const val TAG = HyperLog.TAG
 
         /** 同一邮箱 App 的图片识别冷却：一分钟内只认一张，够覆盖「一条验证码 + 一条广告」。 */
         const val OCR_COOLDOWN_MILLIS = 60_000L

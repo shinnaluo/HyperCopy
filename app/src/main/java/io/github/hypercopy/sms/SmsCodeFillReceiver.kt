@@ -41,7 +41,7 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                     if (copied) {
                         SmsCodeNotifier.cancelAfterFill(context, code)
                     } else {
-                        HyperLog.d("HyperCopy", "copy from notification failed, keep it")
+                        HyperLog.d(HyperLog.TAG, "copy from notification failed, keep it")
                         toast(context, context.getString(R.string.clipboard_copy_failed))
                     }
                     return@Thread
@@ -59,7 +59,7 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                     // 注入没交出去（当时没有可打的输入框 / system_server 没回话）：
                     // 别静默，通知留着让用户重试，同时补一次剪贴板给个兜底
                     val copied = PrivilegedClipboard.write(context, code)
-                    if (!copied) HyperLog.d("HyperCopy", "fill fallback copy failed")
+                    if (!copied) HyperLog.d(HyperLog.TAG, "fill fallback copy failed")
                     toast(
                         context,
                         context.getString(

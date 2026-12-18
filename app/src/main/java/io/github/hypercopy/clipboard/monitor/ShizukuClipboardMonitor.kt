@@ -1,5 +1,6 @@
 package io.github.hypercopy.clipboard.monitor
 
+import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.os.SystemClock
 import android.os.Handler
@@ -12,7 +13,6 @@ import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
 
 object ShizukuClipboardMonitor {
-    private const val TAG = "HyperCopy"
 
     /** 连续重建上限：超过就放弃，避免在没权限时无限重启。 */
     private const val MAX_RESTART_ATTEMPTS = 3

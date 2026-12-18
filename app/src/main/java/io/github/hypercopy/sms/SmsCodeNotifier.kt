@@ -1,5 +1,6 @@
 package io.github.hypercopy.sms
 
+import io.github.hypercopy.HyperLog.TAG
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -28,7 +29,6 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object SmsCodeNotifier {
     const val NOTIFICATION_ID = 1201
-    private const val TAG = "HyperCopy"
     private const val FOCUS_PARAM = "miui.focus.param"
 
     /**
