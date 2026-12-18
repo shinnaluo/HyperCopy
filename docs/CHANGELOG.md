@@ -1,3 +1,31 @@
+## v1.257 — 清剪贴板那条快路其实每次都走成超时：回执投到了正在等它的那条线程上
+
+「跳完清剪贴板」在 LSPosed 模式下是发一条有序广播，system_server 里的模块比对内容后清空，
+回执用 `resultCode` 带回来。代码里是这么写的：
+
+```kotlin
+sendOrderedBroadcast(intent, Config.PERMISSION_CLEAR_CLIPBOARD, receiver, clearHandler, ...)
+latch.await(LSPOSED_TIMEOUT_MILLIS /* 500ms */, TimeUnit.MILLISECONDS)
+```
+
+`scheduler` 参数传的是 `clearHandler`——而这段代码本身就跑在 `clearHandler` 上（点岛之后
+`launchAfterClear` 从主线程把它 `post` 过来）。于是那条回执被排进一条正卡在 `await` 里的队列，
+永远轮不到执行，每次都等满 500ms 超时。后果有三个：
+
+- 点岛按钮到目标应用真正起来之间，固定白等半秒；
+- 日志里永远是「LSPosed clipboard clear did not complete」，看日志会以为模块没生效；
+- 既然判成失败，就还会退到 App 侧再清一遍（`clearByApp`），多一次读剪贴板的 IPC。
+
+（直接从复制事件跳、不走通知时 `launchAfterClear` 是在 logcat 读取线程上同步跑的，那条线程
+不是 `clearHandler`，回执收得到——所以这个毛病只在「点岛/点通知跳转」这条路上出现，而这条路
+正是用户最常走的那条。）
+
+修法是把回执投到别的 looper：`scheduler` 传 `null`，系统就投到主线程。`onReceive` 里只有一次
+赋值和一次 `countDown()`，放主线程不占时间；等待仍然留在 `clearHandler` 上，界面不受影响。
+
+`ClipboardClearSchedulerTest` 两条：广播调用段（去掉注释行后）不许出现 `clearHandler`；
+`work` 仍要 `post` 到 `clearHandler`、非主线程调用仍直接跑。
+
 ## v1.256 — 权限复核（第二轮）没有可删的；顺手把服务绑定回调里的 binder 挪出主线程
 
 先把权限这条线重新过了一遍：合并后的清单是 12 条（源码 11 条 + 自定义 4 条，去掉上一轮按名删除的

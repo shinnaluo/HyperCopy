@@ -83,7 +83,7 @@ internal object ClipboardClearAfterJump {
     /** 等 Shizuku 把目标应用拉到前台的时间。 */
     private const val SHIZUKU_TIMEOUT_MILLIS = 1_200L
 
-    /** 广播回执要在没有 Looper 的线程上收，主线程等着会卡住界面。 */
+    /** 等待和开跑都在后台：主线程上等回执会把界面卡住。回执本身走主线程（见 clearByLsposed）。 */
     private val clearHandler by lazy {
         Handler(HandlerThread("hypercopy-clipboard-clear").apply { start() }.looper)
     }
@@ -159,7 +159,11 @@ internal object ClipboardClearAfterJump {
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 Config.PERMISSION_CLEAR_CLIPBOARD,
                 receiver,
-                clearHandler,
+                // 回执必须投到别的 looper：这段代码本身就跑在 clearHandler 上，还正卡在下面的
+                // await 里，投过去的回执排在它自己后面永远轮不到执行——每次都等满 500ms 超时，
+                // 明明在 system_server 里清成功了也按失败退到 App 侧再清一遍。
+                // null = 投主线程；onReceive 只做一次赋值和一次 countDown，放主线程不占时间。
+                null,
                 android.app.Activity.RESULT_CANCELED,
                 null,
                 null,
