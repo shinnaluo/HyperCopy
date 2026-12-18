@@ -28,6 +28,24 @@ class DeadCodeGuardTest {
     }
 
     @Test
+    fun `规则库里不再留没人读的云取包名常量`() {
+        val text = source("src/main/java/io/github/hypercopy/data/rules/RuleRepository.kt") ?: return
+        assertFalse(
+            "云取包名只有 RuleGroup 内部排序要用，RuleRepository 里那份从来没人读",
+            text.contains("YUNGET_PACKAGE"),
+        )
+    }
+
+    @Test
+    fun `备份流程不再收一个没用过的设置仓库`() {
+        val text = source("src/main/java/io/github/hypercopy/ui/pages/settings/SettingsBackupFlow.kt") ?: return
+        assertFalse(
+            "SettingsBackupFlow 全程没读写设置，留着这个参数只是让调用方多 new 一个实例",
+            text.contains("SettingsRepository"),
+        )
+    }
+
+    @Test
     fun `WebViewClient 不再覆盖过时的字符串重载`() {
         listOf(
             "src/main/java/io/github/hypercopy/clipboard/jump/HeadlessWebViewResolver.kt",

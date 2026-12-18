@@ -67,7 +67,6 @@ internal fun SettingsPage(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
-    val settingsRepository = remember { SettingsRepository(context.applicationContext) }
     val versionLabel = remember(context) {
         runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -87,11 +86,10 @@ internal fun SettingsPage(
 
     // 备份、导出、导入这一整套流程都在 SettingsBackupFlow 里：页面只负责把 launcher 的回调接到它上面，
     // 读文件、判类型、写盘、提示都由它做（原来是 150 行 IO 逻辑夹在组合函数中间）
-    val backup = remember(settingsRepository) {
+    val backup = remember {
         SettingsBackupFlow(
             context = context,
             scope = coroutineScope,
-            repository = settingsRepository,
             onSettingsImported = onSettingsImported,
         )
     }

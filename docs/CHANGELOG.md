@@ -1,3 +1,22 @@
+## v1.246 — 无用代码（第七轮）：两个从来没被读过的符号
+
+这一轮把 `app/src/main` 全量过了一遍交叉引用：资源、字符串、顶层函数、常量、类都算了引用次数，
+真正没人读的只剩两处。
+
+一是 `RuleRepository` 顶上的 `YUNGET_PACKAGE = "com.yunget.app"`。云取这个包名在 `RuleGroup` 里有
+自己的私有常量，网盘类排序、磁力组归属都调那边那份；`RuleRepository` 这份从写进来那天起就没人读过，
+纯粹是搬家时留下的影子，还容易让人误以为规则库里也有「云取特殊处理」。
+
+二是 `SettingsBackupFlow` 的构造参数 `repository: SettingsRepository`。这个类从多轮拆分出来以后，
+读设置的部分都走 `context` 直接拿，整个文件里再没出现过 `repository` 一次。代价不只是多一个字段：
+`SettingsPage` 为了传它，专门 `remember { SettingsRepository(applicationContext) }` 建了个实例，
+而这个实例也只喂给这里——一起删掉，页面少一次对象创建。
+
+- 删 `data/rules/RuleRepository.kt` 的 `YUNGET_PACKAGE`。
+- 删 `SettingsBackupFlow` 的 `repository` 参数与 `SettingsRepository` 导入；`SettingsPage` 去掉那个只为传参而建的
+  `settingsRepository` 与 `remember(settingsRepository)` 的 key。
+- `DeadCodeGuardTest` 补 2 条：这两处不许再长回来。
+
 ## v1.245 — UI 不统一（第六轮）：弹窗里那对按钮的间距只剩一种
 
 弹窗底部「取消 / 确认」这对按钮是三拨写的。规则类的几处（导入、清空、冲突处理、规则集浏览）

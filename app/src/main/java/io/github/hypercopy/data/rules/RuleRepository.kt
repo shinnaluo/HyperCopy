@@ -9,9 +9,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
-/** 云取 App：网盘类第一优先级。 */
-private const val YUNGET_PACKAGE = "com.yunget.app"
-
 /**
  * 规则包里已经下线、但老设备上还残留的规则 id。
  * 新增下线规则时只往这里加，不要删旧值——升级路径可能跨好几个版本。

@@ -13,7 +13,6 @@ import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
-import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +31,6 @@ import kotlinx.coroutines.withContext
 internal class SettingsBackupFlow(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val repository: SettingsRepository,
     private val onSettingsImported: () -> Unit,
 ) {
     // 导入是先算账再写：这两份待确认的数据放在流程里，弹窗直接读
