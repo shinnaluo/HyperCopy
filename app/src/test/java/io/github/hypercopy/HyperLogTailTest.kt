@@ -44,4 +44,22 @@ class HyperLogTailTest {
         val text = (1..50).joinToString("\n") { "line-$it" }
         assertTrue(trimToTail(text, 100).length <= 100)
     }
+
+    @Test
+    fun `读回的旧行排在这次启动的新行前面`() {
+        // 读回落盘改成异步之后，新行可能先进缓冲：拼的时候旧行必须在前，否则导出顺序是乱的
+        assertEquals(listOf("old-1", "old-2", "new-1"), mergeRestoredLines(listOf("old-1", "old-2"), listOf("new-1"), 10))
+    }
+
+    @Test
+    fun `读回期间的新行不会被丢掉`() {
+        // 以前读回直接 clear()，启动那几行会静默消失
+        val merged = mergeRestoredLines(listOf("old"), listOf("new"), 10)
+        assertTrue(merged.contains("old") && merged.contains("new"))
+    }
+
+    @Test
+    fun `拼完超上限只留最近的尾部`() {
+        assertEquals(listOf("old-2", "new-1"), mergeRestoredLines(listOf("old-1", "old-2"), listOf("new-1"), 2))
+    }
 }

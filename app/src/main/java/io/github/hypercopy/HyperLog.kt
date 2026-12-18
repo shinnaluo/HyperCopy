@@ -53,7 +53,10 @@ object HyperLog {
     fun init(context: Context) {
         this.context = context.applicationContext
         refreshLevel()
-        restoreFromDisk()
+        // 读回落盘日志排在写队列最前面，不在 Application.onCreate 里同步做：
+        // 那份文件最多 240 KB，同步读一遍再按行切，冷启动白等几毫秒，而大多数启动根本不会导出日志。
+        // 同一个单线程执行器保证它一定先于之后追加的日志执行。
+        runCatching { writer.execute { restoreFromDisk() } }
     }
 
     /** 把上次运行落盘的那段读回内存缓冲，导出时前后两次运行能接上。 */
@@ -65,8 +68,11 @@ object HyperLog {
         }.getOrDefault(emptyList())
         if (stored.isEmpty()) return
         synchronized(bufferLock) {
+            // 读回是异步的，这期间可能已经有新行进来：老行在前、新行在后一起裁到上限。
+            // 以前这里直接 clear()，那几行会静默消失。
+            val merged = mergeRestoredLines(stored, buffer.toList(), MAX_LINES)
             buffer.clear()
-            stored.forEach { buffer.addLast(it) }
+            merged.forEach { buffer.addLast(it) }
         }
     }
 
@@ -198,6 +204,18 @@ internal fun tailLines(text: String, maxLines: Int): List<String> {
     if (maxLines <= 0) return emptyList()
     val all = text.split('\n').filter { it.isNotBlank() }
     return if (all.size <= maxLines) all else all.takeLast(maxLines)
+}
+
+/**
+ * 读回的旧行和读回期间新产生的行拼成一份缓冲。
+ *
+ * [stored] 来自磁盘、时间在前，[current] 是这次启动后已经记下的，两者按顺序接起来再裁到上限；
+ * 直接取 [stored] 会把启动那几行丢掉，直接取 [current] 又等于没读回。
+ */
+internal fun mergeRestoredLines(stored: List<String>, current: List<String>, maxLines: Int): List<String> {
+    if (maxLines <= 0) return emptyList()
+    val merged = stored + current
+    return if (merged.size <= maxLines) merged else merged.takeLast(maxLines)
 }
 
 /** 从尾部截到 [maxChars] 个字符，并从第一个整行开始，避免把半行留在文件开头。 */
