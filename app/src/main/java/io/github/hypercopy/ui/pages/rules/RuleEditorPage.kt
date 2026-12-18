@@ -292,9 +292,11 @@ private fun RuleEditorForm(
                             // 模板里的占位符取不到值不会报错，只会拼出缺参数的链接：
                             // 提示一句但不拦，可选参数本来就可能留空
                             if (usesTemplate) {
+                                // 用「真正会存下去的那几条」做体检：空白行保存时会被丢掉，
+                                // 一条不剩时还会补默认正则。按原始行数去数会直接数错序号。
                                 templateIssues(
                                     template = targetTemplate,
-                                    extractionRegexes = if (usesExtraction) extractionRegexes else emptyList(),
+                                    extractionRegexes = effectiveExtractionRegexes(extractionRegexes, usesExtraction),
                                 ).firstOrNull()?.let { issue ->
                                     context.toastLong(
                                         context.getString(
@@ -324,7 +326,7 @@ private fun RuleEditorForm(
                                 matchRegex = triggerRegexes.firstNonBlankOr(".*"),
                                 parameterRegex = if (usesExtraction) extractionRegexes.firstNonBlankOr(".*(.+).*") else "",
                                 triggerRegexes = triggerRegexes.filter { it.isNotBlank() }.ifEmpty { listOf(".*") },
-                                extractionRegexes = if (usesExtraction) extractionRegexes.filter { it.isNotBlank() }.ifEmpty { listOf(".*(.+).*") } else emptyList(),
+                                extractionRegexes = effectiveExtractionRegexes(extractionRegexes, usesExtraction),
                                 parseAfterRedirect = category == RuleCategory.Link && actionMode == RuleActionMode.WebViewResolveAndOpen && parseAfterRedirect,
                                 clearClipboardAfterJump = clearClipboardAfterJump,
                                 target = RuleTarget(

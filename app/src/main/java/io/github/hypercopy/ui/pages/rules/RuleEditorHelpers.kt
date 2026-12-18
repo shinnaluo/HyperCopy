@@ -227,3 +227,18 @@ internal fun extractionHasNoCaptureGroup(extractionRegexes: List<String>): Boole
 /** 捕获组个数；写不通的正则当 0（那种情况由 [firstInvalidRegex] 先报）。 */
 internal fun captureGroupCount(pattern: String): Int =
     runCatching { Regex(pattern).toPattern().matcher("").groupCount() }.getOrDefault(0)
+
+/**
+ * 编辑器里那几行取码正则，真正会存进规则的是哪几条。
+ *
+ * 空行一律丢掉；一条不剩时用默认的 `.*(.+).*`（一个捕获组，`r1` 拿得到值）。
+ * 保存和「模板占位符体检」必须用同一份结果——体检按原始行数去数，用户多留一行空的，
+ * 检查就以为有第二条正则，`${r2}` 明明取不到值也不报警；反过来，所有行都空着时
+ * 体检又不知道保存时会补默认值，`${r1_1}` 会被误报成序号超范围。
+ */
+internal fun effectiveExtractionRegexes(rows: List<String>, usesExtraction: Boolean): List<String> =
+    if (!usesExtraction) {
+        emptyList()
+    } else {
+        rows.filter { it.isNotBlank() }.ifEmpty { listOf(".*(.+).*") }
+    }

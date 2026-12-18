@@ -1,3 +1,8 @@
+## v1.203
+
+- 规则编辑器的「模板占位符体检」按编辑器里的**原始行数**数取码正则，而保存时会丢掉空白行、一条不剩时补默认 `.*(.+).*`——两边口径不一致，两种误判都会发生：多留一行空的，`${r2}` 明明取不到值也不报警，存进去就是一条拼出缺参数链接的规则；所有行都空着时，体检又不知道会补默认正则，`${r1_1}` 被误报成序号超范围。新增 `effectiveExtractionRegexes(rows, usesExtraction)`，体检和 `RuleConfig` 构造共用同一份结果。
+- 新增 `EffectiveExtractionRegexesTest` 5 条（不用提取、丢空白行、补默认、`${r2}` 不漏报、`${r1_1}` 不误报）。
+
 ## v1.202
 
 - `ClipboardFocusRequester.request` 的防抖用墙上时钟算差值：系统校时或手动改时间往回跳一次，`now - last` 变成负数，负数小于 800ms 窗口就等于「刚请求过」——之后每一次复制都被吞掉，直到真实时间追上那个旧值（可能几十分钟），表现是复制链接后一直没反应。改用 `SystemClock.elapsedRealtime()`，并把判定抽成纯函数 `shouldRequestNow(now, lastRequestAt, debounceMillis)`：时钟回退、刚重启（单调时钟归零）都放行，只有真的窗口内才吞。
