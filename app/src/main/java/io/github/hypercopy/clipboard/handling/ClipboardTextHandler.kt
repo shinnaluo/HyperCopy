@@ -94,7 +94,9 @@ object ClipboardTextHandler {
         val appContext = context.applicationContext
         val settings = settingsFor(appContext)
         if (shouldSkipByAppList(source, settings.appListWorkMode, settings.appListPackages)) {
-            record(appContext, EventKind.Skipped, R.string.event_detail_app_list, appContext.packageLabel(source))
+            // 来源不明时包名标签是空串，记录里会剩一个没有名字的「App 名单 ·」，说明不了任何事
+            val label = appContext.packageLabel(source).ifBlank { appContext.getString(R.string.event_source_unknown) }
+            record(appContext, EventKind.Skipped, R.string.event_detail_app_list, label)
             return
         }
 
@@ -408,15 +410,6 @@ object ClipboardTextHandler {
     private fun jumpPackageName(context: Context, configPackageName: String, intent: android.content.Intent): String {
         if (configPackageName.isNotBlank()) return configPackageName
         return intent.`package` ?: intent.component?.packageName ?: intent.resolveActivity(context.packageManager)?.packageName.orEmpty()
-    }
-
-    private fun shouldSkipByAppList(source: String, workMode: String, packages: Set<String>): Boolean {
-        if (source.isBlank()) return false
-        return when (workMode) {
-            Config.APP_LIST_WORK_MODE_BLACKLIST -> source in packages
-            Config.APP_LIST_WORK_MODE_WHITELIST -> source !in packages
-            else -> false
-        }
     }
 
     /**
