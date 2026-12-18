@@ -118,7 +118,8 @@ class MainActivity : ComponentActivity() {
             sharedImportText.value = direct
             return
         }
-        val uri: Uri? = intent.data ?: intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        val uri: Uri? = intent.data
+            ?: intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         if (uri == null) return
         // 走 AppIoScope 而不是每次分享都 new 一个裸线程：连着打开几个规则文件时，
         // 以前就是几个线程同时读、谁先回来谁覆盖

@@ -396,10 +396,11 @@ object ClipboardTextHandler {
                 )
                 continue
             }
+            // 上面已经把 WebViewResolveAndOpen 分流出去了，这里只剩两种：分支写全、不留 else，
+            // 以后枚举再加一档时编译器会直接报错，而不是悄悄当成「没有跳转意图」吞掉
             val rawIntent = when (rule.actionMode) {
                 RuleActionMode.ParseAndOpen -> candidate.match?.intent
                 RuleActionMode.DirectOpen -> rule.directIntent(input, context.packageManager)
-                else -> null
             } ?: continue
             val intent = if (settings.stripTrackingParams) rawIntent.stripTrackingParamsOrSelf() else rawIntent
             val targetPackageName = jumpPackageName(context, rule.target.packageName, intent)

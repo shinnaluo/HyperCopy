@@ -1,3 +1,22 @@
+## v1.247 — 代码质量低（第八轮）：两处编译器提醒了很久的写法
+
+这一轮先把编译告警拉出来当线索（`--rerun-tasks` 能看到完整 `w:` 列表），剩下没修的基本都是
+minSdk 33 下绕不开的（`overridePendingTransition`、`unsafeCheckOpNoThrow` 是刻意用字面量），
+真正该动的是两处。
+
+一是 `ClipboardTextHandler.buildAlternatives` 里那个 `when (rule.actionMode)` 的 `else -> null`。
+WebView 那一档在前面已经 `continue` 掉了，分支其实写全了，编译器也直说「else 是多余的」。
+留着的代价是：以后 `RuleActionMode` 再加一档，编译器不会提醒，新规则会静默落进 `else`、
+当成「没有跳转意图」，只表现为「这条候选莫名其妙不见了」。去掉 `else` 之后，少一档就编译不过。
+
+二是 `MainActivity.receiveSharedRules` 取分享文件用的是 `intent.getParcelableExtra(Intent.EXTRA_STREAM)`。
+泛型版靠调用点猜类型，真取到别的东西就是运行期 `ClassCastException`；API 33 起有带 `Class` 的重载，
+本项目 minSdk 就是 33，没有理由再用旧的。
+
+- 删 `ClipboardTextHandler.kt` 多余的 `else -> null`，补注释说明为什么不留兜底。
+- `MainActivity.kt` 改用 `getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)`。
+- 新增 `StaleApiGuardTest`（2 条）：候选 `when` 不许再出现 `else -> null`、分享文件不许用不带 `Class` 的重载。
+
 ## v1.246 — 无用代码（第七轮）：两个从来没被读过的符号
 
 这一轮把 `app/src/main` 全量过了一遍交叉引用：资源、字符串、顶层函数、常量、类都算了引用次数，
