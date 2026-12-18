@@ -1,3 +1,8 @@
+## v1.215
+
+- 清单权限逐条对照真实调用点做了一遍审计：`INTERNET`（IMAP 收信）、`QUERY_ALL_PACKAGES`（图标/应用名/`resolveActivity`，Android 11+ 不加就查不到别的应用）、`POST_NOTIFICATIONS`、`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`（Shizuku 监听前台服务，`foregroundServiceType="specialUse"` 已在 service 上声明）、`RECEIVE_SMS`（无 system_server 通道时的兜底）、`RECEIVE_BOOT_COMPLETED`（`BootReceiver` 重排 IMAP 轮询与监听），四条自定义 `signature` 权限分别用在「清空剪贴板 / 触发索引同步 / 写剪贴板 / 注入按键」这四对广播的收发两端——hook 在 system_server 里注册时当 broadcastPermission（约束发送方），App 发广播时当 receiverPermission（约束接收方），uid 1000 在 `checkComponentPermission` 里直接放行，所以系统进程收得到、别的应用收不到。**没有发现多余权限**，未改动清单。
+- 新增 `ManifestPermissionAuditTest` 3 条把这份结论钉住：uses-permission 集合必须等于当前名单（多一条就失败，逼着加权限时复审）、四条自定义权限必须是 `signature` 级别、四个 `PERMISSION_*` 常量都真的在 `Config` 里定义。以后要加权限，必须同时改测试并写明理由。
+
 ## v1.214
 
 - 「超级岛 + Shizuku + 绕过岛限制」那条路每次发通知都要走一遍断网会话：Shizuku 下 fork 一个 `app_process`、轮询等它就绪（超时 1.5 秒）、发完还要等它退出。收成小岛、再展开是同一条通知在换内容，却照样重走一遍——用户正要点那两个按钮，反而被这个会话挡在后面。新增 `shouldStartIslandNetworkBlock(mode, shizukuMode, bypassEnabled, alreadyPosted)`：只在「这条通知第一次上岛」时断网，`Entry` 加 `posted` 标记，收岛/展开只更新通知不再 fork。
