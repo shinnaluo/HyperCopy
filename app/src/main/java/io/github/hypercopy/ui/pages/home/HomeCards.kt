@@ -382,10 +382,15 @@ internal fun RequirementCard(
                 ready = batteryUnrestricted,
                 onClick = { openBatterySettings(context) },
             )
+            // 「不提示」是用户主动关掉，不是「已就绪」：原来固定绿勾，配着「不提示」两个字，
+            // 用户排查「为什么复制链接没弹提示」时正好被它骗过去；也不该报警（那是自己选的），
+            // 所以走中性色
+            val jumpTone = jumpNotifyTone(jumpNotificationMode)
             RequirementRow(
                 title = stringResource(R.string.requirement_jump_notification),
                 content = jumpNotificationModeLabel(jumpNotificationMode),
-                ready = true,
+                ready = jumpTone == JumpNotifyTone.Ready,
+                neutral = jumpTone == JumpNotifyTone.Neutral,
                 bottomPadding = 0.dp,
             )
         }
@@ -399,6 +404,8 @@ internal fun RequirementRow(
     ready: Boolean,
     bottomPadding: Dp = ListRowVerticalPadding,
     onClick: (() -> Unit)? = null,
+    /** 既不算「已就绪」也不算「有问题」：用户主动关掉的项，如实陈述就够。 */
+    neutral: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -411,7 +418,11 @@ internal fun RequirementRow(
             InfoText(
                 title = title,
                 content = content,
-                contentColor = if (ready) StatusColors.SuccessText else StatusColors.WarningText,
+                contentColor = when {
+                    neutral -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    ready -> StatusColors.SuccessText
+                    else -> StatusColors.WarningText
+                },
             )
         }
         if (onClick != null) {
