@@ -49,15 +49,41 @@ private var compiledRules: CompiledRules? = null
 
 internal fun compileRules(rules: List<RuleConfig>): List<CompiledRule> {
     compiledRules?.let { if (it.source === rules) return it.rules }
-    val compiled = rules.map { rule ->
-        CompiledRule(
-            rule = rule,
-            triggers = rule.triggerPatterns().map { cachedRegex(trimTriggerWildcards(it)) },
-            extractions = rule.extractionPatterns().map(::cachedRegex),
-        )
-    }
+    val compiled = rules.map(::compileRule)
     // 并发时两个线程可能各编译一遍，结果等价，后写的赢；不做加锁是因为这里只是缓存
     compiledRules = CompiledRules(rules, compiled)
+    return compiled
+}
+
+/**
+ * 单条规则的编译结果缓存，按**实例身份**记。
+ *
+ * 上面按「规则列表实例」缓存，对「规则没动」这种情况是最快的，但它怕一种很常见的写法：
+ * `orderRulesByUsage` 每次都 `ArrayList` 重建一遍列表。按使用排序一开，每跳一次
+ * `usageVersion` 就变，下一次复制拿到的是**新列表**（里面的规则实例还是原来那些），
+ * 列表身份缓存必然落空，于是每次复制都要把整库八九十条正则重新编译一遍——几十毫秒的固定开销，
+ * 就压在「复制完等岛弹出来」这条路上。
+ *
+ * 按规则实例缓存后，重排不再触发重编；规则真被改过时是新实例，自然走新编译。
+ * 用 IdentityHashMap：这里要的是「同一个对象」，不是内容相等——内容相等与否由缓存自己解决不了的
+ * 地方（例如 updatedAt 不同）会白算一遍，但绝不会拿错结果。
+ */
+private val compiledByRule = java.util.IdentityHashMap<RuleConfig, CompiledRule>(256)
+private const val COMPILED_BY_RULE_LIMIT = 512
+
+private fun compileRule(rule: RuleConfig): CompiledRule {
+    synchronized(compiledByRule) { compiledByRule[rule]?.let { return it } }
+    val compiled = CompiledRule(
+        rule = rule,
+        triggers = rule.triggerPatterns().map { cachedRegex(trimTriggerWildcards(it)) },
+        extractions = rule.extractionPatterns().map(::cachedRegex),
+    )
+    synchronized(compiledByRule) {
+        // 规则库换血（导入整包）后会留下一批没人再用的实例；到上限整表清掉，
+        // 比维护 LRU 简单，代价只是清空后重新编译一次
+        if (compiledByRule.size >= COMPILED_BY_RULE_LIMIT) compiledByRule.clear()
+        compiledByRule[rule] = compiled
+    }
     return compiled
 }
 
