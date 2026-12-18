@@ -122,12 +122,6 @@ object RuleTransfer {
     }
 
     /**
-     * 同一条规则的两条判定路径：先比 id，再比「名称 + 目标包名 + 匹配正则」。
-     *
-     * 云端规则页下载的规则 id 是 `cloud_link_文件名`，导入包里是规则原始 id，
-     * 同一条规则走两条路径会变成两份，所以 id 对不上时还要按内容再认一次。
-     */
-    /**
      * 覆盖一条已有规则时，开关状态沿用本地那份。
      *
      * `enabled` 是唯一纯属「用户意愿」的字段：他把某条规则手动关掉（跳错了、不想用），
@@ -137,13 +131,37 @@ object RuleTransfer {
     internal fun keepLocalEnabled(incoming: RuleConfig, existing: RuleConfig): RuleConfig =
         if (existing.enabled == incoming.enabled) incoming else incoming.copy(enabled = existing.enabled)
 
+    /**
+     * 规则名的比对主干：包名 + 去掉「（云取）」「(云下载)」这类括号备注的名字。
+     *
+     * 云端规则叫「115分享链接」，从规则包导入的同一条常带括号备注，全名必然对不上。
+     * 云端列表的「已安装」判定与这里的写入判重必须共用这一套口径，否则一边说「已装」、
+     * 另一边当成新规则再插一份。
+     */
+    internal fun ruleNameKey(name: String, packageName: String): String =
+        packageName + "|" + name.substringBefore('（').substringBefore('(').trim().lowercase()
+
+    /**
+     * 同一条规则的三条判定路径：先比 id，再比「名称 + 目标包名 + 匹配正则」，
+     * 最后比「包名 + 名字主干 + 匹配正则」。
+     *
+     * 云端规则页下载的规则 id 是 `cloud_link_文件名`，导入包里是规则原始 id，
+     * 同一条规则走两条路径会变成两份，所以 id 对不上时还要按内容再认一次；
+     * 而两边名字带不带括号备注又不一样，所以全名之外再兜一层名字主干。
+     */
     internal fun indexOfSameRule(existing: List<RuleConfig>, rule: RuleConfig): Int {
         val byId = existing.indexOfFirst { it.id == rule.id }
         if (byId >= 0) return byId
-        return existing.indexOfFirst {
+        val byFullName = existing.indexOfFirst {
             it.name == rule.name &&
                 it.target.packageName == rule.target.packageName &&
                 it.matchRegex == rule.matchRegex
+        }
+        if (byFullName >= 0) return byFullName
+        // 正则也要一起比：只按名字主干认，会把「同名不同正则」的两条规则错并成一条
+        val key = ruleNameKey(rule.name, rule.target.packageName)
+        return existing.indexOfFirst {
+            ruleNameKey(it.name, it.target.packageName) == key && it.matchRegex == rule.matchRegex
         }
     }
 

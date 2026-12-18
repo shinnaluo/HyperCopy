@@ -2,6 +2,7 @@ package io.github.hypercopy.ui.pages.rules
 
 import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.rules.SmsPack
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.folderName
@@ -73,13 +74,12 @@ internal fun CloudRule.isPendingIn(state: CloudInstallState): Boolean =
  *
  * 云端规则名是「115分享链接」，本地从规则包导入的同一条叫「115分享链接（云取）」，
  * 直接比名字必然对不上，用户就会看到「已装却提示安装」。
+ *
+ * 实现在 `RuleTransfer`：下载落盘时的判重也要用同一套口径，两处各写一份迟早会走岔。
  */
-private fun nameKeyOf(name: String, packageName: String): String =
-    packageName + "|" + name.substringBefore('（').substringBefore('(').trim().lowercase()
+internal fun CloudRule.ruleNameKey(): String = RuleTransfer.ruleNameKey(name, packageName)
 
-internal fun CloudRule.ruleNameKey(): String = nameKeyOf(name, packageName)
-
-internal fun RuleConfig.ruleNameKey(): String = nameKeyOf(name, target.packageName)
+internal fun RuleConfig.ruleNameKey(): String = RuleTransfer.ruleNameKey(name, target.packageName)
 
 /**
  * 一条云端规则在本地状态的快照。
