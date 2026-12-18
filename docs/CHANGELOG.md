@@ -1,3 +1,39 @@
+## v1.255 — 代码质量低（第九轮）：把「没命中」那一段从 handle() 里请出来
+
+`ClipboardTextHandler.handle()` 一直是这个文件里最长的一只：设置快照、App 名单、候选解析、
+规则 vs 系统链接、三分支动作全在一层里，其中「一条规则都没命中」那一段还自己带着三层嵌套：
+
+```kotlin
+if (resolved == null) {
+    if (submitSystemLink(...)) return
+    if (looksLikeUrl(input)) {
+        val missing = firstMissingTargetMatch(...)
+        if (missing != null) { record(NoMatch, target_missing); return }
+        record(NoMatch, no_match)
+    }
+    return
+}
+```
+
+四个出口、三条 record、两个 `return`，读的时候得先数清哪条路会写到记录里。现在收成一句
+`recordNoMatch(appContext, input, rules, settings, source)` + `return`，具体判断搬进新函数
+`recordNoMatch()`，并用「提前返回」把嵌套从三层压到一层：
+
+- 交系统链接成功 → 返回；
+- 不像链接 → 返回（普通文字不该刷记录）；
+- 目标 App 没装 → 记 `target_missing` 并返回；
+- 剩下才是普通「未识别链接」。
+
+行为一模一样，只是「为什么没跳」这件事终于有个名字，以后改文案或加一种未命中原因只动一个函数。
+
+顺手删掉一条悬挂的 KDoc：文件顶部还留着「候选上限：岛上最多两个按钮，候选页列出三条封顶」，
+它原本属于一个早被 `Config.MAX_JUMP_CHOICES` 取代的本地常量，注释孤零零挂在两个常量之间，
+读起来像下面那个 `SETTINGS_TTL_MILLIS` 的说明（其实不是）。
+
+`MissingTargetRecordTest` 里那条守卫也跟着搬到新函数上（判的还是「先查目标装没装、再记普通未命中」），
+另加 `NoMatchSingleSourceTest` 2 条：两处未命中记录必须都在 `recordNoMatch` 里，`handle` 不许再
+自己查一遍 `firstMissingTargetMatch`。
+
 ## v1.254 — 无用代码（第八轮）：五条早就不用的 import
 
 这轮把源码当成「引用图」过了一遍：904 个函数声明里只有一个名字只出现一次——`onModuleLoaded`，

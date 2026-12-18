@@ -30,8 +30,6 @@ import kotlinx.coroutines.launch
 object ClipboardTextHandler {
     private const val DUPLICATE_WINDOW_MILLIS = 1_500L
 
-    /** 候选上限：岛上最多两个按钮，候选页列出三条封顶，和规则侧保持一致。 */
-
     /** 设置变化不频繁，但复制可能很密集；1 秒内的快照直接复用，省掉几次 prefs 读取。 */
     private const val SETTINGS_TTL_MILLIS = 1_000L
 
@@ -128,25 +126,7 @@ object ClipboardTextHandler {
         }
 
         if (resolved == null) {
-            // 规则没命中才轮到系统链接兜底
-            if (submitSystemLink(appContext, input, settings, source)) return
-            // 普通文字也算「未命中」会把记录刷满，只看像链接的输入
-            if (looksLikeUrl(input)) {
-                // 命中了、但目标 App 没装：以前和「没命中」一样静默，用户只能自己猜。
-                // 只在候选真的为空时才查这一下，不影响正常跳转。
-                val missing = firstMissingTargetMatch(input, rules, appContext.packageManager)
-                if (missing != null) {
-                    record(
-                        appContext,
-                        EventKind.NoMatch,
-                        R.string.event_detail_target_missing,
-                        missing.name,
-                        appContext.packageLabel(missing.target.packageName),
-                    )
-                    return
-                }
-                record(appContext, EventKind.NoMatch, R.string.event_detail_no_match, source.ifBlank { preview(input) })
-            }
+            recordNoMatch(appContext, input, rules, settings, source)
             return
         }
         val rule = resolved.rule
@@ -192,6 +172,40 @@ object ClipboardTextHandler {
                 )
             }
         }
+    }
+
+    /**
+     * 一条规则都没命中：先交系统链接，交不出去再记一笔「为什么没反应」。
+     *
+     * 这段原来整个摊在 [handle] 里，三层 if 套在一起，两处 `record(EventKind.NoMatch, ...)`
+     * 夹着 `return`，读的时候得自己把「哪几个出口」数一遍。收成一个带名字的函数之后，
+     * 主流程只剩「命中就跳、没命中就交给这里」两条线。
+     */
+    private fun recordNoMatch(
+        context: Context,
+        input: String,
+        rules: List<RuleConfig>,
+        settings: SettingsRepository.ClipboardSettings,
+        source: String,
+    ) {
+        // 规则没命中才轮到系统链接兜底
+        if (submitSystemLink(context, input, settings, source)) return
+        // 普通文字也算「未命中」会把记录刷满，只看像链接的输入
+        if (!looksLikeUrl(input)) return
+        // 命中了、但目标 App 没装：以前和「没命中」一样静默，用户只能自己猜。
+        // 只在候选真的为空时才查这一下，不影响正常跳转。
+        val missing = firstMissingTargetMatch(input, rules, context.packageManager)
+        if (missing != null) {
+            record(
+                context,
+                EventKind.NoMatch,
+                R.string.event_detail_target_missing,
+                missing.name,
+                context.packageLabel(missing.target.packageName),
+            )
+            return
+        }
+        record(context, EventKind.NoMatch, R.string.event_detail_no_match, source.ifBlank { preview(input) })
     }
 
     /**

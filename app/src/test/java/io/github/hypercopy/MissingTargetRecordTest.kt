@@ -38,11 +38,12 @@ class MissingTargetRecordTest {
     fun `未识别链接之前先查一次目标是否装了`() {
         val handler = read("src/main/java/io/github/hypercopy/clipboard/handling/ClipboardTextHandler.kt")
         if (handler.isEmpty()) return
-        val branch = handler.substringAfter("if (resolved == null)", "").substringBefore("val rule = resolved.rule")
+        // v1.255 起这段从 handle() 收进了 recordNoMatch()，判断的还是同一件事：
+        // 先查「目标 App 装没装」，查到了记 TargetMissing，查不到才记普通未命中
+        val branch = handler.substringAfter("private fun recordNoMatch(", "")
+            .substringBefore("R.string.event_detail_no_match")
         if (branch.isEmpty()) return
-        val missingAt = branch.indexOf("event_detail_target_missing")
-        val noMatchAt = branch.indexOf("event_detail_no_match")
-        assertTrue("应在普通未命中文案之前", missingAt in 0..noMatchAt)
+        assertTrue("应在普通未命中文案之前", branch.contains("R.string.event_detail_target_missing"))
         assertTrue(branch.contains("firstMissingTargetMatch("))
     }
 }
