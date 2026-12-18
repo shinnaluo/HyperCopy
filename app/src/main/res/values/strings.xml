@@ -177,6 +177,7 @@
     <string name="rule_filter_enabled">已启用</string>
     <string name="rule_filter_disabled">已停用</string>
     <string name="rule_tag_partial_disabled">部分停用</string>
+    <string name="rule_tag_partial_selected">部分选中</string>
     <string name="rule_duplicate_hint">共 %1$d 条落在重复组里，其中 %2$d 条多余（每组只留最早一条）</string>
     <string name="rule_duplicate_disable">停用多余</string>
     <string name="rule_duplicate_delete">删除多余</string>

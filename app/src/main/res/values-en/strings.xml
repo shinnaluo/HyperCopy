@@ -161,6 +161,7 @@
     <string name="rule_filter_enabled">Enabled</string>
     <string name="rule_filter_disabled">Disabled</string>
     <string name="rule_tag_partial_disabled">Partly off</string>
+    <string name="rule_tag_partial_selected">Partly selected</string>
     <string name="rule_duplicate_hint">%1$d rules sit in duplicate groups, %2$d of them redundant (oldest kept)</string>
     <string name="rule_duplicate_disable">Disable extras</string>
     <string name="rule_duplicate_delete">Delete extras</string>

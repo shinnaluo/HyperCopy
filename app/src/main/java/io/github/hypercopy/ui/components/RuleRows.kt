@@ -284,6 +284,13 @@ internal fun RuleTocRow(
     trailingHighlight: Boolean,
     enabled: Boolean,
     /**
+     * 多选态下合并行只有一部分规则被勾上。
+     *
+     * 行底色按「任一条选中」铺，视觉上和整组选中一样；不额外标注，用户点下去期待的是取消，
+     * 实际走的是「补齐整组」，所以这枚标签和多选态同生共死。
+     */
+    partiallySelected: Boolean = false,
+    /**
      * 合并行里只停用了一部分规则。
      *
      * 这类行原来完全没有标记：`enabled` 取的是「任一条启用」，只有全部停用才挂「已停用」标签，
@@ -357,6 +364,9 @@ internal fun RuleTocRow(
                     DisabledTag()
                 } else if (partiallyDisabled) {
                     PartialDisabledTag()
+                }
+                if (selectionMode && partiallySelected) {
+                    PartialSelectedTag()
                 }
                 // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
                 if (expandable) {
@@ -436,6 +446,21 @@ internal fun RuleTierHeader(
             )
         }
     }
+}
+
+/**
+ * 合并行里「部分选中」的标记。
+ *
+ * 合并行只要有一条被勾上就整行高亮，看着像「整组已选」，但点一下是按「补齐整组」处理的
+ * （见 toggleSelection：全选才整组取消）。这两种状态外观一致、点击结果相反，
+ * 多选态里必须把这枚标签挂出来，否则用户以为点一下会取消，实际是又多选了一条。
+ */
+@Composable
+internal fun PartialSelectedTag(modifier: Modifier = Modifier) {
+    RuleStateTag(
+        text = stringResource(R.string.rule_tag_partial_selected),
+        modifier = modifier,
+    )
 }
 
 /** 合并行里「部分停用」的标记：不是全停，所以不能写「已停用」，但也不能什么都不显示。 */

@@ -52,6 +52,15 @@ internal fun isPartiallyDisabled(enabledCount: Int, total: Int): Boolean =
     total > 1 && enabledCount in 1 until total
 
 /**
+ * 合并行是不是「部分选中」。
+ *
+ * 和「部分停用」一样只认条数：合并行的底色按「任一条选中」铺，不标出来就和整组选中长得一样，
+ * 但点击的语义是全选才整组取消，半选时再点等于补齐，和视觉暗示的「取消」相反。
+ */
+internal fun isPartiallySelected(selectedCount: Int, total: Int): Boolean =
+    total > 1 && selectedCount in 1 until total
+
+/**
  * 分组视图里的一行（可能代表同一 App 的多条规则）。
  *
  * 优先级链和「单 App 分组」卡片共用这一个实现，两种容器的行长得完全一样，
@@ -76,6 +85,7 @@ internal fun GroupCellRow(
     // 合并行代表同一 App 的多条规则：只有部分停用时既不算全开、也不算全停，
     // 开关按「任一条启用」显示，行上必须另外标一枚「部分停用」，否则和全开长得一模一样
     val enabledCount = cell.rules.count { it.enabled }
+    val selectedCount = cell.rules.count { it.id in selectedIds }
     Column(modifier = Modifier.fillMaxWidth()) {
         RuleTocRow(
             numberLabel = ordinal.toString(),
@@ -93,8 +103,9 @@ internal fun GroupCellRow(
             hitCount = cell.rules.sumOf(hitCountOf),
             // 不再按层级缩进：包名本来就长，右移 26dp 只会让它更早被截断，顺序交给编号
             tierIndent = 0,
-            selected = cell.rules.any { it.id in selectedIds },
+            selected = selectedCount > 0,
             selectionMode = batchMode,
+            partiallySelected = isPartiallySelected(selectedCount, cell.rules.size),
             expandable = cell.rules.size > 1,
             expanded = expanded,
             onClick = {
