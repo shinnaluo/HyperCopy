@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.LoadingPage
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -39,7 +40,6 @@ import io.github.hypercopy.ui.framework.SpacingXxs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -104,7 +104,7 @@ fun AppListPage(
         }
 
         if (isLoading) {
-            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            LoadingPage()
         }
     }
 }

@@ -19,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -44,6 +43,7 @@ import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.LoadingPage
 import io.github.hypercopy.ui.activities.RuleEditorActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.components.EmptyRulesCard
@@ -60,7 +60,6 @@ import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.ui.unit.Dp
 
@@ -575,9 +574,7 @@ fun RulesPage(
 
     // 规则还没从盘里读出来时只给一个进度圈：这一帧列表是空的，直接画页面会闪一下「没有规则」
     if (!rulesLoaded) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        LoadingPage(modifier = modifier)
         return
     }
 

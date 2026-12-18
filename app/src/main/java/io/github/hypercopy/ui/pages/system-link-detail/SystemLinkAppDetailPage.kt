@@ -25,6 +25,7 @@ import io.github.hypercopy.data.systemlink.SystemLinkDomain
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.LoadingPage
 import io.github.hypercopy.ui.components.EmptyPage
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -35,7 +36,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -82,15 +82,7 @@ fun SystemLinkAppDetailPage(
         onBack = onBack,
     ) { paddingValues, scrollModifier ->
         if (isLoading) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
-            }
+            LoadingPage(modifier = Modifier.padding(paddingValues))
             return@SecondaryPageScaffold
         }
 

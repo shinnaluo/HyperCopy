@@ -33,6 +33,7 @@ import io.github.hypercopy.data.events.isCodeMiss
 import io.github.hypercopy.data.history.JumpHistoryEntry
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.LoadingPage
 import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.EmptyPage
 import io.github.hypercopy.ui.components.EmptyTextBlock
@@ -48,7 +49,6 @@ import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -75,12 +75,7 @@ fun JumpHistoryPage(
     onEventClick: (EventEntry) -> Unit = {},
 ) {
     if (loading && entries.isEmpty() && events.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxSize().padding(top = topContentPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator()
-        }
+        LoadingPage(modifier = modifier.padding(top = topContentPadding))
         return
     }
     if (entries.isEmpty() && events.isEmpty()) {

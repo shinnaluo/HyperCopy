@@ -40,6 +40,7 @@ import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.SmsPackStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.LoadingPageWithDefaultLabel
 import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.folderName
@@ -354,16 +355,8 @@ private fun CloudRulesHeader(
 
 @Composable
 private fun CloudRulesLoading() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SpacingSm)) {
-            CircularProgressIndicator()
-            Text(
-                text = stringResource(R.string.cloud_loading),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-    }
+    // 等网络这一处要给一句「加载中」：空圈摆几秒，用户不知道是在等还是卡死了
+    LoadingPageWithDefaultLabel()
 }
 
 @Composable

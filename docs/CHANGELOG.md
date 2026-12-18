@@ -1,3 +1,9 @@
+## v1.241
+
+- 整页加载态收成一处：新增 `ui/components/LoadingPage.kt`（`LoadingPage` 与带「加载中」字样的 `LoadingPageWithDefaultLabel`，和 `EmptyPage` 同一角色）。原来六个页面各写一份进度圈——记录页 `Box` + `padding(top)`、应用列表 `align(Center)`、系统链接详情页多套一层 `Column`、云端规则页多一句话，进不同页面的「正在读」都不一样。六处全部改调统一组件，顺手清掉因此无用的 `CircularProgressIndicator`/`Box`/`Alignment` 导入。
+- 对话框里的局部加载（`AppActivityPickerDialog`/`PackagePickerDialog`）与按钮内的小号进度圈保持原样：它们不是整页态。
+- 新增 `LoadingStateUnifiedTest` 2 条守卫：`ui/pages/**` 不许再出现 `CircularProgressIndicator()`；原先那六处必须调 `LoadingPage`。
+
 ## v1.240
 
 - 本轮核对「权限/暴露面」，两处预设疑点都不是问题：首页只在自己是 Shizuku 模式、且用户刚切过模式时才 `waitForAvailable` + `requestIfNeeded`，root 那条同样只在用户切模式时 fork 一次 `su`；`ClipboardClearAfterJump.planClipboardClear` 按模式选通道，root 模式下不会走 Shizuku。
