@@ -1,6 +1,5 @@
 package io.github.hypercopy.ui.pages.rules
 
-import android.content.ComponentName
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +31,7 @@ import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.launchIntentFor
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTarget
 import io.github.hypercopy.data.rules.TemplateIssueReason
@@ -356,11 +356,10 @@ private fun RuleEditorForm(
                         TextButton(
                             text = stringResource(R.string.editor_action_test_jump),
                             onClick = {
-                                val probe = if (componentClass.isNotBlank()) {
-                                    Intent(Intent.ACTION_MAIN).setComponent(ComponentName(packageName, componentClass))
-                                } else {
-                                    context.packageManager.getLaunchIntentForPackage(packageName)
-                                }
+                                // 和真实跳转用同一个组装函数：以前这里自己拼 ACTION_MAIN，
+                                // 运行时走 toIntent（ACTION_VIEW），测试能开、实际不跳时看不出是谁的问题
+                                val component = if (componentClass.isNotBlank()) "$packageName/$componentClass" else ""
+                                val probe = launchIntentFor(packageName, component, packageManager = context.packageManager)
                                 if (probe == null) {
                                     context.toast(R.string.toast_open_target_failed)
                                     return@TextButton
@@ -368,10 +367,7 @@ private fun RuleEditorForm(
                                 // 特权模式下这一步要 fork shell 并等它退出（上限 5 秒）：
                                 // 放在点击回调里就是主线程干等，按钮点下去界面会僵住
                                 AppIoScope.launch {
-                                    ActivityLaunchStrategy.launch(
-                                        context.applicationContext,
-                                        probe.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
+                                    ActivityLaunchStrategy.launch(context.applicationContext, probe)
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),

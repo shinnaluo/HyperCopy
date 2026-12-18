@@ -165,18 +165,41 @@ fun RuleTarget.isInstalled(packageManager: PackageManager?): Boolean {
     return installed
 }
 
+/**
+ * 「只拉起 App / 某个界面」这条路的唯一实现。
+ *
+ * 以前有三份：`directIntent` 里两份（有组件 / 只有包名），编辑页「测试跳转」又自己拼一份
+ * `Intent(ACTION_MAIN).setComponent(...)`。测试按钮存在的意义就是预测真实跳转，
+ * 两边 action 不同就会出现「点测试能打开、真复制却不跳」，用户分不清是规则错还是 App 的问题。
+ *
+ * [action] 跟着规则里配的来，默认和 [RuleTarget.action] 一致（ACTION_VIEW）。
+ */
+fun launchIntentFor(
+    packageName: String,
+    component: String,
+    action: String = Intent.ACTION_VIEW,
+    packageManager: PackageManager? = null,
+): Intent? {
+    ComponentName.unflattenFromString(component)?.takeIf { component.isNotBlank() }?.let { explicit ->
+        // 组件已经指明了落点，不再 setPackage，两者会打架
+        return Intent(action).setComponent(explicit).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (packageName.isBlank()) return null
+    return (packageManager?.getLaunchIntentForPackage(packageName) ?: Intent(Intent.ACTION_MAIN).apply {
+        addCategory(Intent.CATEGORY_LAUNCHER)
+        setPackage(packageName)
+    }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+}
+
 fun RuleConfig.directIntent(text: String, packageManager: PackageManager? = null): Intent {
+    val launchOnly = actionMode == RuleActionMode.DirectOpen && target.template.isBlank()
     // 指定了界面：直达那一页，不再让系统按链接去猜落点
-    if (actionMode == RuleActionMode.DirectOpen && target.component.isNotBlank() && target.template.isBlank()) {
+    if (launchOnly && target.component.isNotBlank()) {
         return target.toIntent(emptyMap())
     }
-    if (actionMode == RuleActionMode.DirectOpen && target.template.isBlank() && target.packageName.isNotBlank()) {
-        return (packageManager?.getLaunchIntentForPackage(target.packageName) ?: Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            setPackage(target.packageName)
-        }).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+    if (launchOnly && target.packageName.isNotBlank()) {
+        return launchIntentFor(target.packageName, target.component, target.action, packageManager)
+            ?: Intent(target.action, Uri.parse(text))
     }
     val parameters = extractParameters(text) + ("input" to text)
     val template = target.template.ifBlank { "${'$'}{input}" }
@@ -266,7 +289,8 @@ fun RuleTarget.toIntent(parameters: Map<String, String>): Intent {
     val explicit = ComponentName.unflattenFromString(component)?.takeIf { component.isNotBlank() }
     val intent = when {
         // 指定了界面又没模板：直接拉起那个页面，不带 data（带了反而会被当成链接处理）
-        explicit != null && resolved.isBlank() -> Intent(action)
+        explicit != null && resolved.isBlank() ->
+            launchIntentFor(packageName, component, action) ?: Intent(action, Uri.parse(resolved))
         type == RuleTargetType.Intent -> runCatching { Intent.parseUri(resolved, Intent.URI_INTENT_SCHEME) }
             .getOrElse { Intent(action, Uri.parse(resolved)) }
         else -> Intent(action, Uri.parse(resolved))

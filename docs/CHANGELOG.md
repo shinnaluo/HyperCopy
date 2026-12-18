@@ -1,3 +1,8 @@
+## v1.232
+
+- 前后逻辑冲突（第三轮）：编辑页的「测试跳转」自己拼 `Intent(ACTION_MAIN).setComponent(...)`，真实跳转走 `RuleTarget.toIntent`（ACTION_VIEW）。同一个被钉住的界面两个 action，测试能开、真复制不跳（或反过来）时用户判断不了问题出在哪。抽出 `launchIntentFor(packageName, component, action, pm)`，「只有组件」「只有包名」「toIntent 无模板」三处都走它。
+- 新增 `LaunchIntentSingleSourceTest`（3 条）。
+
 ## v1.231
 
 - 要求多余权限（第二轮）：不看清单，看「什么时候去要」。四处 `SDK_INT >= TIRAMISU` 在 minSdk=33 下恒真，全部清掉；跳转提醒方式、短信验证码开关两处在已授权时仍然发起申请（白跑一次授权回调），统一收进 `requestNotificationPermissionIfNeeded`；新增 `PermissionRequests.kt` 作为唯一判断点。
