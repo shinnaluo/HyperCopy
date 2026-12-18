@@ -315,4 +315,18 @@ class SmsCodeExtractorTest {
         assertEquals("665544", SmsCodeExtractor.extract("您的授權碼為 665544"))
     }
 
+
+    @Test
+    fun `方括号里是模板标签时不算公司名`() {
+        // v1.183 起 `【验证码】4821` 能正常取码，但签名解析会把「验证码」当来源，
+        // 活动记录和通知文案就变成「验证码 · 验证码」
+        assertEquals("", SmsCodeExtractor.parseCompany("【验证码】4821，订单号 903412"))
+        assertEquals("", SmsCodeExtractor.parseCompany("【校验码】771234"))
+    }
+
+    @Test
+    fun `真正的公司签名照旧`() {
+        assertEquals("中国银行", SmsCodeExtractor.parseCompany("【中国银行】验证码 482913，请勿泄露"))
+    }
+
 }

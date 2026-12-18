@@ -452,8 +452,27 @@ object SmsCodeExtractor {
         return COMPANY_PATTERN.findAll(text)
             .map { it.value }
             .filter { it.isNotBlank() }
+            .filterNot { looksLikeTemplateTag(it) }
             .joinToString(" ")
             .trim()
+    }
+
+    /**
+     * 括号里写的是模板标签，不是公司名。
+     *
+     * `【验证码】4821`、`【校验码】`、`【动态码】` 这类模板把关键词本身也包进了方括号，
+     * 签名解析就会把它当成「淘宝」那样的公司名：活动记录来源显示成「验证码」，
+     * 通知文案变成「来自 验证码 的验证码已复制」。这类词一律不当签名，退回发送方。
+     */
+    private val TEMPLATE_TAG_WORDS = listOf(
+        "验证码", "校验码", "检验码", "确认码", "激活码", "动态码", "安全码", "认证码",
+        "识别码", "授权码", "随机码", "动态密码", "动态口令", "短信口令", "交易码",
+        "驗證碼", "校驗碼", "檢驗碼", "確認碼", "激活碼", "動態碼", "認證碼", "授權碼",
+    )
+
+    private fun looksLikeTemplateTag(value: String): Boolean {
+        val compact = value.filterNot { it.isWhitespace() || it == '　' }
+        return TEMPLATE_TAG_WORDS.any { compact.contains(it) }
     }
 
     private val COMPANY_PATTERN = Regex("""(?<=【)[^】]{1,20}(?=】)|(?<=\[)[^\[\]]{1,20}(?=\])""")
