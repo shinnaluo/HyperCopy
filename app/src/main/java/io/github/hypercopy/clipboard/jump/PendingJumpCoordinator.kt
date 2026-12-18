@@ -60,15 +60,6 @@ object PendingJumpCoordinator {
     @Volatile
     private var pending: Entry? = null
 
-    /**
-     * 最近一次触发跳转的剪贴板原文。
-     *
-     * WebView 类跳转要等网页解析完才回头清剪贴板，那时候 [pending] 可能已经被清掉了，
-     * 所以留一份兜底：清空前拿它跟当前剪贴板比对，内容换了就不清。
-     */
-    @Volatile
-    private var lastTriggerText: String = ""
-
     fun submit(
         context: Context,
         jump: PendingJump,
@@ -77,7 +68,6 @@ object PendingJumpCoordinator {
         sourceText: String = "",
     ) {
         val appContext = context.applicationContext
-        if (sourceText.isNotBlank()) lastTriggerText = sourceText
         val mode = SettingsRepository(appContext).readJumpNotificationModeSetting()
         if (mode == JumpNotificationMode.None) {
             launch(appContext, jump, clearClipboardAfterJump, sourceText)
@@ -701,7 +691,7 @@ object PendingJumpCoordinator {
     internal fun launchAfterClipboardClear(
         context: Context,
         clearClipboardAfterJump: Boolean,
-        expectedText: String = lastTriggerText,
+        expectedText: String,
         onLaunched: (Boolean) -> Unit = {},
         launch: () -> Boolean,
     ) {

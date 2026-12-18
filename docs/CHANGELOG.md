@@ -1,3 +1,9 @@
+## v1.213
+
+- 删掉 `PendingJumpCoordinator.lastTriggerText`（`@Volatile` 全局兜底原文）。v1.210 把「这次触发的原文」透传到 Intent / SystemLink / WebView 三条跳转路之后，它只剩 `launchAfterClipboardClear` 的默认值这一个读者，而这个默认值本身就是当初误清的根因：WebView 那条路解析要等网页，中间再复制一次基准就被换掉。现在 `expectedText` 改成必填参数，`submit` 里那句赋值一并去掉——清空剪贴板的比对基准只有一处来源。
+- 同轮核过 `Entry` 上几个只在某一路用到的字段：`preload`（预建解析，确认时 continueLaunch）、`collapsed`（大岛收小岛）、`choices`（多候选）都有读有写，没有留下没人读的分支，未动。
+- 新增 `NoTriggerTextFallbackTest` 2 条：协调器里不再出现 `lastTriggerText`、`launchAfterClipboardClear` 的 `expectedText` 不带默认值且每个调用点都显式传原文。
+
 ## v1.212
 
 - 记录页里「启动失败」那条只能复制链接，没有别的出路：用户得重新复制、等岛、再点一次，而失败的原因多半是后台不让起 Activity——记录页本身是前台页面，从这里重试根本不受那条限制。新增 `shouldOfferRetry(result, reason, link)`（只对 `failed` + `launch_failed` 且有链接的记录出现按钮）与 `PendingJumpCoordinator.retry(context, link, packageName)`（按系统链接口径构造浏览 Intent，走 `ActivityLaunchStrategy`，照样认分身用户设置）；`JumpHistoryPage` 的 `HistoryRow` 加了尾部插槽，失败行右侧出现「重试」，点击结果落 toast（已重新发起 / 打开目标应用失败）。启动仍走 `AppIoScope`，不压点击回调。
