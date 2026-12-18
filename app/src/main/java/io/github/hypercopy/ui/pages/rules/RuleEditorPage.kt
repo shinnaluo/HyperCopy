@@ -31,6 +31,7 @@ import io.github.hypercopy.data.rules.extractionPatterns
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.normalizedActionMode
 import io.github.hypercopy.data.rules.launchIntentFor
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTarget
@@ -322,7 +323,7 @@ private fun RuleEditorForm(
                                 id = editingRule?.id ?: ruleId.ifBlank { UUID.randomUUID().toString() },
                                 name = name.ifBlank { context.getString(R.string.rule_unnamed) },
                                 category = category,
-                                actionMode = if (category == RuleCategory.Link) actionMode else RuleActionMode.DirectOpen,
+                                actionMode = normalizedActionMode(category, actionMode),
                                 matchRegex = triggerRegexes.firstNonBlankOr(".*"),
                                 parameterRegex = if (usesExtraction) extractionRegexes.firstNonBlankOr(".*(.+).*") else "",
                                 triggerRegexes = triggerRegexes.filter { it.isNotBlank() }.ifEmpty { listOf(".*") },

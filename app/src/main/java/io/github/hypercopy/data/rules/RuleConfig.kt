@@ -91,24 +91,37 @@ fun RuleTarget.toJson(): JSONObject = JSONObject()
     .put("action", action)
     .also { json -> if (component.isNotBlank()) json.put("component", component) }
 
-fun ruleConfigFromJson(json: JSONObject): RuleConfig = RuleConfig(
-    id = json.optString("id", UUID.randomUUID().toString()),
-    name = json.optString("name", ""),
-    category = ruleCategoryFromValue(json.optString("category")),
-    enabled = json.optBoolean("enabled", true),
-    actionMode = ruleActionModeFromValue(json.optString("actionMode")),
-    matchRegex = json.optString("matchRegex"),
-    parameterRegex = json.optString("parameterRegex"),
-    triggerRegexes = json.optStringArray("triggerRegexes"),
-    extractionRegexes = json.optStringArray("extractionRegexes"),
-    parseAfterRedirect = json.optBoolean("parseAfterRedirect", false),
-    target = ruleTargetFromJson(json.optJSONObject("target") ?: JSONObject()),
-    clearClipboardAfterJump = json.optBoolean("clearClipboardAfterJump", false),
-    createdAt = json.optLong("createdAt", System.currentTimeMillis()),
-    updatedAt = json.optLong("updatedAt", 0L),
-    groupKey = json.optString("groupKey").takeIf { it.isNotBlank() },
-    priority = json.optInt("priority", 0),
-)
+fun ruleConfigFromJson(json: JSONObject): RuleConfig {
+    val category = ruleCategoryFromValue(json.optString("category"))
+    return RuleConfig(
+        id = json.optString("id", UUID.randomUUID().toString()),
+        name = json.optString("name", ""),
+        category = category,
+        enabled = json.optBoolean("enabled", true),
+        actionMode = normalizedActionMode(category, ruleActionModeFromValue(json.optString("actionMode"))),
+        matchRegex = json.optString("matchRegex"),
+        parameterRegex = json.optString("parameterRegex"),
+        triggerRegexes = json.optStringArray("triggerRegexes"),
+        extractionRegexes = json.optStringArray("extractionRegexes"),
+        parseAfterRedirect = json.optBoolean("parseAfterRedirect", false),
+        target = ruleTargetFromJson(json.optJSONObject("target") ?: JSONObject()),
+        clearClipboardAfterJump = json.optBoolean("clearClipboardAfterJump", false),
+        createdAt = json.optLong("createdAt", System.currentTimeMillis()),
+        updatedAt = json.optLong("updatedAt", 0L),
+        groupKey = json.optString("groupKey").takeIf { it.isNotBlank() },
+        priority = json.optInt("priority", 0),
+    )
+}
+
+/**
+ * 「先用无头 WebView 解析一跳」只对链接类规则有意义——编辑页一直只让链接类选它，
+ * 保存时也一直是「非链接一律落回直接打开」。但这条规矩以前只写在保存那一处：
+ * 规则包、备份导入、老版本数据里若带着「文本类 + WebView 解析」，运行时按 actionMode
+ * 照跑（真的拿 WebView 去加载一段普通文字），编辑页打开却显示「直接打开」，
+ * 用户看到的和实际执行的不是一回事。现在读写两侧共用这一个判断。
+ */
+fun normalizedActionMode(category: RuleCategory, actionMode: RuleActionMode): RuleActionMode =
+    if (category == RuleCategory.Link) actionMode else RuleActionMode.DirectOpen
 
 private fun JSONObject.optStringArray(name: String): List<String> {
     val array = optJSONArray(name) ?: return emptyList()

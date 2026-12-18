@@ -1,3 +1,9 @@
+## v1.238
+
+- 修一处读写口径不一致：「WebView 解析一跳」只对链接类规则有意义，编辑页原本只在保存时把非链接类落回「直接打开」，而读取侧（`ruleConfigFromJson`）照原样采纳。于是规则包 / 备份导入 / 老数据里带「文本类 + WebView 解析」时，运行时真的拿 WebView 去加载一段普通文字，编辑页打开却显示「直接打开」——看到的行为和实际的不是一回事。新增 `normalizedActionMode(category, actionMode)`，读取与保存共用；`RuleConfig.kt` 的 `ruleConfigFromJson` 改成块体以便先取分类。
+- 新增 `ActionModeNormalizeTest` 4 条：链接类保留 WebView 解析、三类非链接一律落回直接打开、链接类其它模式不受影响、读写两侧必须调同一个函数。
+- 顺带核对首页「监控就绪」副标题与设置页监听模式的判定（`isMonitorActive`/`statusSubtitleRes`），口径一致，未改动。
+
 ## v1.237
 
 - 命中规则但目标 App 没装时不再静默：`resolveRuleCandidates` 对未安装的包是直接跳过的（退让链需要这个行为），于是用户复制后什么都没发生、记录里也只有一条「未识别链接」，分不清是规则写错还是 App 被卸了。新增 `RuleEngine.firstMissingTargetMatch(text, rules, packageManager)`，`ClipboardTextHandler` 只在候选为空、系统链接也没接走、且输入像链接时查一次，命中就记一条「目标 App 未安装：规则名 → App 名」（新增中英文案 `event_detail_target_missing`）。不改变任何跳转决策。
