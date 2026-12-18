@@ -12,6 +12,7 @@ import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
 import io.github.hypercopy.data.settings.SettingsRepository
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit
 
 /** 跳完清剪贴板时，先试哪条路。 */
@@ -41,6 +42,19 @@ internal fun planClipboardClear(
     if (lsposedMode) add(ClipboardClearPath.Lsposed)
     if (launching && shizukuMode) add(ClipboardClearPath.ShizukuForeground)
     add(ClipboardClearPath.AppFallback)
+}
+
+/**
+ * 一次收尾只许发生一回。
+ *
+ * Shizuku 那条路上「透明 Activity 清了」和「等超时」是两条独立来源，谁先到都可能，
+ * 两边谁后到都必须什么都不做——否则一次复制会跳两遍，历史里也记两条。
+ */
+internal class ClearOnce {
+    private val done = AtomicBoolean(false)
+
+    /** 第一次返回 true，之后一律 false；多线程同时抢也只有一条能拿到 true。 */
+    fun claim(): Boolean = done.compareAndSet(false, true)
 }
 
 /**
@@ -154,24 +168,35 @@ internal object ClipboardClearAfterJump {
         expectedText: String,
         launch: () -> Unit,
     ): Boolean {
-        var completed = false
-        val token = ClipboardFocusRequester.requestClear(context.applicationContext, expectedText) { success ->
-            if (completed) return@requestClear
-            completed = true
-            if (success) {
-                HyperLog.d(TAG, "clipboard replaced with empty text by Shizuku foreground")
-            } else {
-                clearByApp(context, expectedText)
+        // 回执来自透明 Activity 的 onDestroy 前后，超时来自主线程：两边都可能先到，
+        // 用原子量抢一次，避免「回执到了又赶上超时」把这次跳触发两遍
+        val done = ClearOnce()
+        val finish = { success: Boolean ->
+            if (done.claim()) {
+                // 收尾不能在主线程做：`clearByApp` 要读剪贴板、`launch()` 要过 binder 起 Activity，
+                // 这里等出来的时间会直接压在界面上。这个文件开头就写着「主线程上不许等」，超时那条却漏了
+                clearHandler.post {
+                    if (success) {
+                        HyperLog.d(TAG, "clipboard replaced with empty text by Shizuku foreground")
+                    } else {
+                        clearByApp(context, expectedText)
+                    }
+                    launch()
+                }
             }
-            launch()
+        }
+        val token = ClipboardFocusRequester.requestClear(context.applicationContext, expectedText) { success ->
+            finish(success)
         } ?: return false
         Handler(context.mainLooper).postDelayed({
-            if (completed) return@postDelayed
-            completed = true
-            ClipboardFocusRequester.cancelClearToken(token)
-            HyperLog.d(TAG, "Shizuku foreground clipboard clear timed out")
-            clearByApp(context, expectedText)
-            launch()
+            if (done.claim()) {
+                ClipboardFocusRequester.cancelClearToken(token)
+                HyperLog.d(TAG, "Shizuku foreground clipboard clear timed out")
+                clearHandler.post {
+                    clearByApp(context, expectedText)
+                    launch()
+                }
+            }
         }, SHIZUKU_TIMEOUT_MILLIS)
         return true
     }
