@@ -1,3 +1,9 @@
+## v1.201
+
+- 跳转历史里的链接原来只存 180 字。历史页点一条记录会把 `link` 复制到剪贴板，淘宝/京东那种带 `ut_sk`、`spm` 长跟踪参数的分享链接经常正好切在半截参数上——复制出去的是一个打不开的地址。上限改到 2048（`clipJumpLink`，抽成不碰 Android 的纯函数），正常长度原样返回、不做任何改写。
+- 清掉同文件里两处无用代码：`JumpHistoryRepository.clear()` 从来没有调用方；`JumpHistoryEntry.trigger`（`auto`/`confirm`）只写不读，历史页和活动记录页都没有展示过——字段与两处常量一并移除，旧记录里多出来的 `trigger` 键读取时忽略。
+- 新增 `JumpHistoryLimitsTest` 3 条（220 字链接不切、超限才裁、上限明显大于老值）。
+
 ## v1.200
 
 - IMAP 登录收到 `NO` 时一律当成「授权码坏了」：首页立刻挂上「授权已失效」，还会弹一条让用户去重新生成授权码的提醒。但 QQ 在连接数超限 `[LIMIT]`、邮箱被别的客户端占用 `[INUSE]`、系统忙 `[UNAVAILABLE]` 时同样回 `NO`——一次服务器忙就要用户白折腾一遍授权码。新增纯函数 `isAuthFailureReply(detail)`：只有明确指向凭据的回复（`[AUTHENTICATIONFAILED]`、`Login fail`、`invalid password`、`授权码` 等）才算授权失败，其余按临时失败处理，等下一轮重试。

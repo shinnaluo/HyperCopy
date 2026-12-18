@@ -49,8 +49,6 @@ object PendingJumpCoordinator {
 
     /** 候选页最多列这么多条。和候选解析共用同一个数，免得两边各改一处。 */
     private const val MAX_CHOICES = Config.MAX_JUMP_CHOICES
-    private const val TRIGGER_AUTO = "auto"
-    private const val TRIGGER_CONFIRMED = "confirm"
     private val handler = Handler(Looper.getMainLooper())
     // 两个工作线程改为懒创建：默认「直接跳转」模式根本用不到它们，不必一进程就占两个线程
     private val notificationHandler by lazy {
@@ -198,18 +196,18 @@ object PendingJumpCoordinator {
                     appContext,
                     entry.clearClipboardAfterJump,
                     entry.sourceText,
-                    onLaunched = { launched -> recordJump(appContext, jump, TRIGGER_CONFIRMED, launched) },
+                    onLaunched = { launched -> recordJump(appContext, jump, launched) },
                 ) { ActivityLaunchStrategy.launch(appContext, jump.intent, userId) }
             } else {
                 // 预检就不过：结果不是「跳过去了」，记成「只打开了应用」，理由一并落库
-                recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = false, openAppOnly = true)
+                recordJump(appContext, jump, launched = false, openAppOnly = true)
                 openTargetAppOnly(appContext, jump, userId)
             }
             is PendingJump.WebViewJump -> {
                 // 以前这里在解析前就按「成功」记一条：目标没起来、解析失败也照样是绿的。
                 // 现在等真正启动完再落记录，和 Intent 跳转同一个口径。
                 val onLaunched: (Boolean) -> Unit = { launched ->
-                    recordJump(appContext, jump, TRIGGER_CONFIRMED, launched)
+                    recordJump(appContext, jump, launched)
                 }
                 val preload = entry.preload
                 if (preload != null) {
@@ -229,7 +227,7 @@ object PendingJumpCoordinator {
                 appContext,
                 entry.clearClipboardAfterJump,
                 entry.sourceText,
-                onLaunched = { opened -> recordJump(appContext, jump, TRIGGER_CONFIRMED, launched = opened) },
+                onLaunched = { opened -> recordJump(appContext, jump, launched = opened) },
             ) {
                 SystemLinkRepository(appContext).openLink(userId ?: jump.userId, jump.url)
             }
@@ -268,10 +266,10 @@ object PendingJumpCoordinator {
                 launchAfterClipboardClear(
                     context,
                     clearClipboardAfterJump,
-                    onLaunched = { launched -> recordJump(context, jump, TRIGGER_AUTO, launched) },
+                    onLaunched = { launched -> recordJump(context, jump, launched) },
                 ) { ActivityLaunchStrategy.launch(context, jump.intent, configuredUserId) }
             } else {
-                recordJump(context, jump, TRIGGER_AUTO, launched = false, openAppOnly = true)
+                recordJump(context, jump, launched = false, openAppOnly = true)
                 openTargetAppOnly(context, jump, configuredUserId)
             }
             is PendingJump.WebViewJump -> HeadlessWebViewResolver.resolveAndLaunch(
@@ -280,12 +278,12 @@ object PendingJumpCoordinator {
                 jump.packageName,
                 clearClipboardAfterJump,
                 configuredUserId,
-                onLaunched = { launched -> recordJump(context, jump, TRIGGER_AUTO, launched) },
+                onLaunched = { launched -> recordJump(context, jump, launched) },
             )
             is PendingJump.SystemLinkJump -> launchAfterClipboardClear(
                 context,
                 clearClipboardAfterJump,
-                onLaunched = { opened -> recordJump(context, jump, TRIGGER_AUTO, launched = opened) },
+                onLaunched = { opened -> recordJump(context, jump, launched = opened) },
             ) {
                 val repository = SystemLinkRepository(context)
                 val userId = configuredUserId ?: jump.userId
@@ -504,7 +502,6 @@ object PendingJumpCoordinator {
     private fun recordJump(
         context: Context,
         jump: PendingJump,
-        trigger: String,
         launched: Boolean,
         openAppOnly: Boolean = false,
     ) {
@@ -525,7 +522,6 @@ object PendingJumpCoordinator {
                     appLabel = context.packageLabel(jump.packageName),
                     packageName = jump.packageName,
                     link = link,
-                    trigger = trigger,
                     result = result,
                     reason = reason,
                 )

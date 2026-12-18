@@ -1,7 +1,6 @@
 package io.github.hypercopy.data.history
 
 import android.content.Context
-import io.github.hypercopy.data.AtomicWrite
 import io.github.hypercopy.data.JsonListStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,7 +12,6 @@ data class JumpHistoryEntry(
     val appLabel: String,
     val packageName: String,
     val link: String,
-    val trigger: String,
     /** 结果码：`ok` / `open_app_only` / `failed`，老记录为空串。 */
     val result: String = "",
     /** 结果补充说明，只在非 `ok` 时有意义。 */
@@ -51,7 +49,6 @@ class JumpHistoryRepository(private val context: Context) {
                 appLabel = item.optString("appLabel"),
                 packageName = item.optString("packageName"),
                 link = item.optString("link"),
-                trigger = item.optString("trigger"),
                 result = item.optString("result"),
                 reason = item.optString("reason"),
             )
@@ -64,7 +61,6 @@ class JumpHistoryRepository(private val context: Context) {
         appLabel: String,
         packageName: String,
         link: String,
-        trigger: String,
         result: String = JumpResult.OK,
         reason: String = "",
         at: Long = System.currentTimeMillis(),
@@ -74,19 +70,12 @@ class JumpHistoryRepository(private val context: Context) {
             ruleName = ruleName.take(MAX_TEXT_LENGTH),
             appLabel = appLabel.take(MAX_TEXT_LENGTH),
             packageName = packageName.take(MAX_TEXT_LENGTH),
-            link = link.take(MAX_LINK_LENGTH),
-            trigger = trigger,
+            link = clipJumpLink(link),
             result = result,
             reason = reason.take(MAX_TEXT_LENGTH),
         )
         val next = (listOf(entry) + read()).take(MAX_ENTRIES)
         persist(next)
-    }
-
-    @Synchronized
-    fun clear() {
-        // 主文件 + .bak 一起删：只删主文件的话，下次读会退回备份，清掉的历史又回来了
-        runCatching { AtomicWrite.delete(context.filesDir.resolve(FILE_NAME)) }
     }
 
     private fun persist(entries: List<JumpHistoryEntry>) {
@@ -99,7 +88,6 @@ class JumpHistoryRepository(private val context: Context) {
                     .put("appLabel", entry.appLabel)
                     .put("packageName", entry.packageName)
                     .put("link", entry.link)
-                    .put("trigger", entry.trigger)
                     .put("result", entry.result)
                     .put("reason", entry.reason),
             )
@@ -113,6 +101,5 @@ class JumpHistoryRepository(private val context: Context) {
         const val MAX_ENTRIES = 100
         private const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
         private const val MAX_TEXT_LENGTH = 64
-        private const val MAX_LINK_LENGTH = 180
     }
 }
