@@ -147,47 +147,11 @@ object ClipboardTextHandler {
                     record(appContext, EventKind.NoMatch, R.string.event_detail_no_match, source.ifBlank { preview(input) })
                     return
                 }
-                val intent = if (settings.stripTrackingParams) match.intent.stripTrackingParamsOrSelf() else match.intent
-                val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
-                if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
-                    recordIgnoredSameApp(appContext, source, targetPackageName)
-                    return
-                }
-                recordMatched(appContext, rule, targetPackageName)
-                submitJump(
-                    appContext,
-                    PendingJump.IntentJump(
-                        title = rule.name,
-                        intent = intent,
-                        packageName = targetPackageName,
-                        ruleId = rule.id,
-                    ),
-                    rule.clearClipboardAfterJump,
-                    alternatives = buildAlternatives(appContext, input, candidates.drop(1), settings, source, targetPackageName),
-                    sourceText = input,
-                )
+                submitIntentJump(appContext, rule, match.intent, settings, source, input, candidates)
             }
             RuleActionMode.DirectOpen -> {
                 val directIntent = rule.directIntent(input, appContext.packageManager)
-                val intent = if (settings.stripTrackingParams) directIntent.stripTrackingParamsOrSelf() else directIntent
-                val targetPackageName = jumpPackageName(appContext, rule.target.packageName, intent)
-                if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
-                    recordIgnoredSameApp(appContext, source, targetPackageName)
-                    return
-                }
-                recordMatched(appContext, rule, targetPackageName)
-                submitJump(
-                    appContext,
-                    PendingJump.IntentJump(
-                        title = rule.name,
-                        intent = intent,
-                        packageName = targetPackageName,
-                        ruleId = rule.id,
-                    ),
-                    rule.clearClipboardAfterJump,
-                    alternatives = buildAlternatives(appContext, input, candidates.drop(1), settings, source, targetPackageName),
-                    sourceText = input,
-                )
+                submitIntentJump(appContext, rule, directIntent, settings, source, input, candidates)
             }
             RuleActionMode.WebViewResolveAndOpen -> {
                 if (shouldIgnoreJump(source, rule.target.packageName, settings.ignoreJumpApp)) {
@@ -214,6 +178,43 @@ object ClipboardTextHandler {
                 )
             }
         }
+    }
+
+    /**
+     * 两条 Intent 分支（解析式 / 直接跳）只差 intent 从哪来。
+     *
+     * 「剥跟踪参数 → 算目标包 → 同 App 不跳 → 记命中 → 提交」这一段以前在两个分支里各写一遍，
+     * 细节上已经走偏过一次（v1.219 发现两条路对「目标 App 装没装」的处理不一致）。
+     * 现在只留一处，以后改哪一步都不会漏掉另一条路。
+     */
+    private fun submitIntentJump(
+        context: Context,
+        rule: RuleConfig,
+        intent: android.content.Intent,
+        settings: SettingsRepository.ClipboardSettings,
+        source: String,
+        input: String,
+        candidates: List<ResolvedRule>,
+    ) {
+        val jumpIntent = if (settings.stripTrackingParams) intent.stripTrackingParamsOrSelf() else intent
+        val targetPackageName = jumpPackageName(context, rule.target.packageName, jumpIntent)
+        if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
+            recordIgnoredSameApp(context, source, targetPackageName)
+            return
+        }
+        recordMatched(context, rule, targetPackageName)
+        submitJump(
+            context,
+            PendingJump.IntentJump(
+                title = rule.name,
+                intent = jumpIntent,
+                packageName = targetPackageName,
+                ruleId = rule.id,
+            ),
+            rule.clearClipboardAfterJump,
+            alternatives = buildAlternatives(context, input, candidates.drop(1), settings, source, targetPackageName),
+            sourceText = input,
+        )
     }
 
     private fun startWebViewResolve(

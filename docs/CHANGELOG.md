@@ -1,3 +1,8 @@
+## v1.228
+
+- 代码质量低（第二轮）：`ClipboardTextHandler` 里「解析式」和「直接跳」两条分支把「剥跟踪参数 → 算目标包 → 同 App 不跳 → 记命中 → 提交」整套流程各写了一遍，合并成 `submitIntentJump`，以后改其中一步不会再漏掉另一条路。
+- 新增 `IntentJumpSinglePathTest`（2 条），`SameAppSkipRecordTest` 按新结构收紧为精确计数。
+
 ## v1.227
 
 - 查「无用代码」第二轮：`mail/` 与 `island/` 两个目录逐个符号核过（函数、常量、私有方法、`onNotificationPosted` 之类的框架回调都在用），没有僵尸代码；drawable/color/dimen/style/array 也没有孤儿。真正的死代码在通知权限这条链上：`minSdk = 33`，但三处还留着围着 `SDK_INT` 打转的判断。
