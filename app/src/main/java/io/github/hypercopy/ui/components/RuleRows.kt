@@ -473,7 +473,7 @@ internal fun RuleTierHeader(
  */
 @Composable
 internal fun PartialSelectedTag(modifier: Modifier = Modifier) {
-    RuleStateTag(
+    RowStateTag(
         text = stringResource(R.string.rule_tag_partial_selected),
         modifier = modifier,
     )
@@ -482,7 +482,7 @@ internal fun PartialSelectedTag(modifier: Modifier = Modifier) {
 /** 合并行里「部分停用」的标记：不是全停，所以不能写「已停用」，但也不能什么都不显示。 */
 @Composable
 internal fun PartialDisabledTag(modifier: Modifier = Modifier) {
-    RuleStateTag(
+    RowStateTag(
         text = stringResource(R.string.rule_tag_partial_disabled),
         modifier = modifier,
     )
@@ -496,25 +496,8 @@ internal fun PartialDisabledTag(modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun DisabledTag(modifier: Modifier = Modifier) {
-    RuleStateTag(
+    RowStateTag(
         text = stringResource(R.string.rule_filter_disabled),
         modifier = modifier,
-    )
-}
-
-/** 行上那枚状态小标签的样式：两种状态共用一份，免得「已停用」和「部分停用」长得不一样。 */
-@Composable
-private fun RuleStateTag(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MiuixTheme.textStyles.body2,
-        fontSize = 11.sp,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        maxLines = 1,
-        modifier = modifier
-            .padding(start = SpacingXs)
-            .clip(RoundedCornerShape(6.dp))
-            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.12f))
-            .padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }

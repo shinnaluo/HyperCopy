@@ -1,3 +1,9 @@
+## v1.233
+
+- UI 不统一（第二轮）：规则行上的状态标签（已停用 / 部分停用 / 部分选中）是 `RuleRows.kt` 里的私有实现，尺寸全是裸值——`11.sp` 字号是全 App 唯一一处不走 `AppDimens` 的，圆角 6dp、内边距 6/1dp 同样写死。提到 `ui/components/RowStateTag.kt`，尺寸收进 `AppDimens`（`StateTagFontSize` / `StateTagCornerRadius` / `StateTagPadding*`），两套规则行调同一个组件。
+- 顺带把记录行注释里「最多两行」改对：`HISTORY_LINE_LIMIT` 是 3。
+- 新增 `RowStateTagSingleSourceTest`（3 条）。
+
 ## v1.232
 
 - 前后逻辑冲突（第三轮）：编辑页的「测试跳转」自己拼 `Intent(ACTION_MAIN).setComponent(...)`，真实跳转走 `RuleTarget.toIntent`（ACTION_VIEW）。同一个被钉住的界面两个 action，测试能开、真复制不跳（或反过来）时用户判断不了问题出在哪。抽出 `launchIntentFor(packageName, component, action, pm)`，「只有组件」「只有包名」「toIntent 无模板」三处都走它。

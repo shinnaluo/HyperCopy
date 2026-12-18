@@ -59,6 +59,20 @@ val TocRowVerticalPadding = 5.dp
 val ChipCornerRadius = ChipHeight / 2f
 
 /**
+ * 行内状态标签（「已停用」「部分停用」「部分选中」）的尺寸。
+ *
+ * 以前这几个数是 `RuleStateTag` 里的裸 `11.sp` / `6.dp` / `1.dp`，是全 App 唯一一处
+ * 不走常量的字号；同一枚标签在规则页两套行里都要用，写死在组件里改一处就得翻两处。
+ *
+ * 圆角不取 [CapsuleShape]：这枚标签只有 1dp 上下内边距，做成全圆会像一颗药丸，
+ * 贴着 15sp 的规则名反而更抢眼。
+ */
+val StateTagFontSize = 11.sp
+val StateTagCornerRadius = 6.dp
+val StateTagPaddingHorizontal = 6.dp
+val StateTagPaddingVertical = 1.dp
+
+/**
  * 真正的「胶囊」形状：高度不定的小标签（徽标、组内切换按钮）用它。
  *
  * 以前这些位置写的是 `RoundedCornerShape(50)`，靠百分比算半径，

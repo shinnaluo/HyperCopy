@@ -341,7 +341,8 @@ private fun EventRow(
 
 /**
  * 事件与跳转共用的一行：左边一个标记（圆点或应用图标），右边标题 + 时间，
- * 下面最多两行说明。两种记录本来只有左边那个标记不一样，没必要各写一份。
+ * 下面最多 [HISTORY_LINE_LIMIT] 行说明（每行只占一行，超出省略）。两种记录本来只有
+ * 左边那个标记不一样，没必要各写一份。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
