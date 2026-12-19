@@ -1,6 +1,7 @@
 package io.github.hypercopy.mail
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +28,11 @@ class MailPollStructureTest {
         assertTrue("找不到 handleMessages", end > start)
         val body = text.substring(start, end)
         assertTrue("派发应当留在 handleMessages 里", !body.contains("SmsCodeDispatcher.dispatchMail"))
+        // 一轮只排一次闹钟：开跑前排过（armed = true）之后 finally 里别再排第二遍，
+        // 每次 setAndAllowWhileIdle 都是一次闹钟 IPC，排两遍只是把刚设好的时间往后推几秒
+        assertTrue("开跑前排完要记下来", body.contains("armed = true"))
+        assertTrue("finally 里只在没排过时补排", body.contains("if (!armed) schedule(app)"))
+        assertEquals("pollNow 里排闹钟只能有两处：开跑前一处 + finally 的兜底一处", 2, body.split("schedule(app)").size - 1)
         assertTrue("这一批的处理应当整体交给 handleMessages", body.contains("handleMessages(app, settings, outcome)"))
     }
 

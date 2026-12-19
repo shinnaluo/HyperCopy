@@ -151,6 +151,9 @@ object MailCodePoller {
     fun pollNow(context: Context): MailPollResult {
         val app = context.applicationContext
         if (!running.compareAndSet(false, true)) return MailPollResult.SkippedBusy
+        // 这一轮把下一轮闹钟排上了没有。开跑前排过一次之后，finally 里就不必再排一遍：
+        // 每次 setAndAllowWhileIdle 都是一次闹钟 IPC，排两遍只是把刚设好的时间往后推几秒
+        var armed = false
         try {
             val settings = SettingsRepository(app)
             if (!settings.readMailCodeEnabled()) return MailPollResult.SkippedOff
@@ -167,6 +170,7 @@ object MailCodePoller {
             // 先把下一轮排上再连网：系统随时可能在收信途中把进程收掉，只靠 finally 里排的话，
             // 被收掉的那一次之后整条兜底通道就没有下一次闹钟了，而且用户看不到任何异常。
             schedule(app)
+            armed = true
             val outcome = ImapClient.fetchRecent(
                 address = settings.readMailQqAddress(),
                 authCode = settings.readMailQqAuthCode(),
@@ -197,7 +201,9 @@ object MailCodePoller {
             return MailPollResult.Ran
         } finally {
             running.set(false)
-            schedule(app)
+            // 只有「还没排过就返回」的两种情形要在这里补一次（开关关着 / 账号没配齐时会走
+            // schedule → cancel 把旧闹钟撤掉）；已经排过的那条路别再排第二遍
+            if (!armed) schedule(app)
         }
     }
 

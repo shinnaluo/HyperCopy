@@ -1,3 +1,25 @@
+## v1.279 — 每轮轮询不再把闹钟排两遍
+
+按预告先查了「要求多余权限」，逐条复核后没有新问题：源码清单 11 条 `uses-permission` 全有真实
+调用点（`INTERNET`=IMAP/云规则/更新检查、`QUERY_ALL_PACKAGES`=应用名单/图标/`resolveActivity`/
+邮件来源名、`POST_NOTIFICATIONS` 四处申请入口都先判后申、`FOREGROUND_SERVICE`+`SPECIAL_USE`
+配了 `specialUse` 类型与 subtype 属性、`RECEIVE_SMS` 由 `SmsCodeReceiver` 消费、
+`RECEIVE_BOOT_COMPLETED` 由 `BootReceiver` 消费），4 条 signature 自定义权限收发两端都在用，
+全仓也没有 `setExact`／`newWakeLock`／震动／Wi-Fi 扫描这类需要额外权限的 API。于是按顺序
+顺延到「反应慢」。
+
+`MailCodePoller.pollNow` 每轮会 `schedule(app)` 两次：开跑前排一次（防「收信途中被系统收掉，
+就再没有下一轮闹钟」），`finally` 里又排一次。第二次纯属重复——`setAndAllowWhileIdle` 是一次
+闹钟 IPC，加上 `schedule` 内部还要读四项 prefs，结果只是把刚设好的时间往后推几秒。现在用一个
+`armed` 局部变量记住「这一轮已经排过了」，`finally` 只在本轮没排过时补一次（也就是开关关着／
+账号没配齐这两条提前返回的路，那时 `schedule` 会走 `cancel` 把旧闹钟撤掉，语义不变）。
+
+间隔起点从「收工时刻」变成「开跑时刻」，相差的就是一次收信耗时；15 分钟的间隔里几秒钟可以忽略，
+换来的是每轮少一次闹钟 IPC 与一遍 prefs 读。
+
+`MailPollStructureTest` 补三条断言钉住这个形状：`armed = true` 要在、`finally` 必须是
+`if (!armed) schedule(app)`、`pollNow` 里 `schedule(app)` 只能出现两次。
+
 ## v1.278 — 手动检查抛异常不再静默：至少留一条日志
 
 邮箱页「立即检查」按下去走的是 `runCatching { MailCodePoller.pollNow(...) }.getOrDefault(Ran)`。
