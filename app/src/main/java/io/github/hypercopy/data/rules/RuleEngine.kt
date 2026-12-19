@@ -116,10 +116,13 @@ fun firstMissingTargetMatch(
     if (packageManager == null) return null
     return compileRules(rules).firstOrNull { compiled ->
         val rule = compiled.rule
+        // 先算便宜的：正则在内存里跑，`isInstalled` 每次缓存过期（60 秒）都要跨进程问一遍。
+        // 以前两件事的顺序反着来，一条谁都不匹配的链接会把整库带包名的规则挨个问一遍，
+        // 一次复制白花几十次 IPC——而这一步本来就是「候选为空」时的一条说明，慢在这里最不值
         rule.enabled &&
             rule.target.packageName.isNotBlank() &&
-            !rule.target.isInstalled(packageManager) &&
-            compiled.matches(text)
+            compiled.matches(text) &&
+            !rule.target.isInstalled(packageManager)
     }?.rule
 }
 
