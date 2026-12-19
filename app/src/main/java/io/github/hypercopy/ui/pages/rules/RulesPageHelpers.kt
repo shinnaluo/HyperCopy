@@ -73,6 +73,16 @@ internal data class RuleAppCell(
     val tier: Int,
 )
 
+/**
+ * 组标题上「首选 xxx」真正该写的那些 App：第一层里还有启用规则的。
+ *
+ * 以前标题直接拿第一层全部候选，不管规则启没启用。首选那条停用之后，实际生效的是第二层，
+ * 标题却还写着「首选 云取」，用户点进去看到的是另一个 App——标题和实际行为对不上。
+ * 整层都停用时返回空列表：这时标题只报分组名和候选数，不再替用户点名。
+ */
+internal fun effectiveFirstTier(cells: List<RuleAppCell>): List<RuleAppCell> =
+    cells.filter { cell -> cell.tier == 1 && cell.rules.any { it.enabled } }
+
 internal fun buildAppCells(
     rules: List<RuleConfig>,
     tiers: List<Int>,

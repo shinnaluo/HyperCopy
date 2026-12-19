@@ -1,3 +1,25 @@
+## v1.261 — 组标题写着「首选 云取」，实际打开的是百度
+
+规则页分组视图里，每张分组卡的标题会写一句「首选 云取」这类话，来源是第一优先级层的候选：
+
+```kotlin
+val firstTierCells = cells.filter { it.tier == 1 }
+val listedApps = firstTierCells.take(2).joinToString("、") { it.label }
+```
+
+但「第一层」和「会生效」是两件事。首选那条规则被停用之后，`RuleEngine` 那边不会用它，
+实际打开的是第二层的 App——而标题照样写着「首选 云取」。用户看着标题点进去，跳到百度，
+回来才发现那个名字旁边的行其实挂着「已停用」。
+
+修法：新增 `effectiveFirstTier(cells)`（`ui/pages/rules/RulesPageHelpers.kt`），
+只取第一层里**还有启用规则**的那些格子；标题的候选清单、`effectivePackage`（标题左侧图标）、
+以及「只有一个候选就不重复点名」的判断统一走它。整层都停用时返回空列表，标题只报分组名和
+候选数，不替用户点名。
+
+`GroupHeaderFirstEnabledTest` 四条：停用的首选不算首选；同层混着启用/停用时只取启用的；
+同一 App 多条规则里有一条启用就算这层还活着；`RuleListSections` 必须走
+`effectiveFirstTier(cells)`，不许再直接拿 `cells.filter { it.tier == 1 }`。
+
 ## v1.260 — 排序拖拽的步长，用的是「最后被量到的那张卡」的高度
 
 详情列表排序态下拖卡片，位移换算成移动几行是这样算的：

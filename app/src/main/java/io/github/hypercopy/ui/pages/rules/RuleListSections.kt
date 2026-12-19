@@ -150,7 +150,9 @@ internal fun LazyListScope.groupedRuleItems(
                 // 同一层里指向同一个 App 的多条正则规则合并成一条显示
                 val cells = buildAppCells(groupRules, tiers) { rule -> appLabel(context, rule) }
                 val tierCount = cells.map { it.tier }.distinct().size
-                val firstTierCells = cells.filter { it.tier == 1 }
+                // 标题上的「首选」只认第一层里还启用的那些：首选规则停用后实际打开的是下一层，
+                // 标题再点名就是在骗人（整层都停用时列表为空，标题只报候选数）
+                val firstTierCells = effectiveFirstTier(cells)
                 // 「夸克、115 等 3 个」：清单本身用顿号，超出两个就补一句省略说明
                 val listedApps = firstTierCells.take(2).joinToString("、") { it.label }
                 val firstTierLabel = if (firstTierCells.size > 2) {
