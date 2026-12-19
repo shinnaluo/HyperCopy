@@ -62,8 +62,8 @@ internal class RuleRowCallbacks(
     val onDragStart: (String) -> Unit,
     val onDrag: (String, Float) -> Unit,
     val onDragEnd: () -> Unit,
-    /** 卡片量到高度后回填，拖拽按真实行高算步长。 */
-    val onItemHeightMeasured: (Float) -> Unit,
+    /** 卡片量到高度后回填，拖拽按被拖那条自己的真实行高算步长。 */
+    val onItemHeightMeasured: (String, Float) -> Unit,
 )
 
 /** 系统链接接管：加载中/空态占位，以及每个已装应用一行。 */
@@ -261,8 +261,8 @@ internal fun LazyListScope.ruleCardItems(
     draggingRuleId: String?,
     dragTotalOffsetY: Float,
     dragMovedSteps: Int,
-    ruleItemStepPx: Float,
-    fallbackRuleItemStepPx: Float,
+    /** 被拖那条卡片的实测行高（含卡片间距）；还没量到时由调用方给兜底值。 */
+    draggedItemStepPx: Float,
     itemSpacingPx: Float,
     callbacks: RuleRowCallbacks,
 ) {
@@ -276,14 +276,14 @@ internal fun LazyListScope.ruleCardItems(
             badgeText = if (rule.id in conflictRuleIds) stringResource(R.string.rule_conflict_badge) else null,
             dragging = draggingRuleId == rule.id,
             dragOffsetY = if (draggingRuleId == rule.id) {
-                dragTotalOffsetY - dragMovedSteps * (ruleItemStepPx.takeIf { it > 0f } ?: fallbackRuleItemStepPx)
+                dragTotalOffsetY - dragMovedSteps * draggedItemStepPx
             } else {
                 0f
             },
             modifier = Modifier
                 .onGloballyPositioned { coordinates ->
                     if (coordinates.size.height > 0) {
-                        callbacks.onItemHeightMeasured(coordinates.size.height + itemSpacingPx)
+                        callbacks.onItemHeightMeasured(rule.id, coordinates.size.height + itemSpacingPx)
                     }
                 }
                 // 拖拽中的那张卡不能带位移动画，否则手指跟着卡片「漂」

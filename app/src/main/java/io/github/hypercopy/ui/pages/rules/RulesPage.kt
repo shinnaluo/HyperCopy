@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -241,9 +242,13 @@ fun RulesPage(
     var draggingRuleId by remember { mutableStateOf<String?>(null) }
     var dragTotalOffsetY by remember { mutableStateOf(0f) }
     var dragMovedSteps by remember { mutableStateOf(0) }
-    val itemSpacingPx = remember(density) { with(density) { 12.dp.toPx() } }
+    // 卡片之间的竖直间距由 LazyColumn 的 spacedBy(SpacingMd) 决定，这里必须跟着同一个 token 走，
+    // 否则改了间距、拖拽换算的步长还按老数字算，手指移三行、列表只动两行
+    val itemSpacingPx = remember(density) { with(density) { SpacingMd.toPx() } }
+    // 卡片高度不是常数（命中次数那一行只有用过的规则才有），所以按规则 id 各存各的，
+    // 拖谁就用谁的高度换算，别拿「最后量到的那张」当全局步长
+    val ruleItemHeights = remember { mutableStateMapOf<String, Float>() }
     val fallbackRuleItemStepPx = remember(density) { with(density) { 84.dp.toPx() } }
-    var ruleItemStepPx by remember { mutableStateOf(0f) }
 
     DisposableEffect(lifecycleOwner, repository) {
         val observer = LifecycleEventObserver { _, event ->
@@ -474,7 +479,7 @@ fun RulesPage(
     }
 
     fun dragRule(ruleId: String, deltaY: Float) {
-        val step = ruleItemStepPx.takeIf { it > 0f } ?: fallbackRuleItemStepPx
+        val step = ruleItemHeights[ruleId]?.takeIf { it > 0f } ?: fallbackRuleItemStepPx
         dragTotalOffsetY += deltaY
         val targetSteps = if (dragTotalOffsetY >= 0f) {
             floor(dragTotalOffsetY / step).toInt()
@@ -537,7 +542,7 @@ fun RulesPage(
             dragTotalOffsetY = 0f
             dragMovedSteps = 0
         },
-        onItemHeightMeasured = { heightPx -> ruleItemStepPx = heightPx },
+        onItemHeightMeasured = { ruleId, heightPx -> ruleItemHeights[ruleId] = heightPx },
     )
 
     // 页面外的小流程（导入）走这两个入口，和页面自己的改动同一条路
@@ -772,8 +777,9 @@ fun RulesPage(
                         draggingRuleId = draggingRuleId,
                         dragTotalOffsetY = dragTotalOffsetY,
                         dragMovedSteps = dragMovedSteps,
-                        ruleItemStepPx = ruleItemStepPx,
-                        fallbackRuleItemStepPx = fallbackRuleItemStepPx,
+                        draggedItemStepPx = draggingRuleId?.let { id ->
+                            ruleItemHeights[id]?.takeIf { it > 0f }
+                        } ?: fallbackRuleItemStepPx,
                         itemSpacingPx = itemSpacingPx,
                         callbacks = rowCallbacks,
                     )

@@ -1,3 +1,30 @@
+## v1.260 — 排序拖拽的步长，用的是「最后被量到的那张卡」的高度
+
+详情列表排序态下拖卡片，位移换算成移动几行是这样算的：
+
+```kotlin
+val step = ruleItemStepPx.takeIf { it > 0f } ?: fallbackRuleItemStepPx
+val targetSteps = floor(dragTotalOffsetY / step)
+```
+
+而 `ruleItemStepPx` 是整页唯一一个变量，每条卡片在 `onGloballyPositioned` 里都往上写一次
+`高度 + 卡片间距`。于是这个「步长」实际等于**这一帧最后被量到的那张卡**的高度——它既不是
+被拖的那张，也不是平均值。详情列表的卡片高度并不齐：有命中次数的规则多一行「命中 N 次」，
+比没有的高出整整一行。拖着一条高卡往上走，手指移过两行、列表只挪一行；反过来拖矮卡则一次
+跳两行。
+
+改法：按规则 id 各存各自测到的高度（`mutableStateMapOf<String, Float>`），
+`onItemHeightMeasured` 带上 `rule.id`，`dragRule` 取 `ruleItemHeights[ruleId]`，
+拖拽中的位移也用被拖那条的步长（`draggedItemStepPx`）。没量到（刚进页面就拖）时仍用 84dp 兜底。
+
+顺带一处隐性耦合：卡片间距写了两份——`LazyColumn` 用 `Arrangement.spacedBy(SpacingMd)`，
+拖拽换算里另抄了个 `12.dp.toPx()`。今天两个数相等，改了 token 就会悄悄错位。
+现在两处都走 `SpacingMd`。
+
+`DragStepPerItemTest` 三条：不许再有全页共用的 `ruleItemStepPx`、拖拽要按 `ruleItemHeights[ruleId]` 取；
+间距只认 `SpacingMd`（`12.dp.toPx()` 不许出现，列表那边也得还在 `spacedBy(SpacingMd)`）；
+回填要带 `rule.id`、位移只减 `draggedItemStepPx`。
+
 ## v1.259 — 优先级的层级缩进把标题挤成三四个字
 
 `PriorityDialog`（规则页点「首选应用」出来的那个框）里每一层候选都比上一层右移 26dp：
