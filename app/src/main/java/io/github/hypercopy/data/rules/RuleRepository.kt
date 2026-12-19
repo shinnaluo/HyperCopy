@@ -328,24 +328,6 @@ class RuleRepository(private val context: Context) {
         return changed
     }
 
-    /**
-     * 一键更换某个分组的跳转应用：组内所有规则统一换成这个包名，
-     * 正则与模板不动。对应「网盘/B站这种有多条规则的平台一次切到另一个 App」。
-     */
-    fun replacePackageByGroup(groupKey: String, packageName: String): Int {
-        var changed = 0
-        val rules = readRules().map { rule ->
-            if (rule.groupKey == groupKey && rule.target.packageName != packageName) {
-                changed++
-                rule.copy(target = rule.target.copy(packageName = packageName))
-            } else {
-                rule
-            }
-        }
-        if (changed > 0) persistRules(rules)
-        return changed
-    }
-
     fun reorderRules(categories: Set<RuleCategory>, orderedRuleIds: List<String>) {
         if (categories.isEmpty() || orderedRuleIds.isEmpty()) return
         val currentRules = readRules()

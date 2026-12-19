@@ -133,4 +133,22 @@ class DeadCodeGuardTest {
             )
         }
     }
+
+    @Test
+    fun `按分组整组换包名那条死路别再回来`() {
+        val dialogs = source("src/main/java/io/github/hypercopy/ui/pages/rules/RuleListDialogs.kt")
+        if (dialogs != null) {
+            // 这个字段只有两个写入点，且都写 null：没有任何入口能把它设成某个分组。
+            // 它带出来的「按分组整组换包名」分支因此永远走不到，v1.291 一并删了。
+            assertFalse("pickingGroupId 从来没人设成非空，留着只会让人以为还有这条路", dialogs.contains("var pickingGroupId"))
+            assertFalse("别再读这个永远为 null 的状态", dialogs.contains("state.pickingGroupId"))
+        }
+        val repo = source("src/main/java/io/github/hypercopy/data/rules/RuleRepository.kt")
+        if (repo != null) {
+            assertFalse(
+                "replacePackageByGroup 的唯一调用方就是那条死分支，跟着一起删了",
+                repo.contains("fun replacePackageByGroup("),
+            )
+        }
+    }
 }

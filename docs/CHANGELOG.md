@@ -1,3 +1,23 @@
+## v1.291 — 删掉「按分组整组换包名」这条永远走不通的路
+
+这轮查「无用代码」，重点看历史上分几次拆出来的状态持有者有没有留下断线。找出的是规则页
+弹窗状态里一个字段：
+
+- `RuleListDialogState.pickingGroupId` 只有两个写入点，都在写 `null`——`openPackagePicker()`
+  里清一次、`dismissPackagePicker()` 里再清一次，没有任何入口能把它设成某个分组 id；
+- 于是 `RuleListDialogsHost` 里 `val groupId = state.pickingGroupId` 恒为 null，
+  `onPackageReplaced(groupId, …)` 传出去的第一个实参永远是 null；
+- 再往下，`if (groupId != null) repository.replacePackageByGroup(...)` 这个分支永远进不去，
+  而它是 `RuleRepository.replacePackageByGroup` 唯一的调用方——整条「按分组整组换包名」
+  的路从来没被走过（换包名实际一直是走 `replaceTargetPackage(ids, …)`）。
+
+留着它的代价是误导读代码的人：会以为弹窗里存在「改某个分组的跳转应用」这个能力，进而找不到
+入口在哪。删法连着四处一起收：字段本身、`onPackageReplaced` 的 `groupId` 形参、
+`RulesPageDialogHosts` 里那个空分支、以及 `RuleRepository.replacePackageByGroup`。
+
+`DeadCodeGuardTest` 加了一条守住：`pickingGroupId`（定义与读取）、`replacePackageByGroup`
+都不许再出现。
+
 ## v1.290 — 顶部两张开关卡换上图标，标题回到同一条竖线
 
 这轮查「UI 不统一」，看的是邮箱详情页里各行的文字竖线。

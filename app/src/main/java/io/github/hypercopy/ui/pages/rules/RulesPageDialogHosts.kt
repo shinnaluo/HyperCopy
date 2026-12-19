@@ -103,15 +103,9 @@ internal fun RulesPageDialogHosts(wiring: RulesPageDialogWiring, mutator: RuleMu
                 )
             }
         },
-        onPackageReplaced = { groupId, ids, pickedPackage ->
+        onPackageReplaced = { ids, pickedPackage ->
             mutator.mutateFor(
-                block = {
-                    if (groupId != null) {
-                        wiring.repository.replacePackageByGroup(groupId, pickedPackage)
-                    } else {
-                        wiring.repository.replaceTargetPackage(ids, pickedPackage)
-                    }
-                },
+                block = { wiring.repository.replaceTargetPackage(ids, pickedPackage) },
             ) { changed ->
                 wiring.onSelectedRuleIdsChange(emptySet())
                 wiring.context.toast(wiring.context.getString(R.string.rule_toast_package_replaced, changed))

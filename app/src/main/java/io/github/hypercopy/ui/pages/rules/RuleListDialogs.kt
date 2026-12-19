@@ -26,12 +26,16 @@ internal class RuleListDialogState {
     var priorityGroupId by mutableStateOf<String?>(null)
         private set
 
-    /** 选完包名之后要「补充候选应用」还是「替换包名」，用这两个字段区分。 */
+    /**
+     * 选完包名之后要「给这个分组补一个候选应用」（非空）还是「把选中的规则换成这个包名」（空）。
+     *
+     * 曾经这里还有第二个字段 `pickingGroupId`，想着「替换某个分组里的全部规则」，但没有任何
+     * 入口会把它设成非空——两个写入点都只写 null。它带出来的那条分支（按分组整组换包名）
+     * 于是永远走不到，一并删了。
+     */
     var addingVariantForGroupId by mutableStateOf<String?>(null)
         private set
     var showPackagePicker by mutableStateOf(false)
-        private set
-    var pickingGroupId by mutableStateOf<String?>(null)
         private set
 
     var showMoveGroup by mutableStateOf(false)
@@ -51,13 +55,11 @@ internal class RuleListDialogState {
     /** [group] 非空表示「给这个分组补一个候选应用」，为空表示「把选中的规则换成这个包名」。 */
     fun openPackagePicker(group: String? = null) {
         addingVariantForGroupId = group
-        pickingGroupId = null
         showPackagePicker = true
     }
 
     fun dismissPackagePicker() {
         showPackagePicker = false
-        pickingGroupId = null
         addingVariantForGroupId = null
     }
 
@@ -89,7 +91,7 @@ internal fun RuleListDialogsHost(
     onPickCell: (groupId: String, cell: RuleAppCell) -> Unit,
     onToggleCell: (cell: RuleAppCell, checked: Boolean) -> Unit,
     onVariantPicked: (groupId: String, packageName: String) -> Unit,
-    onPackageReplaced: (groupId: String?, ids: Set<String>, packageName: String) -> Unit,
+    onPackageReplaced: (ids: Set<String>, packageName: String) -> Unit,
     onMoveToGroup: (targetGroupId: String, ids: Set<String>) -> Unit,
     onCreateGroupAndMove: (categoryId: String?, name: String, ids: Set<String>) -> Unit,
 ) {
@@ -132,12 +134,11 @@ internal fun RuleListDialogsHost(
         onDismissRequest = state::dismissPackagePicker,
         onPick = { pickedPackage ->
             val variantGroupId = state.addingVariantForGroupId
-            val groupId = state.pickingGroupId
             state.dismissPackagePicker()
             if (variantGroupId != null) {
                 onVariantPicked(variantGroupId, pickedPackage)
             } else {
-                onPackageReplaced(groupId, selectedRuleIds, pickedPackage)
+                onPackageReplaced(selectedRuleIds, pickedPackage)
             }
         },
     )
