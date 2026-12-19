@@ -2,7 +2,6 @@ package io.github.hypercopy.mail
 
 import android.content.Context
 import io.github.hypercopy.data.packageLabelOrNull
-import io.github.hypercopy.data.settings.SettingsRepository
 
 /**
  * 哪些邮件客户端的通知可以捡验证码。
@@ -44,11 +43,13 @@ object MailPackages {
      *
      * 内置的直接用中文名；用户追加的优先取 App 自己声明的名字，取不到就退回包名——
      * 至少让活动记录里能看出是谁。
+     *
+     * [extraRaw] 由调用方从设置里读好传进来：这个方法在全机通知的回调里被每条通知调一次，
+     * 自己再去建设置仓库、读一次键、解析一遍，等于把同一件事重复做。
      */
-    fun labelFor(context: Context, packageName: String): String? {
+    fun labelFor(context: Context, packageName: String, extraRaw: String?): String? {
         BUILT_IN[packageName]?.let { return it }
-        val extra = parse(SettingsRepository(context).readMailExtraPackages())
-        if (extra.none { it == packageName }) return null
+        if (parse(extraRaw).none { it == packageName }) return null
         return context.packageLabelOrNull(packageName) ?: packageName
     }
 }

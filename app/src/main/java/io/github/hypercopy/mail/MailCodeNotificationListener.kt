@@ -78,9 +78,12 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val posted = sbn ?: return
-        val label = MailPackages.labelFor(this, posted.packageName) ?: return
-        // 功能总开关关着就尽早返回：下面每一步都要拼字符串，没必要白算
-        if (!SettingsRepository(this).readMailCodeEnabled()) return
+        // 这个回调是全机每一条通知都会走进来的：先看总开关，关着时只读一个键就返回。
+        // 以前是先把包名丢给白名单判一遍（为此要建设置仓库、读追加包名、切字符串），
+        // 开关关着也照做一次，纯属白花。
+        val settings = SettingsRepository(this)
+        if (!settings.readMailCodeEnabled()) return
+        val label = MailPackages.labelFor(this, posted.packageName, settings.readMailExtraPackages()) ?: return
         val notification = posted.notification ?: return
         // 同一封邮件的「摘要」那条没有正文，处理了只会多记一条空的
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
