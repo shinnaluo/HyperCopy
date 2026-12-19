@@ -11,6 +11,7 @@ import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SwitchAction
+import io.github.hypercopy.ui.components.SwitchRow
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.StatusColors
@@ -34,6 +35,27 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 页面主体只留状态与回调，卡片从这里拼：以前一个 275 行的 composable 把五张卡、三处弹窗
  * 和状态全挤在一起，改一行颜色都要滑很久。
  */
+
+/**
+ * 总开关。
+ *
+ * 这一页以前只有「配置齐不齐」，没有「跑不跑」：开关关着时，QQ 卡照样写着「已接入」，
+ * 只有「下一轮检查」那行的小字里提一句关着，从首页提醒点进来的人根本找不到开关在哪。
+ * 放最前面，一眼对上「现在到底在不在跑」。
+ */
+@Composable
+internal fun MailSwitchCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
+    Card {
+        SwitchRow(
+            title = stringResource(R.string.settings_mail_code),
+            summary = stringResource(
+                if (enabled) R.string.mail_code_switch_on else R.string.mail_code_switch_off,
+            ),
+            checked = enabled,
+            onCheckedChange = { onEnabledChange(!enabled) },
+        )
+    }
+}
 
 /** QQ 邮箱：通知使用权、邮件 App 通知、地址、授权码、图片码开关。 */
 @Composable

@@ -12,7 +12,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
-import io.github.hypercopy.mail.MailCodePoller
+import io.github.hypercopy.mail.setMailCodeEnabled
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.MailCodeActivity
@@ -185,16 +185,11 @@ internal fun AppSettingsTab(
             },
             onMailCodeEnabledChange = { enabled ->
                 settingsState.mailCodeEnabled = enabled
-                settingsRepository.persistMailCodeEnabled(enabled)
-                // 关掉就直接撤闹钟，不用绕 schedule：那边虽然也会因为开关关着而撤，
-                // 但读起来像「关掉了还排一轮」，改起来容易改错方向
+                setMailCodeEnabled(context, enabled)
                 if (enabled) {
                     // 邮箱验证码的主要出口是通知和超级岛，没有通知权限等于白开；
                     // 短信那条一直在申请，这条以前漏了
                     requestNotificationPermissionIfNeeded()
-                    MailCodePoller.resetBackoff(context.applicationContext)
-                } else {
-                    MailCodePoller.cancel(context.applicationContext)
                 }
             },
             onOpenMailCode = {

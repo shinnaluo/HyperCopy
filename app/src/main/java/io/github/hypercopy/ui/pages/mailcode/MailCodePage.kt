@@ -58,6 +58,8 @@ fun MailCodePage(
     modifier: Modifier = Modifier,
     onOpenNotificationAccess: () -> Unit,
     onOpenMailAppNotifications: () -> Unit,
+    /** 总开关改动：写盘与排/撤闹钟由调用方（设置页那次也一样）统一做。 */
+    onMailCodeEnabledChange: (Boolean) -> Unit,
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
 ) {
@@ -123,6 +125,17 @@ fun MailCodePage(
         ),
         verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
+        // 总开关放在最前面：这一页其余各行讲的都是「配置齐不齐」，开关关着时全都
+        // 跑不起来，而以前从首页「授权码失效」那条提醒直接进来，根本看不到开关在哪
+        item {
+            MailSwitchCard(
+                enabled = info.enabled,
+                onEnabledChange = { next ->
+                    info = info.copy(enabled = next)
+                    onMailCodeEnabledChange(next)
+                },
+            )
+        }
         item { GroupHeader(stringResource(R.string.mail_code_qq_title)) }
         item {
             MailQqCard(

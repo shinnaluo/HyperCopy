@@ -566,6 +566,10 @@
     <string name="settings_mail_code_granted">已开启 · QQ 邮箱已接入，其余邮箱待开发</string>
     <string name="settings_mail_code_summary">已关闭。开启后从邮件通知和收件箱里取验证码</string>
 
+    <string name="mail_code_switch_on">通知监听和定时收信都在跑；关掉之后两个通道一起停</string>
+
+    <string name="mail_code_switch_off">关着：通知监听和定时收信都没在跑，下面只是配置情况</string>
+
     <!-- 邮箱验证码详情 -->
     <string name="mail_code_qq_title">QQ 邮箱</string>
     <string name="mail_code_qq_ready">通知监听优先，IMAP 兜底</string>

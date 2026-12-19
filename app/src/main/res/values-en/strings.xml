@@ -511,6 +511,10 @@
     <string name="settings_mail_code">Email codes</string>
     <string name="settings_mail_code_granted">On · QQ Mail is supported, other mailboxes are still in progress</string>
     <string name="settings_mail_code_summary">Off. Turn on to read codes from mail notifications and the inbox.</string>
+
+    <string name="mail_code_switch_on">Notification listening and scheduled fetching are both running; turning it off stops both</string>
+
+    <string name="mail_code_switch_off">Off: neither notification listening nor scheduled fetching runs. Below only shows the setup</string>
     <string name="mail_code_qq_title">QQ Mail</string>
     <string name="mail_code_qq_ready">Notifications first, IMAP as fallback</string>
     <string name="mail_code_notify_access">Notification access</string>
