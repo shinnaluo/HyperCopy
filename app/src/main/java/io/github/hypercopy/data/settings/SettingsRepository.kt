@@ -10,11 +10,23 @@ import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
+import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.mail.MailCodePoller
 import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.libxposed.service.XposedService
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
+
+/**
+ * 日志级别往 hook 侧推的串行锁。
+ *
+ * 推送挪到 IO 上以后先后两次拨开关会并发写同一份 remote prefs，后发的那次可能先落，
+ * hook 那边就停在旧级别上。锁保证写入顺序跟用户操作的顺序一致。
+ */
+private val logLevelSync = Mutex()
 
 class SettingsRepository(private val context: Context) {
     /**
@@ -67,7 +79,14 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putInt(Config.KEY_LOG_LEVEL, value) }
         // 日志级别是内存缓存的，改完要让 HyperLog 重新读一次
         io.github.hypercopy.HyperLog.invalidateLevel()
-        syncLogLevelToLsposed(App.xposedService, value)
+        // 往 hook 侧推要跨进程写 remote prefs：`getRemotePreferences` + `commit` 两次 binder，
+        // 而这一段就压在设置里拨日志级别的那一下上（主线程）。晚几十毫秒让 hook 拿到完全没影响
+        // ——它只要在下一次打日志前写到就够了；拖在主线程上却是拨一下卡一下。
+        AppIoScope.launch {
+            logLevelSync.withLock {
+                runCatching { syncLogLevelToLsposed(App.xposedService, value) }
+            }
+        }
     }
 
     fun syncLogLevelToLsposed(service: XposedService?, value: Int = readLogLevel()) {

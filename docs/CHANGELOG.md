@@ -1,3 +1,20 @@
+## v1.293 — 拨日志级别那一下不再等跨进程写盘
+
+这轮先按顺序查「要求多余权限」，第五遍复核没有新发现（7 条系统权限、4 条自定义权限的调用点
+全在，本轮改动也没引进任何新权限），按规矩顺延到「反应慢」。
+
+找到的是 `SettingsRepository.persistLogLevel`：它写本地 prefs、刷新内存级别之后，紧接着同步调
+`syncLogLevelToLsposed`。那里面是 `getRemotePreferences` + `commit` 两次跨进程 binder——而
+这个方法就挂在设置页「日志级别」开关的 `onCheckedChange` 里，跑在主线程上。LSPosed 的 remote prefs
+是跨进程的，卡几十毫秒很常见，用户看到的就是拨一下开关顿一下。
+
+同步给 hook 侧本来没有时效要求（它只要在下一次打日志前写到就够了），所以整段丢到 `AppIoScope`
+上跑。顺手加了一把 `Mutex`：挪走之后连点两次开关会并发写同一份 remote prefs，后发的那次如果先落，
+hook 就停在旧级别上——串行一下，写入顺序跟用户操作顺序一致。
+
+新增 `LogLevelSyncTest` 两条：`persistLogLevel` 里第一次出现 `syncLogLevelToLsposed(` 必须在
+`AppIoScope.launch` 之后；推送要带 `withLock`。
+
 ## v1.292 — 后台顺手活儿抛异常不再把整个 App 带走
 
 这轮查「代码质量低」，盯的是异常与失败路径有没有被处理成「本该如此」。找到的是
