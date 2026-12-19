@@ -598,6 +598,8 @@
 <string name="mail_code_next_poll_pending">打开开关或点一次「立即检查」后开始排</string>
 <string name="mail_code_check_now">立即检查一次</string>
     <string name="mail_code_check_running">正在检查…</string>
+    <string name="mail_code_check_skipped_off">总开关关着，定时检查没在跑。先在上面打开，再点这里</string>
+    <string name="mail_code_check_skipped_no_account">邮箱地址或授权码还缺一样，填齐之后才能检查</string>
     <string name="mail_code_others_title">其他邮箱</string>
     <string name="mail_code_net_ease">网易邮箱</string>
     <string name="mail_code_gmail">Gmail</string>

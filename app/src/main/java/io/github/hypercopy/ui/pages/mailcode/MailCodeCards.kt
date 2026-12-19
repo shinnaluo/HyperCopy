@@ -124,6 +124,8 @@ internal fun MailProgressCard(
     /** 下一轮定时检查的预计时刻；关着 / 没配齐 / 还没跑过的情形由调用方换成一句说明。 */
     nextPollText: String,
     checking: Boolean,
+    /** 「立即检查」没跑起来的原因；空着就退回到那句说明。 */
+    noteRes: Int?,
     onCheckNow: () -> Unit,
 ) {
     Card {
@@ -156,10 +158,10 @@ internal fun MailProgressCard(
         SettingsActionWithArrow(
             icon = MiuixIcons.Refresh,
             title = stringResource(R.string.mail_code_check_now),
-            summary = if (checking) {
-                stringResource(R.string.mail_code_check_running)
-            } else {
-                stringResource(R.string.mail_code_footnote)
+            summary = when {
+                checking -> stringResource(R.string.mail_code_check_running)
+                noteRes != null -> stringResource(noteRes)
+                else -> stringResource(R.string.mail_code_footnote)
             },
             onClick = onCheckNow,
         )

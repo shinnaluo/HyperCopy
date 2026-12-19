@@ -32,9 +32,15 @@ import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
+
+/** 「立即检查」撞上已在跑的那一轮时最多等多久：一轮收信正常几秒，长到 15 秒就别让它干等了。 */
+private const val BusyWaitMillis = 15_000L
+
+private const val BusyWaitStepMillis = 300L
 
 /**
  * 邮箱验证码的详情页。
@@ -62,6 +68,8 @@ fun MailCodePage(
     // 其中两项还要问 PackageManager / AppOps
     var info by remember { mutableStateOf(readMailCodeInfo(settingsRepository, context)) }
     var checking by remember { mutableStateOf(false) }
+    // 「立即检查」没跑起来时在那一行补一句原因；能跑起来就清空，交给状态卡自己说话
+    var checkNote by remember { mutableStateOf<Int?>(null) }
     var showAddressDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
     var showPackagesDialog by remember { mutableStateOf(false) }
@@ -146,13 +154,26 @@ fun MailCodePage(
                 lastPollAt = info.lastPollAt,
                 nextPollText = nextPollText,
                 checking = checking,
+                noteRes = checkNote,
                 onCheckNow = {
                     if (!checking) {
                         checking = true
+                        checkNote = null
                         coroutineScope.launch {
-                            withContext(Dispatchers.IO) {
+                            val result = withContext(Dispatchers.IO) {
                                 runCatching { MailCodePoller.pollNow(context.applicationContext) }
+                                    .getOrDefault(MailCodePoller.MailPollResult.Ran)
                             }
+                            // 已经有一轮在跑（定时闹钟或通知监听顺手触发的那次）：等它收工再读数，
+                            // 否则读到的还是上一轮的结果，看着像点了没反应
+                            if (result == MailCodePoller.MailPollResult.SkippedBusy) {
+                                var waited = 0L
+                                while (MailCodePoller.isBusy && waited < BusyWaitMillis) {
+                                    delay(BusyWaitStepMillis)
+                                    waited += BusyWaitStepMillis
+                                }
+                            }
+                            checkNote = checkSkippedNoteRes(result)
                             checking = false
                             refresh()
                         }
@@ -239,6 +260,18 @@ internal fun qqMailConnected(
     qqMailBlocked: Boolean?,
     imapConfigured: Boolean,
 ): Boolean = (notificationGranted && qqMailBlocked == false) || imapConfigured
+
+/**
+ * 「立即检查」没开跑时补的那一句话。
+ *
+ * 跑起来（[MailCodePoller.MailPollResult.Ran]）不用说，状态卡会自己变；
+ * 撞上正在跑的那一轮（`SkippedBusy`）页面已经等它跑完再读数，也不用再说一句。
+ */
+internal fun checkSkippedNoteRes(result: MailCodePoller.MailPollResult): Int? = when (result) {
+    MailCodePoller.MailPollResult.SkippedOff -> R.string.mail_code_check_skipped_off
+    MailCodePoller.MailPollResult.SkippedNoAccount -> R.string.mail_code_check_skipped_no_account
+    MailCodePoller.MailPollResult.Ran, MailCodePoller.MailPollResult.SkippedBusy -> null
+}
 
 /** 这一页要显示的全部状态，一次读齐：省得 9 个 remember 各读一遍 prefs。 */
 internal data class MailCodeInfo(

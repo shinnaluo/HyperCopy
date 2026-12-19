@@ -542,6 +542,8 @@
 <string name="mail_code_next_poll_pending">Scheduled after you switch it on or tap Check now</string>
 <string name="mail_code_check_now">Check now</string>
     <string name="mail_code_check_running">Checking…</string>
+    <string name="mail_code_check_skipped_off">The switch is off, so scheduled checks are not running. Turn it on above first</string>
+    <string name="mail_code_check_skipped_no_account">The address or auth code is still missing; fill both in to check</string>
     <string name="mail_code_others_title">Other mailboxes</string>
     <string name="mail_code_net_ease">NetEase Mail</string>
     <string name="mail_code_gmail">Gmail</string>

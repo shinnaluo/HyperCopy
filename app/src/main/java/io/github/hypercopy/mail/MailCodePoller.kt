@@ -39,6 +39,29 @@ object MailCodePoller {
     /** 同一时刻只跑一轮：闹钟和亮屏补查同时进来时，第二次直接放弃。 */
     private val running = AtomicBoolean(false)
 
+    /** 有没有一轮正在跑。界面点「立即检查」时用来判断该等一会儿还是该提示。 */
+    val isBusy: Boolean get() = running.get()
+
+    /**
+     * 一轮检查的去向。
+     *
+     * 以前 [pollNow] 返回 Unit，三种「压根没跑」的情形在界面上和「跑完了」长得一模一样：
+     * 用户点一下「立即检查」，转圈闪一下就没了，状态、上次检查时间全不动，看着像按钮坏了。
+     */
+    enum class MailPollResult {
+        /** 真跑了一轮，成功失败都算；结果落在状态里，界面重新读一次就能看到。 */
+        Ran,
+
+        /** 已经有一轮在跑，这一次没跑。 */
+        SkippedBusy,
+
+        /** 总开关关着。 */
+        SkippedOff,
+
+        /** 地址或授权码没填齐，排不上。 */
+        SkippedNoAccount,
+    }
+
     /**
      * 唯一的轮询线程。
      *
@@ -119,16 +142,20 @@ object MailCodePoller {
         }
     }
 
-    /** 真跑一轮；阻塞，调用方负责放到后台线程。 */
-    fun pollNow(context: Context) {
+    /**
+     * 真跑一轮；阻塞，调用方负责放到后台线程。
+     *
+     * 返回这一轮到底跑了没有：没跑的原因要能传到界面上，见 [MailPollResult]。
+     */
+    fun pollNow(context: Context): MailPollResult {
         val app = context.applicationContext
-        if (!running.compareAndSet(false, true)) return
+        if (!running.compareAndSet(false, true)) return MailPollResult.SkippedBusy
         try {
             val settings = SettingsRepository(app)
-            if (!settings.readMailCodeEnabled()) return
+            if (!settings.readMailCodeEnabled()) return MailPollResult.SkippedOff
             if (!settings.hasMailImapAccount()) {
                 settings.persistMailStatus(Config.MAIL_STATUS_NONE)
-                return
+                return MailPollResult.SkippedNoAccount
             }
             val previous = settings.readMailStatus()
             val streakBefore = settings.readMailEmptyStreak()
@@ -163,6 +190,7 @@ object MailCodePoller {
             // 空查连击只在这里更新：取到新邮件就清零，否则累加，下一轮的间隔由它决定
             val hadMessages = outcome is ImapClient.Outcome.Messages && outcome.list.isNotEmpty()
             settings.persistMailEmptyStreak(MailPollPolicy.nextStreak(streakBefore, hadMessages))
+            return MailPollResult.Ran
         } finally {
             running.set(false)
             schedule(app)
