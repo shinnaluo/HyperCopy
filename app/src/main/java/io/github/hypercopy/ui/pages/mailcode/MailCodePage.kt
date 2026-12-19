@@ -199,8 +199,11 @@ fun MailCodePage(
         onSave = { value ->
             showAddressDialog = false
             val address = value.trim()
-            info = info.copy(address = address)
+            // 换了账号，上一条结论（授权失败 / 网络失败 / 正常）都不再针对这个邮箱：
+            // 和换授权码一样归零，不然卡片上会挂着上一个账号的判定和它的时间
+            info = info.copy(address = address, status = Config.MAIL_STATUS_NONE, statusAt = 0L)
             settingsRepository.persistMailQqAddress(address)
+            settingsRepository.persistMailStatus(Config.MAIL_STATUS_NONE, 0L)
             // 账号变了，游标跟着清零：否则新账号里 UID 小于旧游标的邮件会被跳过。
             // UIDVALIDITY 也一起清：留着旧值的话，第一轮会被判成「服务器把 UID 重新数过」，
             // 白白多记一条「跳过 N 封」
@@ -222,7 +225,7 @@ fun MailCodePage(
         onSave = { value ->
             showAuthDialog = false
             val code = value.trim()
-            info = info.copy(authCode = code)
+            info = info.copy(authCode = code, status = Config.MAIL_STATUS_NONE, statusAt = 0L)
             settingsRepository.persistMailQqAuthCode(code)
             settingsRepository.persistMailStatus(Config.MAIL_STATUS_NONE, 0L)
             // 换了授权码：上次是「认证失败」的结论和退避都不该带进新一轮

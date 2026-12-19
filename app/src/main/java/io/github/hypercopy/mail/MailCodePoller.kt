@@ -154,7 +154,10 @@ object MailCodePoller {
             val settings = SettingsRepository(app)
             if (!settings.readMailCodeEnabled()) return MailPollResult.SkippedOff
             if (!settings.hasMailImapAccount()) {
-                settings.persistMailStatus(Config.MAIL_STATUS_NONE)
+                // 未配置不是一个结论，时间戳要一起清掉：留着当下时间，页面上会多出一行
+                // 「未配置 · 刚刚」，看着像刚查过一轮；而清空地址/授权码那条路写的是 0L，
+                // 同一种情况两处写法不一样，界面上就长两个样
+                settings.persistMailStatus(Config.MAIL_STATUS_NONE, 0L)
                 return MailPollResult.SkippedNoAccount
             }
             val previous = settings.readMailStatus()
