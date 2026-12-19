@@ -1,3 +1,20 @@
+## v1.265 — 拖拽时高度回填每帧都写一次，列表跟着重组一遍
+
+规则卡片的 `onGloballyPositioned` 回调里直接写 `ruleItemHeights[ruleId] = heightPx`。问题是
+这个回调**每一轮布局都会来一次**，卡片没变高没变矮，同样的值也照写一遍；而
+`SnapshotStateMap` 的写入不看值是否相等，写下去就把这张表标脏。
+
+平时没人读它，还看不出来；一进拖拽就露馅了——排序时组合里要读这张表拿步长：
+
+```kotlin
+draggedItemStepPx = draggingRuleId?.let { id -> ruleItemHeights[id]?.takeIf { it > 0f } } ?: fallback
+```
+
+于是形成「布局 → 写表 → 表变脏 → 重组 → 再布局 → 再写表」的循环。拖多久就转多久，
+手上的感觉就是拖一条规则时列表发飘、跟不上手指。
+
+改成就比一下旧值：只有真变了才写。同一份布局多量几次也不再产生任何快照写入。
+
 ## v1.264 — 「通知能不能发」有两条一模一样的实现和两份一模一样的测试
 
 `PendingJumpCoordinator` 里挂着一个纯转发：

@@ -63,6 +63,17 @@ class DragStepPerItemTest {
     }
 
     @Test
+    fun `高度没变就不回填，别每帧把快照表弄脏`() {
+        if (page.isEmpty()) return
+        // onGloballyPositioned 每轮布局都会回调；同值写回也会让 SnapshotStateMap 记一次写，
+        // 而拖拽时组合里正读着这张表，等于拖多久就多重组多少遍列表
+        assertTrue(
+            "回填前要先比一下旧值，只有真变了才写",
+            page.contains("ruleItemHeights[ruleId] != heightPx"),
+        )
+    }
+
+    @Test
     fun `量到的高度按规则 id 回填`() {
         if (sections.isEmpty()) return
         assertTrue(

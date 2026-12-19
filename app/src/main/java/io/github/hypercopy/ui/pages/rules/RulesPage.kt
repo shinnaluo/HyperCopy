@@ -542,7 +542,11 @@ fun RulesPage(
             dragTotalOffsetY = 0f
             dragMovedSteps = 0
         },
-        onItemHeightMeasured = { ruleId, heightPx -> ruleItemHeights[ruleId] = heightPx },
+        // onGloballyPositioned 每过一轮布局都会回调一次，值没变也写回等于每帧把这张快照表标脏；
+        // 拖拽时组合里正读着它（draggedItemStepPx），脏一次就多重组一遍列表，卡顿感就来自这里
+        onItemHeightMeasured = { ruleId, heightPx ->
+            if (ruleItemHeights[ruleId] != heightPx) ruleItemHeights[ruleId] = heightPx
+        },
     )
 
     // 页面外的小流程（导入）走这两个入口，和页面自己的改动同一条路
