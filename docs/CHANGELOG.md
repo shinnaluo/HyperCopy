@@ -1,3 +1,30 @@
+## v1.262 — 两个选择器弹窗各画一遍加载占位，还有一个会永远转圈
+
+「选跳转应用」和「选直达界面」这两个弹窗，列表读出来之前都是就地画一个圈：
+
+```kotlin
+if (apps.isEmpty()) {
+    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+```
+
+同一段代码抄了两份，`200.dp` 也是就地的一个数。整页加载态早就有 `LoadingPage` 一处收口，
+`LoadingStateUnifiedTest` 里至今还写着「对话框里的局部加载」是例外——这条例外现在也可以撤了。
+
+`PackagePickerDialog` 那份还多一个隐患：它拿 `apps.isEmpty()` 当「还没读完」。真读到空列表时
+（受限用户、极简系统里 `queryIntentActivities` 什么都返回不了），`apps.isEmpty()` 永远为真，
+弹窗就一直转圈，没有任何出口。旁边的选界面弹窗用的是独立的 `loaded`，两边的判定口径不一样。
+
+修法：`LoadingPage.kt` 新增 `DialogLoadingPlaceholder()`（整宽 + [DialogLoadingPlaceholderHeight]
++ 居中的圈），两个弹窗都改用它；高度收进 `AppDimens` 的 `DialogLoadingPlaceholderHeight = 200.dp`；
+`PackagePickerDialog` 补 `loaded` 状态，占位条件从 `apps.isEmpty()` 改成 `!loaded`，和选界面那个一致。
+
+`LoadingStateUnifiedTest` 补两条：两个选择器弹窗不许再手写 `200.dp` / `CircularProgressIndicator`，
+必须调 `DialogLoadingPlaceholder()`；`PackagePickerDialog` 不许再拿 `apps.isEmpty()` 判加载
+（只看代码行，注释不算）。
+
 ## v1.261 — 组标题写着「首选 云取」，实际打开的是百度
 
 规则页分组视图里，每张分组卡的标题会写一句「首选 云取」这类话，来源是第一优先级层的候选：

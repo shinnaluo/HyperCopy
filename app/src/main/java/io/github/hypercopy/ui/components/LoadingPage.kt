@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.DialogLoadingPlaceholderHeight
 import io.github.hypercopy.ui.framework.SpacingSm
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
@@ -45,6 +48,24 @@ fun LoadingPage(
                 )
             }
         }
+    }
+}
+
+/**
+ * 弹窗里「列表还没读出来」的占位：和列表同宽的一条，中间一个进度圈。
+ *
+ * 两个选择器弹窗（选跳转应用 / 选直达界面）以前各写一遍
+ * `Box(Modifier.fillMaxWidth().height(200.dp)) { CircularProgressIndicator() }`——
+ * 高度是就地的一个裸数值，画法也和 [LoadingPage] 分开长。现在收成一处，
+ * 高度走 [DialogLoadingPlaceholderHeight]。
+ */
+@Composable
+fun DialogLoadingPlaceholder() {
+    Box(
+        modifier = Modifier.fillMaxWidth().height(DialogLoadingPlaceholderHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator()
     }
 }
 

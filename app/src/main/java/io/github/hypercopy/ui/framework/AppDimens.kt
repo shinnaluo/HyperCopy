@@ -113,6 +113,14 @@ val WideLayoutBreakpoint = 600.dp
  */
 val DialogListMaxHeight = 320.dp
 
+/**
+ * 弹窗里「列表还没读出来」那块占位的高度。
+ *
+ * 两个选择器弹窗以前各写一个裸 `200.dp`，同一类占位在两处各有一份数；
+ * 现在高度在这里给一次，画法交给 `DialogLoadingPlaceholder`。
+ */
+val DialogLoadingPlaceholderHeight = 200.dp
+
 /** 应用图标方块的边长：列表用 [AppIconSize]，选择器与紧凑行用 [AppIconSizeSmall]。 */
 val AppIconSize = 40.dp
 val AppIconSizeSmall = 32.dp

@@ -6,10 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -27,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.AppIconSizeSmall
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -37,7 +34,6 @@ import io.github.hypercopy.ui.framework.SpacingSm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -85,11 +81,16 @@ internal fun PackagePickerDialog(
 ) {
     val context = LocalContext.current.applicationContext
     var apps by remember { mutableStateOf(emptyList<PickableApp>()) }
+    var loaded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
+    // 用独立的 loaded 记「读完了」，不拿 apps.isEmpty() 代劳：真读到空列表（受限用户下
+    // queryIntentActivities 可能什么都不返回）时，isEmpty 会一直是真，弹窗就一直转圈。
+    // 选直达界面那个弹窗本来就是这么判的，两边口径现在一致。
     LaunchedEffect(show) {
-        if (show && apps.isEmpty()) {
+        if (show && !loaded) {
             apps = withContext(Dispatchers.IO) { loadPickableApps(context.packageManager) }
+            loaded = true
         }
     }
 
@@ -113,10 +114,8 @@ internal fun PackagePickerDialog(
                 label = stringResource(R.string.app_list_search_hint),
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (apps.isEmpty()) {
-                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+            if (!loaded) {
+                DialogLoadingPlaceholder()
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = DialogListMaxHeight),
