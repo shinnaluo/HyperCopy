@@ -1,3 +1,25 @@
+## v1.294 — 九个二级页不再把最后一行压在导航条底下
+
+这轮查「布局逻辑复杂」。上一轮把日志级别同步挪走之后，页面布局这块还剩一个两套写法的问题：
+底部安全区。
+
+tab 页那层 `AppScreen` 是 `Scaffold(contentWindowInsets = WindowInsets.navigationBars)`，
+整块内容先按导航栏让开，列表再叠一层 `DockInset`。而二级页这套 `SecondaryPageScaffold` 只吃
+`WindowInsets.statusBars`，底部就让不出来；六个二级页各写一句 `calculateBottomPadding() + 16.dp`，
+另两个（规则编辑、App 链接详情）干脆只用 `Modifier.padding(paddingValues)`，底部同样没有让位。
+
+targetSdk 已是 36，Android 15 起窗口被强制边到边、`fitsSystemWindows` 不再生效，所以这里的
+「没让位」是真露在导航栏底下：三键导航时导航条高 48dp，最后一行只离屏幕底 16dp，剩下 32dp
+被压在导航条后面，列表滚到底也翻不出来。手势导航只是把症状藏住了（触控条区域小）。
+
+改法是把让位收进脚手架本身：交给 content 的那个 Modifier 变成
+`nestedScroll(...)` + `navigationBarsPadding()`，页面照原样挂在根容器上就一起生效，
+不用九个页面各记一遍，也不用再动各页那 16dp 的留白。
+
+新增 `SecondaryPageNavBarInsetTest` 两条：脚手架交出去的 Modifier 必须带
+`navigationBarsPadding()` 且排在 `nestedScroll` 之后（否则滚动事件收不到）；全仓只许这一处
+出现这个调用，页面自己再加一层就会变红。
+
 ## v1.293 — 拨日志级别那一下不再等跨进程写盘
 
 这轮先按顺序查「要求多余权限」，第五遍复核没有新发现（7 条系统权限、4 条自定义权限的调用点
