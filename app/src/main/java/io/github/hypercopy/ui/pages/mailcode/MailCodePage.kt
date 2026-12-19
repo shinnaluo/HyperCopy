@@ -210,7 +210,8 @@ fun MailCodePage(
             )
         }
         item { GroupHeader(stringResource(R.string.mail_code_others_title)) }
-        item { MailOthersCard() }
+        // 通知使用权没给的时候这三家一条也收不到，摘要要跟着改口
+        item { MailOthersCard(notificationGranted = info.notificationGranted) }
         item { GroupHeader(stringResource(R.string.mail_clients_title)) }
         item { MailClientsCard(extraPackages = info.extraPackages, onEditPackages = { showPackagesDialog = true }) }
         item { MailFootnote() }

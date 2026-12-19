@@ -211,9 +211,12 @@ internal fun MailProgressCard(
  *
  * 这三家本来就在 [MailPackages.BUILT_IN] 里，通知监听一开就能取到码；以前三行都写「待开发」，
  * 和紧下面那张卡（内置名单里明写着它们）自相矛盾。
+ *
+ * 三行摘要还要看通知使用权：没给的时候监听根本收不到任何通知，这三家一条码也取不到，
+ * 此时还写「走同一条通知监听」就是在说一件当下不成立的事。
  */
 @Composable
-internal fun MailOthersCard() {
+internal fun MailOthersCard(notificationGranted: Boolean) {
     Card {
         listOf(
             R.string.mail_code_net_ease,
@@ -222,7 +225,10 @@ internal fun MailOthersCard() {
         ).forEach { titleRes ->
             SettingsRow(
                 title = stringResource(titleRes),
-                summary = stringResource(R.string.mail_code_others_summary),
+                summary = stringResource(
+                    if (notificationGranted) R.string.mail_code_others_summary
+                    else R.string.mail_code_others_summary_no_access,
+                ),
             )
         }
     }
