@@ -49,4 +49,19 @@ class MailCheckSkippedNoteTest {
             text.substring(start, start + 80).contains(": MailPollResult"),
         )
     }
+
+    @Test
+    fun `手动检查抛异常要留日志，不许静默当成跑完`() {
+        val file = File("src/main/java/io/github/hypercopy/ui/pages/mailcode/MailCodePage.kt")
+        if (!file.exists()) return
+        val text = file.readText()
+        val at = text.indexOf("MailCodePoller.pollNow(")
+        assertTrue("页面上找不到手动检查", at >= 0)
+        // 收信真抛了，getOrDefault 会把它扮成「跑完了」：界面看不出差别，只能靠日志
+        val around = text.substring(at, minOf(text.length, at + 400))
+        assertTrue(
+            "手动检查这条路径的 runCatching 必须挂 onFailure 打日志（requestPoll 那条就是这么做的）",
+            around.contains(".onFailure { HyperLog.d("),
+        )
+    }
 }

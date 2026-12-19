@@ -20,6 +20,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.hypercopy.Config
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.mail.MailCodeAccess
@@ -162,6 +164,9 @@ fun MailCodePage(
                         coroutineScope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 runCatching { MailCodePoller.pollNow(context.applicationContext) }
+                                    // 收信里要是真抛了，界面上「跑完了」和「没跑」看不出差别，
+                                    // 至少留一条日志，别像另一条补查路径那样静默（那边是 HyperLog.d）
+                                    .onFailure { HyperLog.d(TAG, "manual mail poll failed", it) }
                                     .getOrDefault(MailCodePoller.MailPollResult.Ran)
                             }
                             // 已经有一轮在跑（定时闹钟或通知监听顺手触发的那次）：等它收工再读数，

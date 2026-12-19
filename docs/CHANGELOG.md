@@ -1,3 +1,18 @@
+## v1.278 — 手动检查抛异常不再静默：至少留一条日志
+
+邮箱页「立即检查」按下去走的是 `runCatching { MailCodePoller.pollNow(...) }.getOrDefault(Ran)`。
+异常一旦真抛出来，`getOrDefault` 把它扮成「跑完了」：转圈照常结束、状态卡照常刷新、
+没有任何提示——和「跑了但没收到新验证码」完全一样，日志里也一片空白。
+
+同一份逻辑的另一条路（`requestPoll` 的补查）写的是 `runCatching{}.onFailure { HyperLog.d(...) }`，
+两条路的错误处理不一致，而静默的那条恰好是用户主动点的那个按钮。
+
+现在补上 `.onFailure { HyperLog.d(TAG, "manual mail poll failed", it) }`。行为不变——界面照旧
+不弹提示（这一轮到底跑没跑、取没取到码由状态卡说），只是失败终于能在日志里查到。
+
+`MailCheckSkippedNoteTest` 加一条守卫：`MailCodePage.kt` 里 `pollNow` 那处 `runCatching` 后面
+必须挂 `onFailure`，防止以后又退回成静默 `getOrDefault`。
+
 ## v1.277 — 补查入口的那个 manual 参数，谁也没传过 true
 
 `MailCodePoller.requestPoll(context, manual = false)` 的 `manual` 只有一个用途：为 true 时跳过
