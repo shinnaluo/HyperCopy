@@ -65,6 +65,20 @@ class DeadCodeGuardTest {
     }
 
     @Test
+    fun `补查入口不再收一个没人传的死参数`() {
+        val text = source("src/main/java/io/github/hypercopy/mail/MailCodePoller.kt") ?: return
+        assertFalse(
+            "requestPoll 的 manual 形参从来没有调用方传 true：界面上点「立即检查」走的是 pollNow，"
+                + "留着它只会让人以为还有一条「手动跳过冷却」的路",
+            text.contains("manual: Boolean"),
+        )
+        assertFalse(
+            "顺带补查不该还留着 manual 分支",
+            text.contains("if (!manual)"),
+        )
+    }
+
+    @Test
     fun `WebViewClient 不再覆盖过时的字符串重载`() {
         listOf(
             "src/main/java/io/github/hypercopy/clipboard/jump/HeadlessWebViewResolver.kt",

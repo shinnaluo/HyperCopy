@@ -121,22 +121,23 @@ object MailCodePoller {
     }
 
     /**
-     * 请求补查一次（亮屏、回前台、用户点了「立即检查」）。
+     * 顺势补查一次（亮屏、回到前台、通知里看着像验证码）。
      *
-     * 非手动的情况先看两件事：息屏时不查；距上次检查还没到本轮冷却就不查。
-     * 冷却时间随「连续空查轮数」增长（2 分钟 → 15 分钟），见 [MailPollPolicy]。
+     * 这是「顺手查一下」，不是用户点的那一下：先看两件事——息屏时不查；距上次检查还没到
+     * 本轮冷却就不查。冷却时间随「连续空查轮数」增长（2 分钟 → 15 分钟），见 [MailPollPolicy]。
+     *
+     * 界面上点「立即检查」不走这里，直接调 [pollNow]：那条路要能拿到去向（
+     * [MailPollResult]），也要能绕开这两道闸。
      */
-    fun requestPoll(context: Context, manual: Boolean = false) {
+    fun requestPoll(context: Context) {
         val app = context.applicationContext
         val settings = SettingsRepository(app)
         if (!settings.readMailCodeEnabled() || !settings.hasMailImapAccount()) return
-        if (!manual) {
-            if (!isInteractive(app)) return
-            val cooldown = MailPollPolicy.opportunisticCooldownMillis(settings.readMailEmptyStreak())
-            // 时间往回改过的话差值是负数，不能当成「刚查过」——否则时钟错了多久就多久不补查
-            val sinceLast = System.currentTimeMillis() - settings.readMailLastPollAt()
-            if (sinceLast in 0 until cooldown) return
-        }
+        if (!isInteractive(app)) return
+        val cooldown = MailPollPolicy.opportunisticCooldownMillis(settings.readMailEmptyStreak())
+        // 时间往回改过的话差值是负数，不能当成「刚查过」——否则时钟错了多久就多久不补查
+        val sinceLast = System.currentTimeMillis() - settings.readMailLastPollAt()
+        if (sinceLast in 0 until cooldown) return
         pollExecutor().execute {
             runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }
         }
