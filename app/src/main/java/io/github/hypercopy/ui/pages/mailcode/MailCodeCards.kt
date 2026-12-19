@@ -10,7 +10,7 @@ import io.github.hypercopy.mail.MailPackages
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SettingsStatus
-import io.github.hypercopy.ui.components.SwitchRow
+import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.StatusColors
@@ -23,6 +23,7 @@ import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Messages
 import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Scan
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -44,7 +45,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun MailSwitchCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
     Card {
-        SwitchRow(
+        SwitchAction(
+            icon = MiuixIcons.Email,
             title = stringResource(R.string.settings_mail_code),
             summary = stringResource(
                 if (enabled) R.string.mail_code_switch_on else R.string.mail_code_switch_off,
@@ -67,7 +69,8 @@ internal fun MailSwitchCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit
 @Composable
 internal fun MailOcrCard(enabled: Boolean, onEnabledChange: () -> Unit) {
     Card {
-        SwitchRow(
+        SwitchAction(
+            icon = MiuixIcons.Scan,
             title = stringResource(R.string.mail_code_ocr_title),
             summary = stringResource(R.string.mail_code_ocr_summary),
             checked = enabled,

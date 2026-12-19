@@ -51,7 +51,7 @@ class MailOcrPlacementTest {
         val rest = lines.drop(start + 1)
         val end = rest.indexOfFirst { it.contains("internal fun ") || it.contains("private fun ") }
         val body = (if (end < 0) rest else rest.take(end)).joinToString("\n")
-        assertTrue("卡片要用统一的开关行", body.contains("SwitchRow("))
+        assertTrue("卡片要用带图标的开关行，标题才和下面几张卡对齐", body.contains("SwitchAction("))
         assertTrue("标题走资源", body.contains("R.string.mail_code_ocr_title"))
         assertTrue("说明走资源", body.contains("R.string.mail_code_ocr_summary"))
     }
