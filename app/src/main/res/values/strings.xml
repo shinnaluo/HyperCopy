@@ -563,7 +563,7 @@
     <string name="settings_sms_code_notify_permission">通知权限没开</string>
     <string name="settings_sms_code_notify_permission_summary">没开通知就看不到验证码通知和「填入」按钮，点这里去打开</string>
     <string name="settings_mail_code">邮箱验证码</string>
-    <string name="settings_mail_code_granted">已开启 · QQ 邮箱已接入，其余邮箱待开发</string>
+    <string name="settings_mail_code_granted">已开启 · 从邮件通知和收件箱里取验证码</string>
     <string name="settings_mail_code_summary">已关闭。开启后从邮件通知和收件箱里取验证码</string>
 
     <string name="mail_code_switch_on">通知监听和定时收信都在跑；关掉之后两个通道一起停</string>

@@ -509,7 +509,7 @@
     <string name="settings_sms_code_notify_permission">Notifications are off</string>
     <string name="settings_sms_code_notify_permission_summary">Without notifications the code banner and its Fill button never appear. Tap to enable.</string>
     <string name="settings_mail_code">Email codes</string>
-    <string name="settings_mail_code_granted">On · QQ Mail is supported, other mailboxes are still in progress</string>
+    <string name="settings_mail_code_granted">On. Reads codes from mail notifications and the inbox.</string>
     <string name="settings_mail_code_summary">Off. Turn on to read codes from mail notifications and the inbox.</string>
 
     <string name="mail_code_switch_on">Notification listening and scheduled fetching are both running; turning it off stops both</string>
