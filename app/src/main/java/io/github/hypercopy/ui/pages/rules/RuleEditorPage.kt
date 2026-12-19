@@ -186,9 +186,16 @@ private fun RuleEditorForm(
                 }
             }
         },
-    ) { paddingValues, _ ->
+    ) { paddingValues, scrollModifier ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(PagePadding).verticalScroll(rememberScrollState()),
+            // nestedScroll 必须挂在滚动容器外侧：放在 verticalScroll 后面就成了滚动节点的子节点，
+            // 收不到滚动事件，页头的大标题永远不跟着收起来（其余二级页都是这个接法）
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(PagePadding)
+                .then(scrollModifier)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(SpacingMd),
         ) {
             Card {

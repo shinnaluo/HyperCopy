@@ -32,9 +32,10 @@ class ThemeSettingsActivity : ComponentActivity() {
                 SecondaryPageScaffold(
                     title = stringResource(R.string.theme),
                     onBack = ::finish,
-                ) { paddingValues, _ ->
+                ) { paddingValues, scrollModifier ->
                     Box(modifier = Modifier.fillMaxSize()) {
                         ThemeSettingsPage(
+                            modifier = scrollModifier,
                             colorMode = colorMode,
                             onColorModeChange = {
                                 colorMode = it

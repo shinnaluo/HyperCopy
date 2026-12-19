@@ -1,3 +1,19 @@
+## v1.267 — 两个二级页把页头的滚动连接丢了，大标题永远收不起来
+
+`SecondaryPageScaffold` 的内容 lambda 有两个参数：`paddingValues` 和一个 `Modifier`，
+后者是 `Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)`——页头的大标题靠它
+跟着内容一起收。八个调用点里六个都把它传进了 `LazyColumn` / `verticalScroll`，只有两处
+写成 `{ paddingValues, _ ->` 直接扔掉：
+
+- 规则编辑页：`Column(... .padding(PagePadding).verticalScroll(rememberScrollState()))`，
+  字段最多、要滚最长的一页，大标题始终摊着，白占一屏顶上那块。
+- 主题设置页：`LazyColumn(modifier = Modifier.fillMaxSize())`，页面自己写死了 modifier，
+  外壳给的连接根本没地方接。
+
+改法：编辑页把 `scrollModifier` 接到 `verticalScroll` **之前**（挂在内侧收不到滚动事件）；
+主题页加一个 `modifier` 形参转给 `LazyColumn`，`ThemeSettingsActivity` 把 scaffold 的
+modifier 传进去。另加一条守卫，按调用点扫「有没有把第二参扔掉」。
+
 ## v1.266 — 拖拽时卡片跟手指分家：步长按被拖那张算，邻居却各不一样高
 
 排序时的位移是这么算的：

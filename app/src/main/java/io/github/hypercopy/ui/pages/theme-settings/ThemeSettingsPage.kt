@@ -28,11 +28,12 @@ fun ThemeSettingsPage(
     onColorModeChange: (AppColorMode) -> Unit,
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = 16.dp,
+    modifier: Modifier = Modifier,
 ) {
     val colorModeOptions = colorModeOptions()
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = PagePadding,
             top = topContentPadding,
