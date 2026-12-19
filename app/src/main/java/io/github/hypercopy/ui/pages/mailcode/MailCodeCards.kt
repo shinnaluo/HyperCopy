@@ -145,8 +145,10 @@ internal fun MailProgressCard(
             },
         )
         if (statusAt > 0L && !statusReady) {
+            // 上面那行的尾部已经写着结论了，这里再把它抄一遍标题就是同一句话说两遍；
+            // 这一行只交代「结论是什么时候下的」
             SettingsRow(
-                title = statusText,
+                title = stringResource(R.string.mail_code_progress_status_at),
                 summary = AppTimeText.dateTime(statusAt),
             )
         }
@@ -161,14 +163,21 @@ internal fun MailProgressCard(
             summary = when {
                 checking -> stringResource(R.string.mail_code_check_running)
                 noteRes != null -> stringResource(noteRes)
-                else -> stringResource(R.string.mail_code_footnote)
+                // 以前这里借的是页脚那整段说明：同一屏上同一段话说两遍，而且这行的副标题
+                // 该讲「点下去做什么」，不是讲整条链路怎么工作
+                else -> stringResource(R.string.mail_code_check_summary)
             },
             onClick = onCheckNow,
         )
     }
 }
 
-/** 其余邮箱走同一条通知监听，只是没有 IMAP 授权码这条路；进度摆出来比藏起来清楚。 */
+/**
+ * 其余邮箱走同一条通知监听，只是没有 IMAP 授权码这条路。
+ *
+ * 这三家本来就在 [MailPackages.BUILT_IN] 里，通知监听一开就能取到码；以前三行都写「待开发」，
+ * 和紧下面那张卡（内置名单里明写着它们）自相矛盾。
+ */
 @Composable
 internal fun MailOthersCard() {
     Card {
@@ -179,7 +188,7 @@ internal fun MailOthersCard() {
         ).forEach { titleRes ->
             SettingsRow(
                 title = stringResource(titleRes),
-                summary = stringResource(R.string.mail_code_status_pending),
+                summary = stringResource(R.string.mail_code_others_summary),
             )
         }
     }

@@ -536,12 +536,14 @@
     <string name="mail_code_progress_status_auth">Sign-in rejected. Generate a new auth code.</string>
     <string name="mail_code_progress_status_network">Network failed. Retrying next round.</string>
     <string name="mail_code_progress_status_none">Not configured</string>
+    <string name="mail_code_progress_status_at">Status set at</string>
     <string name="mail_code_next_poll">Next automatic check</string>
 <string name="mail_code_next_poll_off">Turned off, so no automatic check runs; only notification listening stays active</string>
 <string name="mail_code_next_poll_unconfigured">Fill in the address and auth code, then switch it on, to schedule checks</string>
 <string name="mail_code_next_poll_pending">Scheduled after you switch it on or tap Check now</string>
 <string name="mail_code_check_now">Check now</string>
     <string name="mail_code_check_running">Checking…</string>
+    <string name="mail_code_check_summary">Run one IMAP fetch now</string>
     <string name="mail_code_check_skipped_off">The switch is off, so scheduled checks are not running. Turn it on above first</string>
     <string name="mail_code_check_skipped_no_account">The address or auth code is still missing; fill both in to check</string>
     <string name="mail_code_others_title">Other mailboxes</string>
@@ -550,7 +552,7 @@
     <string name="mail_code_outlook">Outlook</string>
     <string name="mail_code_status_ready">Supported</string>
     <string name="mail_code_status_not_set">Not set up</string>
-    <string name="mail_code_status_pending">In progress</string>
+    <string name="mail_code_others_summary">Handled by the same notification listener, with no account to fill in here</string>
     <string name="mail_code_footnote">Notifications come first: the code is read when the mail app posts it, with no battery cost and no account access. IMAP is only a fallback — every 15 minutes, plus a catch-up on screen-on and when the app returns to the foreground. The auth code stays on this device and is left out of exports by default.</string>
     <string name="mail_code_channel_name">Email codes</string>
     <string name="mail_code_channel_description">Codes extracted from email</string>
