@@ -1,3 +1,20 @@
+## v1.266 — 拖拽时卡片跟手指分家：步长按被拖那张算，邻居却各不一样高
+
+排序时的位移是这么算的：
+
+```kotlin
+dragOffsetY = dragTotalOffsetY - dragMovedSteps * draggedItemStepPx
+```
+
+`draggedItemStepPx` 是**被拖那张卡**的实测高度（v1.260 起按规则 id 取），可列表里让位的邻居
+高度并不相同——有命中次数的多一行「命中 N 次」。拖过一张更高的卡片时，列表按
+「邻居高度 + 间距」往下让，位移却只减了自己的高度：卡片先被手指顶开一截，越过阈值又突然
+归位，来回抖。
+
+改成累计「已让位卡片」的真实高度：阈值取邻居那张的高度，越过之后把它的高度累进
+`dragMovedPx`，位移一律算 `dragTotalOffsetY - dragMovedPx`。跨过多少张、每张多高都算进去了，
+被拖的卡片就贴在手指底下走。
+
 ## v1.265 — 拖拽时高度回填每帧都写一次，列表跟着重组一遍
 
 规则卡片的 `onGloballyPositioned` 回调里直接写 `ruleItemHeights[ruleId] = heightPx`。问题是

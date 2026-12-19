@@ -262,9 +262,8 @@ internal fun LazyListScope.ruleCardItems(
     conflictRuleIds: Set<String>,
     draggingRuleId: String?,
     dragTotalOffsetY: Float,
-    dragMovedSteps: Int,
-    /** 被拖那条卡片的实测行高（含卡片间距）；还没量到时由调用方给兜底值。 */
-    draggedItemStepPx: Float,
+    /** 已经越过的那些卡片的累计行高（含间距）：每张高度不同，所以不能拿「步数 × 单一步长」换算。 */
+    dragMovedPx: Float,
     itemSpacingPx: Float,
     callbacks: RuleRowCallbacks,
 ) {
@@ -277,11 +276,8 @@ internal fun LazyListScope.ruleCardItems(
             hitCount = hitCounts[rule.id] ?: 0,
             badgeText = if (rule.id in conflictRuleIds) stringResource(R.string.rule_conflict_badge) else null,
             dragging = draggingRuleId == rule.id,
-            dragOffsetY = if (draggingRuleId == rule.id) {
-                dragTotalOffsetY - dragMovedSteps * draggedItemStepPx
-            } else {
-                0f
-            },
+            // 位移 = 手指走过的距离 − 已经让出去的那些卡片占的高度，卡片才稳稳跟着手指
+            dragOffsetY = if (draggingRuleId == rule.id) dragTotalOffsetY - dragMovedPx else 0f,
             modifier = Modifier
                 .onGloballyPositioned { coordinates ->
                     if (coordinates.size.height > 0) {

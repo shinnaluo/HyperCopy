@@ -6,11 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 排序拖拽的步长得按「被拖的那张卡」算。
+ * 排序拖拽的行距得按「让位的那张卡」算，而不是被拖那张。
  *
- * 历史：整页只有一个 `ruleItemStepPx`，每条卡片量到高度都往上写，最后谁被量到就按谁算。
- * 而详情列表的卡片高度并不统一——有命中次数的规则多一行「命中 N 次」，比没有的高出一行。
- * 于是拖着一条高卡往上走，手指移过两行、列表只挪一行（或反过来）。
+ * 历史一：整页只有一个 `ruleItemStepPx`，每条卡片量到高度都往上写，最后谁被量到就按谁算。
+ * 历史二：按被拖那张的高度算，卡片高度不一致时仍然会漂——越过一张更高的邻居时，
+ * 阈值还按自己的高度算，卡片先被手指顶开一段再突然归位。
+ * 现在改成累计「已让位卡片」的实际高度：位移 = 手指位移 − 已让位高度，卡片才跟着手指走。
  * 另外卡片之间的间距是 `spacedBy(SpacingMd)` 给的，页面里却又写了一份 `12.dp` 去换算，
  * 改了间距不会有人提醒这份副本。
  */
@@ -29,20 +30,41 @@ class DragStepPerItemTest {
     }
 
     @Test
-    fun `步长按被拖那条自己的高度算`() {
+    fun `步长按让位那张的高度算`() {
         if (page.isEmpty()) return
         assertFalse(
             "整页共用一个 ruleItemStepPx 就是「最后量到的那张说了算」，卡片高度并不一致",
             page.contains("ruleItemStepPx"),
         )
         assertTrue(
-            "拖拽步长要按规则 id 取各自测到的高度",
+            "行距要按规则 id 取各自测到的高度",
             page.contains("val ruleItemHeights = remember { mutableStateMapOf<String, Float>() }"),
         )
         assertTrue(
-            "dragRule 里要按当前被拖的规则取高度",
-            page.contains("ruleItemHeights[ruleId]?.takeIf { it > 0f }"),
+            "行距解析只能有一处：实测值优先，量不到才回落兜底",
+            page.contains("ruleItemHeights[id]?.takeIf { it > 0f } ?: fallbackRuleItemStepPx"),
         )
+        assertTrue(
+            "往下拖要看下面那张的高度",
+            page.contains("val step = ruleStepPx(below.id)"),
+        )
+        assertTrue(
+            "往上拖要看上面那张的高度",
+            page.contains("val step = ruleStepPx(above.id)"),
+        )
+        assertFalse(
+            "别再用步数乘单一步长：邻居高度不一样，乘出来的位移一定偏",
+            page.contains("dragMovedSteps"),
+        )
+    }
+
+    @Test
+    fun `累计位移在三处都要清零`() {
+        if (page.isEmpty()) return
+        // 拖拽开始、拖拽结束、退出排序态各一次；漏掉哪一处，下一轮拖拽的位移都会带着上一轮的残留，
+        // 表现是卡片一上手就先偏出去一段
+        val resets = Regex("dragMovedPx = 0f").findAll(page).count()
+        assertTrue("累计位移要复位三处，实测只有 \$resets 处", resets >= 3)
     }
 
     @Test
@@ -85,8 +107,12 @@ class DragStepPerItemTest {
             sections.contains("onItemHeightMeasured(rule.id, coordinates.size.height + itemSpacingPx)"),
         )
         assertTrue(
-            "拖拽位移只能减「被拖那条」的步长",
-            sections.contains("dragTotalOffsetY - dragMovedSteps * draggedItemStepPx"),
+            "拖拽位移要减掉已让位卡片的总高，卡片才贴在手指下",
+            sections.contains("dragTotalOffsetY - dragMovedPx"),
+        )
+        assertFalse(
+            "步数 × 单一步长这种换算不许再出现",
+            sections.contains("dragMovedSteps"),
         )
     }
 }
