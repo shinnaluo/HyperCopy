@@ -38,6 +38,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /** QQ 邮箱：通知使用权、邮件 App 通知、地址、授权码、图片码开关。 */
 @Composable
 internal fun MailQqCard(
+    connected: Boolean,
     notificationGranted: Boolean,
     qqMailBlocked: Boolean?,
     address: String,
@@ -50,11 +51,20 @@ internal fun MailQqCard(
     onToggleOcr: () -> Unit,
 ) {
     Card {
+        // 这一行是整张卡的状态汇总，不能写死：「一条码都取不到」的时候还挂着「已接入」，
+        // 下面几行却在说没授权、没填授权码，自相矛盾
         SettingsRow(
             icon = MiuixIcons.Email,
             title = stringResource(R.string.mail_code_qq_title),
             summary = stringResource(R.string.mail_code_qq_ready),
-            trailing = { SettingsStatus(stringResource(R.string.mail_code_status_ready)) },
+            trailing = {
+                SettingsStatus(
+                    text = stringResource(
+                        if (connected) R.string.mail_code_status_ready else R.string.mail_code_status_not_set,
+                    ),
+                    color = if (connected) StatusColors.SuccessText else StatusColors.WarningText,
+                )
+            },
         )
         SettingsActionWithArrow(
             icon = MiuixIcons.Lock,

@@ -116,6 +116,11 @@ fun MailCodePage(
         item { GroupHeader(stringResource(R.string.mail_code_qq_title)) }
         item {
             MailQqCard(
+                connected = qqMailConnected(
+                    notificationGranted = info.notificationGranted,
+                    qqMailBlocked = info.qqMailBlocked,
+                    imapConfigured = info.imapConfigured,
+                ),
                 notificationGranted = info.notificationGranted,
                 qqMailBlocked = info.qqMailBlocked,
                 address = info.address,
@@ -221,6 +226,19 @@ fun MailCodePage(
         },
     )
 }
+
+/**
+ * QQ 邮箱是不是真能取到码：两条通道任意一条通就算通。
+ *
+ * 通知监听这条路要同时满足「拿到通知使用权」和「QQ 邮箱自己的通知没被关」——
+ * 只有使用权、通知被关掉，一条都收不到；IMAP 那条只看地址和授权码齐不齐。
+ * 两条都不通的时候卡片头上不能写「已接入」。
+ */
+internal fun qqMailConnected(
+    notificationGranted: Boolean,
+    qqMailBlocked: Boolean?,
+    imapConfigured: Boolean,
+): Boolean = (notificationGranted && qqMailBlocked == false) || imapConfigured
 
 /** 这一页要显示的全部状态，一次读齐：省得 9 个 remember 各读一遍 prefs。 */
 internal data class MailCodeInfo(

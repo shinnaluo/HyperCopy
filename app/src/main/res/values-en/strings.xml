@@ -512,7 +512,7 @@
     <string name="settings_mail_code_granted">On · QQ Mail is supported, other mailboxes are still in progress</string>
     <string name="settings_mail_code_summary">Off. Turn on to read codes from mail notifications and the inbox.</string>
     <string name="mail_code_qq_title">QQ Mail</string>
-    <string name="mail_code_qq_ready">Supported · notifications first, IMAP as fallback</string>
+    <string name="mail_code_qq_ready">Notifications first, IMAP as fallback</string>
     <string name="mail_code_notify_access">Notification access</string>
     <string name="mail_code_notify_access_granted">Granted. Codes inside mail notifications are read directly.</string>
     <string name="mail_code_notify_access_missing">Not granted. No mail notification can be read until it is.</string>
@@ -547,6 +547,7 @@
     <string name="mail_code_gmail">Gmail</string>
     <string name="mail_code_outlook">Outlook</string>
     <string name="mail_code_status_ready">Supported</string>
+    <string name="mail_code_status_not_set">Not set up</string>
     <string name="mail_code_status_pending">In progress</string>
     <string name="mail_code_footnote">Notifications come first: the code is read when the mail app posts it, with no battery cost and no account access. IMAP is only a fallback — every 15 minutes, plus a catch-up on screen-on and when the app returns to the foreground. The auth code stays on this device and is left out of exports by default.</string>
     <string name="mail_code_channel_name">Email codes</string>

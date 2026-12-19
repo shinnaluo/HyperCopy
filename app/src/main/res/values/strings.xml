@@ -568,7 +568,7 @@
 
     <!-- 邮箱验证码详情 -->
     <string name="mail_code_qq_title">QQ 邮箱</string>
-    <string name="mail_code_qq_ready">已接入 · 通知监听优先，IMAP 兜底</string>
+    <string name="mail_code_qq_ready">通知监听优先，IMAP 兜底</string>
     <string name="mail_code_notify_access">通知使用权</string>
     <string name="mail_code_notify_access_granted">已授权，邮件通知里的验证码能直接取</string>
     <string name="mail_code_notify_access_missing">未授权。授权之前读不到任何邮件通知</string>
@@ -603,6 +603,7 @@
     <string name="mail_code_gmail">Gmail</string>
     <string name="mail_code_outlook">Outlook</string>
     <string name="mail_code_status_ready">已接入</string>
+    <string name="mail_code_status_not_set">未完成</string>
     <string name="mail_code_status_pending">待开发</string>
     <string name="mail_code_footnote">通知监听优先：邮件 App 弹通知时顺带取码，不耗电也不碰账号。IMAP 只在通知取不到时兜底，每 15 分钟查一次，亮屏和回到 App 时补查。授权码只存在本机，导出备份默认不带。</string>
     <string name="mail_code_channel_name">邮箱验证码</string>
