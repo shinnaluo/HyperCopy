@@ -273,7 +273,7 @@ object PendingJumpCoordinator {
                 openTargetAppOnly(context, jump, userId)
             }
             is PendingJump.WebViewJump -> if (preload != null) {
-                preload.continueLaunch(context, userId, onLaunched)
+                preload.continueLaunch(userId = userId, onLaunched = onLaunched)
             } else {
                 HeadlessWebViewResolver.resolveAndLaunch(
                     context,

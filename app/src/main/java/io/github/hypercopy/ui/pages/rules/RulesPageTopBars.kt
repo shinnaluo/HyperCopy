@@ -8,7 +8,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.data.rules.RuleCategoryDef
-import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.ui.components.GroupCategoryMenuBar
 import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.ui.components.RulePageCategory
@@ -33,7 +32,6 @@ internal fun RulesPageTopBars(
     selectedCategory: RulePageCategory,
     selectedRuleIds: Set<String>,
     visibleRuleIds: Set<String>,
-    rules: List<RuleConfig>,
     onSortModeChange: (Boolean) -> Unit,
     onEditModeChange: (Boolean) -> Unit,
     onSelectedRuleIdsChange: (Set<String>) -> Unit,

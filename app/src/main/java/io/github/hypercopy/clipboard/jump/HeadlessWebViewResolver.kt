@@ -102,7 +102,7 @@ object HeadlessWebViewResolver {
          * 用户点了确认：解析完了就立刻跳，没解析完就等回调里那句 [launchResolved]。
          * 两种都只在真正启动后回调 [onLaunched]，记录页才不会把失败也记成「跳转成功」。
          */
-        fun continueLaunch(context: Context, userId: Int? = null, onLaunched: (Boolean) -> Unit = {}) {
+        fun continueLaunch(userId: Int? = null, onLaunched: (Boolean) -> Unit = {}) {
             this.userId = userId
             this.onLaunched = onLaunched
             confirmed.set(true)

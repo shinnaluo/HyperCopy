@@ -1,3 +1,20 @@
+## v1.284 — 三个没人读的形参
+
+这轮查「无用代码」。`mail/`、`mailcode/` 两个域这轮先扫了一遍：零引用符号 0、死形参 0、
+未引用字符串 0（`app_name`/`xposed_description` 在清单里用），前几轮动过的地方没有留下尸体。
+把扫描放宽到全仓，找出三个同一个毛病的形参：调用方认真填了值，函数体里一次都没读，
+编译器又不会为此报警。
+
+- `HeadlessWebViewResolver.Preload.continueLaunch(context: Context, …)`：`Preload` 自己就
+  持有 `context`（`launchResolved` 用的就是它），这个同名形参在函数体里没出现过一次。
+  删掉，调用点改成具名传参。
+- `RulesPageTopBars(rules: List<RuleConfig>, …)`：这一层只有排序/批量浮动条和分类胶囊，
+  规则列表只在形参里出现过；调用点那行 `rules = rules` 一起删。
+- `AppScreen(onColorModeChange: …)`：主题早在独立页面（`ThemeSettingsActivity`）里改，
+  这个回调从抽 `AppScreen` 起就没被调过，`MainActivity` 还一直传着它。
+
+`DeadCodeGuardTest` 加一条，三个签名一起守。
+
 ## v1.283 — 设置列表那行摘要不再替别的邮箱下结论
 
 这轮查「UI 不统一」。邮箱验证码的摘要行写着「已开启 · QQ 邮箱已接入，其余邮箱待开发」，

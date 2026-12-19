@@ -106,4 +106,31 @@ class DeadCodeGuardTest {
             )
         }
     }
+
+    @Test
+    fun `三个没人读的形参别再回来`() {
+        // 形状一样：调用方认真填了一个值，函数体里一次都没读。编译器不会因为形参没被读报警，
+        // 于是它们就这么留下来了，还让人以为「传进去会影响行为」。
+        val resolver = source("src/main/java/io/github/hypercopy/clipboard/jump/HeadlessWebViewResolver.kt")
+        if (resolver != null) {
+            assertFalse(
+                "Preload 自己就持有 context（解析和启动都用它），continueLaunch 那个同名形参在函数体里没被读过",
+                resolver.contains("fun continueLaunch(context: Context"),
+            )
+        }
+        val bars = source("src/main/java/io/github/hypercopy/ui/pages/rules/RulesPageTopBars.kt")
+        if (bars != null) {
+            assertFalse(
+                "排序/批量浮动条和分类胶囊都不看规则列表，rules 只在形参里出现过",
+                bars.contains("rules: List<RuleConfig>"),
+            )
+        }
+        val screen = source("src/main/java/io/github/hypercopy/ui/framework/AppScreen.kt")
+        if (screen != null) {
+            assertFalse(
+                "主题是独立页面（ThemeSettingsActivity）改的，AppScreen 从来没调过这个回调",
+                screen.contains("onColorModeChange"),
+            )
+        }
+    }
 }

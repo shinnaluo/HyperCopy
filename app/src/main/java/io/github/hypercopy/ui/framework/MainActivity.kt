@@ -79,7 +79,6 @@ class MainActivity : ComponentActivity() {
                 ) {
                     AppScreen(
                         colorMode = colorMode,
-                        onColorModeChange = { colorMode = it },
                         sharedImportText = sharedImportText.value,
                         onSharedImportConsumed = { sharedImportText.value = "" },
                     )

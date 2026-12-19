@@ -587,7 +587,6 @@ fun RulesPage(
                 selectedCategory = selectedCategory,
                 selectedRuleIds = selectedRuleIds,
                 visibleRuleIds = visibleRuleIds,
-                rules = rules,
                 onSortModeChange = onSortModeChange,
                 onEditModeChange = onEditModeChange,
                 onSelectedRuleIdsChange = { selectedRuleIds = it },

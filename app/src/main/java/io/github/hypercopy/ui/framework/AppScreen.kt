@@ -74,7 +74,6 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 @Composable
 fun AppScreen(
     colorMode: AppColorMode = AppColorMode.System,
-    onColorModeChange: (AppColorMode) -> Unit = {},
     /** 外部（分享 / 打开 json 文件）送进来的规则文本；消费后由 onSharedImportConsumed 清空。 */
     sharedImportText: String = "",
     onSharedImportConsumed: () -> Unit = {},
