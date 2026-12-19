@@ -46,6 +46,15 @@ class DeadCodeGuardTest {
     }
 
     @Test
+    fun `验证码错过计数不再留只看总数的派生属性`() {
+        val text = source("src/main/java/io/github/hypercopy/data/events/EventLogRepository.kt") ?: return
+        assertFalse(
+            "CodeMissSummary.hasMiss 只是 total > 0，首页判断直接写 total，全仓只有它自己的单测在调用",
+            text.contains("val hasMiss"),
+        )
+    }
+
+    @Test
     fun `WebViewClient 不再覆盖过时的字符串重载`() {
         listOf(
             "src/main/java/io/github/hypercopy/clipboard/jump/HeadlessWebViewResolver.kt",

@@ -30,14 +30,12 @@ class CodeMissSummaryTest {
         val summary = summarizeMisses(emptyList())
         assertEquals(0, summary.total)
         assertEquals(0, summary.imageMiss)
-        assertFalse(summary.hasMiss)
     }
 
     @Test
     fun extractedCodeIsNotAMiss() {
         val summary = summarizeMisses(listOf(smsOk("淘宝", "123456")))
         assertEquals(0, summary.total)
-        assertFalse(summary.hasMiss)
     }
 
     @Test
@@ -67,7 +65,7 @@ class CodeMissSummaryTest {
         val summary = summarizeMisses(entries)
         assertEquals(3, summary.total)
         assertEquals(2, summary.imageMiss)
-        assertTrue(summary.hasMiss)
+        assertTrue(summary.total > 0)
     }
 
     @Test

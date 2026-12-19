@@ -1,3 +1,24 @@
+## v1.263 — 一个只有它自己的单测在调用的属性
+
+`CodeMissSummary` 上挂着一个派生属性：
+
+```kotlin
+data class CodeMissSummary(val total: Int, val imageMiss: Int) {
+    val hasMiss: Boolean get() = total > 0
+}
+```
+
+首页「错过 N 条」那段判断写的是 `missSummary.total <= 0 -> ""`、`missSummary.imageMiss > 0 -> 图片码`，
+从来没有读过 `hasMiss`。全仓引用它的只有 `CodeMissSummaryTest` 里三行 `assertFalse/assertTrue`——
+也就是说这条查询存在的唯一理由，是它自己有个测试。
+
+留着这种属性的代价不是几行代码，而是读代码的人会以为「有没有错过」这件事在别处还有一套语义
+（比如以后真出现「有记录但不算错过」的定义，就得同时维护 total 和 hasMiss 两套判断）。
+
+删掉，`CodeMissSummary` 退回纯数据类；单测里那三行改成直接断总数
+（前两条本来就已经在上面断言了 `total == 0`，那两行是重复；最后一条改成 `total > 0`）。
+`DeadCodeGuardTest` 加一条守门：`EventLogRepository.kt` 里不许再出现 `val hasMiss`。
+
 ## v1.262 — 两个选择器弹窗各画一遍加载占位，还有一个会永远转圈
 
 「选跳转应用」和「选直达界面」这两个弹窗，列表读出来之前都是就地画一个圈：

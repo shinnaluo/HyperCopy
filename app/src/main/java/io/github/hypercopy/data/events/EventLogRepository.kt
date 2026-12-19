@@ -81,9 +81,7 @@ data class EventEntry(
  * [total] 是所有未识别的验证码事件，[imageMiss] 是其中属于图片码的那部分——
  * 两者分开是因为处理路径完全不同：普通未识别要扩关键词，图片码要改识别。
  */
-data class CodeMissSummary(val total: Int, val imageMiss: Int) {
-    val hasMiss: Boolean get() = total > 0
-}
+data class CodeMissSummary(val total: Int, val imageMiss: Int)
 
 /**
  * 活动记录：把「命中 / 未命中 / 跳过 / 超时 / 启动失败 / 监听重建」按时间倒序留在本地。
