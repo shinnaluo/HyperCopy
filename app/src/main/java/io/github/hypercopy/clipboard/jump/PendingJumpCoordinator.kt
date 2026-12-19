@@ -32,6 +32,7 @@ import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.notify.canDeliverNotification
 import io.github.hypercopy.notify.shouldStartIslandNetworkBlock
 import io.github.hypercopy.notify.FocusIslandSlot
 import io.github.hypercopy.ui.activities.JumpChoiceActivity
@@ -755,7 +756,7 @@ object PendingJumpCoordinator {
         ) == PackageManager.PERMISSION_GRANTED
         // 渠道还没建过时是 null，交给 createChannel 之后正常发
         val importance = runCatching { manager.getNotificationChannel(channelId)?.importance }.getOrNull()
-        return shouldPostJumpNotification(
+        return canDeliverNotification(
             permissionGranted = granted,
             notificationsEnabled = manager.areNotificationsEnabled(),
             channelImportance = importance,
@@ -812,24 +813,6 @@ object PendingJumpCoordinator {
         val userId: Int? = null,
     )
 }
-
-/**
- * 跳转提醒能不能真的显示出来。
- *
- * 抽成纯函数是为了能单测：三个条件任何一个不成立，通知都会被系统默默丢掉，
- * 调用方应当退回直接跳转，而不是发一条谁都看不到的岛。
- *
- * @param channelImportance null 表示渠道还没创建（首次使用），这不构成阻塞
- */
-internal fun shouldPostJumpNotification(
-    permissionGranted: Boolean,
-    notificationsEnabled: Boolean,
-    channelImportance: Int?,
-): Boolean = io.github.hypercopy.notify.canDeliverNotification(
-    permissionGranted = permissionGranted,
-    notificationsEnabled = notificationsEnabled,
-    channelImportance = channelImportance,
-)
 
 /** 一条跳转记录该写什么结果、什么理由；抽成纯函数，语义有单测兜着。 */
 internal data class JumpOutcome(val result: String, val reason: String)

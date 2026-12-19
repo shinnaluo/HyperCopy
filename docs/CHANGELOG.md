@@ -1,3 +1,33 @@
+## v1.264 — 「通知能不能发」有两条一模一样的实现和两份一模一样的测试
+
+`PendingJumpCoordinator` 里挂着一个纯转发：
+
+```kotlin
+internal fun shouldPostJumpNotification(
+    permissionGranted: Boolean,
+    notificationsEnabled: Boolean,
+    channelImportance: Int?,
+): Boolean = io.github.hypercopy.notify.canDeliverNotification(
+    permissionGranted = permissionGranted,
+    notificationsEnabled = notificationsEnabled,
+    channelImportance = channelImportance,
+)
+```
+
+三个参数同名同序、直接全量转发，判断条件本身在 `notify/NotificationDelivery.kt` 的
+`canDeliverNotification` 里，那里已经被 `AppNotificationChannels` 用了。`DeadCodeGuardTest`
+的 KDoc 里写着这种「只是包一层」的转发不许再长回来（`jumpNotificationModeFromValue` 就是上一例），
+这一处是漏网的。
+
+代价不是多三十行：以后要给「能不能发」加一条判断（免打扰、专注模式、渠道被限流），
+改名字的时候有一半概率只改到其中一处，另一处的调用方继续按旧语义发岛。
+测试也是重影的——`JumpNotificationAvailabilityTest` 五条断言和 `NotificationDeliveryTest`
+五条同构，等于同一个规则写了两遍。
+
+删掉 `shouldPostJumpNotification`，`canPostJumpNotification` 直接调 `canDeliverNotification`；
+删掉那份重复的单测文件；`DeadCodeGuardTest` 加一条：`PendingJumpCoordinator.kt` 里不许再出现
+`shouldPostJumpNotification`。
+
 ## v1.263 — 一个只有它自己的单测在调用的属性
 
 `CodeMissSummary` 上挂着一个派生属性：

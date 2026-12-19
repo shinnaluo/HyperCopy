@@ -46,6 +46,16 @@ class DeadCodeGuardTest {
     }
 
     @Test
+    fun `通知可发判定只有一个名字`() {
+        val text = source("src/main/java/io/github/hypercopy/clipboard/jump/PendingJumpCoordinator.kt") ?: return
+        assertFalse(
+            "shouldPostJumpNotification 和 notify 包的 canDeliverNotification 参数、语义完全一样，"
+                + "两个名字会让以后的判定改动只落到其中一处，而且它的单测和 NotificationDeliveryTest 重了",
+            text.contains("shouldPostJumpNotification"),
+        )
+    }
+
+    @Test
     fun `验证码错过计数不再留只看总数的派生属性`() {
         val text = source("src/main/java/io/github/hypercopy/data/events/EventLogRepository.kt") ?: return
         assertFalse(
