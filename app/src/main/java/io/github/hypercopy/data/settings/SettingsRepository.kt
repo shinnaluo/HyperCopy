@@ -10,6 +10,7 @@ import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
+import io.github.hypercopy.mail.MailCodePoller
 import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.libxposed.service.XposedService
 import org.json.JSONArray
@@ -530,8 +531,9 @@ class SettingsRepository(private val context: Context) {
     /**
      * 把「有副作用」的设置按当前值重放一遍。
      *
-     * 导入备份只写了 SharedPreferences，而桌面图标、日志级别、监听服务这三项不是读值时就生效的：
-     * 桌面图标靠 `setComponentEnabledSetting`，日志级别要推给 system_server，监听服务要重建。
+     * 导入备份只写了 SharedPreferences，而桌面图标、日志级别、监听服务、邮箱轮询这四项
+     * 不是读值时就生效的：桌面图标靠 `setComponentEnabledSetting`，日志级别要推给 system_server，
+     * 监听服务要重建，邮箱兜底轮询是闹钟驱动的。
      * 不重放的话设置页显示已经改好、实际行为还是旧的，只有等用户手动再拨一次开关才会对。
      */
     fun applyDerivedSettings() {
@@ -549,6 +551,10 @@ class SettingsRepository(private val context: Context) {
         runCatching {
             ClipboardMonitorController.onModeChanged(context.applicationContext, readClipboardMonitorMode())
         }
+        // 邮箱验证码的兜底轮询全靠一个单次闹钟（每轮跑完再排下一轮），开关关着或账号没配齐时
+        // schedule 会自己撤闹钟。导入的备份里如果开着轮询，不在这里补排一次，闹钟根本不存在，
+        // 要等到下次冷启动（App.onCreate）才会开始查——备份里配好的账号看着是好的，实际一直不工作。
+        runCatching { MailCodePoller.schedule(context.applicationContext) }
     }
 
     private fun desktopIconComponent() = ComponentName(context.packageName, DESKTOP_ICON_ALIAS)

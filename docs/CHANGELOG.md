@@ -1,3 +1,17 @@
+## v1.268 — 导入备份后邮箱轮询不启动：闹钟没人排
+
+邮箱验证码的兜底通道不是读值就生效的：`MailCodePoller` 排的是一个单次闹钟，每轮查完再排下一轮，
+开关关着或账号没配齐时 `schedule` 会自己撤掉。所以「prefs 里写着开、账号也在」并不等于它在跑。
+
+导入整包备份走的是 `SettingsRepository.importSettings`，只往 SharedPreferences 写字；之后的
+`applyDerivedSettings` 负责把「写值不够」的设置按当前值重放一遍——桌面图标、日志级别、
+监听的推送、监听服务的重建——偏偏漏了这一个闹钟。结果是从备份里恢复过来的邮箱账号看着一切正常，
+设置页开关也是开的，但系统里没有闹钟排着，要等到下次冷启动 `App.onCreate` 调一次 `schedule`
+才会有第一次检查。
+
+补上第四项重放，顺手把 KDoc 里「三项」改成四项。闹钟重排是幂等的：开着的按当前退避档位排下一次，
+关着或账号不齐的直接 cancel，不会留下空转的定时器。
+
 ## v1.267 — 两个二级页把页头的滚动连接丢了，大标题永远收不起来
 
 `SecondaryPageScaffold` 的内容 lambda 有两个参数：`paddingValues` 和一个 `Modifier`，
