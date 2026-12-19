@@ -1,3 +1,21 @@
+## v1.287 — 云规则出错时那张卡不再比列表低一截
+
+这轮查「布局逻辑复杂」。云规则分区里有三种内容：加载中、出错、列表。三者都是同一个 Column
+里的子内容，顶栏先把 `topContentPadding` 用掉了，子内容只该再留常规间距——列表那支写的是
+`top = SpacingXs`，出错那支却是 `top = topContentPadding + 4.dp`，等于把这份内边距又加了一遍：
+
+- 单独打开云规则页（`PagePadding` = 12dp）时，错误卡比列表低 12dp；
+- 嵌在规则页里（调用方传 4dp）时低 4dp，同一屏上下切一下就跳一下；
+- 这个参数名叫 `topContentPadding`，看着像是「得传」，其实传了就错，属于把内边距语义
+  摊在三处各写一遍。
+
+改法：`CloudRulesError` 去掉 `topContentPadding` 形参，顶部间距跟列表那支一样用 `SpacingXs`，
+调用点同步去掉那个实参。`bottomContentPadding` 保留——列表也用它，那是页面底部的安全区，
+不是顶栏吃掉的量。
+
+新增 `CloudErrorPaddingTest` 两条：错误态函数体里不许再出现 `topContentPadding`、顶部间距
+必须是 `SpacingXs`；以及列表那支仍是 `SpacingXs`（两处必须同一个值，否则对齐失去基准）。
+
 ## v1.286 — 「目标 App 没装」这条说明别把每次复制拖慢
 
 这轮先查「要求多余权限」第四遍，没有新发现：源码清单 11 条权限各自都有真实调用点，

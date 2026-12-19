@@ -305,7 +305,6 @@ fun CloudRulesPage(
                 failure != null && cloudRules.isEmpty() -> CloudRulesError(
                     message = failure,
                     onRetry = { loadRules(selectedCategory) },
-                    topContentPadding = topContentPadding,
                     bottomContentPadding = bottomContentPadding,
                 )
 
@@ -368,14 +367,15 @@ private fun CloudRulesLoading() {
 private fun CloudRulesError(
     message: String,
     onRetry: () -> Unit,
-    topContentPadding: Dp,
     bottomContentPadding: Dp,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = PagePadding,
-            top = topContentPadding + 4.dp,
+            // 顶栏已经把 topContentPadding 吃掉了（它自己开始于那个位置），这一栏只用常规间距，
+            // 和正常列表那支一致：以前这里再叠一次，错误卡比列表低 topContentPadding 那么多
+            top = SpacingXs,
             end = PagePadding,
             bottom = bottomContentPadding,
         ),
