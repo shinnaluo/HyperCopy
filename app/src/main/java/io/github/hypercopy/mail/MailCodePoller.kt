@@ -14,7 +14,6 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.sms.SmsCodeDispatcher
-import io.github.hypercopy.sms.SmsCodeExtractor
 import io.github.hypercopy.ui.framework.MainActivity
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -166,6 +165,8 @@ object MailCodePoller {
                     val previousUid = if (outcome.cursorReset) 0L else settings.readMailLastUid()
                     var maxUid = previousUid
                     val ocrEnabled = settings.readMailOcrEnabled()
+                    // 判断「正文里有没有码」要和派发侧同一口径，别再拿内置词表另算一遍
+                    val rules = MailCodeRules.of(settings)
                     // 第一次跑只记账不派发：收件箱里躺着的旧验证码一旦被写进剪贴板，
                     // 用户会拿着过期码反复填错，而这批邮件本来就没有一条是「刚收到的」
                     val warmStart = previousUid <= 0L
@@ -187,7 +188,7 @@ object MailCodePoller {
                             }
                             SmsCodeDispatcher.dispatchMail(
                                 app,
-                                composeText(app, message, ocrEnabled),
+                                composeText(app, message, ocrEnabled, rules),
                                 mailLabel(app),
                             )
                             dispatched++
@@ -285,12 +286,17 @@ object MailCodePoller {
      * 认错一个字母就是一条错码。所以认出数字后补一句「验证码 xxx」交给统一提取器，
      * 让最终写到剪贴板的一定是那位数字，而不是识别出来的整段乱码。
      */
-    private fun composeText(context: Context, message: ImapClient.MailMessage, ocrEnabled: Boolean): String {
+    private fun composeText(
+        context: Context,
+        message: ImapClient.MailMessage,
+        ocrEnabled: Boolean,
+        rules: MailCodeRules,
+    ): String {
         val base = "${message.subject}\n${message.body}"
         if (!ocrEnabled || message.images.isEmpty()) return base
-        if (SmsCodeExtractor.extract(base) != null) return base
+        if (rules.extract(base) != null) return base
         val recognized = MailImageOcr.recognizeAll(message.images) ?: return base
-        val code = SmsCodeExtractor.extract(recognized, digitsOnly = true)
+        val code = rules.extract(recognized, digitsOnly = true)
         if (code == null) {
             HyperLog.d(TAG, "mail ocr found no digit code")
             // 纯图片邮件认不出码时不要静默：活动记录里留一条，用户才知道「这封是图码，我错过了」

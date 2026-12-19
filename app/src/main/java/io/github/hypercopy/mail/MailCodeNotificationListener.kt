@@ -12,7 +12,6 @@ import android.service.notification.StatusBarNotification
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.SmsCodeDispatcher
-import io.github.hypercopy.sms.SmsCodeExtractor
 
 /**
  * 从邮箱 App 的通知里捡验证码。
@@ -128,11 +127,14 @@ class MailCodeNotificationListener : NotificationListenerService() {
         // 同一个邮箱 App 一分钟内只识别一次：批量营销邮件会连着弹好几条，
         // 每条都排进单线程池等于让 ML Kit 一直忙着，既不省电也没意义
         if (!claimOcrSlot(label)) return false
+        // 和派发侧同一口径：用户自定义的关键词、正则在这里也得算数，否则他的词能认出码、
+        // 这里按内置词表却认不出，图上明明有码却被记成「没认出来」
+        val rules = MailCodeRules.of(settings)
         val bitmap = readPicture(sbn.notification) ?: return false
         ocrExecutor.execute {
             val text = runCatching { MailImageOcr.recognize(bitmap) }.getOrNull()
             // 只认纯数字：图上的字母最容易认错，认错一个就是一条错码
-            val code = text?.let { SmsCodeExtractor.extract(it, digitsOnly = true) }
+            val code = text?.let { rules.extract(it, digitsOnly = true) }
             if (code != null) {
                 HyperLog.d(TAG, "notification image produced code len=${code.length}")
                 runCatching { SmsCodeDispatcher.dispatchMail(this, "验证码 $code", label) }
