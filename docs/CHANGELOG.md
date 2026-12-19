@@ -1,3 +1,28 @@
+## v1.292 — 后台顺手活儿抛异常不再把整个 App 带走
+
+这轮查「代码质量低」，盯的是异常与失败路径有没有被处理成「本该如此」。找到的是
+`data/AppIoScope.kt`：它的 KDoc 写着「改成协程后可以用 runCatching/CoroutineExceptionHandler
+统一接住」，但实际声明里只有 `SupervisorJob() + Dispatchers.IO`，一个异常处理器都没装。
+
+后果不是纸面问题。这个 scope 上挂的都是「发出去就不管」的活儿：
+
+- `ClipboardTextHandler` 里的重定向解析（`OneRedirectResolver.resolve` → `rule.parseIntent`）；
+- `PendingJumpCoordinator` 的「目标接不了链接，只拉起 App」；
+- `App` 启动时的 `TriggerIndexSync.sync`、`RuleEditorPage` 的试跳转；
+- `MailCodePollReceiver` 收到闹钟后的 `MailCodePoller.pollNow`。
+
+它们没有 `await`、没有外层 catch。协程里漏出来的异常会交给线程的
+`setDefaultUncaughtExceptionHandler`，而 Android 对任何线程都是同一套处理——直接
+`FATAL EXCEPTION` 杀进程。也就是说某条跳转顺手路径上抛一次，用户眼前正在用的界面就闪退，
+而这类失败本来就只该「少一个功能」。
+
+修法是给这个 scope 的上下文补上 `CoroutineExceptionHandler`：记一条 `W` 级日志（默认日志级别
+就放行，导出日志里能看到），`CancellationException` 不算失败、不记。不吞掉也不重抛——这些活儿
+没人等结果，抛上去只有闪退一个结局。
+
+新增 `AppIoScopeHandlerTest` 三条，守住「上下文里真的装了处理器」「处理器里真的记日志」
+「取消不算失败」。
+
 ## v1.291 — 删掉「按分组整组换包名」这条永远走不通的路
 
 这轮查「无用代码」，重点看历史上分几次拆出来的状态持有者有没有留下断线。找出的是规则页
