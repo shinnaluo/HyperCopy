@@ -10,7 +10,6 @@ import io.github.hypercopy.mail.MailPackages
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SettingsStatus
-import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.components.SwitchRow
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -24,7 +23,6 @@ import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Messages
 import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Scan
 import top.yukonga.miuix.kmp.icon.extended.Timer
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -57,7 +55,28 @@ internal fun MailSwitchCard(enabled: Boolean, onEnabledChange: (Boolean) -> Unit
     }
 }
 
-/** QQ 邮箱：通知使用权、邮件 App 通知、地址、授权码、图片码开关。 */
+/**
+ * 图片验证码识别。
+ *
+ * 这个开关以前夹在 QQ 邮箱那张卡的最后一行，注释还写着「图片码只走 IMAP 这条路：通知里没有
+ * 图片可认」——可通知监听那条路（[io.github.hypercopy.mail.MailCodeNotificationListener] 的
+ * `tryImageThenPoll`）明确会读通知里的大图去认码。只靠通知、没配 IMAP 的用户（网易、Gmail、
+ * Outlook 都是这一档）要么根本找不到这个开关，要么以为它跟自己无关，通知里那张带码的图就永远
+ * 认不出来。挪到页面顶层单独一张卡，位置和它管的范围一致。
+ */
+@Composable
+internal fun MailOcrCard(enabled: Boolean, onEnabledChange: () -> Unit) {
+    Card {
+        SwitchRow(
+            title = stringResource(R.string.mail_code_ocr_title),
+            summary = stringResource(R.string.mail_code_ocr_summary),
+            checked = enabled,
+            onCheckedChange = onEnabledChange,
+        )
+    }
+}
+
+/** QQ 邮箱：通知使用权、邮件 App 通知、地址、授权码。 */
 @Composable
 internal fun MailQqCard(
     connected: Boolean,
@@ -65,12 +84,10 @@ internal fun MailQqCard(
     qqMailBlocked: Boolean?,
     address: String,
     authCode: String,
-    ocrEnabled: Boolean,
     onOpenNotificationAccess: () -> Unit,
     onOpenMailAppNotifications: () -> Unit,
     onEditAddress: () -> Unit,
     onEditAuth: () -> Unit,
-    onToggleOcr: () -> Unit,
 ) {
     Card {
         // 这一行是整张卡的状态汇总，不能写死：「一条码都取不到」的时候还挂着「已接入」，
@@ -124,14 +141,6 @@ internal fun MailQqCard(
                 stringResource(R.string.mail_code_auth_filled, authCode.takeLast(4))
             },
             onClick = onEditAuth,
-        )
-        // 图片码只走 IMAP 这条路：通知里没有图片可认
-        SwitchAction(
-            icon = MiuixIcons.Scan,
-            title = stringResource(R.string.mail_code_ocr_title),
-            summary = stringResource(R.string.mail_code_ocr_summary),
-            checked = ocrEnabled,
-            onCheckedChange = onToggleOcr,
         )
     }
 }

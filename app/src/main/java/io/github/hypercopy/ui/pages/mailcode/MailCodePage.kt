@@ -136,6 +136,18 @@ fun MailCodePage(
                 },
             )
         }
+        // 图片码对所有邮箱都生效（通知里的图 + IMAP 邮件里的图），所以单独一张卡放在这里，
+        // 不跟 QQ 邮箱那几行混在一起
+        item {
+            MailOcrCard(
+                enabled = info.ocrEnabled,
+                onEnabledChange = {
+                    val next = !info.ocrEnabled
+                    info = info.copy(ocrEnabled = next)
+                    settingsRepository.persistMailOcrEnabled(next)
+                },
+            )
+        }
         item { GroupHeader(stringResource(R.string.mail_code_qq_title)) }
         item {
             MailQqCard(
@@ -148,16 +160,10 @@ fun MailCodePage(
                 qqMailBlocked = info.qqMailBlocked,
                 address = info.address,
                 authCode = info.authCode,
-                ocrEnabled = info.ocrEnabled,
                 onOpenNotificationAccess = onOpenNotificationAccess,
                 onOpenMailAppNotifications = onOpenMailAppNotifications,
                 onEditAddress = { showAddressDialog = true },
                 onEditAuth = { showAuthDialog = true },
-                onToggleOcr = {
-                    val next = !info.ocrEnabled
-                    info = info.copy(ocrEnabled = next)
-                    settingsRepository.persistMailOcrEnabled(next)
-                },
             )
         }
         item { GroupHeader(stringResource(R.string.mail_code_progress_title)) }
