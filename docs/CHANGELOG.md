@@ -1,3 +1,14 @@
+## v1.271 — `pollNow` 里塞了整段收信箱处理，最深处十几层缩进
+
+`MailCodePoller.pollNow` 名义上是「跑一轮」：判开关、判账号、先排下一轮、发一次 IMAP、按结果写状态。
+实际它还包括了 `Messages` 那一支的全部处理——按新鲜度筛、逐封派发、记过期留痕、推游标、
+写 UIDVALIDITY、记状态、打日志，一百来行整个嵌在 `try` + `when` 两层里，再往里还有
+`if/forEach/if`，最深处缩进到十几层。想找「游标在哪写回」得一路数格子。
+
+把这支搬成 `handleMessages(app, settings, outcome)`，`pollNow` 里只留一行调用。逻辑逐行照搬，
+没有顺手改行为：派发顺序、`maxUid` 的取大、`cursorReset` 的无条件写回、UIDVALIDITY 写在游标之后，
+都还是原样。「空查连击」仍在 `pollNow` 里更新，因为它要看 `outcome` 整体。
+
 ## v1.270 — 邮箱验证码页头写着「已接入」，下面几行说没授权
 
 邮箱验证码页的第一张卡是 QQ 邮箱的状态汇总，可它这一行是写死的：
