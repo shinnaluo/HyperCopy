@@ -219,7 +219,6 @@ internal fun LazyListScope.groupedRuleItems(
                                     GroupCellRow(
                                         ordinal = positionInTier,
                                         cell = cell,
-                                        tier = tier,
                                         hitCountOf = { target -> hitCounts[target.id] ?: 0 },
                                         conflictLabel = if (cell.rules.any { it.id in conflictRuleIds }) {
                                             stringResource(R.string.rule_conflict_badge)

@@ -64,13 +64,12 @@ internal fun isPartiallySelected(selectedCount: Int, total: Int): Boolean =
  * 分组视图里的一行（可能代表同一 App 的多条规则）。
  *
  * 优先级链和「单 App 分组」卡片共用这一个实现，两种容器的行长得完全一样，
- * 缩进、点线、展开子行的行为不会因为换了容器而漂移。
+ * 展开子行、编号起算、开关口径不会因为换了容器而漂移。
  */
 @Composable
 internal fun GroupCellRow(
     ordinal: Int,
     cell: RuleAppCell,
-    tier: Int,
     hitCountOf: (RuleConfig) -> Int,
     conflictLabel: String,
     batchMode: Boolean,

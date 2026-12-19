@@ -79,6 +79,20 @@ class DeadCodeGuardTest {
     }
 
     @Test
+    fun `分组行不再收一个只给缩进用的层级参数`() {
+        val text = source("src/main/java/io/github/hypercopy/ui/pages/rules/RulePageParts.kt") ?: return
+        val start = text.indexOf("internal fun GroupCellRow(")
+        if (start < 0) return
+        val end = text.indexOf("/** 规则快筛的四档", start)
+        val signature = text.substring(start, if (end > 0) end else text.length)
+        assertFalse(
+            "GroupCellRow 的 tier 形参只在按层级缩进时用过，缩进取消（tierIndent 一律 0）之后函数体里一次都没读它，"
+                + "传进来只是让调用方多算一遍；要恢复缩进就重新加参数，别留个摆设",
+            signature.contains("tier: Int"),
+        )
+    }
+
+    @Test
     fun `WebViewClient 不再覆盖过时的字符串重载`() {
         listOf(
             "src/main/java/io/github/hypercopy/clipboard/jump/HeadlessWebViewResolver.kt",
