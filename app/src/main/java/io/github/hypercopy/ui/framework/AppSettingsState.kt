@@ -42,6 +42,18 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
     var smsCodeNotifyMinutes by mutableIntStateOf(repository.readSmsCodeNotifyMinutes())
     var mailCodeEnabled by mutableStateOf(repository.readMailCodeEnabled())
 
+    /**
+     * 只把邮箱验证码这一条对齐磁盘。
+     *
+     * 它是唯一一个「别的页面也能改」的开关：详情页顶上那个开关写的是同一份 prefs，
+     * 而这份状态只在构造和 [reload] 时读过一次。从详情页关掉再回来，设置列表那张卡
+     * 还亮着、摘要还写「已开启」，两个页面说法相反。回前台时补读这一条就够，
+     * 不用为此把二十来项全读一遍。
+     */
+    fun syncMailCodeEnabled() {
+        mailCodeEnabled = repository.readMailCodeEnabled()
+    }
+
     /** 按磁盘上的值整体重读一遍：导入备份、恢复默认之后用，别让界面停在旧开关上。 */
     fun reload() {
         logLevel = repository.readLogLevel()

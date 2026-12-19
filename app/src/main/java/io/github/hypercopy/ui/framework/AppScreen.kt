@@ -134,11 +134,13 @@ fun AppScreen(
     }
 
     // 从系统设置里回来时刷新一次：用户可能刚在那边把通知打开或关掉
+    // 邮箱验证码还要对齐一次开关：详情页那一页也能关它，不补读的话设置卡会停在旧值
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 smsCodeNotifyGranted = smsCodeNotifyAllowed(context)
+                settingsState.syncMailCodeEnabled()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
