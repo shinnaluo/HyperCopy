@@ -2,6 +2,7 @@ package io.github.hypercopy.ui
 
 import io.github.hypercopy.mail.MailCodePoller
 import io.github.hypercopy.ui.pages.mailcode.checkSkippedNoteRes
+import io.github.hypercopy.ui.pages.mailcode.manualCheckNoteRes
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -62,6 +63,40 @@ class MailCheckSkippedNoteTest {
         assertTrue(
             "手动检查这条路径的 runCatching 必须挂 onFailure 打日志（requestPoll 那条就是这么做的）",
             around.contains(".onFailure { HyperLog.d("),
+        )
+    }
+
+    @Test
+    fun `抛了异常和等超时也各有一句，不再扮成跑完`() {
+        val failed = manualCheckNoteRes(null)
+        val stillRunning = manualCheckNoteRes(MailCodePoller.MailPollResult.SkippedBusy, stillRunning = true)
+        assertNotNull("收信抛异常时不能什么都不说，界面看着像跑完了", failed)
+        assertNotNull("等满 15 秒还没收工，读到的仍是上一轮结论，要说一句", stillRunning)
+        assertTrue("两句说的是两件事", failed != stillRunning)
+        assertNull(
+            "在跑但那轮在等的时间内收工了：刷新就读到真结论，不用补话",
+            manualCheckNoteRes(MailCodePoller.MailPollResult.SkippedBusy, stillRunning = false),
+        )
+        assertNull("跑起来了由状态卡说话", manualCheckNoteRes(MailCodePoller.MailPollResult.Ran))
+    }
+
+    @Test
+    fun `页面不再把异常当成跑完`() {
+        val file = File("src/main/java/io/github/hypercopy/ui/pages/mailcode/MailCodePage.kt")
+        if (!file.exists()) return
+        val text = file.readText()
+        val at = text.indexOf("MailCodePoller.pollNow(")
+        assertTrue("页面上找不到手动检查", at >= 0)
+        val around = text.substring(at, minOf(text.length, at + 400)).lines()
+            .filterNot { it.trimStart().startsWith("//") }
+            .joinToString("\n")
+        assertTrue(
+            "getOrDefault(Ran) 会把抛异常扮成「跑完了」，换成 getOrNull 交给 manualCheckNoteRes 判",
+            !around.contains("getOrDefault(MailCodePoller.MailPollResult.Ran)"),
+        )
+        assertTrue(
+            "这一下的提示统一由 manualCheckNoteRes 算",
+            text.contains("manualCheckNoteRes(result, stillRunning)"),
         )
     }
 }

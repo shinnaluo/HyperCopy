@@ -1,3 +1,23 @@
+## v1.285 — 「立即检查」的两条失败路径不再装作跑完了
+
+这轮查「代码质量低」。上一版给手动检查补了异常日志，但界面这一头仍然是糊的：
+
+- 收信真抛了异常时走的是 `getOrDefault(MailPollResult.Ran)`——把「压根没跑」当成
+  「跑完了」。页面跟着刷新，读到的还是上一轮的状态和上次检查时间，用户看到的是转个圈、
+  一切照旧，和「跑完但没新码」一模一样，日志却只有会看 logcat 的人才知道。
+- 撞上正在跑的那一轮时最多等 15 秒；等满 15 秒还没收工，这一支以前一路静默，
+  同样是一次「点了没反应」。
+
+改法：`getOrDefault(Ran)` 换 `getOrNull()`（null = 抛了），等完再看一次 `isBusy` 判断
+是不是等超时了；两者都交给新的 `manualCheckNoteRes(result, stillRunning)` 决定要不要在
+那一行补话，`checkSkippedNoteRes` 继续只管「开关关着 / 账号没配齐」两种。
+
+新增两条文案（中英同步）：`mail_code_check_failed`「检查没跑起来，原因已记进日志」、
+`mail_code_check_still_running`「上一轮还在收信，稍后再看」。
+
+`MailCheckSkippedNoteTest` 加两条：四种结局的提示映射（含「在跑但等到了」不补话），
+以及页面上不许再出现 `getOrDefault(MailPollResult.Ran)` 这种写法、提示必须走 `manualCheckNoteRes`。
+
 ## v1.284 — 三个没人读的形参
 
 这轮查「无用代码」。`mail/`、`mailcode/` 两个域这轮先扫了一遍：零引用符号 0、死形参 0、

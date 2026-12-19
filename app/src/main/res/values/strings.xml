@@ -606,6 +606,8 @@
     <string name="mail_code_check_summary">立刻跑一轮 IMAP 收信</string>
     <string name="mail_code_check_skipped_off">总开关关着，定时检查没在跑。先在上面打开，再点这里</string>
     <string name="mail_code_check_skipped_no_account">邮箱地址或授权码还缺一样，填齐之后才能检查</string>
+    <string name="mail_code_check_failed">检查没跑起来，原因已记进日志</string>
+    <string name="mail_code_check_still_running">上一轮还在收信，稍后再看</string>
     <string name="mail_code_others_title">其他邮箱</string>
     <string name="mail_code_net_ease">网易邮箱</string>
     <string name="mail_code_gmail">Gmail</string>

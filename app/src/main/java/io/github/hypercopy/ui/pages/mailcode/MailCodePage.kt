@@ -175,23 +175,27 @@ fun MailCodePage(
                         checking = true
                         checkNote = null
                         coroutineScope.launch {
+                            // null = 收信真抛了。以前这里 getOrDefault(Ran) 把它扮成「跑完了」，
+                            // 界面上和「跑完但没新码」一模一样，用户看不出这轮压根没跑
                             val result = withContext(Dispatchers.IO) {
                                 runCatching { MailCodePoller.pollNow(context.applicationContext) }
-                                    // 收信里要是真抛了，界面上「跑完了」和「没跑」看不出差别，
-                                    // 至少留一条日志，别像另一条补查路径那样静默（那边是 HyperLog.d）
+                                    // 抛了就留一条日志，别像另一条补查路径那样静默（那边是 HyperLog.d）
                                     .onFailure { HyperLog.d(TAG, "manual mail poll failed", it) }
-                                    .getOrDefault(MailCodePoller.MailPollResult.Ran)
+                                    .getOrNull()
                             }
                             // 已经有一轮在跑（定时闹钟或通知监听顺手触发的那次）：等它收工再读数，
                             // 否则读到的还是上一轮的结果，看着像点了没反应
+                            var stillRunning = false
                             if (result == MailCodePoller.MailPollResult.SkippedBusy) {
                                 var waited = 0L
                                 while (MailCodePoller.isBusy && waited < BusyWaitMillis) {
                                     delay(BusyWaitStepMillis)
                                     waited += BusyWaitStepMillis
                                 }
+                                // 等满 15 秒还没收工：刷新读到的仍是上一轮的结论，得说一句
+                                stillRunning = MailCodePoller.isBusy
                             }
-                            checkNote = checkSkippedNoteRes(result)
+                            checkNote = manualCheckNoteRes(result, stillRunning)
                             checking = false
                             refresh()
                         }
@@ -292,6 +296,24 @@ internal fun checkSkippedNoteRes(result: MailCodePoller.MailPollResult): Int? = 
     MailCodePoller.MailPollResult.SkippedOff -> R.string.mail_code_check_skipped_off
     MailCodePoller.MailPollResult.SkippedNoAccount -> R.string.mail_code_check_skipped_no_account
     MailCodePoller.MailPollResult.Ran, MailCodePoller.MailPollResult.SkippedBusy -> null
+}
+
+/**
+ * 「立即检查」这一下之后要不要补话。
+ *
+ * [checkSkippedNoteRes] 只管「压根没开跑」的两种；这里补上另外两条以前没有出口的路：
+ * 收信抛了异常（`result == null`）、以及撞上正在跑的那一轮、等满 [BusyWaitMillis] 还没收工
+ * （[stillRunning]）。这两条路上页面都会刷新，读到的却仍是上一轮的结论——不说明白，
+ * 和「跑完没新码」长得一样，用户会以为按钮没反应。
+ */
+internal fun manualCheckNoteRes(
+    result: MailCodePoller.MailPollResult?,
+    stillRunning: Boolean = false,
+): Int? = when {
+    result == null -> R.string.mail_code_check_failed
+    result == MailCodePoller.MailPollResult.SkippedBusy ->
+        if (stillRunning) R.string.mail_code_check_still_running else null
+    else -> checkSkippedNoteRes(result)
 }
 
 /** 这一页要显示的全部状态，一次读齐：省得 9 个 remember 各读一遍 prefs。 */
