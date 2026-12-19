@@ -237,11 +237,9 @@ fun RulesPage(
         rulesLoaded = true
     }
     var sortedCategoryRules by remember { mutableStateOf<List<RuleConfig>?>(null) }
-    var draggingRuleId by remember { mutableStateOf<String?>(null) }
-    var dragTotalOffsetY by remember { mutableStateOf(0f) }
-    // 已经越过的那些卡片的总高（含间距）。越过的每一张高度都不一样，所以只能累计像素，
-    // 不能拿「步数 × 某个步长」算——那样每换一张不同高的邻居，卡片就从手指底下跑开一点
-    var dragMovedPx by remember { mutableStateOf(0f) }
+    // 拖拽的三个数（谁在被拖 / 手指走了多远 / 已让出多高）连同复位一起交给 RuleDragState：
+    // 以前它们散在这里，拖拽开始、结束、退出排序态各要抄一遍清零，加字段时容易漏
+    val dragState = remember { RuleDragState() }
     // 卡片之间的竖直间距由 LazyColumn 的 spacedBy(SpacingMd) 决定，这里必须跟着同一个 token 走，
     // 否则改了间距、拖拽换算的步长还按老数字算，手指移三行、列表只动两行
     val itemSpacingPx = remember(density) { with(density) { SpacingMd.toPx() } }
@@ -415,9 +413,7 @@ fun RulesPage(
             if (selectedCategory == RulePageCategory.System) onSortModeChange(false)
         } else {
             sortedCategoryRules = null
-            draggingRuleId = null
-            dragTotalOffsetY = 0f
-            dragMovedPx = 0f
+            dragState.reset()
         }
     }
 
@@ -482,29 +478,16 @@ fun RulesPage(
     fun ruleStepPx(id: String): Float =
         ruleItemHeights[id]?.takeIf { it > 0f } ?: fallbackRuleItemStepPx
 
+    /** 该方向上紧邻的那一条；到头了给 null。顺序以当前正在显示的那一批为准。 */
+    fun neighborRuleId(ruleId: String, direction: Int): String? {
+        val currentRules = sortedCategoryRules ?: categoryRules
+        val index = currentRules.indexOfFirst { it.id == ruleId }
+        if (index < 0) return null
+        return currentRules.getOrNull(index + direction)?.id
+    }
+
     fun dragRule(ruleId: String, deltaY: Float) {
-        dragTotalOffsetY += deltaY
-        // 往下拖要不要换位，取决于「下面那张有多高」：卡片高度不齐（有命中次数的那条多一行），
-        // 拿被拖这张的高度当统一阈值，越过一张更高的邻居时卡片就会先被手指顶开一段再突然归位
-        while (true) {
-            val currentRules = sortedCategoryRules ?: categoryRules
-            val index = currentRules.indexOfFirst { it.id == ruleId }
-            if (index < 0) break
-            val remaining = dragTotalOffsetY - dragMovedPx
-            if (remaining >= 0f) {
-                val below = currentRules.getOrNull(index + 1) ?: break
-                val step = ruleStepPx(below.id)
-                if (remaining < step) break
-                if (!moveSortingRule(ruleId, 1)) break
-                dragMovedPx += step
-            } else {
-                val above = currentRules.getOrNull(index - 1) ?: break
-                val step = ruleStepPx(above.id)
-                if (-remaining < step) break
-                if (!moveSortingRule(ruleId, -1)) break
-                dragMovedPx -= step
-            }
-        }
+        dragState.drag(ruleId, deltaY, ::neighborRuleId, ::ruleStepPx, ::moveSortingRule)
     }
 
     fun persistSorting() {
@@ -543,17 +526,11 @@ fun RulesPage(
         onChangeAppClick = { groupId ->
             listDialogs.openPriority(groupId)
         },
-        onDragStart = { ruleId ->
-            draggingRuleId = ruleId
-            dragTotalOffsetY = 0f
-            dragMovedPx = 0f
-        },
+        onDragStart = { ruleId -> dragState.begin(ruleId) },
         onDrag = { ruleId, deltaY -> dragRule(ruleId, deltaY) },
         onDragEnd = {
             persistSorting()
-            draggingRuleId = null
-            dragTotalOffsetY = 0f
-            dragMovedPx = 0f
+            dragState.reset()
         },
         // onGloballyPositioned 每过一轮布局都会回调一次，值没变也写回等于每帧把这张快照表标脏；
         // 拖拽时组合里正读着它（dragMovedPx 的换算），脏一次就多重组一遍列表，卡顿感就来自这里
@@ -791,9 +768,9 @@ fun RulesPage(
                         sortMode = sortMode,
                         hitCounts = hitCounts,
                         conflictRuleIds = conflictRuleIds,
-                        draggingRuleId = draggingRuleId,
-                        dragTotalOffsetY = dragTotalOffsetY,
-                        dragMovedPx = dragMovedPx,
+                        draggingRuleId = dragState.draggingRuleId,
+                        dragTotalOffsetY = dragState.totalOffsetY,
+                        dragMovedPx = dragState.movedPx,
                         itemSpacingPx = itemSpacingPx,
                         callbacks = rowCallbacks,
                     )

@@ -1,6 +1,7 @@
 package io.github.hypercopy
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +15,9 @@ import org.junit.Test
  * 现在改成累计「已让位卡片」的实际高度：位移 = 手指位移 − 已让位高度，卡片才跟着手指走。
  * 另外卡片之间的间距是 `spacedBy(SpacingMd)` 给的，页面里却又写了一份 `12.dp` 去换算，
  * 改了间距不会有人提醒这份副本。
+ *
+ * 这几个数（谁在被拖 / 走了多远 / 已让出多高）连同复位都搬到了 RuleDragState：
+ * 以前散在页面里，清零要在三处各抄一遍。这段换算挪过去之后有了真单测（RuleDragStateTest）。
  */
 class DragStepPerItemTest {
 
@@ -27,6 +31,9 @@ class DragStepPerItemTest {
     }
     private val sections: String by lazy {
         source("src/main/java/io/github/hypercopy/ui/pages/rules/RuleListSections.kt")
+    }
+    private val state: String by lazy {
+        source("src/main/java/io/github/hypercopy/ui/pages/rules/RuleDragState.kt")
     }
 
     @Test
@@ -45,26 +52,39 @@ class DragStepPerItemTest {
             page.contains("ruleItemHeights[id]?.takeIf { it > 0f } ?: fallbackRuleItemStepPx"),
         )
         assertTrue(
-            "往下拖要看下面那张的高度",
-            page.contains("val step = ruleStepPx(below.id)"),
-        )
-        assertTrue(
-            "往上拖要看上面那张的高度",
-            page.contains("val step = ruleStepPx(above.id)"),
+            "换位的阈值要取邻居那张的行距",
+            state.contains("stepPx(other)"),
         )
         assertFalse(
             "别再用步数乘单一步长：邻居高度不一样，乘出来的位移一定偏",
             page.contains("dragMovedSteps"),
         )
+        assertFalse(
+            "步数乘步长这套换算在状态对象里也不许复活",
+            state.contains("dragMovedSteps"),
+        )
     }
 
     @Test
-    fun `累计位移在三处都要清零`() {
+    fun `累计位移的复位只剩一处`() {
         if (page.isEmpty()) return
-        // 拖拽开始、拖拽结束、退出排序态各一次；漏掉哪一处，下一轮拖拽的位移都会带着上一轮的残留，
-        // 表现是卡片一上手就先偏出去一段
-        val resets = Regex("dragMovedPx = 0f").findAll(page).count()
-        assertTrue("累计位移要复位三处，实测只有 \$resets 处", resets >= 3)
+        // 以前拖拽开始、拖拽结束、退出排序态各抄一遍清零；加一个字段就得记着补三处。
+        // 现在清零只在 RuleDragState.reset 里，begin 也复用同一份
+        assertFalse(
+            "页面不该再自己清这几个数",
+            page.contains("dragMovedPx = 0f"),
+        )
+        assertEquals(
+            "清零的写法只能有一处，否则又是几份要同步",
+            1,
+            Regex("movedPx = 0f").findAll(state).count(),
+        )
+        assertTrue("拖拽开始走 begin", page.contains("dragState.begin(ruleId)"))
+        assertEquals(
+            "退出排序态、拖拽结束两处都要复位",
+            2,
+            Regex("dragState\\.reset\\(\\)").findAll(page).count(),
+        )
     }
 
     @Test
