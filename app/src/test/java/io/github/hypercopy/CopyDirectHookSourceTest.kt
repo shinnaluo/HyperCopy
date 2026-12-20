@@ -30,6 +30,14 @@ class CopyDirectHookSourceTest {
     }
 
     @Test
+    fun `作用域以 scope list 为准`() {
+        // staticScope=false 时框架不照 scope.list 下发，那一行等于没写：
+        // 系统框架能用是因为用户手动勾过，澎湃 AI 引擎没人勾就一次都没被注入过。
+        val prop = source("src/main/resources/META-INF/xposed/module.prop")
+        assertTrue(prop.contains("staticScope=true"))
+    }
+
+    @Test
     fun `入口在包加载时只认自己的目标包`() {
         assertTrue(entry.contains("onPackageLoaded"))
         assertTrue(entry.contains("CopyDirectHook.isTargetProcess("))
@@ -53,10 +61,15 @@ class CopyDirectHookSourceTest {
     }
 
     @Test
-    fun `系统没认出文本时不改写`() {
-        // target_code != 0 意味着系统压根没准备气泡；这时候塞一个成功 Bundle 是凭空造气泡
+    fun `系统没认出文本时也要能补一个气泡`() {
+        // 系统内置清单里没有这个 App，它会给 target_code != 0；这时候气泡照样在（页面上的
+        // 「打开链接」），只是没人换目标。所以不能在这里提前 return，得交给 f() 造一个成功结果，
+        // 造不出来才放行——判断落在 f() 的返回值上，而不是提前猜系统要不要气泡。
         assertTrue(hook.contains("target_code"))
-        assertTrue(hook.contains("!= 0) return original"))
+        assertTrue(hook.contains("pack.invoke(null, decision.getTitle()"))
+        assertTrue(hook.contains("f() 没能造出成功结果，放行系统结果"))
+        // 规则没命中仍然原样放行：不能凭空给每条复制都塞一个气泡
+        assertTrue(hook.contains("规则没命中，放行系统结果"))
     }
 
     @Test

@@ -135,9 +135,8 @@ public final class CopyDirectHook {
         // hook 装上了不代表该动手：用户可能选的是超级岛/普通通知
         if (!rewriteRequested(module)) return original;
         Bundle result = (Bundle) original;
-        CopyDirectProbe.mark("b(): target_code=" + result.getInt("target_code", -1));
-        // 系统自己没认出这段文本时没有气泡可换，别硬塞一个
-        if (result.getInt("target_code", -1) != 0) return original;
+        int targetCode = result.getInt("target_code", -1);
+        CopyDirectProbe.mark("b(): target_code=" + targetCode);
         Context context = null;
         Bundle input = null;
         for (Object arg : args) {
@@ -160,14 +159,22 @@ public final class CopyDirectHook {
             CopyDirectProbe.mark("b(): 规则没命中，放行系统结果");
             return original;
         }
-        Object rewritten = pack.invoke(null, decision.getTitle(), decision.getDetail(), decision.getIconUri(),
+        // target_code != 0 表示系统自己没认出这段文本（它的内置清单里没有这个 App）。
+        //
+        // 以前这里直接放行，理由是「没有气泡可换」。但在 HyperOS 上不成立：系统认不出时
+        // 旁边仍然会冒一个「打开链接」的通用气泡——用户看到的就是一个不肯听话的按钮。
+        // f() 本来就是造成功结果的方法，系统自己能接受它给的 Bundle（成功路径也走它），
+        // 所以这里不再区分：有气泡就换、没气泡就补一个。规则没命中时才真的放手。
+        Object built = pack.invoke(null, decision.getTitle(), decision.getDetail(), decision.getIconUri(),
             decision.getIntent());
-        if (rewritten instanceof Bundle && ((Bundle) rewritten).getInt("target_code", -1) == 0) {
+        if (built instanceof Bundle && ((Bundle) built).getInt("target_code", -1) == 0) {
             Log.i(LOG_TAG, "copy direct -> " + decision.getPackageName());
-            CopyDirectProbe.mark("b(): 改写成 " + decision.getPackageName()
+            CopyDirectProbe.mark("b(): " + (targetCode == 0 ? "改写为 " : "系统原本没结果，补一个 ")
+                + decision.getPackageName()
                 + "，图标=" + (decision.getIconUri() == null ? "无" : "有"));
-            return rewritten;
+            return built;
         }
+        CopyDirectProbe.mark("b(): f() 没能造出成功结果，放行系统结果");
         return original;
     }
 

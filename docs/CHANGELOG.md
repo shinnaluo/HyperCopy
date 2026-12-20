@@ -1,3 +1,41 @@
+## v1.311 — 复制直达没生效的两个真原因：作用域从来没下发过；系统认不出时我们直接弃权
+
+真机反馈是「不弹岛了（模式闸门生效），但气泡还是没被改」。这轮把 aicr 4.14.0 和
+HyperEnhance 0.1.71 摆在一起对，查出两处硬伤：
+
+**一、`staticScope=false` 让 `scope.list` 成了一纸空文。**
+libxposed 的行为是：`staticScope=false` = 作用域由模块运行时自己声明，框架**不会**照
+`META-INF/xposed/scope.list` 下发。所以我们那行 `com.xiaomi.aicr` 从写下那天起就没生效过。
+系统框架能用，是因为用户在 LSPosed 里手动勾了「系统框架」；澎湃 AI 引擎没人勾，于是模块
+一次都没进过那个进程——探针文件不在、`logcat -s HyperCopy` 全空、`copy_direct_state` 里
+连 v1.310 新加的「已进入进程…」都没有，三条证据指向同一件事。HyperEnhance 的
+module.prop 写的是 `staticScope=true`，它在同一台机器上能改气泡，正好对上。
+改成 true，作用域以 `scope.list` 为准（system + com.xiaomi.aicr）。
+
+**二、`target_code != 0` 时我们直接弃权，而这时候气泡其实还在。**
+`pm4.b` 返回 `target_code != 0` 只代表「系统内置清单里没有这个 App」，不代表屏幕上没有气泡——
+用户看到的就是那颗「打开链接」。以前这里第一行就 `return original`，等于把「系统不认识的
+App」全让给了系统。现在改成：规则命中就用 `f()` 造一个成功结果（`f` 本来就是系统成功路径
+在用的方法，它给什么系统就收什么），造不出来才放行。规则没命中仍然原样返回，
+不会给每条复制都硬塞气泡。
+
+顺带核对清楚的事（都是反编译实证，不是猜）：
+- 气泡确实由 aicr 自己画：`com.xiaomi.ai.bubble.core.bubbleview.view.BubbleView`、
+  `CueData` 都在 aicr 的 classes3.dex 里，1490 处引用；
+- 气泡文案由 `z79.f(f5c, Continuation)` 拼：先从意图参数 `resolvedPackageName` 取包名，
+  再用 `m82.d()` 查应用名、`w40.a(pkg)` 查图标资源 `app_icon_<pkg>`，最后写
+  `copy_text_jump_app_package` / `_name` / `_icon_res` / `copy_text_cue_title`。
+  也就是说**包名才是气泡的源头**，我们改写 `pm4.b` 的返回值就是在改这个源头；
+- 用户看到的那颗「打开链接」不在 aicr 的任何资源里（`aapt2 dump resources` 全表搜过，
+  只有「打开网址」），所以它确实不是 aicr 画的——但 aicr 认得的那批 App 走的是另一条路，
+  两条路互不干扰。
+
+单测 748 → 749（新增「作用域以 scope.list 为准」；「系统没认出文本时不改写」改成
+「系统没认出文本时也要能补一个气泡」，并把「规则没命中仍放行」钉进去）。
+
+下一轮查「反应慢」：本轮已把复制链路（broadcast → 解析 → 冒岛）的缓存逐项核过一遍，
+下一轮把剩下的 `createJump` 两次 PackageManager 查询开销量化，再决定要不要动。
+
 ## v1.310 — 复制直达：先能看见「模块到底进没进 aicr 进程」，再谈接管
 
 上一版留下的两处欠账先还掉：
