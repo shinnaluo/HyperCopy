@@ -1,3 +1,44 @@
+## v1.314 — 复制直达：接管点从「上游结账」挪到「气泡真正写的那个包名」
+
+用户给了 LSPosed 导出的日志（`LSPosed_20261220_163641.zip`），这一把把上一轮的判断全翻了：
+
+```
+16:31:33 (com.xiaomi.aicr)          module loaded: process=com.xiaomi.aicr
+16:31:33 (com.xiaomi.aicr)          copy direct package onPackageReady: com.xiaomi.aicr, installed=true
+16:32:08 (com.xiaomi.aicr:aibubble) 同上，installed=true
+```
+
+- 模块**早就注入进澎湃 AI 引擎**了，`installed=true` 是钩子成功之后才写的；
+- 作用域、`staticScope`、`META-INF/xposed/*` 全都不是问题；
+- 那么「气泡没变」只剩一种解释：**挂上的那个方法，系统压根不拿它画气泡**。
+
+顺着 dex 往下挖，`pm4.b(Context, Bundle)` 全包只有一处调用点，在
+`se3.a(Context, Bundle)` 里：先从入参 Bundle 取 `type`，再用它去 `handlers` 表里查处理器。
+而气泡上的「在 X 中打开」来自另一条路——`z79.f(f5c, Continuation)`：
+
+```
+invoke-static {}, Lm82;.d:()Ljava/util/Map;              // 包名 -> App 名
+invoke-virtual {v1, v3, v7}, Lf5c;.d:(Lt62;Ljava/lang/Object;)V   // 写 copy_text_jump_app_package
+invoke-virtual {v1, v3, v7}, Lf5c;.d:(...)                        // 写 copy_text_jump_app_icon_res
+```
+
+包名读的是 `Intention.params["resolvedPackageName"]`，再配 `copy_text_jump_app_name` /
+`copy_text_cue_title` / `copy_text_cue_description` 四个键一起喂给气泡。系统自己清单里没有的 App，
+`resolvedPackageName` 就退化成兜底包——也就是「获取小米浏览器应用」。
+
+| 问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 接管点押在 `pm4.b` 上 | 它只是上游结账；气泡最终写哪个包由 cue 决定。押错层就会出现最难查的失败：hook 装上了、日志也有、气泡一动不动 | 新增 `CopyDirectCue`：hook `z79.f`，命中规则后直接把 `copy_text_jump_app_package` / `_name` / `_icon_res` / `cue_title` 改成规则目标 |
+| 复制直达链路的日志全是 `Log.i` + 静默 `catch` | 真机上 `logcat -s HyperCopy` 是空的、prefs 写失败不吭声，等于现场全黑 | 统一走 `HookLog.i`（默认日志级别就输出）→ 进 LSPosed 自带日志，用户导出就能看；`snapshot`/`readState`/`writeState`/`noteCalled`/`rewriteRequested` 的异常全部改成 `HookLog.w` 打出来 |
+| `HookLog.init` 失败时全静默 | prefs 读不到就退回默认日志级别，调试日志一行不出，「有没有进进程」永远查不出来 | 失败本身写进框架日志（不依赖 prefs） |
+
+`HookLog` 新增 `i()`：`requiredLogLevel(INFO)` 落到 BASIC，默认级别就输出。以前调试信息全是 `d()`，
+用户没去设置里开调试就什么都看不到。
+
+单测 751 → 752（新增「气泡目标由 cue 决定，不能只挂 handler」）。
+
+下一轮查「布局逻辑复杂」：`MainStatusCard` 里 `offset(34.dp, 38.dp)` + `size(136.dp)` 那组魔法数字。
+
 ## v1.313 — 复制直达：把「系统到底有没有调用我们」变成看得见的一件事
 
 用户装 v1.311 后仍然「不弹岛、气泡照旧」，并给了 App 侧日志。日志把 A 端摘干净了：

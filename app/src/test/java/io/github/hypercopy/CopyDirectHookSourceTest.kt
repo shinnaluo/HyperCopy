@@ -134,6 +134,17 @@ class CopyDirectHookSourceTest {
     }
 
     @Test
+    fun `气泡目标由 cue 决定，不能只挂 handler`() {
+        // pm4.b 只是上游结账：气泡最终写进去的包名来自 cue 的 copy_text_jump_app_package。
+        // 只挂 handler 会得到最难查的一种失败——hook 装上了、日志也有，气泡却一动不动。
+        val cue = source("src/main/java/io/github/hypercopy/hook/CopyDirectCue.java")
+        assertTrue(cue.contains("COPY_TEXT_JUMP_APP_PACKAGE_KEY"))
+        assertTrue(cue.contains("COPY_TEXT_CUE_TITLE_KEY"))
+        assertTrue(cue.contains("COPY_TEXT_JUMP_APP_NAME_KEY"))
+        assertTrue(entry.contains("CopyDirectCue.install("))
+    }
+
+    @Test
     fun `选了复制直达就不再发岛`() {
         val coordinator = source("src/main/java/io/github/hypercopy/clipboard/jump/PendingJumpCoordinator.kt")
         // 以前要先问一句 CopyDirectStatus.isActive：读不到就降级发岛，

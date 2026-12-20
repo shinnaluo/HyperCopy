@@ -139,8 +139,19 @@ public class HookEntry extends XposedModule {
     private void installCopyDirect(String source, String packageName, ClassLoader classLoader) {
         if (!CopyDirectHook.isTargetProcess(packageName)) return;
         logDebug("copy direct package " + source + ": " + packageName
+            + ", cueInstalled=" + CopyDirectCue.isInstalled()
             + ", installed=" + CopyDirectHook.isInstalled());
-        if (CopyDirectHook.isInstalled() || classLoader == null) return;
+        if (classLoader == null) return;
+        // 两个钩子各管一段，谁先谁后都行：handler 管「系统算出来的目标」，
+        // cue 管「气泡最终写的那个包名」。真机上只要 cue 那条在，气泡就一定被改。
+        if (!CopyDirectCue.isInstalled()) {
+            try {
+                CopyDirectCue.install(this, classLoader);
+            } catch (Throwable throwable) {
+                logWarn("install copy direct cue hook failed", throwable);
+            }
+        }
+        if (CopyDirectHook.isInstalled()) return;
         try {
             CopyDirectHook.install(this, classLoader);
         } catch (Throwable throwable) {

@@ -34,6 +34,8 @@ internal object CopyDirectBridge {
     /** 命中后要交给系统气泡的东西：文案、图标、跳转意图。 */
     class Decision(
         val packageName: String,
+        /** App 自己的名字（「夸克网盘」），气泡上的「在 X 中打开」要拆成名字和模板两半用。 */
+        val label: String,
         val title: String,
         val detail: String,
         val iconUri: String?,
@@ -74,6 +76,7 @@ internal object CopyDirectBridge {
         }.getOrNull().orEmpty().ifBlank { packageName }
         return Decision(
             packageName = packageName,
+            label = label,
             title = openTitle(label),
             detail = matched.rule.name.take(DETAIL_MAX),
             iconUri = writeIcon(context, packageName),

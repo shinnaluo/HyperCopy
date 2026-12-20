@@ -23,12 +23,29 @@ final class HookLog {
             updateLogLevel(preferences);
             preferences.registerOnSharedPreferenceChangeListener(LOG_LEVEL_LISTENER);
             remotePreferences = preferences;
-        } catch (Throwable ignored) {
+        } catch (Throwable throwable) {
+            // 这里以前是全静默：读不到 prefs 就退回默认级别，日志一档都出不来，
+            // 于是「hook 到底进没进这个进程」变成永远查不出来的问题。
+            // 现在至少把这件事本身写进框架日志——它不依赖 prefs。
+            try {
+                xposed.log(Log.WARN, "HyperCopy", "hook log prefs unavailable: " + throwable);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
     static void d(XposedInterface xposed, String tag, String message) {
         log(xposed, Log.DEBUG, tag, message, null);
+    }
+
+    /**
+     * INFO 级别：默认日志级别就包含，不需要用户先去设置里开调试。
+     *
+     * 复制直达这类「装到别人进程里、出了问题没有任何界面可看」的链路必须用这一档——
+     * 用 [d] 的话，日志级别还是默认值时一行都不出来，现场等于全黑。
+     */
+    static void i(XposedInterface xposed, String tag, String message) {
+        log(xposed, Log.INFO, tag, message, null);
     }
 
     static void w(XposedInterface xposed, String tag, String message, Throwable throwable) {

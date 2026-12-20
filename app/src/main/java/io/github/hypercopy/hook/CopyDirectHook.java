@@ -59,13 +59,13 @@ public final class CopyDirectHook {
 
     public static synchronized boolean install(XposedModule module, ClassLoader classLoader) {
         if (installed) return true;
-        CopyDirectProbe.mark("install: 开始找 " + HANDLER_TAG);
+        note(module, "install: 开始找 " + HANDLER_TAG);
         try {
             Class<?> handlerClass = findHandlerClass(classLoader);
             if (handlerClass == null) {
                 writeStateUnlessOk(module, "未找到 " + HANDLER_TAG + "（可能版本不匹配）");
-                CopyDirectProbe.mark("install: 没找到 " + HANDLER_TAG);
-                Log.w(LOG_TAG, "copy direct handler not found");
+                note(module, "install: 没找到 " + HANDLER_TAG);
+                HookLog.w(module, LOG_TAG, "copy direct handler not found", null);
                 return false;
             }
             Method entry = handlerClass.getDeclaredMethod("b", Context.class, Bundle.class);
@@ -78,21 +78,31 @@ public final class CopyDirectHook {
                     return rewrite(module, chain.getArgs().toArray(), original, pack);
                 } catch (Throwable throwable) {
                     // 任何一步出问题都原样放行：少接管一次，也好过复制后什么都不弹
-                    Log.w(LOG_TAG, "copy direct rewrite failed", throwable);
+                    HookLog.w(module, LOG_TAG, "copy direct rewrite failed", throwable);
                     return original;
                 }
             });
             installed = true;
             writeState(module, "ok:" + handlerClass.getName());
-            CopyDirectProbe.mark("install: 已挂上 " + handlerClass.getName());
-            Log.i(LOG_TAG, "copy direct hooked: " + handlerClass.getName());
+            note(module, "install: 已挂上 " + handlerClass.getName());
             return true;
         } catch (Throwable throwable) {
             writeStateUnlessOk(module, "hook 失败: " + throwable);
-            CopyDirectProbe.mark("install: 失败 " + throwable);
-            Log.w(LOG_TAG, "copy direct hook failed", throwable);
+            note(module, "install: 失败 " + throwable);
+            HookLog.w(module, LOG_TAG, "copy direct hook failed", throwable);
             return false;
         }
+    }
+
+    /**
+     * 一句话同时进三处：探针文件、logcat、LSPosed 日志。
+     *
+     * LSPosed 日志这一路是唯一「用户不用 root、不用开调试、也不依赖 prefs」的取证通道：
+     * 框架会把模块在任何一个被注入进程里打的日志原样收集，导出就能看。
+     */
+    private static void note(XposedModule module, String text) {
+        CopyDirectProbe.mark(text);
+        HookLog.i(module, LOG_TAG, "copy direct: " + text);
     }
 
     /** 模块有没有挂上——`onPackageLoaded` 和 `onPackageReady` 会各问一次。 */
@@ -128,39 +138,43 @@ public final class CopyDirectHook {
         if (!(original instanceof Bundle)) return original;
         // hook 装上了不代表该动手：用户可能选的是超级岛/普通通知
         boolean requested = rewriteRequested(module);
-        if (!requested) return original;
         Bundle result = (Bundle) original;
         int targetCode = result.getInt("target_code", -1);
+        // 每次进来先自报一句。这一行是「系统到底走不走这条路」唯一不依赖 prefs 的证据：
+        // 有它、后面断在某一步，就是逻辑问题；压根没有它，说明气泡根本不从这个方法出。
+        note(module, "b(): 进入 进程=" + processName() + "，target_code="
+            + targetCode + "，复制直达模式=" + requested);
+        if (!requested) return original;
         // 系统真的调到我们头上了吗？这是「装上但没生效」和「压根没装上」之间唯一的分界点，
         // 每个进程只记一次，免得每次复制都刷一行。probe 文件可能被清掉，所以这条结论
         // 同时写进 prefs，诊断页直接读得到——不然就只能猜。
         if (!notedEntry) {
             notedEntry = true;
-            CopyDirectProbe.mark("b(): 已被系统调用，进程 " + android.app.Application.getProcessName()
-                + "，target_code=" + targetCode);
             noteCalled(module, targetCode, requested);
         }
-        CopyDirectProbe.mark("b(): target_code=" + targetCode);
         Context context = null;
         Bundle input = null;
         for (Object arg : args) {
             if (arg instanceof Context) context = (Context) arg;
             else if (arg instanceof Bundle) input = (Bundle) arg;
         }
-        if (context == null || input == null) return original;
+        if (context == null || input == null) {
+            note(module, "b(): 入参里没有 Context 或 Bundle");
+            return original;
+        }
         String text = recognitionText(input);
         if (text == null || text.trim().isEmpty()) {
-            CopyDirectProbe.mark("b(): 入参里没有 recognitionText");
+            note(module, "b(): 入参里没有 recognitionText");
             return original;
         }
         String snapshot = snapshot(module);
         if (snapshot == null || snapshot.isEmpty()) {
-            CopyDirectProbe.mark("b(): 没有规则快照（App 侧没同步过来）");
+            note(module, "b(): 没有规则快照（App 侧没同步过来）");
             return original;
         }
         CopyDirectBridge.Decision decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot);
         if (decision == null) {
-            CopyDirectProbe.mark("b(): 规则没命中，放行系统结果");
+            note(module, "b(): 规则没命中，放行系统结果");
             return original;
         }
         // target_code != 0 表示系统自己没认出这段文本（它的内置清单里没有这个 App）。
@@ -172,14 +186,21 @@ public final class CopyDirectHook {
         Object built = pack.invoke(null, decision.getTitle(), decision.getDetail(), decision.getIconUri(),
             decision.getIntent());
         if (built instanceof Bundle && ((Bundle) built).getInt("target_code", -1) == 0) {
-            Log.i(LOG_TAG, "copy direct -> " + decision.getPackageName());
-            CopyDirectProbe.mark("b(): " + (targetCode == 0 ? "改写为 " : "系统原本没结果，补一个 ")
+            note(module, "b(): " + (targetCode == 0 ? "改写为 " : "系统原本没结果，补一个 ")
                 + decision.getPackageName()
                 + "，图标=" + (decision.getIconUri() == null ? "无" : "有"));
             return built;
         }
-        CopyDirectProbe.mark("b(): f() 没能造出成功结果，放行系统结果");
+        note(module, "b(): f() 没能造出成功结果，放行系统结果");
         return original;
+    }
+
+    private static String processName() {
+        try {
+            return android.app.Application.getProcessName();
+        } catch (Throwable throwable) {
+            return "?";
+        }
     }
 
     /** 入口 Bundle 里 `in` 是一段 JSON，认不出就返回 null（不认识的结构不猜）。 */
@@ -195,7 +216,7 @@ public final class CopyDirectHook {
         }
     }
 
-    private static String snapshot(XposedModule module) {
+    static String snapshot(XposedModule module) {
         long now = System.currentTimeMillis();
         if (cachedSnapshot != null && now - cachedSnapshotAt < SNAPSHOT_CACHE_MILLIS) return cachedSnapshot;
         try {
@@ -204,6 +225,8 @@ public final class CopyDirectHook {
             cachedSnapshotAt = now;
             return cachedSnapshot;
         } catch (Throwable throwable) {
+            // 以前这里静默返回 null，「气泡不接管」和「prefs 根本读不到」看起来一模一样
+            HookLog.w(module, LOG_TAG, "copy direct snapshot read failed", throwable);
             return null;
         }
     }
@@ -227,7 +250,7 @@ public final class CopyDirectHook {
      *
      * 读不到时按「不是」处理：宁可这次不接管，也不要在用户选了别的模式时抢系统气泡。
      */
-    private static boolean rewriteRequested(XposedModule module) {
+    static boolean rewriteRequested(XposedModule module) {
         long now = System.currentTimeMillis();
         String mode = cachedMode;
         if (mode == null || now - cachedModeAt >= MODE_CACHE_MILLIS) {
@@ -235,18 +258,18 @@ public final class CopyDirectHook {
             try {
                 read = module.getRemotePreferences(Config.PREFS_NAME)
                     .getString(Config.KEY_JUMP_NOTIFICATION_MODE, null);
-            } catch (Throwable ignored) {
-                // 读不到就当作没选复制直达
+            } catch (Throwable throwable) {
+                // 读不到就当作没选复制直达，但要把读不到这件事本身记下来
+                HookLog.w(module, LOG_TAG, "copy direct mode read failed", throwable);
             }
             mode = read == null ? "" : read;
             cachedMode = mode;
             cachedModeAt = now;
         }
         boolean direct = Config.JUMP_NOTIFICATION_MODE_MIUI_DIRECT.equals(mode);
-        if (!direct && !mode.equals(notedMode)) {
+        if (!mode.equals(notedMode)) {
             notedMode = mode;
-            CopyDirectProbe.mark("b(): 当前模式是「" + (mode.isEmpty() ? "未读到" : mode)
-                + "」，不改写系统气泡");
+            note(module, "当前跳转模式读到的是「" + (mode.isEmpty() ? "未读到" : mode) + "」");
         }
         return direct;
     }
@@ -264,8 +287,9 @@ public final class CopyDirectHook {
                 .putString(Config.KEY_COPY_DIRECT_CALL, "target_code=" + targetCode
                     + (requested ? "，当前模式是复制直达（会改写）" : "，当前模式不是复制直达（不改写）"))
                 .commit();
-        } catch (Throwable ignored) {
-            // 写不进只是少了条线索，不影响接管
+        } catch (Throwable throwable) {
+            // 写不进只是少了条线索，不影响接管——但要看得出是「没调用」还是「写不进」
+            HookLog.w(module, LOG_TAG, "copy direct call mark failed", throwable);
         }
     }
 
@@ -274,8 +298,9 @@ public final class CopyDirectHook {
             module.getRemotePreferences(Config.PREFS_NAME).edit()
                 .putString(Config.KEY_COPY_DIRECT_STATE, state)
                 .commit();
-        } catch (Throwable ignored) {
-            // 写不进状态不影响接管本身
+        } catch (Throwable throwable) {
+            // 写不进状态不影响接管本身，但静默吞掉会让诊断页永远显示「没接管」
+            HookLog.w(module, LOG_TAG, "copy direct state write failed: " + state, throwable);
         }
     }
 
