@@ -664,6 +664,7 @@
     <string name="diagnostics_copy_direct">小米复制直达</string>
     <string name="diagnostics_copy_direct_none">没接管：气泡里还是系统自己选的 App（LSPosed 里要勾上「小米澎湃 AI 引擎」，改完重启该应用）</string>
     <string name="diagnostics_copy_direct_state">已接管：%1$s</string>
+    <string name="diagnostics_copy_direct_call">系统已经调用过：%1$s</string>
     <string name="diagnostics_island_probe">超级岛探测</string>
     <string name="diagnostics_island_unknown">还没发出过验证码通知，暂时判断不了</string>
     <string name="diagnostics_island_blocked">会被系统拦，已自动改走断网绕过</string>

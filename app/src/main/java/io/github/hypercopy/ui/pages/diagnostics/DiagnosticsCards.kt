@@ -218,6 +218,15 @@ internal fun CopyDirectCard() {
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
+            // 「挂上了」和「系统真的走这条路」是两件事。只显示前者的后果是：状态写着 ok、
+            // 气泡却一动不动，用户和我们都没法判断是没注入还是注入了没被调用。
+            CopyDirectStatus.called(App.xposedService)?.let { called ->
+                Text(
+                    text = stringResource(R.string.diagnostics_copy_direct_call, called),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
         }
     }
 }

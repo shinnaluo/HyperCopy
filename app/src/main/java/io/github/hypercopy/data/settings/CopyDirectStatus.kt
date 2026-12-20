@@ -22,4 +22,16 @@ object CopyDirectStatus {
     }.getOrNull()
 
     fun isActive(service: XposedService?): Boolean = state(service).orEmpty().startsWith(OK_PREFIX)
+
+    /**
+     * 系统到底有没有调用过入口方法。
+     *
+     * [state] 只能说「hook 挂上了」，说不清「系统会不会走这条路」——挂上了但系统从来不调，
+     * 表现和没挂上一模一样。这条是 aicr 进程里第一次被调用时写下的，空表示「还没被调用过」。
+     */
+    fun called(service: XposedService?): String? = runCatching {
+        service?.getRemotePreferences(Config.PREFS_NAME)
+            ?.getString(Config.KEY_COPY_DIRECT_CALL, null)
+            ?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 }

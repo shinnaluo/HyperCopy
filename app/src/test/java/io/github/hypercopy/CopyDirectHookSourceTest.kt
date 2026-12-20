@@ -111,12 +111,26 @@ class CopyDirectHookSourceTest {
     }
 
     @Test
+    fun `系统有没有调用过入口也要留痕`() {
+        // 「hook 挂上了」和「系统真的走这条路」是两件事。只有前者时，状态写着 ok、
+        // 气泡却一动不动，谁也说不清是没注入还是注入了没被调用。所以入口第一枪必须落一条。
+        val hook = source("src/main/java/io/github/hypercopy/hook/CopyDirectHook.java")
+        assertTrue(hook.contains("Config.KEY_COPY_DIRECT_CALL"))
+        assertTrue(hook.contains("noteCalled(module, targetCode, requested)"))
+        val status = source("src/main/java/io/github/hypercopy/data/settings/CopyDirectStatus.kt")
+        assertTrue(status.contains("fun called("))
+        val card = source("src/main/java/io/github/hypercopy/ui/pages/diagnostics/DiagnosticsCards.kt")
+        assertTrue(card.contains("CopyDirectStatus.called("))
+    }
+
+    @Test
     fun `不是复制直达模式就不改写系统气泡`() {
         val hook = source("src/main/java/io/github/hypercopy/hook/CopyDirectHook.java")
         // hook 常驻 aicr 进程，跟 App 侧选的模式无关；不设这道闸门，
         // 用户选回超级岛时系统气泡照样被改成规则目标，两套 UI 同时出现且各说各的。
         assertTrue(hook.contains("Config.KEY_JUMP_NOTIFICATION_MODE"))
-        assertTrue(hook.contains("if (!rewriteRequested(module)) return original;"))
+        assertTrue(hook.contains("boolean requested = rewriteRequested(module)"))
+        assertTrue(hook.contains("if (!requested) return original;"))
     }
 
     @Test

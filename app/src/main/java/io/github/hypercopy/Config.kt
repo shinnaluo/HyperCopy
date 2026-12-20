@@ -30,6 +30,15 @@ object Config {
     const val KEY_RULES_SNAPSHOT_AT = "rules_snapshot_at"
     /** 复制直达 hook 的装载结果（成功/失败原因），诊断页直接显示。 */
     const val KEY_COPY_DIRECT_STATE = "copy_direct_state"
+
+    /**
+     * 系统到底有没有调用过我们的入口方法。
+     *
+     * [KEY_COPY_DIRECT_STATE] 只说明「hook 挂上了」，说明不了「系统会不会走这条路」——
+     * 挂上了但系统从来不调用，表现和没挂上一模一样。aicr 进程里第一次被调用时写一次这个键，
+     * 诊断页就能回答「到底谁没动」。
+     */
+    const val KEY_COPY_DIRECT_CALL = "copy_direct_call"
     const val KEY_MIUI_ISLAND_BYPASS_RESTRICTION = "miui_island_bypass_restriction"
     const val KEY_APP_LIST_WORK_MODE = "app_list_work_mode"
     const val KEY_IGNORE_JUMP_APP = "ignore_jump_app"

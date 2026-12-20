@@ -126,16 +126,20 @@ public final class CopyDirectHook {
     private static Object rewrite(XposedModule module, Object[] args, Object original, Method pack)
         throws Exception {
         if (!(original instanceof Bundle)) return original;
-        // 系统真的调到我们头上了吗？这是「装上但没生效」和「压根没装上」之间唯一的分界点，
-        // 每个进程只记一次，免得每次复制都刷一行。
-        if (!notedEntry) {
-            notedEntry = true;
-            CopyDirectProbe.mark("b(): 已被系统调用，进程 " + android.app.Application.getProcessName());
-        }
         // hook 装上了不代表该动手：用户可能选的是超级岛/普通通知
-        if (!rewriteRequested(module)) return original;
+        boolean requested = rewriteRequested(module);
+        if (!requested) return original;
         Bundle result = (Bundle) original;
         int targetCode = result.getInt("target_code", -1);
+        // 系统真的调到我们头上了吗？这是「装上但没生效」和「压根没装上」之间唯一的分界点，
+        // 每个进程只记一次，免得每次复制都刷一行。probe 文件可能被清掉，所以这条结论
+        // 同时写进 prefs，诊断页直接读得到——不然就只能猜。
+        if (!notedEntry) {
+            notedEntry = true;
+            CopyDirectProbe.mark("b(): 已被系统调用，进程 " + android.app.Application.getProcessName()
+                + "，target_code=" + targetCode);
+            noteCalled(module, targetCode, requested);
+        }
         CopyDirectProbe.mark("b(): target_code=" + targetCode);
         Context context = null;
         Bundle input = null;
@@ -245,6 +249,24 @@ public final class CopyDirectHook {
                 + "」，不改写系统气泡");
         }
         return direct;
+    }
+
+    /**
+     * 系统第一次调进来时留一条「它确实走了这条路」。
+     *
+     * 和 [KEY_COPY_DIRECT_STATE] 分开存：状态那条是「hook 挂上没挂上」，这条是「挂上之后
+     * 系统到底调不调」。两个问题混在一个字符串里，就会出现「状态写着 ok，气泡却一动不动」
+     * 却查不出是哪种情况。
+     */
+    private static void noteCalled(XposedModule module, int targetCode, boolean requested) {
+        try {
+            module.getRemotePreferences(Config.PREFS_NAME).edit()
+                .putString(Config.KEY_COPY_DIRECT_CALL, "target_code=" + targetCode
+                    + (requested ? "，当前模式是复制直达（会改写）" : "，当前模式不是复制直达（不改写）"))
+                .commit();
+        } catch (Throwable ignored) {
+            // 写不进只是少了条线索，不影响接管
+        }
     }
 
     private static void writeState(XposedModule module, String state) {
