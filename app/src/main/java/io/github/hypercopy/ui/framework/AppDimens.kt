@@ -125,15 +125,21 @@ val StatCardHeight = 112.dp
 /**
  * 首页状态卡右下角那个「出界」的复制图标。
  *
- * 三处数值是一套的：图标本身 136dp，锚在卡片右下角后再往右下各推一截，
- * 让它在卡片边缘被裁掉一角，看起来像水印而不是贴图。以前这三个数直接写在
- * `offset(34.dp, 38.dp)` 和 `size(136.dp)` 里，谁也说不清调大调小时该动哪个、
- * 另外两个要不要跟着动；单独命名之后，改尺寸只要保证「推出量 ≈ 尺寸的四分之一」
- * 这个比例，视觉就不会散。
+ * 一套数只有一个自由变量：图标本身 136dp，锚在卡片右下角后再往右下各推一截，
+ * 让它在卡片边缘被裁掉一角，看起来像水印而不是贴图。推出量原本是 34 / 38 两个裸数，
+ * 改尺寸时得人肉算出新的两个、还得记住「大约四分之一」这个比例；现在两个偏移都由
+ * [StatusWatermarkSize] 推出来，改尺寸只动一个数，比例自然保持。
+ *
+ * 纵向比横向多 [SpacingXs]：右下角要沿对角线推出，正下方只推 34 会让图标底边
+ * 沿着卡片下沿露一条直边，看起来像是没对齐的控件而不是被裁掉的水印。
  */
 val StatusWatermarkSize = 136.dp
-val StatusWatermarkOffsetX = 34.dp
-val StatusWatermarkOffsetY = 38.dp
+
+/** 推出量 = 尺寸的四分之一（136/4 = 34），横向与纵向都从这个比例起步。 */
+val StatusWatermarkOffsetX = StatusWatermarkSize / 4
+
+/** 纵向再让 [SpacingXs]，让水印沿对角线出去（34 + 4 = 38）。 */
+val StatusWatermarkOffsetY = StatusWatermarkOffsetX + SpacingXs
 
 /**
  * 首页改用宽屏布局的宽度断点。

@@ -1,5 +1,11 @@
 package io.github.hypercopy
 
+import androidx.compose.ui.unit.dp
+import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.StatCardHeight
+import io.github.hypercopy.ui.framework.StatusWatermarkOffsetX
+import io.github.hypercopy.ui.framework.StatusWatermarkOffsetY
+import io.github.hypercopy.ui.framework.StatusWatermarkSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,14 +33,44 @@ class HomeStatusCardLayoutTest {
     }
 
     @Test
-    fun `水印常量定义在 AppDimens 且有比例说明`() {
+    fun `水印只有一个自由变量，两个偏移由它推出来`() {
+        // 以前 136 / 34 / 38 是三个独立的裸数，改尺寸得人肉算新的两个、还容易忘了比例。
+        // 现在只留 StatusWatermarkSize，另两个是表达式；比例一变水印就成压在字上的色块
         assertTrue(dimens.contains("val StatusWatermarkSize = 136.dp"))
-        assertTrue(dimens.contains("val StatusWatermarkOffsetX = 34.dp"))
-        assertTrue(dimens.contains("val StatusWatermarkOffsetY = 38.dp"))
-        // 推出量大约是尺寸的四分之一；比例一散，水印就会变成一块压在字上的色块
-        val size = 136f
-        assertTrue((34f / size) in 0.20f..0.32f)
-        assertTrue((38f / size) in 0.20f..0.32f)
+        assertTrue(
+            "横向推出量应由尺寸推出来",
+            dimens.contains("val StatusWatermarkOffsetX = StatusWatermarkSize / 4"),
+        )
+        assertTrue(
+            "纵向推出量应由横向偏移 + SpacingXs 推出来",
+            dimens.contains("val StatusWatermarkOffsetY = StatusWatermarkOffsetX + SpacingXs"),
+        )
+    }
+
+    @Test
+    fun `推导出来的数仍是 34 和 38，不带视觉变化`() {
+        assertEquals(136f, StatusWatermarkSize.value, 0.001f)
+        assertEquals(34f, StatusWatermarkOffsetX.value, 0.001f)
+        assertEquals(38f, StatusWatermarkOffsetY.value, 0.001f)
+        assertEquals(StatusWatermarkSize / 4, StatusWatermarkOffsetX)
+        assertEquals(StatusWatermarkOffsetX + SpacingXs, StatusWatermarkOffsetY)
+        assertEquals(4f, SpacingXs.value, 0.001f)
+        assertEquals(112f, StatCardHeight.value, 0.001f)
+    }
+
+    @Test
+    fun `纵向比横向多让一个 SpacingXs，沿对角线推出`() {
+        assertEquals(SpacingXs, StatusWatermarkOffsetY - StatusWatermarkOffsetX)
+        // 纵向推出量必须大于横向：两者相等时图标底边会沿着卡片下沿露出一条直边
+        assertTrue(StatusWatermarkOffsetY > StatusWatermarkOffsetX)
+    }
+
+    @Test
+    fun `水印高度显式等于卡片行高，不再靠父约束夹`() {
+        // 以前 size(136.dp) 是被父约束把 136 夹成 112 才刚好铺满卡片高，
+        // 代码里看不出这是有意的；现在写成 width = 尺寸上限、height = 卡片行高
+        assertTrue(home.contains(".size(width = StatusWatermarkSize, height = StatCardHeight)"))
+        assertTrue("不该再写单参数 size(StatusWatermarkSize)", !home.contains(".size(StatusWatermarkSize)"))
     }
 
     @Test

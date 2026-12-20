@@ -165,11 +165,16 @@ internal fun MainStatusCard(
             // 直接锚右下角再推出去，省掉中间那层「填满父容器再对齐」的 Box：
             // 原来那一层的唯一作用就是把 offset 和 bottomEnd 拆成两处写，读起来像是
             // 先铺满再整体平移，实际上等价于「图标右下角 = 卡片右下角 + 偏移」。
+            //
+            // 高度显式写成卡片行高：以前只给一个 136dp 的方形尺寸，靠父约束把 136 夹成 112，
+            // 读代码只看到「要一个 136 的图标」，看不出「纵向刚好铺满卡片高」是有意的，
+            // 换个人把 136 调成 200 就会莫名变高。宽度仍留上限、由父约束收窄，
+            // 这样窄卡（宽屏三卡并排时更窄）不会溢出。
             Icon(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(StatusWatermarkOffsetX, StatusWatermarkOffsetY)
-                    .size(StatusWatermarkSize),
+                    .size(width = StatusWatermarkSize, height = StatCardHeight),
                 imageVector = MiuixIcons.Copy,
                 contentDescription = null,
                 tint = statusColor.copy(alpha = 0.78f),
