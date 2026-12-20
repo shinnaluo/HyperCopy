@@ -636,6 +636,7 @@
     <!-- Island probe -->
     <string name="diagnostics_copy_direct">MIUI copy bubble</string>
     <string name="diagnostics_copy_direct_none">Not hooked: the bubble still opens the app picked by the system (enable Xiaomi AI Engine in LSPosed, then restart that app)</string>
+    <string name="diagnostics_copy_direct_disconnected">No reading yet: the module service is not connected (pull to refresh or reopen this page) — separate from whether the hook is installed</string>
     <string name="diagnostics_copy_direct_state">Hooked: %1$s</string>
     <string name="diagnostics_copy_direct_call">Called by system: %1$s</string>
     <string name="diagnostics_island_probe">Super island probe</string>

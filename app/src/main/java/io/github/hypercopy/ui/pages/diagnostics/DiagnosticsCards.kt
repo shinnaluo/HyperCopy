@@ -211,16 +211,24 @@ internal fun CopyDirectCard() {
                 text = stringResource(R.string.diagnostics_copy_direct),
                 style = MiuixTheme.textStyles.headline1,
             )
+            // 三种情况必须分开说：写得不一样，用户才知道该去动哪里。
+            // 「服务没连上」是这一页自己读不到东西，跟 hook 有没有挂上无关——
+            // 以前这两种都落到「没接管」那句上，于是连 LSPosed 都没连上的时候，
+            // 页面也在教用户「去 LSPosed 里勾上小米澎湃 AI 引擎」，指错了地方。
+            val service = App.xposedService
+            val state = CopyDirectStatus.state(service)?.takeIf { it.isNotBlank() }
             Text(
-                text = CopyDirectStatus.state(App.xposedService)?.takeIf { it.isNotBlank() }
-                    ?.let { stringResource(R.string.diagnostics_copy_direct_state, it) }
-                    ?: stringResource(R.string.diagnostics_copy_direct_none),
+                text = when {
+                    state != null -> stringResource(R.string.diagnostics_copy_direct_state, state)
+                    service == null -> stringResource(R.string.diagnostics_copy_direct_disconnected)
+                    else -> stringResource(R.string.diagnostics_copy_direct_none)
+                },
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             // 「挂上了」和「系统真的走这条路」是两件事。只显示前者的后果是：状态写着 ok、
             // 气泡却一动不动，用户和我们都没法判断是没注入还是注入了没被调用。
-            CopyDirectStatus.called(App.xposedService)?.let { called ->
+            CopyDirectStatus.called(service)?.let { called ->
                 Text(
                     text = stringResource(R.string.diagnostics_copy_direct_call, called),
                     style = MiuixTheme.textStyles.body2,
