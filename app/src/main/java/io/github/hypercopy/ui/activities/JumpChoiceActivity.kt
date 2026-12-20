@@ -4,8 +4,11 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.Config
 import io.github.hypercopy.R
@@ -15,6 +18,8 @@ import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.PageTopInset
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
 import io.github.hypercopy.ui.pages.jump.JumpChoicePage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 「换一个目标」页：点岛体或通知正文时打开。
@@ -39,7 +44,18 @@ class JumpChoiceActivity : ComponentActivity() {
         setContent {
             val intentId = pendingIdState.value
             // 带上 intentId：页面开着时又复制了新链接，这一页显示旧链接的候选才对得上点下去的动作
-            val choices = remember(intentId) { PendingJumpCoordinator.peekChoices(applicationContext, intentId) }
+            //
+            // 第一帧只放内存里那份（候选 + 应用名）：分身那几行要问 Shizuku（`pm list users`
+            // 加每用户一条 `pm path`，都是 fork app_process），以前在 remember 里一次算完，
+            // 几百毫秒全压在第一帧上，点开这一页先白一下。现在这份同步画，分身行算完补进来。
+            var choices by remember(intentId) {
+                mutableStateOf(PendingJumpCoordinator.peekBaseChoices(applicationContext, intentId))
+            }
+            LaunchedEffect(intentId) {
+                choices = withContext(Dispatchers.IO) {
+                    PendingJumpCoordinator.peekChoices(applicationContext, intentId)
+                }
+            }
             HyperCopyTheme(registryOwner = this@JumpChoiceActivity) {
                 SecondaryPageScaffold(
                     title = stringResource(R.string.jump_choice_title),

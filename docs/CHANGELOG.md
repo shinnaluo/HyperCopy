@@ -1,3 +1,30 @@
+## v1.342 — 反应慢：候选页第一帧替 Shizuku 买单
+
+这轮查「反应慢」。先按上一版预告核了三处，都合格、没动：
+
+- `MailCodePollReceiver` 的 15 分钟闹钟没有重复排队：`pollNow` 开跑前先 `compareAndSet` 占住
+  `running`，`schedule()` 在连网之前就排好下一轮并置 `armed = true`，`finally` 里据此不再排第二遍
+  （每次 `setAndAllowWhileIdle` 都是一次闹钟 IPC，排两遍只是把时间往后推）；开关关着或账号没配齐时
+  `schedule()` 直接 `cancel`，不留空转定时器。
+- `ClipboardFocusRequester` 取前台包不再每次都跑 dumpsys：前台包缓存 1.5s + 800ms 防抖 + 单线程队列。
+- `PackageIcon` 的图标加载走 `AppIconCache.load`（内部 `withContext(Dispatchers.IO)`），列表滚动时
+  不会把 `getApplicationIcon` 压在主线程上。
+
+问题在候选页。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `JumpChoiceActivity` 在 `remember(intentId) { PendingJumpCoordinator.peekChoices(...) }` 里一次算完整页，而 `peekChoices` 末尾会拼 `cloneChoices`——后者要 `readUsers()`（`pm list users`，Shizuku 是 fork app_process）加每个用户一条 `isPackageInstalledForUser`（`pm path --user N`），全是同步 fork | 这些 fork 直接跑在组合（主线程）里，等于把几百毫秒压在第一帧上，点开这一页先白一下。两个缓存都只有 30 秒 TTL：`jumpActions` 在通知线程预热过，可用户复制完过一会儿才点岛体，缓存已经过期，那几刀就真切在页面上——赌缓存的写法迟早露馅 | 把「内存那份」和「带 shell 的那份」拆开：新增 `PendingJumpCoordinator.peekBaseChoices(context, id)`，只读内存里的候选 + 应用名，一个 shell 都不跑；`peekChoices` 保留原语义 = `peekBaseChoices(...) + cloneChoices(...)`。`JumpChoiceActivity` 第一帧用 `peekBaseChoices` 直接画，`peekChoices` 放 `LaunchedEffect` + `withContext(Dispatchers.IO)` 算完再把分身行补进 `choices` 状态。没分身歧义时结果与原来一致；有分身时先看到候选、几百毫秒后多出分身行，不再白屏 |
+
+核过、确认没问题的：`JumpChoicePage` 本身没有 IO，`PackageIcon` 走缓存 + IO；候选页 `onChoice` 走的是
+原有确认路径，本次没碰。
+
+单测 830 → **832**（新增 `JumpChoiceFirstFrameTest` 两条：第一帧只走 `peekBaseChoices` 且 `peekChoices` 必须在
+`Dispatchers.IO` 上、`peekBaseChoices` 函数体不许出现任何 shell 调用且 `peekChoices` 必须由这两段拼成）。
+
+下一轮查「布局逻辑复杂」：`MainStatusCard` 的 136dp 水印（`size` 被父约束夹到 112dp）与 `offset(34.dp, 38.dp)`
+是已知遗留，配合 `DockInset` 四段式，看看能不能改成不依赖魔法数字的相对布局，且量出不改视觉的做法。
+
 ## v1.341 — 要求多余权限：权限看门狗只盯源码清单，库塞进来的看不见
 
 这轮查「要求多余权限」。先把 7 条系统权限 + 4 条自签名权限逐条对调用点：`INTERNET`（IMAP 收信、

@@ -642,6 +642,8 @@ object PendingJumpCoordinator {
     /**
      * 候选页要展示的列表；过期或没有候选时返回空。
      *
+     * 会跑 shell（分身那几行），调用方负责放到后台线程：界面第一帧走 [peekBaseChoices]。
+     *
      * [id] 是这一页是给哪一次跳转开的：页面开着时又复制了新链接，[pending] 已经换成新的那条，
      * 这时候原来会把这**新链接**的候选摆给旧页面看，点下去 `confirm` 又拿旧 id 比对成
      * 「已过期」——看着有候选、点了说过期。对不上就返回空，让页面显示它已经准备好的空态。
@@ -650,7 +652,24 @@ object PendingJumpCoordinator {
         val entry = pending ?: return emptyList()
         if (!jumpChoicesMatch(entry.id, id)) return emptyList()
         val appContext = context.applicationContext
-        val choices = entry.choices.mapIndexed { index, jump ->
+        return peekBaseChoices(appContext, entry.id) + cloneChoices(appContext, entry)
+    }
+
+    /**
+     * 只取内存里那一份候选，一个 shell 都不跑。
+     *
+     * 分身那几行（[cloneChoices]）要问 Shizuku：`pm list users` 加每个用户一条 `pm path`，
+     * 全走 fork app_process，最坏几百毫秒。以前整页在 `remember` 里一次算完，等于把这几百
+     * 毫秒压在第一帧上——候选页打开那一瞬间就是白的。现在第一帧只画这份，分身行后台补上。
+     *
+     * 单次读用户和单包安装状态各自有 30 秒缓存，页面开在 30 秒内时后台那一步基本命中缓存，
+     * 但缓存一旦过期（复制完隔一会儿才点岛体），那几刀就真的会切在页面上，所以不能赌缓存。
+     */
+    internal fun peekBaseChoices(context: Context, id: Long = 0L): List<JumpChoiceInfo> {
+        val entry = pending ?: return emptyList()
+        if (!jumpChoicesMatch(entry.id, id)) return emptyList()
+        val appContext = context.applicationContext
+        return entry.choices.mapIndexed { index, jump ->
             JumpChoiceInfo(
                 index = index,
                 title = jump.title,
@@ -658,7 +677,6 @@ object PendingJumpCoordinator {
                 packageName = jump.packageName,
             )
         }
-        return choices + cloneChoices(appContext, entry)
     }
 
     /**
