@@ -66,7 +66,7 @@ object MiuiXmsfNetworkBlocker {
             }
             runCatching { reader.close() }
             runCatching { process.outputStream.close() }
-            if (runCatching { process.exitValue(); false }.getOrDefault(true)) {
+            if (!hasExited(process)) {
                 runCatching { process.destroyForcibly() }
             }
         }
@@ -85,14 +85,24 @@ object MiuiXmsfNetworkBlocker {
         ) ?: error("Shizuku app_process unavailable")
     }
 
+    /**
+     * 进程结束了没。
+     *
+     * `Process.exitValue()` 在进程还活着时抛 `IllegalThreadStateException`——这里就是拿它当探针用：
+     * 抛了说明还在跑，正常返回说明已经退出。以前这段判断在三个地方各写了一遍，还一正一反
+     * （`getOrDefault(false)` 当「退出了」、`getOrDefault(true)` 当「还活着」），读代码得先在脑子里
+     * 替它取反。收到这一个函数里，三处都只问「退出了没」。
+     */
+    private fun hasExited(process: Process): Boolean =
+        runCatching {
+            process.exitValue()
+            true
+        }.getOrDefault(false)
+
     private fun waitForReady(process: Process, reader: java.io.BufferedReader): Boolean {
         val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MILLIS
         while (SystemClock.elapsedRealtime() < deadline) {
-            val exited = runCatching {
-                process.exitValue()
-                true
-            }.getOrDefault(false)
-            if (exited) return false
+            if (hasExited(process)) return false
 
             if (reader.ready() && reader.readLine() == "READY") return true
             runCatching { Thread.sleep(20L) }
@@ -103,7 +113,7 @@ object MiuiXmsfNetworkBlocker {
     private fun waitForExit(process: Process): Boolean {
         val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MILLIS
         while (SystemClock.elapsedRealtime() < deadline) {
-            if (runCatching { process.exitValue(); true }.getOrDefault(false)) return true
+            if (hasExited(process)) return true
             runCatching { Thread.sleep(20L) }
         }
         return false

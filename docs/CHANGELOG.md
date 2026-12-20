@@ -1,3 +1,25 @@
+## v1.299 — 「进程退出了没」这个探针收成一个口子
+
+这轮查「代码质量低」，看的是 xmsf 临时断网那段（`MiuiXmsfNetworkBlocker`）。
+
+`Process.exitValue()` 在进程还活着时抛 `IllegalThreadStateException`，代码里就拿这点当探针。问题是
+同一个问题问了三遍、还一正一反：收尾里写 `runCatching { process.exitValue(); false }.getOrDefault(true)`
+（抛了 = 还活着），等就绪里写 `runCatching { process.exitValue(); true }.getOrDefault(false)`
+（抛了 = 还没退出），等退出里又是后一种写法。
+
+读的时候得先在脑子里替它取反：`getOrDefault(true)` 到底是「默认认为成功」还是「默认认为还在跑」？
+收尾那行尤其像写反了——看起来像「异常就当它活着、强杀」，其实是唯一正确的行为。这种「异常当布尔」
+加上两套极性的写法，是那种改一下就会悄悄改错的代码。
+
+改法是抽一个私有 `hasExited(process)`（`runCatching { exitValue(); true }.getOrDefault(false)`，KDoc 里
+把异常当探针这件事写明），三处统一问「退出了没」：收尾 `if (!hasExited(process))`、等就绪
+`if (hasExited(process)) return false`、等退出 `if (hasExited(process)) return true`。行为一字未改，
+取退出码那行（`getOrDefault(-1)`）保留原样。
+
+新增 `ProcessExitProbeTest` 两条：`hasExited` 只有一份声明且读的是 `exitValue()`、代码里不再出现
+`getOrDefault(true)` 这种取反写法；三处判断都走 `hasExited(process)`，`process.exitValue()` 全文件
+只剩探针和取退出码两处。
+
 ## v1.298 — 拖拽位移的公式收起一份，顺手删掉只有单测在调的 `offsetFor`
 
 这轮查「无用代码」。常规扫法（顶层函数、`const`、形参、字符串、资源、枚举值）这轮都没捞出东西，
