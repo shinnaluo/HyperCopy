@@ -1,3 +1,27 @@
+## v1.308 — 「复制之后做什么」收成一个纯函数
+
+这轮查「代码质量低」，只动一处：`submit()` 开头那三段并排的 if。
+
+原来是：`configured == MiuiDirect` 就 return；`postMode == None` 就直接跳；剩下的才发通知。
+三条出路夹在一段流程里，加一种模式就得从头读一遍才能确认不会漏；更难看的是上一版才刚从这里
+删掉那句 `CopyDirectStatus.isActive()`——「复制直达绝不发通知」这条规矩，居然藏在一个跨进程读写
+的条件后面，读不到就降级发岛，真机上直接变成系统气泡和我们自己的岛同时冒出来。
+
+现在压成 `JumpDelivery { Silent, Launch, Notify }` + 纯函数 `jumpDelivery(configured)`：
+MiuiDirect → Silent，None → Launch，其余 → Notify。`submit()` 只剩按结果分派，一行一个出口。
+`jumpNotificationPostMode` 保持原样——它管的是「真要发的时候按哪个渠道发」，和这里各管一段。
+
+新增 `JumpDeliveryTest` 四条：五档模式各自的去处、以及「静默档不参与算渠道」这条边界
+（这两个函数一混，就会退回成刚才那个故障）。
+
+单测 741 → 745（+4，全绿）。
+
+下一轮查「要求多余权限」：对着 Manifest 把声明的权限逐个问「哪行代码在用」，
+重点看 `QUERY_ALL_PACKAGES`、`WRITE_SECURE_SETTINGS` 这类当年为了某个功能加的、后来功能换了写法的。
+代码质量那摊还有两处留着：`submit()` 整体仍然偏长（后半段的时限/收缩逻辑），
+`CopyDirectBridge.resolve()` 里嵌套的 `runCatching` 会把真实异常吞成「没命中」——
+等回到这一类时一起收。
+
 ## v1.307 — 复制直达：不再双弹、能看见 hook 到底挂没挂
 
 真机反馈三件事：气泡图标没变、超级岛同时冒出来、点了跳的是系统选的 App。这一版先解决

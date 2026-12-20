@@ -29,7 +29,9 @@ import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.rules.RuleUsageStore
+import io.github.hypercopy.data.settings.JumpDelivery
 import io.github.hypercopy.data.settings.JumpNotificationMode
+import io.github.hypercopy.data.settings.jumpDelivery
 import io.github.hypercopy.data.settings.jumpNotificationPostMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -79,15 +81,18 @@ object PendingJumpCoordinator {
         // 判断依据是跨进程读一个 prefs 键，读不到就等于没装——用户只要漏勾作用域、系统换了类名，
         // 或者 App 进程根本连不上 LSPosed 服务，一次复制就会同时冒出系统气泡和我们的岛。
         // 选了气泡模式就该让系统那一个说话；hook 挂了等于少改一次跳转，不该变成两套 UI 打架。
-        if (configured == JumpNotificationMode.MiuiDirect) {
-            HyperLog.d(TAG, "copy direct mode, leave it to system bubble")
-            return
+        when (jumpDelivery(configured)) {
+            JumpDelivery.Silent -> {
+                HyperLog.d(TAG, "copy direct mode, leave it to system bubble")
+                return
+            }
+            JumpDelivery.Launch -> {
+                launch(appContext, jump, clearClipboardAfterJump, sourceText)
+                return
+            }
+            JumpDelivery.Notify -> Unit
         }
         val mode = jumpNotificationPostMode(configured)
-        if (mode == JumpNotificationMode.None) {
-            launch(appContext, jump, clearClipboardAfterJump, sourceText)
-            return
-        }
         if (!canPostJumpNotification(appContext, mode)) {
             HyperLog.d(TAG, "jump notification unavailable, launch directly")
             launch(appContext, jump, clearClipboardAfterJump, sourceText)

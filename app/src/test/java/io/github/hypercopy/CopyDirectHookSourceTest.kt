@@ -85,7 +85,9 @@ class CopyDirectHookSourceTest {
         val coordinator = source("src/main/java/io/github/hypercopy/clipboard/jump/PendingJumpCoordinator.kt")
         // 以前要先问一句 CopyDirectStatus.isActive：读不到就降级发岛，
         // 于是系统气泡和我们的岛同时出现。这个判断必须消失，不是改条件。
-        assertTrue(coordinator.contains("JumpNotificationMode.MiuiDirect"))
+        // 现在整条分派交给纯函数 jumpDelivery（见 JumpDeliveryTest），协调器只按结果走。
+        assertTrue(coordinator.contains("jumpDelivery(configured)"))
+        assertTrue(coordinator.contains("JumpDelivery.Silent"))
         assertEquals(false, coordinator.contains("CopyDirectStatus"))
     }
 }
