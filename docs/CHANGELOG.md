@@ -1,3 +1,23 @@
+## v1.300 — 时间格式化器按「格式 @ 语言」缓存，不再每行都重建
+
+这轮按顺序查「要求多余权限」：源码清单 7 条系统权限、4 条 signature 自定义权限一条没动，
+重跑了 `:app:processDebugMainManifest` 看合并清单，仍是 11 条源码权限 + androidx 的
+`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` + Shizuku 的 `API_V23`，`ACCESS_NETWORK_STATE` 依旧被
+`tools:node="remove"` 压住，没有新依赖带进新权限。这一类连着查了五轮都干净，本轮无新问题，顺延看「反应慢」。
+
+反应慢这边看的是记录页滚动：`AppTimeText` 是界面时间格式化的唯一出口，但它每次都
+`SimpleDateFormat(pattern, Locale.getDefault())` 新建一个再格式化。构造 `SimpleDateFormat` 要解析一遍
+pattern、再按当前语言建一份符号表，比真正格式化这一下贵得多；记录页最多 100 行，滚动时每绑一行就要
+格式化一次时间，这份构造纯属重复劳动。
+
+改成按线程一份 `pattern@语言` 的缓存（`ThreadLocal` + `getOrPut`）。`SimpleDateFormat` 本身不能跨线程共用，
+`format` 会动它内部的 `Calendar`，所以缓存必须按线程分；键里带上语言标记，系统语言变了会重建，不会拿旧语言的
+符号表继续显示。四种格式的函数签名和输出形状都没动。
+
+新增 `AppTimeTextCacheTest` 三条：四种格式的输出形状不变；换系统语言后仍能正常出结果；源文件里
+`SimpleDateFormat(` 只剩缓存工厂一处新建、键里确实带 `toLanguageTag()`。
+（第一条断言一开始跑红：`SimpleDateFormat(` 在文件头的注释里也出现了一次，改成剔掉注释行再数。）
+
 ## v1.299 — 「进程退出了没」这个探针收成一个口子
 
 这轮查「代码质量低」，看的是 xmsf 临时断网那段（`MiuiXmsfNetworkBlocker`）。

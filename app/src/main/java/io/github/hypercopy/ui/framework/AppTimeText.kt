@@ -24,6 +24,21 @@ object AppTimeText {
     /** 要秒的场合（剪贴板链路探针：两次复制差几秒是判断依据）：09-21 14:32:07 */
     fun stampSeconds(millis: Long): String = format("MM-dd HH:mm:ss", millis)
 
-    private fun format(pattern: String, millis: Long): String =
-        SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
+    /**
+     * 每个线程一份「pattern@语言 → 格式化器」，取不到才新建。
+     *
+     * `SimpleDateFormat` 不能跨线程共用（format 会动它内部的 Calendar），但也不该每次调用都新建：
+     * 构造它要解析一遍 pattern、再按当前语言建一份符号表，比真正格式化这一下贵得多。
+     * 记录页最多 100 行，滚动时每绑一行就要格式化一次时间，这份构造纯属重复。
+     */
+    private val formatters = ThreadLocal.withInitial { mutableMapOf<String, SimpleDateFormat>() }
+
+    private fun format(pattern: String, millis: Long): String {
+        // 语言换了要换新的格式化器：不然系统语言改了，界面还按旧语言的符号表显示
+        val locale = Locale.getDefault()
+        val formatter = formatters.get().getOrPut("$pattern@${locale.toLanguageTag()}") {
+            SimpleDateFormat(pattern, locale)
+        }
+        return formatter.format(Date(millis))
+    }
 }
