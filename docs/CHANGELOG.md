@@ -1,3 +1,24 @@
+## v1.335 — 布局逻辑复杂：底部留白 96dp 的四个加数散在两个文件里
+
+这轮查「布局逻辑复杂」。首页状态卡那个 136dp 水印先放过了——它被 `Box(fillMaxSize())`
+的父约束夹到 112dp 是 Compose 的既定行为，改 `requiredSize` 会放大出界幅度、是纯视觉变更，
+没真机看之前不动。转去核底部 Dock 的占位。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `DockInset = 96.dp` 是个裸常量，它的 96 其实是四段之和：`AppDock` 的上留白 `SpacingSm`(8) + `DockHeight`(62) + 下留白 `SpacingMd`(12) + 一轮没人命名的余量(14)。这四段分散在 `AppDimens.kt` 和 `AppDock.kt` 两个文件里，只靠注释维系 | 改 `DockHeight`（比如内层图标变大要抬高 Dock）时，没有任何东西提醒你 `DockInset` 也要跟着改：表现为列表最后一行被 Dock 压住，或者底部空出一大块。这种错编译不报、单测不报，只能靠眼睛在真机上发现 | 把那段 14dp 命名成 `DockContentGap`，`DockInset` 改成 `SpacingSm + DockHeight + SpacingMd + DockContentGap`——算出来还是 96，视觉零变化，但改 Dock 高度时留白自动跟上 |
+
+核过、确认没问题的：
+
+- 三个用到 `DockInset` 的地方（`AppScreen` 的两个 pager 分支、`AppSettingsTab`）都是 `pagePadding.calculateBottomPadding() + DockInset`，写法一致，没有哪一处自己另算；
+- `DockTabCornerRadius = DockCornerRadius - DockVerticalInset` 本来就是推导式的（内层减去 Docker 自身内边距才同心），不需要动；
+- 二级页（`SecondaryPageScaffold`）不挂 Dock，用的是 `PageBottomInset`，和 `DockInset` 各管一路，没有交叉；
+- `MainStatusCard` 的 `StatusWatermarkSize = 136.dp`：确认是父约束 `enforceIncoming` 把它夹到 112dp，只观察不改。
+
+单测 813 → **816**（新增 `DockInsetTest` 三条：留白等于 Dock 实际占位之和、算出来仍是 96 且余量仍是 14、`AppDock` 确实用 `SpacingSm`/`SpacingMd`/`DockHeight` 而不是自己写数）。
+
+下一轮查「功能欠缺」：`z79.f` 那一路的 `COPY_TEXT_CUE_DESCRIPTION_KEY`（副标题）一直保持系统原值，要不要写 `decision.getDetail()`；以及复制直达在 `:aibubble` 进程的 bubble hook 有没有漏掉的入口。
+
 ## v1.334 — 反应慢：候选页首帧在等一个 shell 进程
 
 这轮查「反应慢」，重点看通知/岛这条路有没有同步 IO 或主线程等待。通知本身没问题：

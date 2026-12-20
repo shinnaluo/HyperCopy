@@ -103,8 +103,21 @@ val DockElevation = 12.dp
 
 val DockTabCornerRadius = DockCornerRadius - DockVerticalInset
 
-/** 底栏浮在内容上方，页面内容底部要留出它的高度，最后一项才不会被挡住。 */
-val DockInset = 96.dp
+/**
+ * Dock 顶边之上还要留的余量：太阳底下就是这个数，没有对应的设计稿。
+ *
+ * 单独命名是因为它以前被算进 `96.dp` 里看不出来：上面 8、Dock 62、下面 12，再加这 14 才是 96。
+ */
+val DockContentGap = 14.dp
+
+/**
+ * 底栏浮在内容上方，页面内容底部要留出它的高度，最后一项才不会被挡住。
+ *
+ * 以前这里是一个裸的 `96.dp`，和 [AppDock] 里的 `padding(top = 8, bottom = 12)` + [DockHeight]
+ * 靠一串注释维系：改 Dock 高度时没人会想起这里也要改，表现是最后一行被压住、
+ * 或者底部空出一大块。现在按 Dock 实际的占位把它们加出来，改哪一段都会自动跟上。
+ */
+val DockInset = SpacingSm + DockHeight + SpacingMd + DockContentGap
 
 /** 首页大状态卡的固定行高：宽屏三卡并排、窄屏状态卡独占一行 + 两张数字格并排，三处都按这个高度排。 */
 val StatCardHeight = 112.dp
