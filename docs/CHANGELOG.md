@@ -1,3 +1,31 @@
+## v1.341 — 要求多余权限：权限看门狗只盯源码清单，库塞进来的看不见
+
+这轮查「要求多余权限」。先把 7 条系统权限 + 4 条自签名权限逐条对调用点：`INTERNET`（IMAP 收信、
+HeadlessWebView 解析短链）、`QUERY_ALL_PACKAGES`（图标/应用名/`resolveActivity`）、
+`POST_NOTIFICATIONS`、`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`（Shizuku 剪贴板监听
+服务）、`RECEIVE_SMS`（`SmsCodeReceiver`）、`RECEIVE_BOOT_COMPLETED`（`BootReceiver` 重排轮询），
+四条自签名权限都在 `HookEntry` 注册接收器时当 broadcastPermission / App 侧发广播时当 receiverPermission
+用，没有一条是闲着的；运行期申请也都挂在功能开关上（`HomePage` 的短信提醒要「短信验证码已开」才出现，
+通知权限要切到 Shizuku 模式或开邮箱验证码才问）。**结论：没有多余权限可删。**
+
+问题出在看门狗本身。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `ManifestPermissionAuditTest` 只读 `src/main/AndroidManifest.xml`，而装进 APK 的是**合并后**的清单——依赖库往里塞权限它一律看不见。`ACCESS_NETWORK_STATE` 就是 ML Kit 的 datatransport 这么塞进来的（当初靠人工发现，才补上 `tools:node="remove"`） | 这个类别最危险的形态不是「我主动多要了一条」（那会立刻被源码清单测试拦住），而是「我没要，但我引入的库要了」——审核看的是装出来的 APK 权限列表，源码清单干净不代表 APK 干净 | `ManifestPermissionAuditTest` 增两条：① 合并清单里的 `android.permission.*` 必须与源码清单完全一致，并单独钉死 `ACCESS_NETWORK_STATE` 不许出现；② 非系统权限必须都在登记表里，当前合法的是四条自签名 + Shizuku 库的 `API_V23` + AGP 给 `registerReceiver(NOT_EXPORTED)` 自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`。以上任一条不符就红，提示「是新依赖塞进来的，还是我们自己加的，确认后写进名单」 |
+
+顺手核过、**评估后决定不动**的：`SmsCodeReceiver` 的 `android:exported="true"` 看着可以收窄成 false
+（它只吃系统广播 `SMS_RECEIVED`）。但 `SMS_RECEIVED` 是由 `com.android.phone`（uid 1001）发出的，
+`checkComponentPermission` 只对 root / system(1000) 放行，1001 不在其中——改成 `exported="false"` 会
+让这条兜底通道直接收不到短信，等于拿功能换一个几乎不存在的攻击面。同理 `ClipboardTextReceiver`、
+`ClipboardFloatingActivity` 的 `exported="true"` 都不能收（hook 跑在**别的 App 的进程、别的 UID** 里，
+签名级权限对它不生效），前者已有 `BroadcastGate`（同来源 1 秒一条 + 8KB 上限）、后者已有一次性 token 兜底，
+维持现状并在清单注释里写明理由。
+
+单测 828 → **830**（`ManifestPermissionAuditTest` 增两条合并清单断言）。
+
+下一轮查「反应慢」：`PendingJumpCoordinator` / `HeadlessWebViewResolver` / `AppIconCache` 之外，重点看这轮没碰过的 `JumpChoicePage` 首帧与 `MailCodePollReceiver` 的 15 分钟闹钟是否有重复排队；`ClipboardFocusRequester` 的 dumpsys 取前台包有没有可再省的 IPC。
+
 ## v1.340 — 代码质量低：cue 改写写不进也用「已改写」报成功
 
 这轮查「代码质量低」，先按上一版预告把 `hook/` 下 `catch (Throwable)` 的落点过了一遍：

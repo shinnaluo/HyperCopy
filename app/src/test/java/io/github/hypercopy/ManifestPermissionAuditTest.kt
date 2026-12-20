@@ -2,6 +2,7 @@ package io.github.hypercopy
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -92,5 +93,64 @@ class ManifestPermissionAuditTest {
         ).forEach { constant ->
             assertTrue("$constant 应当有对应的 Config 常量", text.contains("const val $constant"))
         }
+    }
+
+    /**
+     * 真正装进 APK 的是**合并后**的清单，源码清单只是「我主动要的那几条」。
+     * 依赖库能往里塞权限——`ACCESS_NETWORK_STATE` 就是这么进来的（ML Kit 的 datatransport
+     * 用来上传前判网），当初只能靠人工发现、再加 `tools:node="remove"` 按名删掉。
+     * 上面几条只读源码清单，这一层它看不见，所以合并结果单独钉一遍：
+     * 再多一条系统权限，或者少一条我们自己的，都得先停下来复审。
+     */
+    private fun mergedSource(): String? {
+        val root = File("build/intermediates")
+        if (!root.exists()) return null
+        val candidates = root.walkTopDown()
+            .filter { it.isFile && it.name == "AndroidManifest.xml" && it.path.contains("merged_manifest") }
+            .toList()
+        val picked = candidates.firstOrNull { it.path.contains("${File.separator}debug${File.separator}") }
+            ?: candidates.firstOrNull()
+        return picked?.readText()
+    }
+
+    private fun mergedPermissions(text: String): Set<String> =
+        Regex("""<uses-permission[^>]*android:name="([^"]+)"""")
+            .findAll(text)
+            .map { it.groupValues[1] }
+            .toSet()
+
+    private val expectedSystemPermissions: Set<String> =
+        expectedPermissions.filter { it.startsWith("android.permission.") }.toSet()
+
+    @Test
+    fun `合并清单不许比源码清单多要系统权限`() {
+        val text = mergedSource() ?: return
+        val declared = mergedPermissions(text)
+        assertFalse(
+            "ACCESS_NETWORK_STATE 又被合并进来了：模块不判网也不上传，应保留 tools:node=\"remove\"",
+            declared.contains("android.permission.ACCESS_NETWORK_STATE"),
+        )
+        assertEquals(
+            "合并清单里的系统权限必须与源码清单一致，多出来的多半是依赖库塞的",
+            expectedSystemPermissions,
+            declared.filter { it.startsWith("android.permission.") }.toSet(),
+        )
+    }
+
+    @Test
+    fun `合并清单里的非系统权限都点得出出处`() {
+        val text = mergedSource() ?: return
+        val others = mergedPermissions(text).filterNot { it.startsWith("android.permission.") }.toSet()
+        val known = expectedPermissions.filterNot { it.startsWith("android.permission.") }.toSet() + setOf(
+            // Shizuku 库自带：App 侧要调 Shizuku 就得声明
+            "moe.shizuku.manager.permission.API_V23",
+            // AGP 给 registerReceiver(..., RECEIVER_NOT_EXPORTED) 自动生成的签名级权限
+            "io.github.hypercopy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        )
+        assertEquals(
+            "出现了没登记的权限：是新依赖塞进来的，还是我们自己加的？确认后写进这份名单再放行",
+            known,
+            others,
+        )
     }
 }
