@@ -44,7 +44,6 @@ public final class CopyDirectCue {
     private static final String NAME_KEY_FIELD = "COPY_TEXT_JUMP_APP_NAME_KEY";
     private static final String ICON_KEY_FIELD = "COPY_TEXT_JUMP_APP_ICON_RES_KEY";
     private static final String TITLE_KEY_FIELD = "COPY_TEXT_CUE_TITLE_KEY";
-    private static final String DESC_KEY_FIELD = "COPY_TEXT_CUE_DESCRIPTION_KEY";
     /** 只扫名字短的类：R8 混淆出来的名字都很短。 */
     private static final int MAX_SCAN_NAME_LENGTH = 6;
     private static final long SCAN_BUDGET_MILLIS = 3000L;
@@ -56,7 +55,6 @@ public final class CopyDirectCue {
     private static volatile Object nameKey;
     private static volatile Object iconKey;
     private static volatile Object titleKey;
-    private static volatile Object descriptionKey;
     /** `q82.COPY_TEXT_INTENT_URI_KEY`：recognitionText 取不到时用它兜底。 */
     private static volatile Object intentUriKey;
 
@@ -80,7 +78,6 @@ public final class CopyDirectCue {
             nameKey = staticField(cueClass, NAME_KEY_FIELD);
             iconKey = staticField(cueClass, ICON_KEY_FIELD);
             titleKey = staticField(cueClass, TITLE_KEY_FIELD);
-            descriptionKey = staticField(cueClass, DESC_KEY_FIELD);
             if (packageKey == null || titleKey == null) {
                 HookLog.i(module, LOG_TAG, "copy direct cue: 键位取不到，放弃接管");
                 return false;

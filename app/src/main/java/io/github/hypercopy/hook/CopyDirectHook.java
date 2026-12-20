@@ -323,13 +323,15 @@ public final class CopyDirectHook {
     }
 
     /**
-     * 系统第一次调进来时留一条「它确实走了这条路」。
+     * 系统第一次调进来时留一条「它确实走了这条路」，返回是否真的落盘。
      *
      * 和 [KEY_COPY_DIRECT_STATE] 分开存：状态那条是「hook 挂上没挂上」，这条是「挂上之后
      * 系统到底调不调」。两个问题混在一个字符串里，就会出现「状态写着 ok，气泡却一动不动」
      * 却查不出是哪种情况。
+     *
+     * 返回 false 时不置 `notedEntry`，下次复制还会再试一次——commit 失败如果被当成记过了，
+     * 诊断页就会永远停在一句「系统没调用过」。
      */
-    /** 写「系统调用过」这条线索；返回是否真的落盘，调用方据此决定要不要下次再试。 */
     private static boolean noteCalled(XposedModule module, int targetCode, boolean requested) {
         try {
             return module.getRemotePreferences(Config.PREFS_NAME).edit()

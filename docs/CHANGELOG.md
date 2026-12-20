@@ -1,3 +1,34 @@
+## v1.323 — 无用代码：cue 那条路少反射一个从不使用的键，方法注释不再两段叠着写
+
+这轮查「无用代码」，范围按上一版的预告限定在复制直达的三处钩子。这三个文件的共同难点是
+**改错不报错**：少一个键、多一个键，编译都过，只在真机上表现为「气泡一动不动」。所以这一轮
+只删「确实没有任何读方」的东西，不碰任何还在链路上的代码。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `CopyDirectCue` 里的 `descriptionKey`：install 时反射取 `COPY_TEXT_CUE_DESCRIPTION_KEY` 存进静态字段，之后**再没有任何地方读过它** | 一来 install 时白多一次 `getDeclaredField`；二来它是「我们改过副标题」的假象——气泡上的副标题始终是系统原值，将来谁想改副标题会以为这里已经接好了 | 删掉 `DESC_KEY_FIELD` 常量、`descriptionKey` 字段和那一行赋值。写 cue 的四个键（包名/名字/标题/图标）原样保留 |
+| `noteCalled` 上面压着两段 `/** */` 文档注释 | Java 只把紧邻方法的最后一段当文档，前一段在 IDE 悬停里根本看不到——而它写的正是「为什么这条线索和 `KEY_COPY_DIRECT_STATE` 分开存」这条关键结论，等于白写 | 合并成一段：保留「两个问题不能混在一个字符串里」的原意，补上「返回 false 时不置记过标记，下次复制还会再试」，也就是调用方真正的语义 |
+
+新增 `CopyDirectDeadCodeTest`（3 条）：cue 不许再出现 `DESC_KEY_FIELD`/`descriptionKey`
+且四个真在用的键必须还在；`CopyDirectHook.java` 里不许出现相邻两段文档注释；
+`notedEntry` 的置位必须以 `noteCalled` 返回 true 为前提（commit 失败不能被当成记过了）。
+
+核过没问题的（同类项，不动）：
+- `CopyDirectCue` 其余五个键（`packageKey`/`nameKey`/`titleKey`/`iconKey`/`intentUriKey`）
+  都有读路径：前四个写进 cue，`intentUriKey` 在 `recognitionText` 取不到时兜底。
+- `CopyDirectHook`：`MAX_SCAN_NAME_LENGTH`/`SCAN_BUDGET_MILLIS`/`processName()`/`installed`
+  都还在扫描与入口路径上；`noteCalled` 的返回值被 `notedEntry` 使用，不是只写。
+- `CopyDirectProbe` 只写不读是**故意**的（注释已写明：logcat 与 `hypercopy_probe.log` 是
+  没有 root 也能取证的两条通道），不属死代码，保留。
+- `CopyDirectBubble.TARGET_FILE`（`hypercopy_cue_target.txt`）对应「决策进程写、气泡进程读」，
+  读方在同文件的 `packageFor`，是活的跨进程通道。
+- `CopyDirectBridge.Decision.iconUri` 仍是 `pm4.g` 失败后的兜底，`iconUri()` 末尾会用到。
+
+单测 789 → **792**。
+
+下一轮查「代码质量低」：`CopyDirectHook.rewrite()` 与 `CopyDirectCue.rewrite()` 前半段
+（取文本、规则、内置表兜底、判同一个包）几乎是同一段复制品，看能不能抽成一处而不动行为。
+
 ## v1.322 — UI 统一：底部留白收成一份常量，规则 Tab 不再比别的 Tab 多一截
 
 这轮查「UI 不统一」。上一轮把首页状态卡的水印魔法数字收进 `AppDimens` 之后，顺手把
