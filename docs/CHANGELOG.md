@@ -1,3 +1,41 @@
+## v1.325 — 要求多余权限：十一条权限逐条对回调用点，没有一条是多余的；顺手把这份清单钉成测试
+
+这轮查「要求多余权限」。做法是把 `AndroidManifest.xml` 里手写的权限、以及
+`processReleaseMainManifest` 合并出来的**最终**权限列表，逐条对回代码里真实的调用点。
+结论：**没有需要删的权限**，这一轮不改行为。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 权限清单只在人脑子里，合并进来的新权限没人看得见 | 不是凭空担心：ML Kit 的 datatransport 已经悄悄塞过一条 `ACCESS_NETWORK_STATE`，而模块一张图都不上传、也从不判网，那条权限零调用方，只能靠 manifest 里的 `tools:node="remove"` 按名删。手写 manifest 看不出这件事，人眼审代码也审不出来，下次换个依赖升级照样会被塞 | 新增 `ManifestPermissionTest`（3 条）：① 手写权限必须严格等于这十一条，多加一条就得改测试并交代用途；② 自己声明的四个能力权限必须仍是 `signature` 级；③ `ACCESS_NETWORK_STATE` 的 `tools:node="remove"` 不许被删掉 |
+
+逐条核过（都有真实调用点，一条不缺也一条不多）：
+
+| 权限 | 调用点 |
+|---|---|
+| `INTERNET` | `CloudRulesRepository` 拉云规则（`HttpURLConnection`）、`OneRedirectResolver` 跟老式 http 短链的 301 |
+| `QUERY_ALL_PACKAGES` | `SystemLinkHandler`/`AppActivityPickerDialog`/`PackagePickerDialog`/`AppListPage` 的 `queryIntentActivities`，规则要按包名判「目标装没装」 |
+| `POST_NOTIFICATIONS` | `AppNotificationChannels`、`PendingJumpCoordinator`、`MailCodeActivity`、`AppScreen` 的运行时请求 |
+| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` | `ClipboardMonitorForegroundService`（manifest 里 `foregroundServiceType="specialUse"`，带的 `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` 说明写的是 Shizuku 剪贴板监控） |
+| `RECEIVE_SMS` | `SmsCodeReceiver`（系统广播兜底），另有 `HookEntry` 在 system_server 直收 `SMS_RECEIVED` |
+| `RECEIVE_BOOT_COMPLETED` | `BootReceiver` 收 `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 重排后台任务 |
+| `CLEAR_CLIPBOARD` | `ClipboardClearAfterJump` 发广播带此权限，hook 侧 `registerReceiver` 用它当接收权限 |
+| `SYNC_TRIGGERS` | `TriggerIndexSync` 发、`HookEntry` 注册时要求 |
+| `WRITE_CLIPBOARD` | `PrivilegedClipboard.sendOrdered` 发、`HookEntry` 注册时要求 |
+| `INJECT_TEXT` | `PrivilegedClipboard` 注入文本用、`HookEntry` 注册时要求 |
+
+合并清单里还多出两条，都不是我们写的、也都必须留着：
+`io.github.hypercopy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（AGP 给
+`RECEIVER_NOT_EXPORTED` 自动加的），`moe.shizuku.manager.permission.API_V23`（Shizuku 库的，
+模块确实在用 Shizuku 模式）。
+
+`scope.list` 也没多要：`system` 对应 `HookEntry` 在 system_server 里干的四件事（免权限读剪贴板、
+代写剪贴板、代收短信、`INJECT_EVENTS` 敲字），`com.xiaomi.aicr` 对应复制直达。
+
+单测 792 → **795**。
+
+下一轮查「反应慢」：剪贴板主链路（`ClipboardMonitor` → 规则匹配 → 岛/通知）上再看一次有没有
+在热路径上做同步 IO 或重复读 prefs 的地方，重点看一次复制到气泡出现之间到底读了几次盘。
+
 ## v1.324 — 代码质量低：两条接管路的两级判定收进一处，改一处不会再漏另一处
 
 这轮查「代码质量低」，按上一版预告做复制直达的去重。三条钩子里，`pm4.b` 那条（handler）
