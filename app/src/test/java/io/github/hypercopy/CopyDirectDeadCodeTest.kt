@@ -45,6 +45,19 @@ class CopyDirectDeadCodeTest {
     }
 
     @Test
+    fun `状态读取只留 state 和 called，isActive 已经没人调`() {
+        // isActive 的注释写着「读不到就退回超级岛/普通通知」，但那个降级路径整条删掉了
+        // （分派改成纯函数 jumpDelivery），这个方法从此没有调用方。留着它等于在代码里
+        // 声明一个不存在的降级行为，下一个人会照着它去改协调器。
+        val status = File("src/main/java/io/github/hypercopy/data/settings/CopyDirectStatus.kt")
+            .takeIf { it.exists() }?.readText().orEmpty()
+        assertFalse(status.contains("fun isActive("))
+        assertFalse(status.contains("OK_PREFIX"))
+        assertTrue("state 还有调用方（诊断页）", status.contains("fun state("))
+        assertTrue("called 还有调用方（诊断页）", status.contains("fun called("))
+    }
+
+    @Test
     fun `记过标记只看真落盘的结果`() {
         // commit 失败却被当成「记过了」，诊断页就会永远停在「系统没调用过」
         assertTrue(hook.contains("if (!notedEntry && noteCalled(module, targetCode, requested))"))

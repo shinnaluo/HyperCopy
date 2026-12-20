@@ -1,3 +1,22 @@
+## v1.331 — 无用代码：删掉 CopyDirectStatus.isActive
+
+这轮查「无用代码」，按上一版预告从复制直达这半年的迭代痕迹扫过去。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `CopyDirectStatus.isActive(service)` 全仓零调用方（连同它专用的 `OK_PREFIX`）。它的注释写着「拿不到、或者不是 `ok` 开头的，调用方就该退回超级岛/普通通知」 | 那个降级路径已经整条删掉了：分派改成纯函数 `jumpDelivery`，`PendingJumpCoordinator` 里连 `CopyDirectStatus` 都不出现（有测试钉着）。方法留着，等于在代码里声明一个并不存在的降级行为——下一个人照它去改协调器，就会把「系统气泡和我们的岛同时出现」这个已经修好的毛病请回来 | 删掉 `isActive` 和 `OK_PREFIX`，把注释改成「曾经有过、那条路已整条去掉，分派见 `jumpDelivery`」，让读到的人知道别再往这加 |
+
+扫过、没问题的（都不止一处引用，不是死代码）：
+- `Config` 里所有 `KEY_*` 都有读取方，没有「只写不读」的键。
+- `CopyDirectProbe` 的 `mark()` 有 6 处调用，写 logcat + `externalCacheDir/hypercopy_probe.log` 两处，注释里说明了「只写不读是故意的」。
+- `CopyDirectIcons` 的 `resName` / `resId` / `usableResName`、`CopyDirectDriveTable` 的 `firstUrl` / `lookup` / `hostOf`、
+  `CopyDirectBridge` 的 `decide` / `resolveBuiltIn` / `openTitle` / `writeIcon` 全部有调用方。
+
+单测 804 → **805**（`CopyDirectDeadCodeTest` 新增一条：`isActive` / `OK_PREFIX` 不许回来，`state` / `called` 必须还在）。
+
+下一轮查「代码质量低」：重点看 `CopyDirectHook` 与 `CopyDirectCue` 里重复的「取 Context / 取 Bundle 字段 / 打日志」
+这套小动作，以及 `DiagnosticsCards.kt` 里几张卡重复的三段式骨架。
+
 ## v1.330 — UI 不统一：诊断页「没接管」把三种情况说成了一种
 
 这轮查「UI 不统一」，按上一版预告看诊断页复制直达那张卡的判定口径。

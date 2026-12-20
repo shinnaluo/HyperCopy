@@ -10,18 +10,17 @@ import io.github.libxposed.service.XposedService
  * 所以一旦 hook 没装上（用户没在 LSPosed 里勾 `com.xiaomi.aicr`、或者那一版改了类结构），
  * 表现就是「复制之后一片安静」——比选错模式还难查。
  *
- * hook 侧挂上时会把结果写进共享 prefs（`ok:<类名>` 或失败原因），这里只读它：
- * 拿不到、或者不是 `ok` 开头的，调用方就该退回超级岛/普通通知，而不是什么都不发。
+ * hook 侧挂上时会把结果写进共享 prefs（`ok:<类名>` 或失败原因），这里只读它。
+ *
+ * 曾经还有一个 `isActive()`，用来「读不到就降级发岛」。那条路已经整条去掉了：
+ * 它会让系统气泡和我们的岛同时出现，现在分派完全交给 `jumpDelivery`（见
+ * `PendingJumpCoordinator`）。留着这个没人调的判定只会让人以为降级还在。
  */
 object CopyDirectStatus {
-
-    private const val OK_PREFIX = "ok"
 
     fun state(service: XposedService?): String? = runCatching {
         service?.getRemotePreferences(Config.PREFS_NAME)?.getString(Config.KEY_COPY_DIRECT_STATE, null)
     }.getOrNull()
-
-    fun isActive(service: XposedService?): Boolean = state(service).orEmpty().startsWith(OK_PREFIX)
 
     /**
      * 系统到底有没有调用过入口方法。
