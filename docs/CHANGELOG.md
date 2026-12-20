@@ -1,3 +1,28 @@
+## v1.336 — 功能欠缺：气泡换图标那一步取反了字段，从来没生效过
+
+这轮查「功能欠缺」。先核了上一版预告里的副标题问题：`z79.f` 写 cue 时
+`COPY_TEXT_CUE_DESCRIPTION_KEY` 取的是 `p92.a()`，而 `p92` 的三个字段是
+`title`/`description`/`displayAppName`，构造时传进去的第二个实参就是 `recognitionText`
+——也就是说系统给的副标题本来就是用户复制的那条链接原文。我们不去写它是对的，
+写 `decision.getDetail()` 等于把链接换成一句说明，属于倒退，这一路不改。
+
+转去核 `:aibubble` 进程那个 bubble hook，发现问题在取字段上。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `CopyDirectBubble.fixIcon` 里 `TextView` 取 `"b"`、`ImageView` 取 `"c"`，而 aicr 4.14.0 的 `BubbleView` 声明正好相反：`b` 是 `ImageView`(startIcon)、`c` 是 `TextView`(title)、`d` 是 `TextView`(description)、`e` 是 `ImageView`(endIcon) | `field()` 最后一步是 `type.isInstance(value) ? cast : null`，类型对不上就返回 null。于是两个变量同时为 null，方法第一行 `if (textView == null || imageView == null) return;` 直接返回——**换图标这条从上线起一次都没执行过**，真机上表现为「气泡永远用系统那张网页图」，而且编译、单测、日志全都不报 | 按 dexdump 的声明把口径改回来：文案读 `c`、图标读 `b`，并在方法里写清四个字段各是什么，省得下次又凭字母猜 |
+
+核过、确认没问题的：
+
+- 副标题（`copy_text_cue_description`）保持系统原值是对的，理由见上；
+- `a(CueData)` 方法名与签名（`getDeclaredMethod("a", CueData.class)`）与 4.14.0 一致，方法在 `BubbleView` 自己身上，不用往父类找；
+- 合并气泡（多条 cue）时 `c` 会被写成「N 条」计数文案，`packageFor` 匹配不上就返回 null，保留系统图标——这是想要的行为，不用额外挡；
+- `e`（endIcon）是右侧箭头，和图标无关，不碰。
+
+单测 816 → **818**（新增 `CopyDirectBubbleFieldTest` 两条：文案读 `c`、图标读 `b`；且不允许再出现对调的取法）。
+
+下一轮查「前后逻辑冲突」：`CopyDirectHook` 与 `CopyDirectCue` 两条路都会调 `CopyDirectBridge.decide`，看两条路对同一份文本的判定是否一致；另核 `CopyDirectBubble.remember` 写的标题与 `z79` 实际写进 `copy_text_cue_title` 的值是否总相同（现在 `remember` 用的是 `decision.getTitle()`，而 cue 里写的是同一个值，但 `nameKey` 那条路写的是 `label`，`BY_TEXT` 同时存了两者，要确认不会串包）。
+
 ## v1.335 — 布局逻辑复杂：底部留白 96dp 的四个加数散在两个文件里
 
 这轮查「布局逻辑复杂」。首页状态卡那个 136dp 水印先放过了——它被 `Box(fillMaxSize())`

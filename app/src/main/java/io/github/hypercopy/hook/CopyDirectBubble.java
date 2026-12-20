@@ -134,8 +134,10 @@ public final class CopyDirectBubble {
     /** 气泡渲染完看一眼文案，是我们改的那条就把图标换成目标 App 的。 */
     private static void fixIcon(XposedModule module, Object view) {
         if (view == null) return;
-        TextView textView = field(view, "b", TextView.class);
-        ImageView imageView = field(view, "c", ImageView.class);
+        // 字段口径按 aicr 4.14.0 的 BubbleView 声明来：b=ImageView(startIcon)、c=TextView(title)、
+        // d=TextView(description)、e=ImageView(endIcon)。这里拿 c 念文案、拿 b 换图。
+        TextView textView = field(view, "c", TextView.class);
+        ImageView imageView = field(view, "b", ImageView.class);
         if (textView == null || imageView == null) return;
         if (textView.getVisibility() != 0 || imageView.getVisibility() != 0) return;
         CharSequence text = textView.getText();
