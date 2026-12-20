@@ -60,18 +60,46 @@ class SmsPackStore(context: Context) {
         return removed
     }
 
+    /** 整本导出：整包备份用，「哪几个包已经加过」也是配置的一部分。 */
+    fun toJson(): JSONObject {
+        val root = JSONObject()
+        read().values.forEach { root.put(it.stableId, packJson(it)) }
+        return root
+    }
+
+    /**
+     * 用备份里的账本整本替换，返回恢复的份数。
+     *
+     * 备份里是 `{}` 就落一本空账本：那时确实一个包都没加过。
+     */
+    fun restore(root: JSONObject): Int {
+        val packs = buildList {
+            root.keys().forEach { id ->
+                val item = root.optJSONObject(id) ?: return@forEach
+                if (id.isBlank()) return@forEach
+                val keywords = item.optJSONArray("keywords")?.let { array ->
+                    buildList {
+                        for (index in 0 until array.length()) {
+                            array.optString(index).takeIf { it.isNotBlank() }?.let { add(it) }
+                        }
+                    }
+                }.orEmpty()
+                add(SmsPack(stableId = id, name = item.optString("name"), keywords = keywords))
+            }
+        }
+        write(packs)
+        return packs.size
+    }
+
+    private fun packJson(pack: SmsPack): JSONObject = JSONObject().apply {
+        put("name", pack.name)
+        put("keywords", JSONArray(pack.keywords))
+    }
+
     private fun write(packs: Collection<SmsPack>) {
         runCatching {
             val root = JSONObject()
-            packs.forEach { pack ->
-                root.put(
-                    pack.stableId,
-                    JSONObject().apply {
-                        put("name", pack.name)
-                        put("keywords", JSONArray(pack.keywords))
-                    },
-                )
-            }
+            packs.forEach { pack -> root.put(pack.stableId, packJson(pack)) }
             AtomicWrite.write(file, root.toString())
         }.onFailure { HyperLog.e(TAG, "write failed", it) }
     }

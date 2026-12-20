@@ -562,13 +562,13 @@
     <string name="mail_code_status_paused">Paused</string>
     <string name="mail_code_others_summary">Handled by the same notification listener, with no account to fill in here</string>
     <string name="mail_code_others_summary_no_access">No notification access yet, so nothing from these three can be picked up</string>
-    <string name="mail_code_footnote">Notifications come first: the code is read when the mail app posts it, with no battery cost and no account access. IMAP is only a fallback — 15 minutes apart during the day, easing to an hour when the inbox stays quiet, hourly overnight, plus a catch-up on screen-on and when the app returns to the foreground. The auth code stays on this device and is left out of exports by default.</string>
+    <string name="mail_code_footnote">Notifications come first: the code is read when the mail app posts it, with no battery cost and no account access. IMAP is only a fallback — 15 minutes apart during the day, easing to an hour when the inbox stays quiet, hourly overnight, plus a catch-up on screen-on and when the app returns to the foreground. The auth code stays on this device but is included in a full backup by default, so a new device needs no re-entry; turn off “Include auth code” to keep it out of the file.</string>
     <string name="mail_code_channel_name">Email codes</string>
     <string name="mail_code_channel_description">Codes extracted from email</string>
     <string name="mail_code_auth_failed_title">Email codes: sign-in rejected</string>
     <string name="mail_code_auth_failed_text">The QQ Mail IMAP auth code no longer works. Generate a new one and enter it in settings.</string>
     <string name="export_center_include_secrets">Include auth code</string>
-    <string name="export_center_include_secrets_summary">While off, the export is redacted and the auth code must be re-entered on the new device.</string>
+    <string name="export_center_include_secrets_summary">On by default: the file carries the auth code in plain text so a new device just works. Turn off for a redacted copy that needs the code re-entered.</string>
     <string name="requirement_qq_mail_notify">QQ Mail notifications</string>
     <!-- 诊断页与逐条设置项：早期只做了中文，这里补齐 -->
 <string name="settings_diagnostics">Diagnose &amp; test</string>
@@ -611,7 +611,7 @@
     <string name="settings_import_unknown">Unrecognized file: neither a full backup nor a rules pack</string>
     <string name="settings_export_center">Export</string>
     <string name="settings_export_center_summary">Full backup, rule pack and logs in one place</string>
-    <string name="export_center_summary">Pick one to save: full backup covers settings, rules and groups; rule pack has rules and groups only; the log is the recent runtime trace</string>
+    <string name="export_center_summary">Pick one to save: full backup covers settings, rules, groups, the deleted cloud rule roster and the SMS pack ledger; rule pack has rules and groups only; the log is the recent runtime trace</string>
     <string name="export_center_backup">Full backup</string>
     <string name="export_center_rules">Rule pack</string>
     <string name="export_center_logs">Runtime log</string>
@@ -623,6 +623,7 @@
     <string name="settings_backup_import_confirm_title">Import this backup?</string>
     <string name="settings_backup_import_confirm_summary">The backup holds %1$d rules, %4$d groups and %5$d settings. Local rules will be replaced by these %1$d (currently %2$d); %3$d not in the backup will be deleted. A snapshot of the current rules is saved first, so a wrong import can be undone via More → Restore last clear.</string>
     <string name="settings_backup_import_confirm_action">Import</string>
+    <string name="settings_backup_import_confirm_extra">It also carries %1$d deleted cloud rule records and %2$d added SMS keyword packs, both restored.</string>
 
     <!-- Super island -->
 

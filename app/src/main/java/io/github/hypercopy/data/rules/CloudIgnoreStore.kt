@@ -68,6 +68,29 @@ class CloudIgnoreStore(context: Context) {
         write(remaining)
     }
 
+    /** 整本导出成 JSON：整包备份用，`{}` 就表示一本空名册。 */
+    fun toJson(): JSONObject {
+        val json = JSONObject()
+        read().forEach { (stableId, name) -> json.put(stableId, name) }
+        return json
+    }
+
+    /**
+     * 用备份里的名册整本替换（不是合并），返回恢复的条数。
+     *
+     * 备份里写的是 `{}` 就落一本空名册：那份备份当时确实一条都没删过，
+     * 恢复后不该把新机上原有的名册留下来。
+     */
+    fun restore(root: JSONObject): Int {
+        val entries = buildMap {
+            root.keys().forEach { key ->
+                if (key.isNotBlank()) put(key, root.optString(key))
+            }
+        }
+        write(entries)
+        return entries.size
+    }
+
     /** 「恢复已忽略」：整本清空，返回清掉了几条。 */
     fun clear(): Int {
         val current = read()

@@ -38,8 +38,9 @@ internal class SettingsBackupFlow(
     var pendingImport by mutableStateOf<Pair<String, FullBackup.Preview>?>(null)
     // 同一个入口也可能喂进「只含规则」的规则包：这时走增量合并，账用规则页那套三计数
     var pendingRulePack by mutableStateOf<Pair<RuleImportPlan, RuleImportResult>?>(null)
-    // 导出是否带上授权码：默认否，勾选只影响这一次导出
-    var exportSecrets by mutableStateOf(false)
+    // 导出是否带上授权码：默认带，整机备份的意义就是换机不用再折腾；
+    // 不想让文件里出现原文的，在导出中心把开关关掉即走脱敏
+    var exportSecrets by mutableStateOf(true)
     var showExportCenter by mutableStateOf(false)
 
     /** 整机备份导出（可选带授权码）。 */

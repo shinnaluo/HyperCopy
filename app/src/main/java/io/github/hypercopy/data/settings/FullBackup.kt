@@ -3,8 +3,10 @@ package io.github.hypercopy.data.settings
 import android.content.Context
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.FileStamp
+import io.github.hypercopy.data.rules.CloudIgnoreStore
 import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.data.rules.SmsPackStore
 import io.github.hypercopy.data.rules.rulesFromJson
 import io.github.hypercopy.data.rules.rulesToJson
 import org.json.JSONArray
@@ -19,13 +21,18 @@ import org.json.JSONObject
  * 分组单独成段是因为它存在 `rule_groups.json` 里，不在 prefs 也不在规则数组里：
  * v2 的备份只带了 prefs 和 rules，导入后规则的 groupKey 找不到组，全变成未分组。
  *
+ * format 4 又补了两段同样不在 prefs 里的配置：`ignored`（用户删掉的云规则名册）和
+ * `smsPacks`（哪些云端短信关键词包已经加过）。缺了前者的后果最明显——换机恢复后
+ * 点一次「下载全部」，用户亲手删掉的云规则会全部自己长回来。
+ *
  * 格式：
  * ```
- * { "app": ..., "format": 3, "exportedAt": ..., "prefs": {...}, "rules": [...], "groups": {...} }
+ * { "app": ..., "format": 4, "exportedAt": ..., "prefs": {...}, "rules": [...],
+ *   "groups": {...}, "ignored": {...}, "smsPacks": {...} }
  * ```
  */
 object FullBackup {
-    const val FORMAT_VERSION = 3
+    const val FORMAT_VERSION = 4
     const val MIME_TYPE = "application/json"
 
     /** 内层 prefs 文档自己的格式号，和整包格式分开走，两者版本不联动。 */
@@ -66,6 +73,8 @@ object FullBackup {
     /**
      * @param groupsRestored 分组配置有没有一起恢复。v3 之前的备份没有这一段，
      *   规则里的 `groupKey` 会指向不存在的组，得让用户知道需要重新分组。
+     * @param ignoredRestored 恢复进名册的「删过的云规则」条数；备份没这一段时是 0。
+     * @param smsPacksRestored 恢复的「已加入的短信关键词包」份数；备份没这一段时是 0。
      */
     data class ImportResult(
         val prefsApplied: Int,
@@ -74,6 +83,8 @@ object FullBackup {
         val groupsRestored: Boolean = false,
         /** 覆盖前有没有存下「导入前的规则」快照，存了就能在规则页恢复回来。 */
         val snapshotSaved: Boolean = false,
+        val ignoredRestored: Int = 0,
+        val smsPacksRestored: Int = 0,
     ) {
         val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesWritten
     }
@@ -104,6 +115,10 @@ object FullBackup {
         /** 导出时间，0 表示备份里没写（v1/v2 的老文件）。 */
         val exportedAt: Long = 0L,
         val verdict: Verdict = Verdict.OK,
+        /** 备份里的「删过的云规则」条数；-1 表示这一段缺失（format 3 及更早，导入时不动本地名册）。 */
+        val ignoredInBackup: Int = -1,
+        /** 备份里的「已加入的短信关键词包」份数；-1 表示这一段缺失。 */
+        val smsPacksInBackup: Int = -1,
     )
 
     fun preview(context: Context, text: String): Preview? {
@@ -132,6 +147,8 @@ object FullBackup {
             rulesRemoved = removed,
             exportedAt = root.optLong("exportedAt", 0L),
             verdict = verdictOf(root),
+            ignoredInBackup = root.optJSONObject("ignored")?.length() ?: -1,
+            smsPacksInBackup = root.optJSONObject("smsPacks")?.length() ?: -1,
         )
     }
 
@@ -145,21 +162,24 @@ object FullBackup {
         val format = root.optInt("format", 0)
         if (format <= 0) return Verdict.NOT_BACKUP
         if (format > FORMAT_VERSION) return Verdict.TOO_NEW
-        val hasSection = root.has("prefs") || root.has("rules") || root.has("groups")
+        val hasSection = root.has("prefs") || root.has("rules") || root.has("groups") ||
+            root.has("ignored") || root.has("smsPacks")
         return if (hasSection) Verdict.OK else Verdict.NOT_BACKUP
     }
 
     /**
-     * @param includeSecrets 是否把授权码这类凭据写进备份。默认 false：导出的文件常常被丢进
-     *   聊天记录或网盘，默认不该带原文；用户显式勾选才是「完整可迁移」的那一份。
-     *   脱敏导出会在 `redacted` 里列出被跳过的键，导入后对应项就是未配置状态。
+     * @param includeSecrets 是否把授权码这类凭据写进备份。尽头是「换机即用」，
+     *   所以默认 true——备份文件由用户自己选位置（系统文件选择器），脱敏只在用户
+     *   主动关掉这个开关时生效。关掉后 `redacted` 会列出被跳过的键，导入后对应项是未配置状态。
      */
-    fun export(context: Context, includeSecrets: Boolean = false): String {
+    fun export(context: Context, includeSecrets: Boolean = true): String {
         val settings = runCatching {
             JSONObject(SettingsRepository(context).exportSettings(includeSecrets))
         }.getOrNull()
         val rules = runCatching { JSONObject(rulesToJson(RuleRepository(context).readRules())) }.getOrNull()
         val groups = runCatching { JSONObject(RuleGroupRepository(context).exportText()) }.getOrNull()
+        val ignored = runCatching { CloudIgnoreStore(context).toJson() }.getOrNull()
+        val smsPacks = runCatching { SmsPackStore(context).toJson() }.getOrNull()
         return JSONObject()
             .put("app", Config.APPLICATION_ID)
             .put("format", FORMAT_VERSION)
@@ -168,6 +188,8 @@ object FullBackup {
             .put("redacted", settings?.optJSONArray("redacted") ?: JSONArray())
             .put("rules", rules?.optJSONArray("rules") ?: JSONArray())
             .put("groups", groups ?: JSONObject())
+            .put("ignored", ignored ?: JSONObject())
+            .put("smsPacks", smsPacks ?: JSONObject())
             .toString(2)
     }
 
@@ -239,12 +261,25 @@ object FullBackup {
             }
         }
 
+        // 「删过的云规则」名册和「已加入的短信包」账本都存在 filesDir，不在 prefs 里。
+        // 段缺失（format 3 及更早）就一点都不动：老备份没这个信息，不代表本地这几个名册要清空。
+        val ignoredRoot = root.optJSONObject("ignored")
+        val ignoredRestored = ignoredRoot?.let {
+            runCatching { CloudIgnoreStore(context).restore(it) }.getOrDefault(0)
+        } ?: 0
+        val packsRoot = root.optJSONObject("smsPacks")
+        val smsPacksRestored = packsRoot?.let {
+            runCatching { SmsPackStore(context).restore(it) }.getOrDefault(0)
+        } ?: 0
+
         return ImportResult(
             prefsApplied = applied,
             rulesWritten = written,
             rulesRemoved = removed,
             groupsRestored = groupsRestored,
             snapshotSaved = snapshotSaved,
+            ignoredRestored = ignoredRestored,
+            smsPacksRestored = smsPacksRestored,
         )
     }
 }

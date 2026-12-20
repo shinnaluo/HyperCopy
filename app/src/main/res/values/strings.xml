@@ -618,13 +618,13 @@
     <string name="mail_code_status_paused">已暂停</string>
     <string name="mail_code_others_summary">走同一条通知监听，不用另外填账号</string>
     <string name="mail_code_others_summary_no_access">通知使用权还没给，这三家现在一条也收不到</string>
-    <string name="mail_code_footnote">通知监听优先：邮件 App 弹通知时顺带取码，不耗电也不碰账号。IMAP 只在通知取不到时兜底，白天 15 分钟一轮，连着几轮没收到新邮件就慢慢放到 1 小时；夜里按小时；亮屏和回到 App 时补查。授权码只存在本机，导出备份默认不带。</string>
+    <string name="mail_code_footnote">通知监听优先：邮件 App 弹通知时顺带取码，不耗电也不碰账号。IMAP 只在通知取不到时兜底，白天 15 分钟一轮，连着几轮没收到新邮件就慢慢放到 1 小时；夜里按小时；亮屏和回到 App 时补查。授权码只存在本机；整机备份默认把它一起带走（换机就不用重填），不想让文件里出现原文，导出时把「包含授权码」关掉。</string>
     <string name="mail_code_channel_name">邮箱验证码</string>
     <string name="mail_code_channel_description">从邮件里提取到的验证码</string>
     <string name="mail_code_auth_failed_title">邮箱验证码：授权失败</string>
     <string name="mail_code_auth_failed_text">QQ 邮箱的 IMAP 授权码失效了，重新生成一个填进设置里</string>
     <string name="export_center_include_secrets">包含授权码</string>
-    <string name="export_center_include_secrets_summary">关着时导出的是脱敏包，换机后需要重新填一次授权码</string>
+    <string name="export_center_include_secrets_summary">默认开着，备份里是授权码原文，换机直接能用；关掉后是脱敏包，恢复完要重新填一次</string>
     <string name="requirement_qq_mail_notify">QQ 邮箱通知</string>
 
     <!-- 设置页分组 -->
@@ -639,7 +639,7 @@
     <string name="settings_import_unknown">认不出这个文件：既不是整机备份，也不是规则包</string>
     <string name="settings_export_center">导出</string>
     <string name="settings_export_center_summary">整机备份、规则包、诊断日志都在这里</string>
-    <string name="export_center_summary">选一样存成文件：整机备份含设置、规则和分组；规则包只含规则和分组；日志是最近的运行记录</string>
+    <string name="export_center_summary">选一样存成文件：整机备份含设置、规则、分组，以及删过的云规则名册和短信包账本；规则包只含规则和分组；日志是最近的运行记录</string>
     <string name="export_center_backup">整机备份</string>
     <string name="export_center_rules">规则包</string>
     <string name="export_center_logs">诊断日志</string>
@@ -651,6 +651,7 @@
     <string name="settings_backup_import_confirm_title">导入这份备份？</string>
     <string name="settings_backup_import_confirm_summary">备份里有 %1$d 条规则、%4$d 个分组、%5$d 项设置。导入后本地规则会被换成这 %1$d 条（当前 %2$d 条），不在备份里的 %3$d 条会被清掉。导入前会自动存一份当前规则的快照，导错了可以在规则页「更多 → 恢复上次清空」里换回来。</string>
     <string name="settings_backup_import_confirm_action">开始导入</string>
+    <string name="settings_backup_import_confirm_extra">另含 %1$d 条「删过的云规则」记录、%2$d 份已加入的短信关键词包，会一并恢复。</string>
 
     <!-- 超级岛 -->
 

@@ -239,14 +239,15 @@ internal fun SettingsPage(
         summary = if (importing == null) {
             ""
         } else {
+            val preview = importing.second
             stringResource(
                 R.string.settings_backup_import_confirm_summary,
-                importing.second.rulesInBackup,
-                importing.second.localRules,
-                importing.second.rulesRemoved,
-                importing.second.groupsInBackup,
-                importing.second.prefsCount,
-            ) + BackupStampLine(importing.second.exportedAt)
+                preview.rulesInBackup,
+                preview.localRules,
+                preview.rulesRemoved,
+                preview.groupsInBackup,
+                preview.prefsCount,
+            ) + importExtraLine(preview) + BackupStampLine(preview.exportedAt)
         },
         show = backup.showImportConfirm,
         onDismissRequest = {
@@ -359,7 +360,7 @@ internal fun SettingsPage(
         onDismissRequest = { backup.showExportCenter = false },
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
-            // 授权码默认不带出去：导出的文件常常被丢进聊天记录，用户显式勾了才是完整备份
+            // 授权码默认带出去：整机备份就是为了换机不用重填；怕文件外传的自己关掉，走脱敏包
             SwitchRow(
                 title = stringResource(R.string.export_center_include_secrets),
                 summary = stringResource(R.string.export_center_include_secrets_summary),
@@ -415,6 +416,24 @@ private fun BackupStampLine(exportedAt: Long): String =
         ""
     } else {
         "\n" + stringResource(R.string.settings_backup_exported_at, AppTimeText.dateTime(exportedAt))
+    }
+
+/**
+ * 「删过的云规则」名册和短信包账本这两段也在这份备份里。
+ *
+ * 只有真的带了东西才提一句：format 3 及更早的备份没有这两段（计数是 -1），
+ * 那时候弹窗多说一句「另含 0 条」只会让人以为导入会清掉什么。
+ */
+@Composable
+private fun importExtraLine(preview: FullBackup.Preview): String =
+    if (preview.ignoredInBackup > 0 || preview.smsPacksInBackup > 0) {
+        "\n" + stringResource(
+            R.string.settings_backup_import_confirm_extra,
+            preview.ignoredInBackup.coerceAtLeast(0),
+            preview.smsPacksInBackup.coerceAtLeast(0),
+        )
+    } else {
+        ""
     }
 /**
  * 设置页要显示的三十来个开关值。
