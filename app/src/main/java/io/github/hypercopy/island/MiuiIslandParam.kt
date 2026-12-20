@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.os.Bundle
+import io.github.hypercopy.HyperLog
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -17,6 +18,11 @@ import org.json.JSONObject
  * 这里收成一份，两边只描述差异。
  */
 object MiuiIslandParam {
+    private const val TAG = "HyperCopyIsland"
+
+    /** 系统对整段 `miui.focus.param` 有长度上限，超了直接丢岛（通知照发）。 */
+    private const val PARAM_BYTE_LIMIT = 3072
+
     const val PIC_APP_ICON = "miui.focus.pic_app_icon"
     private const val KEY_ACTIONS = "miui.focus.actions"
     private const val KEY_PICS = "miui.focus.pics"
@@ -57,16 +63,79 @@ object MiuiIslandParam {
         actions: List<Action>,
         asTextButtons: Boolean = false,
     ): String {
+        val param = compose(
+            ticker = ticker,
+            bigTitle = bigTitle,
+            bigFrontTitle = bigFrontTitle,
+            bigContent = bigContent,
+            rightPic = rightPic,
+            iconTextTitle = iconTextTitle,
+            iconTextContent = iconTextContent,
+            baseTitle = baseTitle,
+            baseContent = baseContent,
+            shareTitle = shareTitle,
+            actions = actions,
+            asTextButtons = asTextButtons,
+            tight = false,
+        )
+        if (param.toByteArray(Charsets.UTF_8).size <= PARAM_BYTE_LIMIT) return param
+        // 正常字数下走不到这里。真超了就把三处正文压到 12 个码点重来：系统对超限的
+        // `miui.focus.param` 是整段丢弃，通知还在、岛没了，看起来像模块坏了。
+        HyperLog.w(TAG, "island param over ${PARAM_BYTE_LIMIT}B, shrinking content")
+        return compose(
+            ticker = ticker,
+            bigTitle = bigTitle,
+            bigFrontTitle = bigFrontTitle,
+            bigContent = bigContent,
+            rightPic = rightPic,
+            iconTextTitle = iconTextTitle,
+            iconTextContent = iconTextContent,
+            baseTitle = baseTitle,
+            baseContent = baseContent,
+            shareTitle = shareTitle,
+            actions = actions,
+            asTextButtons = asTextButtons,
+            tight = true,
+        )
+    }
+
+    /** 文字先过 [IslandText]：岛只按字面排版，换行和方向控制符都会把版面搞乱。 */
+    private fun compose(
+        ticker: String,
+        bigTitle: String,
+        bigFrontTitle: String,
+        bigContent: String,
+        rightPic: String,
+        iconTextTitle: String,
+        iconTextContent: String,
+        baseTitle: String,
+        baseContent: String,
+        shareTitle: String,
+        actions: List<Action>,
+        asTextButtons: Boolean,
+        tight: Boolean,
+    ): String {
+        val tick = IslandText.title(ticker)
+        val title = IslandText.title(bigTitle)
+        val front = IslandText.title(bigFrontTitle)
+        val body = if (tight) IslandText.tight(bigContent) else IslandText.content(bigContent)
+        val iconTitle = IslandText.title(iconTextTitle)
+        val iconBody = if (tight) IslandText.tight(iconTextContent) else IslandText.content(iconTextContent)
+        val baseT = IslandText.title(baseTitle)
+        val baseC = if (tight) IslandText.tight(baseContent) else IslandText.content(baseContent)
+        val share = IslandText.title(shareTitle)
         val actionArray = JSONArray().apply {
             actions.take(if (asTextButtons) 2 else 1).forEach { action ->
-                put(actionJson(action, action.background.takeUnless { asTextButtons }))
+                put(actionJson(action.copy(title = IslandText.title(action.title)), action.background.takeUnless { asTextButtons }))
             }
         }
         val actionParams = JSONObject()
             .put("protocol", 3)
             .put("business", "code")
             .put("updatable", true)
-            .put("ticker", ticker)
+            .put("ticker", tick)
+            // 息屏那行字；不给就用应用名，别让系统拿整段正文去凑
+            .put("aodTitle", baseT.ifBlank { tick })
             .put("enableFloat", true)
             .put("isShowNotification", true)
             .put("islandFirstFloat", true)
@@ -80,12 +149,12 @@ object MiuiIslandParam {
                     .put("dismissIsland", false)
                     .put("maxSize", false)
                     .put("needCloseAnimation", true)
-                    .put("bigIslandArea", bigIslandArea(bigTitle, bigFrontTitle, bigContent, rightPic))
+                    .put("bigIslandArea", bigIslandArea(title, front, body, rightPic))
                     .put("smallIslandArea", smallIslandArea())
-                    .put("shareData", JSONObject().put("title", shareTitle)),
+                    .put("shareData", JSONObject().put("title", share)),
             )
-            .put("iconTextInfo", iconTextInfo(iconTextTitle, iconTextContent))
-            .put("baseInfo", JSONObject().put("title", baseTitle).put("content", baseContent).put("type", 2))
+            .put("iconTextInfo", iconTextInfo(iconTitle, iconBody))
+            .put("baseInfo", JSONObject().put("title", baseT).put("content", baseC).put("type", 2))
         if (asTextButtons) {
             actionParams.put("textButton", actionArray)
         } else if (actionArray.length() > 0) {
