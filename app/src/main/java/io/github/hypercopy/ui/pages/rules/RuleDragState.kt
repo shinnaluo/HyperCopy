@@ -38,10 +38,6 @@ internal class RuleDragState {
         movedPx = 0f
     }
 
-    /** 这张卡此刻该往哪偏：手指位移 − 已经让出去的那些卡片占的高度，卡片才贴在手指下面。 */
-    fun offsetFor(ruleId: String): Float =
-        if (draggingRuleId == ruleId) totalOffsetY - movedPx else 0f
-
     /**
      * 吃掉一段手指位移，跨过邻居就换位。
      *
@@ -72,3 +68,16 @@ internal class RuleDragState {
         }
     }
 }
+
+/**
+ * 这张卡此刻该往哪偏：手指位移 − 已经让出去的那些卡片占的高度，卡片才贴在手指下面。
+ *
+ * 公式只有这一份：列表渲染（[ruleCardItems] 逐张算 `dragOffsetY`）和单测都走这里。
+ * 以前 `RuleDragState` 上还有个一模一样的 `offsetFor`，只有单测在调，页面另抄了一遍减法。
+ */
+internal fun dragOffsetY(
+    draggingRuleId: String?,
+    ruleId: String,
+    totalOffsetY: Float,
+    movedPx: Float,
+): Float = if (draggingRuleId == ruleId) totalOffsetY - movedPx else 0f

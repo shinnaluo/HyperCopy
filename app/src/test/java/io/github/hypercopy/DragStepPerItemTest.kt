@@ -128,7 +128,7 @@ class DragStepPerItemTest {
         )
         assertTrue(
             "拖拽位移要减掉已让位卡片的总高，卡片才贴在手指下",
-            sections.contains("dragTotalOffsetY - dragMovedPx"),
+            sections.contains("dragOffsetY(draggingRuleId, rule.id, dragTotalOffsetY, dragMovedPx)"),
         )
         assertFalse(
             "步数 × 单一步长这种换算不许再出现",

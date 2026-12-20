@@ -275,8 +275,8 @@ internal fun LazyListScope.ruleCardItems(
             hitCount = hitCounts[rule.id] ?: 0,
             badgeText = if (rule.id in conflictRuleIds) stringResource(R.string.rule_conflict_badge) else null,
             dragging = draggingRuleId == rule.id,
-            // 位移 = 手指走过的距离 − 已经让出去的那些卡片占的高度，卡片才稳稳跟着手指
-            dragOffsetY = if (draggingRuleId == rule.id) dragTotalOffsetY - dragMovedPx else 0f,
+            // 位移 = 手指走过的距离 − 已经让出去的那些卡片占的高度，卡片才稳稳跟着手指（公式在 dragOffsetY 里）
+            dragOffsetY = dragOffsetY(draggingRuleId, rule.id, dragTotalOffsetY, dragMovedPx),
             modifier = Modifier
                 .onGloballyPositioned { coordinates ->
                     if (coordinates.size.height > 0) {

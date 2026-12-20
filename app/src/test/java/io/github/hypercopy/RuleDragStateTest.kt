@@ -1,6 +1,7 @@
 package io.github.hypercopy
 
 import io.github.hypercopy.ui.pages.rules.RuleDragState
+import io.github.hypercopy.ui.pages.rules.dragOffsetY
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -32,6 +33,11 @@ class RuleDragStateTest {
         }
     }
 
+
+    /** 位移只由公开状态算出来，跟页面渲染走同一条公式。 */
+    private fun offsetOf(state: RuleDragState, ruleId: String): Float =
+        dragOffsetY(state.draggingRuleId, ruleId, state.totalOffsetY, state.movedPx)
+
     @Test
     fun `往下拖按邻居的高度累计，不等高也对得上手指`() {
         val board = Board(mutableListOf("a", "b", "c"), mapOf("a" to 200f, "b" to 100f, "c" to 150f))
@@ -41,17 +47,17 @@ class RuleDragStateTest {
         state.drag("a", 120f, board::neighborOf, board::stepOf, board::move)
         // 越过 b（100）就够了，多出来的 20 留在卡片位移里
         assertEquals(listOf("b", "a", "c"), board.ids)
-        assertEquals(20f, state.offsetFor("a"), 0.001f)
+        assertEquals(20f, offsetOf(state, "a"), 0.001f)
 
         state.drag("a", 100f, board::neighborOf, board::stepOf, board::move)
         // 累计 220，减掉已让出的 100 还有 120，不够越过 c 的 150
         assertEquals(listOf("b", "a", "c"), board.ids)
-        assertEquals(120f, state.offsetFor("a"), 0.001f)
+        assertEquals(120f, offsetOf(state, "a"), 0.001f)
 
         state.drag("a", 100f, board::neighborOf, board::stepOf, board::move)
         // 再走 100，累计 320 − 100 = 220 ≥ 150，换到 c 后面
         assertEquals(listOf("b", "c", "a"), board.ids)
-        assertEquals(70f, state.offsetFor("a"), 0.001f)
+        assertEquals(70f, offsetOf(state, "a"), 0.001f)
     }
 
     @Test
@@ -62,7 +68,7 @@ class RuleDragStateTest {
 
         state.drag("c", -150f, board::neighborOf, board::stepOf, board::move)
         assertEquals(listOf("a", "c", "b"), board.ids)
-        assertEquals(-10f, state.offsetFor("c"), 0.001f)
+        assertEquals(-10f, offsetOf(state, "c"), 0.001f)
     }
 
     @Test
@@ -73,7 +79,7 @@ class RuleDragStateTest {
 
         state.drag("a", 60f, board::neighborOf, board::stepOf, board::move)
         assertEquals(listOf("a", "b"), board.ids)
-        assertEquals(60f, state.offsetFor("a"), 0.001f)
+        assertEquals(60f, offsetOf(state, "a"), 0.001f)
     }
 
     @Test
@@ -84,7 +90,7 @@ class RuleDragStateTest {
 
         state.drag("a", 500f, board::neighborOf, board::stepOf, board::move)
         assertEquals(listOf("a", "b"), board.ids)
-        assertEquals(500f, state.offsetFor("a"), 0.001f)
+        assertEquals(500f, offsetOf(state, "a"), 0.001f)
     }
 
     @Test
@@ -94,11 +100,11 @@ class RuleDragStateTest {
 
         state.begin("a")
         state.drag("a", 30f, { _, _ -> null }, { 100f }, { _, _ -> false })
-        assertEquals(30f, state.offsetFor("a"), 0.001f)
-        assertEquals(0f, state.offsetFor("b"), 0.001f)
+        assertEquals(30f, offsetOf(state, "a"), 0.001f)
+        assertEquals(0f, offsetOf(state, "b"), 0.001f)
 
         state.reset()
         assertNull(state.draggingRuleId)
-        assertEquals(0f, state.offsetFor("a"), 0.001f)
+        assertEquals(0f, offsetOf(state, "a"), 0.001f)
     }
 }

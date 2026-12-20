@@ -1,3 +1,23 @@
+## v1.298 — 拖拽位移的公式收起一份，顺手删掉只有单测在调的 `offsetFor`
+
+这轮查「无用代码」。常规扫法（顶层函数、`const`、形参、字符串、资源、枚举值）这轮都没捞出东西，
+扫到「只被测试引用」的那一类时露出一处：`RuleDragState.offsetFor`。生产代码里没人调它——
+列表渲染走的是 `RuleListSections.ruleCardItems`，那里自己写了一遍
+`if (draggingRuleId == rule.id) dragTotalOffsetY - dragMovedPx else 0f`，
+和 `offsetFor` 的函数体一字不差。
+
+这比「一行没人用的代码」更麻烦：单测测的是 `offsetFor`，真机跑的是页面里那一份。哪天公式要改
+（比如加上卡片间距的一半做吸附），改页面那行、单测照样绿——测的不是在跑的代码。
+
+改法是把公式提到顶层 `dragOffsetY(draggingRuleId, ruleId, totalOffsetY, movedPx)`，页面那行改成调它，
+`RuleDragState.offsetFor` 直接删。`RuleDragStateTest` 的九处断言改走同一个函数（`offsetOf` 私有小帮手），
+断言值一位没动。
+
+新增 `DragOffsetSingleSourceTest` 三条：`RuleDragState` 里不许再出现 `fun offsetFor(`；页面那行必须调
+共享的 `dragOffsetY(`、不许内联减法；主源码里 `dragTotalOffsetY - dragMovedPx` 出现次数必须是 0。
+`DragStepPerItemTest` 里那条「拖拽位移要减掉已让位卡片的总高」也从「有没有内联减法」改成
+「是不是调了共享函数」。
+
 ## v1.297 — 取码进度卡里「结论时间」那行回到文字列上
 
 这轮查「UI 不统一」，从邮箱详情页的行对齐开始。
