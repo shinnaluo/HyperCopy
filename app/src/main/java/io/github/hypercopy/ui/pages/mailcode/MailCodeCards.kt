@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
 import io.github.hypercopy.mail.MailPackages
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
+import io.github.hypercopy.ui.components.SettingsIconGap
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SwitchAction
@@ -191,8 +192,10 @@ internal fun MailProgressCard(
         )
         if (statusAt > 0L && !statusReady) {
             // 上面那行的尾部已经写着结论了，这里再把它抄一遍标题就是同一句话说两遍；
-            // 这一行只交代「结论是什么时候下的」
+            // 这一行只交代「结论是什么时候下的」。它是上一行的续行，配图标会和上一行抢意思，
+            // 所以只借图标槽占位，让标题跟上面几行落在同一列
             SettingsRow(
+                leading = { SettingsIconGap() },
                 title = stringResource(R.string.mail_code_progress_status_at),
                 summary = AppTimeText.dateTime(statusAt),
             )

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -150,6 +151,18 @@ fun SettingsArrow() {
 @Composable
 fun SettingsStatus(text: String, color: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary) {
     Text(text = text, style = MiuixTheme.textStyles.body2, color = color)
+}
+
+/**
+ * 只占图标槽、不画图标的行首。
+ *
+ * 给「续行」用的：一张卡里上面几行都有图标，某一行只是接着上一行补充一句（比如
+ * 结论是几点下的），给它配一个假图标会误导，不配图标它又会比别的行整块左移，
+ * 看起来像另一张卡的行。用这个把图标槽的位置占住，文字仍落在同一列。
+ */
+@Composable
+fun SettingsIconGap() {
+    Spacer(modifier = Modifier.width(SettingsIconSlotWidth))
 }
 
 /** 32dp 图标槽，保证所有行的标题从同一条竖线开始。 */

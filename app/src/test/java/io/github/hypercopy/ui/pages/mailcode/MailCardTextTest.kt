@@ -51,7 +51,9 @@ class MailCardTextTest {
         val progress = body(lines, "internal fun MailProgressCard(")
         val start = progress.indexOf("if (statusAt > 0L && !statusReady)")
         assertTrue("找不到结论时间那一行", start >= 0)
-        val block = progress.substring(start, progress.indexOf("}", start) + 1)
+        // 这一行的参数里本来就有 `{ ... }`（图标槽占位是个 lambda），不能拿第一个 `}` 当结尾，
+        // 往后取几行就够看清它的标题和副标题
+        val block = progress.substring(start).lines().take(8).joinToString("\n")
         assertTrue("第二行要有自己的标题文案", block.contains("R.string.mail_code_progress_status_at"))
         assertTrue("第二行不该再重复 statusText", !block.contains("statusText"))
     }
