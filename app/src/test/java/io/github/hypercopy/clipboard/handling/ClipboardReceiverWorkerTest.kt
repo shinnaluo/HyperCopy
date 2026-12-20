@@ -22,7 +22,10 @@ class ClipboardReceiverWorkerTest {
     @Test
     fun `广播处理走单线程执行器 不再每次新建线程`() {
         val text = source() ?: return
-        assertTrue("应当用单线程执行器", text.contains("Executors.newSingleThreadExecutor"))
+        // 从 newSingleThreadExecutor 换成 Scheduled 版，还是同一条常驻线程，
+        // 只是多了「延后几毫秒再跑」的能力：透明 Activity 那条路要等窗口先退场
+        assertTrue("应当用单线程执行器", text.contains("Executors.newSingleThreadScheduledExecutor"))
+        assertTrue("线程名要能一眼认出是剪贴板入口", text.contains("HyperCopy-ClipboardReceiver"))
         assertFalse("不要再每条广播新建 Thread", text.contains("}, \"HyperCopy-ClipboardReceiver\").start()"))
     }
 
@@ -33,5 +36,17 @@ class ClipboardReceiverWorkerTest {
         val recordIndex = body.indexOf("ClipboardEventProbe.record(")
         val submitIndex = body.indexOf("worker.execute")
         assertTrue("探针记录不能留在广播主线程", submitIndex in 0 until recordIndex)
+    }
+
+    @Test
+    fun `透明 Activity 的处理不落在主线程`() {
+        val text = File("src/main/java/io/github/hypercopy/clipboard/handling/ClipboardFloatingActivity.kt")
+            .readText()
+        assertFalse(
+            "规则匹配不能再 postDelayed 到主 Looper：读盘 + 解 JSON + 正则 + PackageManager IPC 都在里面",
+            text.contains("Looper.getMainLooper()"),
+        )
+        assertTrue("应当排到工作线程上", text.contains("ClipboardTextReceiver.postDelayed"))
+        assertTrue("延迟本身要保留", text.contains("HANDLE_AFTER_FINISH_DELAY_MILLIS"))
     }
 }

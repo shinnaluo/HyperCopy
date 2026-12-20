@@ -3,8 +3,6 @@ package io.github.hypercopy.clipboard.handling
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.WindowManager
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.monitor.ClipboardFocusRequester
@@ -91,9 +89,14 @@ class ClipboardFloatingActivity : Activity() {
             // Shizuku 方案里文本是自己在 App 内读到的，同样记一笔，
             // 这样诊断页那张卡在两种监听方式下含义一致：时间变了 = 文本已经交给处理侧
             ClipboardEventProbe.record(applicationContext, PROBE_SOURCE_SHIZUKU, text.length)
-            Handler(Looper.getMainLooper()).postDelayed({
+            // 规则匹配不能落在主线程：读规则文件、解 JSON、编译上百条正则、再跑两次
+            // PackageManager IPC，冷启动时是几十到几百毫秒。广播那条路早就挪到工作线程了，
+            // 这里以前是 postDelayed 到主 Looper——窗口明明已经退场，岛还得等这几百毫秒。
+            // 延迟本身留着（先让窗口退场，别和岛抢焦点），但排队排到工作线程上：
+            // 和广播共用同一条线程，两条路不会并发跑进 ClipboardTextHandler。
+            ClipboardTextReceiver.postDelayed(HANDLE_AFTER_FINISH_DELAY_MILLIS) {
                 ClipboardTextHandler.handle(applicationContext, text, source)
-            }, HANDLE_AFTER_FINISH_DELAY_MILLIS)
+            }
         }
     }
 

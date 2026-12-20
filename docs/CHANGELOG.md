@@ -1,3 +1,30 @@
+## v1.326 — 反应慢：Shizuku 那条路把整段规则匹配压在主线程上
+
+这轮查「反应慢」，按预告沿剪贴板主链路走一遍「一次复制到岛出现」。广播那条路三个月前
+就专门优化过（`ClipboardTextReceiver` 里那段注释写得很清楚：读盘、判模式、跑规则、发通知
+全部挪到工作线程，主线程只取 extra）。**但 Shizuku 那条路漏了同一件事。**
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `ClipboardFloatingActivity.readClipboardAndFinish` 用 `Handler(Looper.getMainLooper()).postDelayed({ ClipboardTextHandler.handle(...) }, 120)` 把处理扔回主线程 | 这个 `handle()` 一次要干：读设置 prefs、读规则文件（冷启动是整份 JSON 解析）、编译上百条正则、跑 `resolveRuleCandidates`、再跑 `SystemLinkHandler` 的 `queryIntentActivities`（跨进程 IPC，冷启动两条）。整段压在 App 主线程上，而这条主线程此刻还要收尾透明 Activity 的窗口动画；不锈钢窗口明明已经退场，岛要等这几百毫秒才出现——用户看到的就是「复制完愣了一下才弹」。而且 `handle()` 本来就在广播路的**工作线程**上跑，是被证明可以离主线程的 | `ClipboardTextReceiver` 的工作线程换成 `newSingleThreadScheduledExecutor`，并开一个 `internal fun postDelayed(delayMillis, block)`；Activity 改成 `ClipboardTextReceiver.postDelayed(120) { handle(...) }`。120ms 的延迟照旧留着（先让窗口退场，别和岛抢焦点），但排队排到工作线程，且和广播路共用同一条线程，两条路不会并发跑进 `ClipboardTextHandler` |
+
+核过没问题的地方（都是早就做好的，这次只确认没退化）：
+- `ClipboardTextHandler.settingsFor` 有 1 秒快照缓存；`rulesFor` 用列表实例 + 命中计数版本号
+  决定要不要重排，避免每次复制重编译正则；`RuleRepository.readRules` 有 500ms stat 缓存。
+- `SystemLinkHandler`：通用浏览器集合缓存 60 秒、URL → 处理包缓存 16 条 / 60 秒，都用单调时钟。
+- `ClipboardFocusRequester`：800ms 防抖 + 前台包缓存 1.5 秒（命中缓存就不跑 `dumpsys window`），
+  `dumpsys` 与 `am start` 合成一条 shell，fork 也挪到了单线程队列，不再卡住 logcat 读取线程。
+- `RuleUsageStore.record` 只改内存 + `version++`，落盘交给自己的单线程调度器。
+- 一次复制实际读盘次数：设置 prefs（内存缓存）、规则文件（500ms 内复用，超出只做两次 stat）。
+
+新增 1 条测试：透明 Activity 不许再把处理 `postDelayed` 到主 Looper，必须走
+`ClipboardTextReceiver.postDelayed`，且 120ms 延迟不许被顺手删掉。
+
+单测 795 → **796**。
+
+下一轮查「布局逻辑复杂」：按遗留清单先动 `MainStatusCard` 里
+`offset(34.dp, 38.dp)` + `size(136.dp)` 那组魔法数字。
+
 ## v1.325 — 要求多余权限：十一条权限逐条对回调用点，没有一条是多余的；顺手把这份清单钉成测试
 
 这轮查「要求多余权限」。做法是把 `AndroidManifest.xml` 里手写的权限、以及

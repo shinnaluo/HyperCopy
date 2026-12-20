@@ -101,7 +101,7 @@ class ClipboardTextReceiver : BroadcastReceiver() {
         }
     }
 
-    private companion object {
+    internal companion object {
         /**
          * 处理剪贴板的单条工作线程，进程内共用。
          *
@@ -110,9 +110,24 @@ class ClipboardTextReceiver : BroadcastReceiver() {
          * 那个对象里的「上一条文本」「按使用次数排好的规则」都是普通字段，并发下既可能
          * 重复发一条通知，也会让规则重排算两遍。换成单线程执行器：线程只建一次，
          * 处理天然串行。
+         *
+         * 用 Scheduled 版是为了透明 Activity 那条路：它要「先让窗口退场、120ms 后再跑规则」，
+         * 这点延迟以前是 `postDelayed` 到主 Looper 上，等于把整段规则匹配压在主线程；
+         * 现在同样能延后，但和广播那条路共用这一条工作线程。
          */
-        val worker: java.util.concurrent.Executor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "HyperCopy-ClipboardReceiver").apply { isDaemon = true }
+        /**
+         * 延后 [delayMillis] 再在剪贴板工作线程上跑 [block]。
+         *
+         * 给透明 Activity 那条路用：它要先把窗口退场、稍等一下再处理，但处理本身
+         * （读规则、解 JSON、编译正则、查 PackageManager）不能压在主线程上。
+         */
+        fun postDelayed(delayMillis: Long, block: () -> Unit) {
+            worker.schedule(block, delayMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
         }
+
+        val worker: java.util.concurrent.ScheduledExecutorService =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor { runnable ->
+                Thread(runnable, "HyperCopy-ClipboardReceiver").apply { isDaemon = true }
+            }
     }
 }
