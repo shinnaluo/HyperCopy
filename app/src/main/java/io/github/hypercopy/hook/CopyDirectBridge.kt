@@ -48,10 +48,13 @@ internal object CopyDirectBridge {
      */
     fun resolve(context: Context, text: String, rulesJson: String?): Decision? {
         if (text.isBlank() || rulesJson.isNullOrBlank()) return null
+        // 快照坏掉是「App 还没同步过来」或者「刚被清掉」，属于正常状态，不当错误报
         val rules = runCatching { rulesFromJson(rulesJson) }.getOrNull() ?: return null
         if (rules.isEmpty()) return null
         val packageManager = context.packageManager
-        val matched = runCatching {
+        // 这里不能用 runCatching(...).getOrNull()：那会把「规则引擎抛了异常」也变成「没命中」，
+        // 于是我们在 App 里看到规则能跳、在气泡里却永远不生效，还没有任何线索。
+        val matched = try {
             resolveRuleCandidates(
                 text = text,
                 rules = rules,
@@ -59,7 +62,10 @@ internal object CopyDirectBridge {
                 limit = 1,
                 isGenericBrowser = { packageName -> SystemLinkHandler.isGenericWebPackage(context, packageName) },
             ).firstOrNull()?.match
-        }.getOrNull() ?: return null
+        } catch (t: Throwable) {
+            HyperLog.d(HyperLog.TAG, "copy direct resolve failed", t)
+            return null
+        } ?: return null
         val intent = matched.intent
         if (intent.component == null && intent.`package` == null) return null
         val packageName = intent.`package` ?: intent.component?.packageName ?: return null

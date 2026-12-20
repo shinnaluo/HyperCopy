@@ -116,21 +116,32 @@ object PendingJumpCoordinator {
                 expectedText = sourceText,
             )
         }
-        // 三段时限：
-        // 单候选 —— 5 秒，老样子。
-        // 多候选 + 超级岛 —— 大岛 8 秒（两个按钮），到点收成小岛，小岛再留 5 秒，没点就消失。
-        // 多候选 + 普通/实时通知 —— 没有「小岛」这回事，就按 8 秒结束。
-        if (mode == JumpNotificationMode.MiuiIsland) {
+        armLifetime(entry, mode, alternatives)
+    }
+
+    /**
+     * 给这一次跳转定时限。三条路：
+     *
+     * - 单候选 —— 5 秒，老样子；
+     * - 多候选 + 超级岛 —— 大岛 8 秒（两个按钮），到点收成小岛，小岛再留 5 秒，没点就消失；
+     * - 多候选 + 普通/实时通知 —— 没有「小岛」这回事，就按 8 秒结束。
+     *
+     * 三种情况的区别只在「谁先到点」，跟发通知本身无关，所以单独拿出来：
+     * submit() 那条线已经够长，时限混在里面看不出是配置还是流程。
+     */
+    private fun armLifetime(entry: Entry, mode: JumpNotificationMode, alternatives: List<PendingJump>) {
+        val island = mode == JumpNotificationMode.MiuiIsland
+        if (island) {
             // 焦点位只有一个：先登记「跳转岛占着」，验证码岛会等我们走完再上（见 FocusIslandSlot）
             FocusIslandSlot.holdJump(if (alternatives.isEmpty()) EXPIRE_MILLIS else CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         }
-        if (alternatives.isEmpty()) {
-            handler.postDelayed(entry.expireRunnable, EXPIRE_MILLIS)
-        } else if (mode == JumpNotificationMode.MiuiIsland) {
-            handler.postDelayed(entry.collapseRunnable, CHOICE_EXPIRE_MILLIS)
-            handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
-        } else {
-            handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS)
+        when {
+            alternatives.isEmpty() -> handler.postDelayed(entry.expireRunnable, EXPIRE_MILLIS)
+            island -> {
+                handler.postDelayed(entry.collapseRunnable, CHOICE_EXPIRE_MILLIS)
+                handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
+            }
+            else -> handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS)
         }
     }
 

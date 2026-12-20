@@ -102,9 +102,16 @@ public class HookEntry extends XposedModule {
     @Override
     public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
         HookLog.init(this);
-        logDebug("module loaded: process=" + param.getProcessName()
+        String processName = param.getProcessName();
+        logDebug("module loaded: process=" + processName
             + ", systemServer=" + param.isSystemServer()
             + ", api=" + getApiVersion());
+        // 复制直达最要紧的一件事是「模块到底有没有进 aicr 进程」。
+        // 以前这件事只能靠 `logcat -s HyperCopy` 或者那个探针文件反推，两者都可能被刷掉、被清掉；
+        // 现在进程一进来就在状态里留一笔，App 的诊断页直接能看见「进没进」。
+        if (CopyDirectHook.isTargetProcess(processName)) {
+            CopyDirectHook.noteProcess(this, processName);
+        }
     }
 
     /**
@@ -114,10 +121,28 @@ public class HookEntry extends XposedModule {
      */
     @Override
     public void onPackageLoaded(@NonNull PackageLoadedParam param) {
-        if (!CopyDirectHook.targetPackage().equals(param.getPackageName())) return;
-        logDebug("copy direct package loaded: " + param.getPackageName());
+        installCopyDirect("onPackageLoaded", param.getPackageName(), param.getDefaultClassLoader());
+    }
+
+    /**
+     * 兜底再试一次。
+     *
+     * `onPackageLoaded` 那一刻 Application 还没建好，类加载器也未必铺完；厂商 App 里
+     * 有些类要等 Application.onCreate 之后才可达。`install` 本身幂等（装过就直接返回），
+     * 所以这里多问一次不会挂两遍，只会在第一次真的没挂上时补上。
+     */
+    @Override
+    public void onPackageReady(@NonNull PackageReadyParam param) {
+        installCopyDirect("onPackageReady", param.getPackageName(), param.getClassLoader());
+    }
+
+    private void installCopyDirect(String source, String packageName, ClassLoader classLoader) {
+        if (!CopyDirectHook.isTargetProcess(packageName)) return;
+        logDebug("copy direct package " + source + ": " + packageName
+            + ", installed=" + CopyDirectHook.isInstalled());
+        if (CopyDirectHook.isInstalled() || classLoader == null) return;
         try {
-            CopyDirectHook.install(this, param.getDefaultClassLoader());
+            CopyDirectHook.install(this, classLoader);
         } catch (Throwable throwable) {
             logWarn("install copy direct hook failed", throwable);
         }

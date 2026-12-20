@@ -32,7 +32,24 @@ class CopyDirectHookSourceTest {
     @Test
     fun `入口在包加载时只认自己的目标包`() {
         assertTrue(entry.contains("onPackageLoaded"))
-        assertTrue(entry.contains("CopyDirectHook.targetPackage()"))
+        assertTrue(entry.contains("CopyDirectHook.isTargetProcess("))
+        // 只比 equals 的话，进程名带 `:子进程` 后缀就整条链路静默失效
+        assertTrue(hook.contains("startsWith(TARGET_PACKAGE + \":\")"))
+    }
+
+    @Test
+    fun `包加载之外还有一次挂载机会`() {
+        // onPackageLoaded 那一刻 Application 还没建好；厂商 App 里有些类要等 Application 起来才可达
+        assertTrue(entry.contains("onPackageReady"))
+        assertTrue(hook.contains("synchronized boolean install("))
+    }
+
+    @Test
+    fun `进没进 aicr 进程能从 App 侧看见`() {
+        // logcat 会被刷、探针文件在别人沙盒里；写进自家 prefs 才是用户不用 root 也能读到的那一份
+        assertTrue(entry.contains("CopyDirectHook.noteProcess("))
+        assertTrue(hook.contains("已进入进程"))
+        assertTrue(hook.contains("writeStateUnlessOk"))
     }
 
     @Test

@@ -51,18 +51,19 @@ public final class CopyDirectHook {
     private static final long SNAPSHOT_CACHE_MILLIS = 3000L;
 
     private static volatile boolean installed;
+    private static volatile boolean notedEntry;
     private static volatile String cachedSnapshot;
     private static volatile long cachedSnapshotAt;
 
     private CopyDirectHook() {}
 
-    public static boolean install(XposedModule module, ClassLoader classLoader) {
+    public static synchronized boolean install(XposedModule module, ClassLoader classLoader) {
         if (installed) return true;
         CopyDirectProbe.mark("install: 开始找 " + HANDLER_TAG);
         try {
             Class<?> handlerClass = findHandlerClass(classLoader);
             if (handlerClass == null) {
-                writeState(module, "未找到 " + HANDLER_TAG + "（可能版本不匹配）");
+                writeStateUnlessOk(module, "未找到 " + HANDLER_TAG + "（可能版本不匹配）");
                 CopyDirectProbe.mark("install: 没找到 " + HANDLER_TAG);
                 Log.w(LOG_TAG, "copy direct handler not found");
                 return false;
@@ -87,16 +88,50 @@ public final class CopyDirectHook {
             Log.i(LOG_TAG, "copy direct hooked: " + handlerClass.getName());
             return true;
         } catch (Throwable throwable) {
-            writeState(module, "hook 失败: " + throwable);
+            writeStateUnlessOk(module, "hook 失败: " + throwable);
             CopyDirectProbe.mark("install: 失败 " + throwable);
             Log.w(LOG_TAG, "copy direct hook failed", throwable);
             return false;
         }
     }
 
+    /** 模块有没有挂上——`onPackageLoaded` 和 `onPackageReady` 会各问一次。 */
+    static boolean isInstalled() {
+        return installed;
+    }
+
+    /**
+     * 这个包名/进程名是不是我们要接管的那一个。
+     *
+     * LSPosed 给的是包名，但进程名可能带 `:子进程` 后缀；两种都当成同一个目标，
+     * 否则一个冒号就能让整个接管静默失效——而且完全没有报错可看。
+     */
+    static boolean isTargetProcess(String name) {
+        if (name == null) return false;
+        return name.equals(TARGET_PACKAGE) || name.startsWith(TARGET_PACKAGE + ":");
+    }
+
+    /**
+     * 模块刚进 aicr 进程时先留一笔「我进来了」。
+     *
+     * 以前只能靠 logcat 或探针文件判断有没有进这个进程，两者都可能被刷掉；
+     * 现在写进 App 自己的 prefs，诊断页直接读得到，不用 root、不用命令行。
+     * 已经挂上过（`ok:`）就不覆盖，免得另一个子进程把成功结论盖成「等挂载」。
+     */
+    static void noteProcess(XposedModule module, String processName) {
+        if (installed) return;
+        writeStateUnlessOk(module, "已进入进程 " + processName + "，等 hook 挂载");
+    }
+
     private static Object rewrite(XposedModule module, Object[] args, Object original, Method pack)
         throws Exception {
         if (!(original instanceof Bundle)) return original;
+        // 系统真的调到我们头上了吗？这是「装上但没生效」和「压根没装上」之间唯一的分界点，
+        // 每个进程只记一次，免得每次复制都刷一行。
+        if (!notedEntry) {
+            notedEntry = true;
+            CopyDirectProbe.mark("b(): 已被系统调用，进程 " + android.app.Application.getProcessName());
+        }
         // hook 装上了不代表该动手：用户可能选的是超级岛/普通通知
         if (!rewriteRequested(module)) return original;
         Bundle result = (Bundle) original;
@@ -215,6 +250,22 @@ public final class CopyDirectHook {
         }
     }
 
+    /** 已经挂上就不再用「没找到 / 失败」把它盖掉——多进程里后跑的那个不该推翻结论。 */
+    private static void writeStateUnlessOk(XposedModule module, String state) {
+        String current = readState(module);
+        if (current != null && current.startsWith("ok")) return;
+        writeState(module, state);
+    }
+
+    private static String readState(XposedModule module) {
+        try {
+            return module.getRemotePreferences(Config.PREFS_NAME)
+                .getString(Config.KEY_COPY_DIRECT_STATE, null);
+        } catch (Throwable throwable) {
+            return null;
+        }
+    }
+
     /**
      * 找处理器类：先试已知混淆名，再按静态常量 TAG 扫 dex。
      *
@@ -294,7 +345,4 @@ public final class CopyDirectHook {
         }
     }
 
-    static String targetPackage() {
-        return TARGET_PACKAGE;
-    }
 }
