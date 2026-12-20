@@ -1,3 +1,20 @@
+## v1.317 — 「当前进程的 Application」四处反射收成一处
+
+自审这轮查无用代码/重复实现，翻到 hook 包里同一段反射被抄了四份：
+
+| 问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `CopyDirectProbe.context()`、`CopyDirectCue.application()`、`CopyDirectBubble.application()` 各自反射 `ActivityThread.currentApplication()` | 同一件事四份实现，只有探针那份带缓存；哪天有份要加条件（比如判进程），另外几份不会跟着变，行为就悄悄分叉 | 新增 `HookAppContext.current()`，一处反射 + 进程内缓存；三处改为委托 |
+| 探针那份独占的 `cachedContext` 字段 | 缓存写在用它的类里，谁想复用都得连字段一起抄 | 缓存收进 `HookAppContext`，调用方只管问一句 |
+
+`HookEntry.cachedContext` 没动：它缓存的是从 `service` 反射出来的 system_server Context，
+不是 `currentApplication`，两者来源不同，合并反而会串味。
+
+新增 2 条守卫：`hook` 目录里只允许 `HookAppContext` 出现 `currentApplication`；
+探针 / cue / 气泡三处都必须走 `HookAppContext.current()`。
+
+单测 765 → **767**。
+
 ## v1.316 — 复制直达：照 HyperEnhance 把三处 hook 补齐，图标改回系统认的资源名
 
 用户要求「看一下我发你的模块，尝试一下完整的移植」。把 HyperEnhance 0.1.71 反编译里的

@@ -1,7 +1,9 @@
 package io.github.hypercopy
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -149,6 +151,28 @@ class DeadCodeGuardTest {
                 "replacePackageByGroup 的唯一调用方就是那条死分支，跟着一起删了",
                 repo.contains("fun replacePackageByGroup("),
             )
+        }
+    }
+
+    @Test
+    fun `当前进程的 Application 只有一处反射`() {
+        // 入口、cue、气泡、探针四处各抄过一遍 ActivityThread.currentApplication()；
+        // 只有一份会缓存，另外几份不缓存，行为就会悄悄不一致。收成 HookAppContext 一处。
+        val dir = File("src/main/java/io/github/hypercopy/hook")
+        val holders = (dir.listFiles() ?: emptyArray())
+            .filter { it.name.endsWith(".kt") || it.name.endsWith(".java") }
+            .filter { it.readText().contains("currentApplication") }
+            .map { it.name }
+        assertEquals("只允许 HookAppContext 反射 currentApplication", listOf("HookAppContext.java"), holders)
+    }
+
+    @Test
+    fun `三处要 Context 的地方都走 HookAppContext`() {
+        // 各自再抄一遍反射，就会出现「有的缓存、有的不缓存」；统一从这一处取
+        val dir = File("src/main/java/io/github/hypercopy/hook")
+        listOf("CopyDirectProbe.java", "CopyDirectCue.java", "CopyDirectBubble.java").forEach { name ->
+            val text = File(dir, name).readText()
+            assertTrue(name + " 应该走 HookAppContext.current()", text.contains("HookAppContext.current()"))
         }
     }
 }

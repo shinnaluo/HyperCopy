@@ -243,15 +243,7 @@ public final class CopyDirectCue {
     }
 
     private static Context application() {
-        try {
-            Class<?> threadClass = Class.forName("android.app.ActivityThread");
-            Method current = threadClass.getDeclaredMethod("currentApplication");
-            current.setAccessible(true);
-            Object application = current.invoke(null);
-            return application instanceof Context ? (Context) application : null;
-        } catch (Throwable throwable) {
-            return null;
-        }
+        return HookAppContext.current();
     }
 
     /** 同一个进程只留一笔「当前是什么状态」，免得每次复制都刷一整段日志。 */

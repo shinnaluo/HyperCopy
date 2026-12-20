@@ -170,14 +170,6 @@ public final class CopyDirectBubble {
     }
 
     private static Context application() {
-        try {
-            Class<?> threadClass = Class.forName("android.app.ActivityThread");
-            Method current = threadClass.getDeclaredMethod("currentApplication");
-            current.setAccessible(true);
-            Object application = current.invoke(null);
-            return application instanceof Context ? (Context) application : null;
-        } catch (Throwable throwable) {
-            return null;
-        }
+        return HookAppContext.current();
     }
 }

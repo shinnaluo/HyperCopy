@@ -1,6 +1,5 @@
 package io.github.hypercopy.hook;
 
-import android.app.Application;
 import android.content.Context;
 import android.util.Log;
 
@@ -34,9 +33,6 @@ final class CopyDirectProbe {
     private static final String FILE_NAME = "hypercopy_probe.log";
     private static final long MAX_BYTES = 64L * 1024L;
 
-    /** 探针要落盘就得有个 Context；同一进程里拿一次就够。 */
-    private static volatile Context cachedContext;
-
     private CopyDirectProbe() {}
 
     static void mark(String line) {
@@ -61,26 +57,8 @@ final class CopyDirectProbe {
         }
     }
 
-    /**
-     * 拿当前进程的 Application。
-     *
-     * `onPackageLoaded` 和处理器回调都在 App 进程里跑，那时 `ActivityThread.currentApplication()`
-     * 一般已经有值；万一还是 null（进程刚起），这次就不落盘，只留日志。
-     */
+    /** 拿不到 Context 就不落盘，这里只管问一句。 */
     private static Context context() {
-        Context context = cachedContext;
-        if (context != null) return context;
-        try {
-            Class<?> threadClass = Class.forName("android.app.ActivityThread");
-            Method current = threadClass.getDeclaredMethod("currentApplication");
-            current.setAccessible(true);
-            Object application = current.invoke(null);
-            if (application instanceof Application) {
-                cachedContext = (Application) application;
-                return cachedContext;
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
+        return HookAppContext.current();
     }
 }
