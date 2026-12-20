@@ -1,3 +1,30 @@
+## v1.328 — 功能欠缺：给复制直达的状态回报补上开关（remote prefs 一直是死的）
+
+这轮查「功能欠缺」，按上一版预告从「接管失败只有静默放行、用户只能翻 LSPosed 日志」切进去，
+顺着诊断页那行「没接管」往回查，发现问题不在诊断页，在更下面：**它读的那份 prefs 从来就读不到。**
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `AndroidManifest.xml` 没有声明 `xposedsharedprefs`。而复制直达的状态、调用痕、日志级别全走 `getRemotePreferences`（`CopyDirectStatus` 两处读、`CopyDirectHook` 的 `writeState` / `writeStateUnlessOk` / `noteCalled` / `snapshot` / `rewriteRequested` 五处读写、`HookLog.init`、`SettingsRepository.syncLogLevelToLsposed`） | 这是 libxposed 远程 prefs 的硬前提，缺了它 `getRemotePreferences` 每次都抛，而我们所有调用点都是 `runCatching` / `try-catch`——「prefs 读不到」和「hook 根本没挂上」在界面上长得一模一样。这就是诊断页一直写「没接管」、`KEY_COPY_DIRECT_CALL` 那行「系统已经调用过」从来没出现过、hook 侧写的状态从来没落过盘的直接原因；连带 `rewriteRequested` 每次都读不到模式、`HookLog` 每次退回默认级别。这类缺失不报错、不崩溃，只能靠清单本身看出来 | 清单里补 `<meta-data android:name="xposedsharedprefs" android:value="true" />`，并注清楚它管的是什么 |
+| prefs 名 `hypercopy_settings` 是字面量还是常量，没有任何东西守着 | App 侧写、hook 侧读必须同一个名字。哪天有人在某个文件里写死字面量、之后再改 `Config.PREFS_NAME`，两边就各读各的——症状和上一条完全一样，而且更难查 | 新增 `RemotePrefsSourceTest`：一条断言清单里必须有 `xposedsharedprefs=true`，一条把 `"hypercopy_settings"` 的字面量出现范围钉死在 `Config.kt` |
+
+修完之后这条链路才有可能说话：hook 装上了会写 `ok:<类名>`，系统第一次调进来会写 `target_code=…`，
+诊断页这两行才有内容可显示。**真机上是否真的通了，要等你装下一版包看诊断页**——
+这一版只保证「通道不再是死的」。
+
+核过没问题的项：
+- `state()` / `called()` 的读取语义本身没问题：读不到返回 null、`isActive` 只认 `ok` 前缀，
+  不会把异常当成「没接管」之外的结论。
+- hook 侧写状态用 `commit()`（同步）而不是 `apply()`，跨进程读得到，这点本来就对。
+- 清单其余 meta-data（`xposedminversion` / `xposeddescription` / `xposedscope` / `libxposed`）
+  齐全，`staticScope=true`、作用域 `system` + `com.xiaomi.aicr` 未动。
+
+单测 798 → **800**。
+
+下一轮查「前后逻辑冲突」：重点是 App 侧写 prefs 用 `apply()`（异步落盘）、hook 侧却按
+「一次复制读一次」跨进程取——时序上是否会出现刚改设置、下一次复制仍读到旧值；以及诊断页
+把「读不到 prefs」和「hook 没挂上」显示成同一句话这件事，判定口径要不要分开。
+
 ## v1.327 — 布局逻辑复杂：首页三张卡的定义和行高都不再各写一遍
 
 这轮查「布局逻辑复杂」。上一版预告里说的 `MainStatusCard` 那组 `offset(34.dp, 38.dp)` +

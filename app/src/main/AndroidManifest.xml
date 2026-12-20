@@ -57,6 +57,17 @@
         <meta-data
             android:name="libxposed"
             android:value="true" />
+        <!--
+            远程 prefs 的开关。libxposed 的 getRemotePreferences 不是随便就能用的：
+            模块必须在清单里声明这一条，LSPosed 才会把模块自己的 prefs 通过它那边的
+            provider 暴露给被 hook 的进程。没有这一条，每个进程里调 getRemotePreferences
+            都会抛，而我们的调用点全是 runCatching/ try-catch，于是「读不到」和
+            「hook 没挂上」在界面上长得一模一样——诊断页的复制直达一行永远写着「没接管」，
+            「系统已经调用过」那一行永远不会出现，hook 侧写的状态也从来落不了盘。
+        -->
+        <meta-data
+            android:name="xposedsharedprefs"
+            android:value="true" />
 
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
