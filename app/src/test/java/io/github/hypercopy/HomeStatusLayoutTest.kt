@@ -28,7 +28,9 @@ class HomeStatusLayoutTest {
     @Test
     fun `首页三张卡都用同一个行高`() {
         if (source.isEmpty()) return
-        assertEquals("宽屏三张 + 窄屏三张", 6, occurrences("height(StatCardHeight)"))
+        // 行高从「六处调用各传一遍」改成「两张卡自己各带一次」：调用方只决定宽度，
+        // 新增第四张卡也不会漏传
+        assertEquals("MainStatusCard 与 StatCard 各带一次", 2, occurrences("height(StatCardHeight)"))
     }
 
     private fun occurrences(needle: String): Int {

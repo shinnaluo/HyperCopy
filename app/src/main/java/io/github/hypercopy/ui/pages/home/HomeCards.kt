@@ -77,6 +77,34 @@ internal fun StatusCard(
     workMode: String,
     enabledRuleCount: Int,
 ) {
+    // 三张卡各定义一次，宽屏/窄屏只决定怎么排。
+    //
+    // 以前两个分支把三张卡的参数各抄一遍：`active` / `moduleConnected` / `batteryUnrestricted`
+    // 各出现两次、两段文案各出现两次、行高在六处调用点各传一遍。给状态卡加一个参数
+    // 就得记着改两处，漏一处的结果是同一个首页在平板和手机上长得不一样 —— 这种差异不会报错，
+    // 只会等用户来截图。
+    val statusCard: @Composable (Modifier) -> Unit = { cardModifier ->
+        MainStatusCard(
+            active = active,
+            moduleConnected = moduleConnected,
+            batteryUnrestricted = batteryUnrestricted,
+            modifier = cardModifier,
+        )
+    }
+    val workModeCard: @Composable (Modifier) -> Unit = { cardModifier ->
+        StatCard(
+            title = stringResource(R.string.home_work_mode),
+            content = workModeLabel(workMode),
+            modifier = cardModifier,
+        )
+    }
+    val ruleCountCard: @Composable (Modifier) -> Unit = { cardModifier ->
+        StatCard(
+            title = stringResource(R.string.home_rule_count),
+            content = stringResource(R.string.home_enabled_rule_count, enabledRuleCount),
+            modifier = cardModifier,
+        )
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         if (maxWidth >= WideLayoutBreakpoint) {
             Row(
@@ -84,22 +112,9 @@ internal fun StatusCard(
                 horizontalArrangement = Arrangement.spacedBy(SpacingMd),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MainStatusCard(
-                    active = active,
-                    moduleConnected = moduleConnected,
-                    batteryUnrestricted = batteryUnrestricted,
-                    modifier = Modifier.weight(1f).height(StatCardHeight),
-                )
-                StatCard(
-                    title = stringResource(R.string.home_work_mode),
-                    content = workModeLabel(workMode),
-                    modifier = Modifier.weight(1f).height(StatCardHeight),
-                )
-                StatCard(
-                    title = stringResource(R.string.home_rule_count),
-                    content = stringResource(R.string.home_enabled_rule_count, enabledRuleCount),
-                    modifier = Modifier.weight(1f).height(StatCardHeight),
-                )
+                statusCard(Modifier.weight(1f))
+                workModeCard(Modifier.weight(1f))
+                ruleCountCard(Modifier.weight(1f))
             }
         } else {
             // 窄屏以前是「左边一张正方形状态卡、右边两张各占一半」：正方形意味着卡片高度由屏幕宽度
@@ -107,26 +122,13 @@ internal fun StatusCard(
             // 各只有一半高度，反而装不下。现在三张卡都用同一个 StatCardHeight，状态卡独占一行，
             // 两张数字格并排放在下面 —— 高度和宽屏一致，不再跟着宽度走。
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
-                MainStatusCard(
-                    active = active,
-                    moduleConnected = moduleConnected,
-                    batteryUnrestricted = batteryUnrestricted,
-                    modifier = Modifier.fillMaxWidth().height(StatCardHeight),
-                )
+                statusCard(Modifier.fillMaxWidth())
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(SpacingMd),
                 ) {
-                    StatCard(
-                        title = stringResource(R.string.home_work_mode),
-                        content = workModeLabel(workMode),
-                        modifier = Modifier.weight(1f).height(StatCardHeight),
-                    )
-                    StatCard(
-                        title = stringResource(R.string.home_rule_count),
-                        content = stringResource(R.string.home_enabled_rule_count, enabledRuleCount),
-                        modifier = Modifier.weight(1f).height(StatCardHeight),
-                    )
+                    workModeCard(Modifier.weight(1f))
+                    ruleCountCard(Modifier.weight(1f))
                 }
             }
         }
@@ -154,8 +156,9 @@ internal fun MainStatusCard(
     // 深色下的警告色已经由 StatusColors 换成 #FFB340，这里不再单独兜底
     val subtitleColor = if (warning) StatusColors.Warning else MiuixTheme.colorScheme.onSurfaceVariantSummary
 
+    // 行高由卡片自己带：这张卡出现的每个地方都是 StatCardHeight，让调用方各传一遍只会漏
     Card(
-        modifier = modifier,
+        modifier = modifier.height(StatCardHeight),
         colors = CardDefaults.defaultColors(color = statusBackground),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -269,7 +272,8 @@ internal fun StatusActionRow(
 
 @Composable
 internal fun StatCard(title: String, content: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    // 同上：行高是这张卡的属性，不是调用方的事
+    Card(modifier = modifier.fillMaxWidth().height(StatCardHeight)) {
         Column(
             modifier = Modifier.fillMaxSize().padding(CardInnerPadding),
             verticalArrangement = Arrangement.Center,

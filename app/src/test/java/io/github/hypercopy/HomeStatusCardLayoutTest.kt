@@ -1,5 +1,6 @@
 package io.github.hypercopy
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -42,5 +43,24 @@ class HomeStatusCardLayoutTest {
         // 现在应当只有一层 align(BottomEnd) + offset，别再有人补回中间那层
         assertTrue(home.contains(".align(Alignment.BottomEnd)"))
         assertTrue("不应再有 fillMaxSize().offset(", !home.contains("fillMaxSize().offset("))
+    }
+
+    @Test
+    fun `三张首页卡各定义一次，两个分支只决定排列`() {
+        // 宽屏/窄屏两个分支以前各把三张卡的参数抄一遍：给状态卡加一个参数要改两处，
+        // 漏一处就是同一个首页在平板和手机上长得不一样，而且这种差异不会报错
+        assertEquals("MainStatusCard 只应被调用一次", 2, home.split("MainStatusCard(").size - 1)
+        listOf("statusCard(", "workModeCard(", "ruleCountCard(").forEach { call ->
+            assertEquals("$call 应在两个分支各出现一次", 2, home.split(call).size - 1)
+        }
+    }
+
+    @Test
+    fun `卡片行高由卡片自己带，调用方不再各传一遍`() {
+        // 原来六处调用各自追加 .height(StatCardHeight)，新增一张卡忘了传就比旁边矮一截。
+        // 现在只有 MainStatusCard 和 StatCard 各自内部带一次
+        val heights = home.split(".height(StatCardHeight)").size - 1
+        assertEquals("行高应只在两张卡内部各出现一次", 2, heights)
+        assertTrue("调用方不该再传行高", !home.contains("Modifier.weight(1f).height("))
     }
 }

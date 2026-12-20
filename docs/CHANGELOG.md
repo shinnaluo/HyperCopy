@@ -1,3 +1,33 @@
+## v1.327 — 布局逻辑复杂：首页三张卡的定义和行高都不再各写一遍
+
+这轮查「布局逻辑复杂」。上一版预告里说的 `MainStatusCard` 那组 `offset(34.dp, 38.dp)` +
+`size(136.dp)` 其实 v1.320 已经收进 `AppDimens` 了（`StatusWatermarkSize` /
+`StatusWatermarkOffsetX` / `StatusWatermarkOffsetY`），预告过期，所以按现状重新找：
+问题不在那一张卡内部，而在**它外面那层「宽屏 / 窄屏」分支**。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `StatusCard` 的宽屏分支和窄屏分支各把三张卡完整写一遍：`active` / `moduleConnected` / `batteryUnrestricted` 各出现两次、两段文案各出现两次、`.height(StatCardHeight)` 出现六次 | 三张卡的实际内容只有一份，却要在两个分支里同步维护。给状态卡加一个参数（比如「监听方式」），只改宽屏分支不会报错、不会崩，只会让同一个首页在平板和手机上长得不一样——这种差异只能等用户截图。这也正是这个文件当初从 742 行的页面里拆出来要解决的同一类问题 | 三张卡各定义一个 `@Composable (Modifier) -> Unit`（`statusCard` / `workModeCard` / `ruleCountCard`），两个分支只决定怎么排：宽屏 `Row` 三张各 `weight(1f)`，窄屏 `Column` 里状态卡 `fillMaxWidth()`、下面 `Row` 放两张数字格。参数和文案现在各只有一处 |
+| 卡片行高由调用方传：六处调用点各自追加 `.height(StatCardHeight)` | 行高是「首页这三张卡」的固有属性，不是排布方式的一部分。调用方少传一次，那张卡就比旁边矮一截，而宽屏分支用的是 `verticalAlignment = CenterVertically`，矮的那张会居中错位；以后复用 `StatCard` 到别处也得记得补这一句 | `.height(StatCardHeight)` 移进 `MainStatusCard` 和 `StatCard` 自身，调用方只决定宽度（`weight(1f)` / `fillMaxWidth()`） |
+
+行为上没有变化：宽屏三张等宽等高并排、窄屏状态卡独占一行 + 两张数字格并排，和 v1.326 一致，
+只是「同一件事写两遍」变成了「写一遍、排两次」。
+
+核过没问题的项：
+- 宽屏断点仍走 `WideLayoutBreakpoint`（600dp），窄屏正方形卡的老问题（折叠屏展开时状态卡长到
+  270dp）保持已修状态，`aspectRatio(` 仍未回来。
+- 水印图标仍是「锚右下角 + 偏移出界」一层，没有补回中间那层 `fillMaxSize().offset(`。
+- `StatCard` / `MainStatusCard` 全仓只有 `HomeCards.kt` 在用（`grep` 确认），把它们的高度收进自身
+  不会影响别的页面。
+
+测试：`HomeStatusCardLayoutTest` 新增 2 条（三张卡各定义一次、行高归卡片自身），
+`HomeStatusLayoutTest` 里「六处调用各传一遍」的断言改成「两张卡各带一次」。
+
+单测 796 → **798**。
+
+下一轮八类已走完一圈，回到「功能欠缺」：从诊断页与首页的入口齐不齐看起，
+重点看复制直达这条链上「接管失败」有没有可自查的告警入口（现在是静默放行，用户只能靠 LSPosed 日志）。
+
 ## v1.326 — 反应慢：Shizuku 那条路把整段规则匹配压在主线程上
 
 这轮查「反应慢」，按预告沿剪贴板主链路走一遍「一次复制到岛出现」。广播那条路三个月前
