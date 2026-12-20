@@ -29,7 +29,6 @@ import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.rules.RuleUsageStore
-import io.github.hypercopy.data.settings.CopyDirectStatus
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.jumpNotificationPostMode
 import io.github.hypercopy.data.settings.SettingsRepository
@@ -74,15 +73,15 @@ object PendingJumpCoordinator {
         val appContext = context.applicationContext
         val configured = SettingsRepository(appContext).readJumpNotificationModeSetting()
         // 复制直达没有自己的通知：气泡由系统弹，模块只在 aicr 进程里改「打开哪个 App」。
-        // hook 真的挂着就什么都不发——否则一次复制会同时冒出系统气泡和我们的岛；
-        // 没挂着（用户没在 LSPosed 里勾那个作用域、或那一版改了类结构）就当场降级到超级岛，
-        // 不能因为一个勾选就让「复制之后一片安静」。
+        // 这里一律什么都不发。
+        //
+        // 以前这里还要先问一句「hook 活着没有」，只有活着才安静，否则降级发岛。那是错的：
+        // 判断依据是跨进程读一个 prefs 键，读不到就等于没装——用户只要漏勾作用域、系统换了类名，
+        // 或者 App 进程根本连不上 LSPosed 服务，一次复制就会同时冒出系统气泡和我们的岛。
+        // 选了气泡模式就该让系统那一个说话；hook 挂了等于少改一次跳转，不该变成两套 UI 打架。
         if (configured == JumpNotificationMode.MiuiDirect) {
-            if (CopyDirectStatus.isActive(App.xposedService)) {
-                HyperLog.d(TAG, "copy direct active, skip jump notification")
-                return
-            }
-            HyperLog.d(TAG, "copy direct hook not active, fall back to island")
+            HyperLog.d(TAG, "copy direct mode, leave it to system bubble")
+            return
         }
         val mode = jumpNotificationPostMode(configured)
         if (mode == JumpNotificationMode.None) {

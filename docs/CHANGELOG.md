@@ -1,3 +1,33 @@
+## v1.307 — 复制直达：不再双弹、能看见 hook 到底挂没挂
+
+真机反馈三件事：气泡图标没变、超级岛同时冒出来、点了跳的是系统选的 App。这一版先解决
+「看得见」和「不打架」两件，图标另算。
+
+**一、选了复制直达就永不发岛。** 以前 `submit()` 里要先问一句 `CopyDirectStatus.isActive()`，
+活着才安静、否则降级发岛。这个判断从根上就错：它靠跨进程读一个 prefs 键，读不到等于没装——
+而它读不到的场景恰恰最多（作用域没勾、系统换了类名、App 进程连不上 LSPosed 服务）。
+结果就是系统气泡和我们的岛同时出现。现在这一档无条件 return，hook 挂了等于「少改一次跳转」，
+不该变成两套 UI 打架。`CopyDirectStatus` 保留，只给诊断页看。
+
+**二、hook 每一步都留痕（`CopyDirectProbe`）。** 之前它在 aicr 进程里几乎不说话：常规日志受
+设置里的日志级别管，现场基本是关的；状态又只写进跨进程 prefs，写不进去也没人知道。这台机器
+实测 `hypercopy_settings.xml` 里根本没有 `copy_direct_state` 这个键，`action_copy_direct_icon`
+目录也不存在——但「没装上」和「装上了但写不进 prefs」在外部看是一样的。所以新增探针，两处留痕：
+`Log.w`（`logcat -s HyperCopy` 不受日志级别影响）+ aicr 自己的
+`externalCacheDir/hypercopy_probe.log`（`/sdcard/Android/data/com.xiaomi.aicr/cache/hypercopy_probe.log`，
+有 root 就能 cat，日志缓冲区刷掉了它还在）。埋点覆盖：开始找类 / 没找到 / 已挂上 / 挂失败，
+以及每次入口调用（`target_code`、没有 recognitionText、没有规则快照、规则没命中、改写成功）。
+
+**三、诊断页加一行「小米复制直达」。** 直接显示 hook 写回来的原文：`ok:<类名>` 是挂上了，
+`未找到 …` / `hook 失败 …` 是没挂上，空则是连状态都没写回来（多半作用域没勾或那个进程没注入）。
+这个模式没有自己的通知也没有自己的界面，失败时「一切如常」，不显示就只能靠猜。
+
+单测 739 → 741（`CopyDirectHookSourceTest` 加两条：探针必须留痕、`submit` 里不许再出现
+`CopyDirectStatus`）。全绿。
+
+下一轮查「代码质量低」：`PendingJumpCoordinator.submit()` 太长、`postNotification` 的 mode
+靠外部重读拼出来、`CopyDirectBridge.resolve()` 的 `runCatching` 嵌套可能吞错。
+
 ## v1.306 — 删掉只写不读的「复制直达心跳」
 
 这轮查「无用代码」。上一版预告点的是 `CopyDirectStatus.lastRewrittenAt`——它读 prefs 里一个

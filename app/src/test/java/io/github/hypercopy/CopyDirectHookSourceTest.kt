@@ -69,4 +69,23 @@ class CopyDirectHookSourceTest {
         // hook 侧不许自己读规则文件（跨 uid 读不到），只读 prefs 快照
         assertEquals(false, hook.contains("filesDir"))
     }
+
+    @Test
+    fun `hook 每一步都留可外部读取的痕迹`() {
+        // App 侧跨进程读状态本身就可能读不到，真机排查只能靠日志和那个探针文件
+        assertTrue(hook.contains("CopyDirectProbe.mark("))
+        assertTrue(hook.contains("install: 已挂上"))
+        val probe = source("src/main/java/io/github/hypercopy/hook/CopyDirectProbe.java")
+        assertTrue(probe.contains("hypercopy_probe.log"))
+        assertTrue(probe.contains("getExternalCacheDir"))
+    }
+
+    @Test
+    fun `选了复制直达就不再发岛`() {
+        val coordinator = source("src/main/java/io/github/hypercopy/clipboard/jump/PendingJumpCoordinator.kt")
+        // 以前要先问一句 CopyDirectStatus.isActive：读不到就降级发岛，
+        // 于是系统气泡和我们的岛同时出现。这个判断必须消失，不是改条件。
+        assertTrue(coordinator.contains("JumpNotificationMode.MiuiDirect"))
+        assertEquals(false, coordinator.contains("CopyDirectStatus"))
+    }
 }

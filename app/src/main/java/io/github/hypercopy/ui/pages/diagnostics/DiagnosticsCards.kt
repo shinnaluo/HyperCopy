@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import io.github.hypercopy.App
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleAuditIssue
 import io.github.hypercopy.data.rules.RuleAuditKind
+import io.github.hypercopy.data.settings.CopyDirectStatus
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
@@ -187,3 +189,35 @@ private fun auditIssueText(issue: RuleAuditIssue): String = when (issue.kind) {
 }
 
 internal val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = CardInnerPadding)
+
+/**
+ * 复制直达挂上没有。
+ *
+ * 这个模式没有自己的通知、也没有自己的界面：气泡是系统弹的，模块只在 `com.xiaomi.aicr`
+ * 进程里改「打开哪个 App」。所以 hook 没挂上时，用户看到的现象是「一切如常」——
+ * 气泡照出、只是跳的还是系统选的 App，最难自查的一种失败。
+ *
+ * 这里直接显示 hook 侧写回来的原文：`ok:<类名>` 是挂上了，`未找到 …` / `hook 失败 …` 是没挂上，
+ * 空则是连状态都没写回来（多半是作用域没勾，或那个进程没被注入）。
+ */
+@Composable
+internal fun CopyDirectCard() {
+    Card {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
+            verticalArrangement = Arrangement.spacedBy(SpacingXs),
+        ) {
+            Text(
+                text = stringResource(R.string.diagnostics_copy_direct),
+                style = MiuixTheme.textStyles.headline1,
+            )
+            Text(
+                text = CopyDirectStatus.state(App.xposedService)?.takeIf { it.isNotBlank() }
+                    ?.let { stringResource(R.string.diagnostics_copy_direct_state, it) }
+                    ?: stringResource(R.string.diagnostics_copy_direct_none),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}

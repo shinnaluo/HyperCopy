@@ -58,10 +58,12 @@ public final class CopyDirectHook {
 
     public static boolean install(XposedModule module, ClassLoader classLoader) {
         if (installed) return true;
+        CopyDirectProbe.mark("install: 开始找 " + HANDLER_TAG);
         try {
             Class<?> handlerClass = findHandlerClass(classLoader);
             if (handlerClass == null) {
                 writeState(module, "未找到 " + HANDLER_TAG + "（可能版本不匹配）");
+                CopyDirectProbe.mark("install: 没找到 " + HANDLER_TAG);
                 Log.w(LOG_TAG, "copy direct handler not found");
                 return false;
             }
@@ -81,10 +83,12 @@ public final class CopyDirectHook {
             });
             installed = true;
             writeState(module, "ok:" + handlerClass.getName());
+            CopyDirectProbe.mark("install: 已挂上 " + handlerClass.getName());
             Log.i(LOG_TAG, "copy direct hooked: " + handlerClass.getName());
             return true;
         } catch (Throwable throwable) {
             writeState(module, "hook 失败: " + throwable);
+            CopyDirectProbe.mark("install: 失败 " + throwable);
             Log.w(LOG_TAG, "copy direct hook failed", throwable);
             return false;
         }
@@ -94,6 +98,7 @@ public final class CopyDirectHook {
         throws Exception {
         if (!(original instanceof Bundle)) return original;
         Bundle result = (Bundle) original;
+        CopyDirectProbe.mark("b(): target_code=" + result.getInt("target_code", -1));
         // 系统自己没认出这段文本时没有气泡可换，别硬塞一个
         if (result.getInt("target_code", -1) != 0) return original;
         Context context = null;
@@ -104,15 +109,26 @@ public final class CopyDirectHook {
         }
         if (context == null || input == null) return original;
         String text = recognitionText(input);
-        if (text == null || text.trim().isEmpty()) return original;
+        if (text == null || text.trim().isEmpty()) {
+            CopyDirectProbe.mark("b(): 入参里没有 recognitionText");
+            return original;
+        }
         String snapshot = snapshot(module);
-        if (snapshot == null || snapshot.isEmpty()) return original;
+        if (snapshot == null || snapshot.isEmpty()) {
+            CopyDirectProbe.mark("b(): 没有规则快照（App 侧没同步过来）");
+            return original;
+        }
         CopyDirectBridge.Decision decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot);
-        if (decision == null) return original;
+        if (decision == null) {
+            CopyDirectProbe.mark("b(): 规则没命中，放行系统结果");
+            return original;
+        }
         Object rewritten = pack.invoke(null, decision.getTitle(), decision.getDetail(), decision.getIconUri(),
             decision.getIntent());
         if (rewritten instanceof Bundle && ((Bundle) rewritten).getInt("target_code", -1) == 0) {
             Log.i(LOG_TAG, "copy direct -> " + decision.getPackageName());
+            CopyDirectProbe.mark("b(): 改写成 " + decision.getPackageName()
+                + "，图标=" + (decision.getIconUri() == null ? "无" : "有"));
             return rewritten;
         }
         return original;
