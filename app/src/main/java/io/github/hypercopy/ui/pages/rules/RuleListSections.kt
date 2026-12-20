@@ -29,6 +29,7 @@ import io.github.hypercopy.ui.components.RuleTierHeader
 import io.github.hypercopy.ui.components.SystemLinkAppListCard
 import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingXs
 import top.yukonga.miuix.kmp.basic.Card
@@ -165,7 +166,10 @@ internal fun LazyListScope.groupedRuleItems(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = if (groupIndex > 0) 10.dp else 0.dp),
+                            // 组与组之间的间隔：原来是一个不在刻度上的 10dp。
+                            // 卡片与卡片之间全 App 除了诊断页（那是 4dp 的紧凑流水账）都走
+                            // SpacingMd=12，这里跟着走，规则页和首页/记录页的节奏才对得上。
+                            .padding(top = if (groupIndex > 0) SpacingMd else 0.dp),
                     ) {
                         Card {
                             Column(
