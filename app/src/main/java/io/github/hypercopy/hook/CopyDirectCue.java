@@ -57,6 +57,8 @@ public final class CopyDirectCue {
     private static volatile Object iconKey;
     private static volatile Object titleKey;
     private static volatile Object descriptionKey;
+    /** `q82.COPY_TEXT_INTENT_URI_KEY`：recognitionText 取不到时用它兜底。 */
+    private static volatile Object intentUriKey;
 
     private CopyDirectCue() {}
 
@@ -83,6 +85,7 @@ public final class CopyDirectCue {
                 HookLog.i(module, LOG_TAG, "copy direct cue: 键位取不到，放弃接管");
                 return false;
             }
+            intentUriKey = optionalKey(classLoader, "q82", "COPY_TEXT_INTENT_URI_KEY");
             Method entry = findEntry(cueClass);
             if (entry == null) {
                 HookLog.i(module, LOG_TAG, "copy direct cue: 没找到入口方法 f");
@@ -127,12 +130,12 @@ public final class CopyDirectCue {
         if (!CopyDirectHook.rewriteRequested(module)) return original;
         String text = recognitionText(cue);
         if (text == null || text.trim().isEmpty()) {
-            Note.first(module, "cue: 取不到 recognitionText，放行");
-            return original;
+            // 决策框架不保证 params 里一定带 recognitionText；退一步用系统自己存的 intent URI 原文，
+            // 那里面通常就是用户复制的那条链接
+            text = intentUri(cue);
         }
-        String snapshot = CopyDirectHook.snapshot(module);
-        if (snapshot == null || snapshot.isEmpty()) {
-            Note.first(module, "cue: 没有规则快照，放行");
+        if (text == null || text.trim().isEmpty()) {
+            Note.first(module, "cue: 取不到 recognitionText，放行");
             return original;
         }
         Context context = application();
@@ -140,8 +143,17 @@ public final class CopyDirectCue {
             Note.first(module, "cue: 拿不到 Context，放行");
             return original;
         }
-        CopyDirectBridge.Decision decision =
-            CopyDirectBridge.INSTANCE.resolve(context, text, snapshot, hookedLoader);
+        String snapshot = CopyDirectHook.snapshot(module);
+        CopyDirectBridge.Decision decision = null;
+        if (snapshot != null && !snapshot.isEmpty()) {
+            decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot, hookedLoader);
+        }
+        if (decision == null) {
+            // 和 pm4 那条路一样：规则库不可用时不放弃，先问内置网盘表
+            decision = CopyDirectBridge.INSTANCE.resolveBuiltIn(context, text);
+            Note.first(module, "cue: 规则没给出结果，内置网盘表"
+                + (decision == null ? "也没认出" : "认出 " + decision.getPackageName()));
+        }
         if (decision == null) {
             Note.first(module, "cue: 规则没命中，放行");
             return original;
@@ -215,6 +227,21 @@ public final class CopyDirectCue {
         } catch (Throwable throwable) {
             // 写不进就是这一项没改，别的照旧
         }
+    }
+
+    /** 可选的键：拿不到就不是错误，只是少一条兜底路径。 */
+    private static Object optionalKey(ClassLoader classLoader, String className, String fieldName) {
+        try {
+            Class<?> clazz = Class.forName(className, false, classLoader);
+            return staticField(clazz, fieldName);
+        } catch (Throwable throwable) {
+            return null;
+        }
+    }
+
+    /** 系统自己存的那条 intent URI 原文；取不到返回 null。 */
+    private static String intentUri(Object cue) {
+        return read(cue, intentUriKey);
     }
 
     private static Object staticField(Class<?> clazz, String name) {

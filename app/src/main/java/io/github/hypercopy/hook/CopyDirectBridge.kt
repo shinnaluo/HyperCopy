@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import androidx.core.content.FileProvider
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.rules.resolveRuleCandidates
@@ -93,6 +94,39 @@ internal object CopyDirectBridge {
             iconRes = CopyDirectIcons.resName(classLoader, packageName),
             iconUri = writeIcon(context, packageName),
             intent = intent.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) },
+        )
+    }
+
+    /**
+     * 不看规则库的那条底线：从文本里的域名直接认出网盘。
+     *
+     * 规则快照为空（App 侧还没同步、或刚被清掉）时，[resolve] 一定返回 null，
+     * 气泡就原样落回系统的「获取小米浏览器应用」。HyperEnhance 之所以稳，是因为它压根
+     * 不查规则库。这里照它的思路补一条：域名认得出、目标 App 装了、能接 VIEW，就接管。
+     *
+     * 目标没装或不受理时返回 null——那样跳过去只会弹「应用未安装」，不如让系统自己兜。
+     */
+    fun resolveBuiltIn(context: Context, text: String?): Decision? {
+        val target = CopyDirectDriveTable.lookup(text) ?: return null
+        val url = CopyDirectDriveTable.firstUrl(text) ?: return null
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            setPackage(target.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (intent.resolveActivity(context.packageManager) == null) return null
+        val label = runCatching {
+            context.packageManager.getApplicationLabel(
+                context.packageManager.getApplicationInfo(target.packageName, 0),
+            ).toString()
+        }.getOrNull().orEmpty().ifBlank { target.label }
+        return Decision(
+            packageName = target.packageName,
+            label = label,
+            title = openTitle(label),
+            detail = target.label.take(DETAIL_MAX),
+            iconRes = target.iconRes,
+            iconUri = writeIcon(context, target.packageName),
+            intent = intent,
         )
     }
 

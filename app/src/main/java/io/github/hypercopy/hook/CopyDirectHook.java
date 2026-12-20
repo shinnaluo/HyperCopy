@@ -173,12 +173,17 @@ public final class CopyDirectHook {
             return original;
         }
         String snapshot = snapshot(module);
-        if (snapshot == null || snapshot.isEmpty()) {
-            note(module, "b(): 没有规则快照（App 侧没同步过来）");
-            return original;
+        CopyDirectBridge.Decision decision = null;
+        if (snapshot != null && !snapshot.isEmpty()) {
+            decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot, classLoader);
         }
-        CopyDirectBridge.Decision decision =
-            CopyDirectBridge.INSTANCE.resolve(context, text, snapshot, classLoader);
+        if (decision == null) {
+            // 规则库没命中、或者快照压根没同步过来——这时候如果直接放行，气泡就退回
+            // 系统的「获取小米浏览器应用」。HyperEnhance 在这台机器上稳，是因为它只认域名。
+            decision = CopyDirectBridge.INSTANCE.resolveBuiltIn(context, text);
+            note(module, "b(): 规则没给出结果，内置网盘表"
+                + (decision == null ? "也没认出这段文本" : "认出 " + decision.getPackageName()));
+        }
         if (decision == null) {
             note(module, "b(): 规则没命中，放行系统结果");
             return original;
@@ -275,7 +280,10 @@ public final class CopyDirectHook {
      * 这里每次问一次 App 写下来的模式（缓存 3 秒，和规则快照同节奏），
      * 不是复制直达就一个字都不改，把系统原样还回去。
      *
-     * 读不到时按「不是」处理：宁可这次不接管，也不要在用户选了别的模式时抢系统气泡。
+     * 读不到时按「照做」处理。以前这里当「不是复制直达」处理，结果只要 prefs 一次读失败
+     * （aicr 是多进程、冷启动早期、被系统清过 data），两处接管就全部静默放行，气泡一点都不变，
+     * 而日志里只有一句「模式读到的是未读到」——这正是「hook 明明挂上了却没效果」的典型形态。
+     * HyperEnhance 干脆不看这个开关；我们保留它只是为了尊重用户明确选的别的模式。
      */
     static boolean rewriteRequested(XposedModule module) {
         long now = System.currentTimeMillis();
@@ -293,7 +301,9 @@ public final class CopyDirectHook {
             cachedMode = mode;
             cachedModeAt = now;
         }
-        boolean direct = Config.JUMP_NOTIFICATION_MODE_MIUI_DIRECT.equals(mode);
+        // 空串代表「读不到」或「从来没设置过」：这两种都不该被理解成用户选了别的模式。
+        // 只有读到明确的其它模式（超级岛/普通通知/关闭）才让系统自己留着。
+        boolean direct = mode.isEmpty() || Config.JUMP_NOTIFICATION_MODE_MIUI_DIRECT.equals(mode);
         if (!mode.equals(notedMode)) {
             notedMode = mode;
             note(module, "当前跳转模式读到的是「" + (mode.isEmpty() ? "未读到" : mode) + "」");
