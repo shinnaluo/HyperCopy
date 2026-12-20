@@ -30,6 +30,28 @@ class RemotePrefsSourceTest {
     }
 
     @Test
+    fun `hook 要读的跳转方式必须同步落盘，不能 apply`() {
+        val source = File("src/main/java/io/github/hypercopy/data/settings/SettingsRepository.kt").readText()
+        // 函数体跨行，`.` 必须能跨行匹配
+        val setter = Regex("""fun persistJumpNotificationMode\(value: String\) \{.*?\n    \}""", RegexOption.DOT_MATCHES_ALL)
+            .find(source)?.value
+            ?: error("没找到 persistJumpNotificationMode，测试该跟着改了")
+        assertTrue(
+            "hook 在 aicr 进程里按文件读这个键，apply() 的异步落盘会让它读到旧值：" + setter,
+            setter.contains("edit(commit = true)"),
+        )
+    }
+
+    @Test
+    fun `注释里不许再写「本应用没有跨进程直读 prefs」`() {
+        val source = File("src/main/java/io/github/hypercopy/data/settings/SettingsRepository.kt").readText()
+        assertTrue(
+            "hook 进程通过 remote prefs 读同一个文件，这句结论已经过期",
+            !source.contains("本应用没有跨进程直读 prefs 的地方"),
+        )
+    }
+
+    @Test
     fun `prefs 名只在 Config 里写一次`() {
         val owners = File("src/main/java").walkTopDown()
             .filter { it.isFile && (it.name.endsWith(".kt") || it.name.endsWith(".java")) }

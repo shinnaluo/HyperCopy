@@ -1,3 +1,28 @@
+## v1.329 — 前后逻辑冲突：hook 要读的跳转方式过去是 apply 写的
+
+这轮查「前后逻辑冲突」，按上一版预告从「App 侧 apply、hook 侧按文件跨进程读」这条时序切进去。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `persistJumpNotificationMode` 用 `edit { }`（即 `apply()`）写 `KEY_JUMP_NOTIFICATION_MODE`，而 `CopyDirectHook.rewriteRequested` 在 aicr 进程里用 `getRemotePreferences` 读它 | `apply()` 只保证本进程内存里立刻可见，落盘是异步的；跨进程那一侧走的是文件。用户刚把跳转方式切成超级岛、接着复制一条链接，hook 可能还读到旧值（再叠上它自己 3 秒的缓存），于是系统气泡照样被改写——超级岛和复制直达两套东西一起弹，而界面上写着只该弹一套。这是「写完立刻跨进程读」的经典时序冲突，不是谁慢了一点的问题 | 这一处改成 `edit(commit = true)`。它只在拨开关时发生一次，同步写盘的代价可以接受；注释里写清了为什么这一处不能跟着默认策略走 |
+| `settingsPreferences` 的注释还写着「本应用没有跨进程直读 prefs 的地方」，并以此证明 apply 够用 | v1.328 补上 `xposedsharedprefs` 之后，这个前提已经是假的：hook 进程通过 remote prefs 读的正是这份文件。注释留着会把下一个人引到同一个坑里（照着这句话继续用 apply） | 注释改成「这句『读侧』只对本进程成立」，并把「hook 要读的键」列进保留 commit 的例外清单 |
+
+核过没问题的项：
+- hook 侧真正用 remote prefs 写的两处（`RuleSnapshotSync` 的规则快照、`SettingsRepository.syncLogLevelToLsposed` 的日志级别）
+  本来就是 `commit()`，不受这条影响。
+- hook 读的键一共五个（`KEY_COPY_DIRECT_CALL` / `KEY_COPY_DIRECT_STATE` / `KEY_JUMP_NOTIFICATION_MODE` /
+  `KEY_LOG_LEVEL` / `KEY_RULES_SNAPSHOT`），除跳转方式外都由 hook 自己写或由 remote prefs 写，没有第二个 apply 受害者。
+- hook 侧对「读不到模式」的处理是故意 fail-open（照做改写），这点不改：读不到不等于用户选了别的模式，
+  改成 fail-closed 会让 prefs 一抖就整套静默失效。
+
+单测 800 → **802**。过程中红过一次：新加的正则断言 `fun persistJumpNotificationMode(...) \{.*?
+    \}` 忘带
+`RegexOption.DOT_MATCHES_ALL`，函数体跨行匹配不上，报「没找到 persistJumpNotificationMode」。是我测试写错，
+补上选项后全绿，生产代码没动过。
+
+下一轮查「UI 不统一」：重点看诊断页复制直达那张卡的文案与其它卡是否同一口径，以及「没接管 / 读不到」
+两种原因在界面上是否还混成一句（v1.328 只修了通道，判定口径没动）。
+
 ## v1.328 — 功能欠缺：给复制直达的状态回报补上开关（remote prefs 一直是死的）
 
 这轮查「功能欠缺」，按上一版预告从「接管失败只有静默放行、用户只能翻 LSPosed 日志」切进去，
