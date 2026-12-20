@@ -156,6 +156,9 @@ fun MailCodePage(
                     qqMailBlocked = info.qqMailBlocked,
                     imapConfigured = info.imapConfigured,
                 ),
+                // 总开关关着时这张卡不能写「已接入」：整条链路都不跑，页面顶上那句
+                // 和这里必须是同一个口径
+                masterEnabled = info.enabled,
                 notificationGranted = info.notificationGranted,
                 qqMailBlocked = info.qqMailBlocked,
                 address = info.address,

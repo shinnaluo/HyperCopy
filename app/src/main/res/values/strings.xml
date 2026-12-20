@@ -614,6 +614,7 @@
     <string name="mail_code_outlook">Outlook</string>
     <string name="mail_code_status_ready">已接入</string>
     <string name="mail_code_status_not_set">未完成</string>
+    <string name="mail_code_status_paused">已暂停</string>
     <string name="mail_code_others_summary">走同一条通知监听，不用另外填账号</string>
     <string name="mail_code_others_summary_no_access">通知使用权还没给，这三家现在一条也收不到</string>
     <string name="mail_code_footnote">通知监听优先：邮件 App 弹通知时顺带取码，不耗电也不碰账号。IMAP 只在通知取不到时兜底，白天 15 分钟一轮，连着几轮没收到新邮件就慢慢放到 1 小时；夜里按小时；亮屏和回到 App 时补查。授权码只存在本机，导出备份默认不带。</string>

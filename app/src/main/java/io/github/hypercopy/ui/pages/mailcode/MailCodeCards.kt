@@ -83,6 +83,8 @@ internal fun MailOcrCard(enabled: Boolean, onEnabledChange: () -> Unit) {
 @Composable
 internal fun MailQqCard(
     connected: Boolean,
+    /** 总开关。关着的时候整条链路都不跑，配置再齐也不该写「已接入」。 */
+    masterEnabled: Boolean,
     notificationGranted: Boolean,
     qqMailBlocked: Boolean?,
     address: String,
@@ -94,7 +96,9 @@ internal fun MailQqCard(
 ) {
     Card {
         // 这一行是整张卡的状态汇总，不能写死：「一条码都取不到」的时候还挂着「已接入」，
-        // 下面几行却在说没授权、没填授权码，自相矛盾
+        // 下面几行却在说没授权、没填授权码，自相矛盾。总开关关着是同一个道理——
+        // 配置通不通是一回事，这条链路此刻跑不跑是另一回事，页面顶上那张卡写着「已关闭」，
+        // 这里再写「已接入」，用户不知道该信哪一句
         SettingsRow(
             icon = MiuixIcons.Email,
             title = stringResource(R.string.mail_code_qq_title),
@@ -102,9 +106,16 @@ internal fun MailQqCard(
             trailing = {
                 SettingsStatus(
                     text = stringResource(
-                        if (connected) R.string.mail_code_status_ready else R.string.mail_code_status_not_set,
+                        if (!masterEnabled) R.string.mail_code_status_paused
+                        else if (connected) R.string.mail_code_status_ready
+                        else R.string.mail_code_status_not_set,
                     ),
-                    color = if (connected) StatusColors.SuccessText else StatusColors.WarningText,
+                    // 绿色只留给「配通了并且在跑」：暂停时配置再齐也不是当前状态
+                    color = if (masterEnabled && connected) {
+                        StatusColors.SuccessText
+                    } else {
+                        StatusColors.WarningText
+                    },
                 )
             },
         )
