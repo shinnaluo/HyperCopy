@@ -2,6 +2,7 @@ package io.github.hypercopy
 
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.effectiveJumpNotificationMode
+import io.github.hypercopy.data.settings.jumpNotificationPostMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -30,6 +31,27 @@ class CopyDirectModeTest {
             JumpNotificationMode.Normal,
             effectiveJumpNotificationMode(JumpNotificationMode.MiuiDirect, islandSupported = false),
         )
+    }
+
+    @Test
+    fun `要发通知时复制直达按超级岛发`() {
+        // 复制直达自己没有渠道；半路重发（收成小岛、点小岛展开）不能拿着它去 post
+        assertEquals(
+            JumpNotificationMode.MiuiIsland,
+            jumpNotificationPostMode(JumpNotificationMode.MiuiDirect),
+        )
+    }
+
+    @Test
+    fun `其它模式发通知时原样不动`() {
+        listOf(
+            JumpNotificationMode.None,
+            JumpNotificationMode.Normal,
+            JumpNotificationMode.Live,
+            JumpNotificationMode.MiuiIsland,
+        ).forEach { mode ->
+            assertEquals(mode, jumpNotificationPostMode(mode))
+        }
     }
 
     @Test

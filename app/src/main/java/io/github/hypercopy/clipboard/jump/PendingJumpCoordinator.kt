@@ -31,6 +31,7 @@ import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.CopyDirectStatus
 import io.github.hypercopy.data.settings.JumpNotificationMode
+import io.github.hypercopy.data.settings.jumpNotificationPostMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.notify.AppNotificationChannels
@@ -83,11 +84,7 @@ object PendingJumpCoordinator {
             }
             HyperLog.d(TAG, "copy direct hook not active, fall back to island")
         }
-        val mode = if (configured == JumpNotificationMode.MiuiDirect) {
-            JumpNotificationMode.MiuiIsland
-        } else {
-            configured
-        }
+        val mode = jumpNotificationPostMode(configured)
         if (mode == JumpNotificationMode.None) {
             launch(appContext, jump, clearClipboardAfterJump, sourceText)
             return
@@ -146,7 +143,7 @@ object PendingJumpCoordinator {
         entry.collapsed = true
         HyperLog.d(TAG, "jump island collapse to small, keep ${SMALL_EXPIRE_MILLIS}ms")
         notificationHandler.post {
-            postNotification(appContext, entry, SettingsRepository(appContext).readJumpNotificationModeSetting())
+            postNotification(appContext, entry, jumpNotificationPostMode(SettingsRepository(appContext).readJumpNotificationModeSetting()))
         }
     }
 
@@ -167,7 +164,7 @@ object PendingJumpCoordinator {
         handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         FocusIslandSlot.holdJump(CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         notificationHandler.post {
-            postNotification(appContext, entry, SettingsRepository(appContext).readJumpNotificationModeSetting())
+            postNotification(appContext, entry, jumpNotificationPostMode(SettingsRepository(appContext).readJumpNotificationModeSetting()))
         }
     }
 

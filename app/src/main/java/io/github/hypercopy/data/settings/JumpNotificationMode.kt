@@ -45,3 +45,14 @@ fun effectiveJumpNotificationMode(
     mode == JumpNotificationMode.MiuiDirect && !islandSupported -> JumpNotificationMode.Normal
     else -> mode
 }
+
+/**
+ * 「如果这次要真的发一条通知，按哪个模式发」。
+ *
+ * 复制直达自己没有通知（气泡归系统），所以设置里存着 [JumpNotificationMode.MiuiDirect] 时，
+ * 任何还会走到发通知的路径——包括降级和「大岛到点收成小岛」「点小岛重新展开」这类
+ * 半路重发——都该按超级岛走，而不是拿着一个没有渠道的模式去发（那边只会直接 return，
+ * 表现成「点了小岛没反应、计时也不重排」）。集中成一个纯函数，省得每处自己写一遍 if。
+ */
+fun jumpNotificationPostMode(configured: JumpNotificationMode): JumpNotificationMode =
+    if (configured == JumpNotificationMode.MiuiDirect) JumpNotificationMode.MiuiIsland else configured
