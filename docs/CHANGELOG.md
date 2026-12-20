@@ -1,3 +1,27 @@
+## v1.333 — 要求多余权限：清单没多余项，把散开的权限判断收成一处
+
+这轮查「要求多余权限」。先把运行期会弹框的那几条逐一对着调用点核了一遍：
+
+| 权限 | 什么时候申请 | 谁在用 | 结论 |
+|---|---|---|---|
+| `POST_NOTIFICATIONS` | 开短信验证码、开短信提醒、开邮箱验证码、切到 Shizuku 模式 | 验证码通知、跳转提醒、前台服务常驻通知 | 都要，不是多余 |
+| `RECEIVE_SMS` | 只开短信验证码时（且已授权就不再申请） | `SmsCodeReceiver`（系统广播这条兜底路；system_server 那条不需要它） | 要，但注释已声明是兜底 |
+| Shizuku 授权 | 只在 Shizuku 模式下、前台服务起来时 | `ShizukuClipboardMonitor` | 非 Shizuku 模式不会弹（首页首帧只读状态，`BootReceiver` 也先查 `isGranted`） |
+| root | 只在用户自己切到 root 模式那一次 | `RootPermission` | 同上，首帧不申请 |
+| `QUERY_ALL_PACKAGES` | 不弹框（普通权限） | 规则可指向任意包、云规则要判断任意包是否已装 | 换 `<queries>` 只能覆盖浏览器/启动器，规则目标包会失效，留着 |
+
+所以这条**没有多余权限**。但这轮核的过程里发现权限判断本身没收口：
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `PermissionRequests.kt` 的注释写着「运行时权限该不该要只在这里判断」，实际有四处各自调 `ContextCompat.checkSelfPermission`：`HomePage` 两处（短信提醒）、`AppNotificationChannels.canDeliver`、`PendingJumpCoordinator.canPostJumpNotification` | 判断散开以后，加减一条权限只要漏掉一处，就会出现「申请了却不看它」或「看了却从没申请过」——两种都不报错，只表现为某功能没反应。这个模块已经因为「权限/通道判断只查了一半」栽过一次（只看权限、不看应用级开关和渠道，通知发出去被系统丢掉） | 四处统一走 `PermissionRequests.isPermissionGranted`，删掉各自的 `ContextCompat` / `PackageManager` 导入；行为完全不变，只是把「问系统」这件事收到唯一入口 |
+
+核过、确认不多余的：`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` 只在 Shizuku 模式用得到，但清单权限无法按模式声明，留着是对的；`RECEIVE_BOOT_COMPLETED` 只用来开机后把 IMAP 轮询和监控接回去，普通权限、不弹框；四条签名权限都是模块与 hook 之间的私有通道。
+
+单测 807 → **809**（新增 `PermissionEntrySourceTest` 两条：`ContextCompat.checkSelfPermission` 只许出现在 `PermissionRequests.kt`；首页/通知渠道/跳转协调器都必须走 `isPermissionGranted`、不许自己比 `PERMISSION_GRANTED`）。
+
+下一轮查「反应慢」：剪贴板热路径的缓存上一轮已核过，这轮看通知/岛的发送路径有没有同步 IO 或主线程等待（`PendingJumpCoordinator` 的通知构建、图标加载、`HeadlessWebViewResolver` 预热的时序）。
+
 ## v1.332 — 代码质量低：两处 hook 的「扫 dex 找混淆类」合成一份
 
 这轮查「代码质量低」，按上一版预告从复制直达的两处 hook 往下看。

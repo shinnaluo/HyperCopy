@@ -3,7 +3,6 @@ package io.github.hypercopy.ui.pages.home
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +27,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,6 +54,7 @@ import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.isBatteryUnrestricted
+import io.github.hypercopy.ui.framework.isPermissionGranted
 import io.github.hypercopy.ui.framework.openBatterySettings
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -117,8 +116,7 @@ fun HomePage(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         smsPermissionNeeded = settingsRepository.readSmsCodeEnabled() &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) !=
-            PackageManager.PERMISSION_GRANTED
+            !isPermissionGranted(context, Manifest.permission.RECEIVE_SMS)
         if (!granted) context.toastLong(R.string.permission_sms_denied)
     }
     var latestEvent by remember { mutableStateOf<EventEntry?>(null) }
@@ -359,8 +357,7 @@ internal fun readHomeStatus(context: Context, settings: SettingsRepository): Hom
             runCatching { settings.readMailStatus() }.getOrDefault(Config.MAIL_STATUS_NONE),
         ),
         smsPermissionNeeded = smsCodeEnabled &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) !=
-            PackageManager.PERMISSION_GRANTED,
+            !isPermissionGranted(context, Manifest.permission.RECEIVE_SMS),
         latestEvent = events.firstOrNull(),
         eventCount = events.size,
         // 「最近一条码」直接从活动记录里挑，不再另存一张表：两边各留一份，清空时要靠调用方

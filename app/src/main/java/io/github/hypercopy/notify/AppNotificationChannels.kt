@@ -4,11 +4,10 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import io.github.hypercopy.R
 import io.github.hypercopy.data.settings.JumpNotificationMode
+import io.github.hypercopy.ui.framework.isPermissionGranted
 
 /**
  * 通知渠道的唯一定义处。
@@ -105,10 +104,7 @@ object AppNotificationChannels {
      */
     fun canDeliver(context: Context, id: String): Boolean {
         // minSdk 33 起 POST_NOTIFICATIONS 是运行时权限，没有「低版本默认允许」这条路可走
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
+        val granted = isPermissionGranted(context, Manifest.permission.POST_NOTIFICATIONS)
         val enabled = runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true)
         val importance = runCatching {
             context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(id)?.importance

@@ -5,14 +5,12 @@ import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.app.Notification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import io.github.hypercopy.App
 import io.github.hypercopy.AppIconCache
 import io.github.hypercopy.Config
@@ -41,6 +39,7 @@ import io.github.hypercopy.notify.shouldStartIslandNetworkBlock
 import io.github.hypercopy.notify.FocusIslandSlot
 import io.github.hypercopy.ui.activities.JumpChoiceActivity
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.isPermissionGranted
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.launch
 
@@ -780,10 +779,7 @@ object PendingJumpCoordinator {
         // 没有渠道就是「不提醒」，不该发
         val channelId = channelId(mode) ?: return false
         val manager = NotificationManagerCompat.from(context)
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
+        val granted = isPermissionGranted(context, Manifest.permission.POST_NOTIFICATIONS)
         // 渠道还没建过时是 null，交给 createChannel 之后正常发
         val importance = runCatching { manager.getNotificationChannel(channelId)?.importance }.getOrNull()
         return canDeliverNotification(
