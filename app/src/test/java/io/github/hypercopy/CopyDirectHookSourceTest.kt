@@ -81,6 +81,15 @@ class CopyDirectHookSourceTest {
     }
 
     @Test
+    fun `不是复制直达模式就不改写系统气泡`() {
+        val hook = source("src/main/java/io/github/hypercopy/hook/CopyDirectHook.java")
+        // hook 常驻 aicr 进程，跟 App 侧选的模式无关；不设这道闸门，
+        // 用户选回超级岛时系统气泡照样被改成规则目标，两套 UI 同时出现且各说各的。
+        assertTrue(hook.contains("Config.KEY_JUMP_NOTIFICATION_MODE"))
+        assertTrue(hook.contains("if (!rewriteRequested(module)) return original;"))
+    }
+
+    @Test
     fun `选了复制直达就不再发岛`() {
         val coordinator = source("src/main/java/io/github/hypercopy/clipboard/jump/PendingJumpCoordinator.kt")
         // 以前要先问一句 CopyDirectStatus.isActive：读不到就降级发岛，

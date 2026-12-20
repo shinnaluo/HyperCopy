@@ -1,3 +1,33 @@
+## v1.309 — 权限清单核完没新问题；顺手堵上「切回超级岛还在改系统气泡」
+
+这轮先按预告查「要求多余权限」，逐条对 Manifest 问「哪行代码在用」，**没查出多余项**：
+
+- `INTERNET`、`POST_NOTIFICATIONS`、`RECEIVE_SMS`、`RECEIVE_BOOT_COMPLETED` 各有明确调用方；
+- `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` 是 Shizuku 剪贴板监控那条前台服务的必需项，
+  服务确实会 `startForeground(..., FOREGROUND_SERVICE_TYPE_SPECIAL_USE)`；
+- `QUERY_ALL_PACKAGES` 挡不住——规则目标可以是任意 App，`<queries>` 写不出「全部」；
+- 四个签名级自定权限（清空/同步触发/WRITE_CLIPBOARD/INJECT_TEXT）在发送端和注册端成对出现，
+  `CLEAR_CLIPBOARD` 这类不是「声明了没人用」。
+
+所以按规矩不硬凑，接着处理一处已经查实的前后逻辑冲突：
+
+**hook 装进 aicr 进程就常驻，跟 App 侧选了什么模式无关。** 用户从「小米复制直达」切回超级岛之后，
+系统气泡照样被改写成规则目标，于是同一个复制动作出现两套 UI：系统气泡说「在 A 中打开」，
+我们自己的岛说「在 B 中打开」，两边的 App 还可能不一样。真机上已经能看到症状。
+
+修法是在 `rewrite()` 的最前面加一道闸门 `rewriteRequested(module)`：读 App 写下来的
+`jump_notification_mode`（缓存 3 秒，和规则快照同一个节奏，一次复制最多一次跨进程读），
+不是 `miui_direct` 就直接 `return original`，一个字都不改。读不到时按「不是」处理——
+宁可这次不接管，也不要在用户选了别的模式时抢系统气泡。模式变化时探针记一行，
+不变化就闭嘴，免得每次复制都刷。
+
+单测 745 → 746（新增一条源码守卫：闸门必须在、必须读 `KEY_JUMP_NOTIFICATION_MODE`）。
+
+下一轮查「反应慢」：沿着「复制 → 广播 → 解析 → 冒岛」这条链找固定的跨进程/重编译开销，
+重点看 `createJump` 的两次 PackageManager 查询在什么频率上真的会打到。
+另有两处已知欠账留档：`submit()` 后半段偏长，`CopyDirectBridge.resolve()` 里的嵌套 `runCatching`
+会把真实异常吞成「没命中」——这两处要等动 aicr 侧代码时一起收，现在改会盖住正在查的注入问题。
+
 ## v1.308 — 「复制之后做什么」收成一个纯函数
 
 这轮查「代码质量低」，只动一处：`submit()` 开头那三段并排的 if。

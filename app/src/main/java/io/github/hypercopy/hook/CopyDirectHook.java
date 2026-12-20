@@ -97,6 +97,8 @@ public final class CopyDirectHook {
     private static Object rewrite(XposedModule module, Object[] args, Object original, Method pack)
         throws Exception {
         if (!(original instanceof Bundle)) return original;
+        // hook 装上了不代表该动手：用户可能选的是超级岛/普通通知
+        if (!rewriteRequested(module)) return original;
         Bundle result = (Bundle) original;
         CopyDirectProbe.mark("b(): target_code=" + result.getInt("target_code", -1));
         // 系统自己没认出这段文本时没有气泡可换，别硬塞一个
@@ -158,6 +160,49 @@ public final class CopyDirectHook {
         } catch (Throwable throwable) {
             return null;
         }
+    }
+
+    /** 模式缓存：和规则快照同一个节奏，一次复制最多读一次 prefs（跨进程 binder）。 */
+    private static final long MODE_CACHE_MILLIS = 3000L;
+    /** null 表示还没读过；读过但读不到时存空串，避免每次复制都白读一遍。 */
+    private static volatile String cachedMode;
+    private static volatile long cachedModeAt;
+    /** 上一次记过的模式：只在变化时打一行探针，别每次复制都刷一条。 */
+    private static volatile String notedMode;
+
+    /**
+     * 现在该不该改写系统气泡——即用户选的是不是「小米复制直达」。
+     *
+     * hook 一旦装进 aicr 进程就是常驻的，跟 App 侧选的模式无关。所以选中超级岛的时候，
+     * 系统气泡照样会被改成规则目标，用户就同时看到两套东西：系统气泡说「在 A 中打开」、
+     * 我们自己的岛说「在 B 中打开」，而且两边给的还不是同一个 App。
+     * 这里每次问一次 App 写下来的模式（缓存 3 秒，和规则快照同节奏），
+     * 不是复制直达就一个字都不改，把系统原样还回去。
+     *
+     * 读不到时按「不是」处理：宁可这次不接管，也不要在用户选了别的模式时抢系统气泡。
+     */
+    private static boolean rewriteRequested(XposedModule module) {
+        long now = System.currentTimeMillis();
+        String mode = cachedMode;
+        if (mode == null || now - cachedModeAt >= MODE_CACHE_MILLIS) {
+            String read = null;
+            try {
+                read = module.getRemotePreferences(Config.PREFS_NAME)
+                    .getString(Config.KEY_JUMP_NOTIFICATION_MODE, null);
+            } catch (Throwable ignored) {
+                // 读不到就当作没选复制直达
+            }
+            mode = read == null ? "" : read;
+            cachedMode = mode;
+            cachedModeAt = now;
+        }
+        boolean direct = Config.JUMP_NOTIFICATION_MODE_MIUI_DIRECT.equals(mode);
+        if (!direct && !mode.equals(notedMode)) {
+            notedMode = mode;
+            CopyDirectProbe.mark("b(): 当前模式是「" + (mode.isEmpty() ? "未读到" : mode)
+                + "」，不改写系统气泡");
+        }
+        return direct;
     }
 
     private static void writeState(XposedModule module, String state) {
