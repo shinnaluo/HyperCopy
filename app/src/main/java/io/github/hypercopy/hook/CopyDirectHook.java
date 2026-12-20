@@ -172,18 +172,11 @@ public final class CopyDirectHook {
             note(module, "b(): 入参里没有 recognitionText");
             return original;
         }
-        String snapshot = snapshot(module);
-        CopyDirectBridge.Decision decision = null;
-        if (snapshot != null && !snapshot.isEmpty()) {
-            decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot, classLoader);
-        }
-        if (decision == null) {
-            // 规则库没命中、或者快照压根没同步过来——这时候如果直接放行，气泡就退回
-            // 系统的「获取小米浏览器应用」。HyperEnhance 在这台机器上稳，是因为它只认域名。
-            decision = CopyDirectBridge.INSTANCE.resolveBuiltIn(context, text, classLoader);
-            note(module, "b(): 规则没给出结果，内置网盘表"
-                + (decision == null ? "也没认出这段文本" : "认出 " + decision.getPackageName()));
-        }
+        // 规则库没命中、或者快照压根没同步过来——这时候如果直接放行，气泡就退回
+        // 系统的「获取小米浏览器应用」。HyperEnhance 在这台机器上稳，是因为它只认域名。
+        // 两级判定本身在 bridge 里，和 cue 那条路共用同一份。
+        CopyDirectBridge.Decision decision = CopyDirectBridge.INSTANCE.decide(context, text,
+            snapshot(module), classLoader, message -> note(module, "b(): " + message));
         if (decision == null) {
             note(module, "b(): 规则没命中，放行系统结果");
             return original;

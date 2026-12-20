@@ -140,17 +140,10 @@ public final class CopyDirectCue {
             Note.first(module, "cue: 拿不到 Context，放行");
             return original;
         }
-        String snapshot = CopyDirectHook.snapshot(module);
-        CopyDirectBridge.Decision decision = null;
-        if (snapshot != null && !snapshot.isEmpty()) {
-            decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot, hookedLoader);
-        }
-        if (decision == null) {
-            // 和 pm4 那条路一样：规则库不可用时不放弃，先问内置网盘表
-            decision = CopyDirectBridge.INSTANCE.resolveBuiltIn(context, text, hookedLoader);
-            Note.first(module, "cue: 规则没给出结果，内置网盘表"
-                + (decision == null ? "也没认出" : "认出 " + decision.getPackageName()));
-        }
+        // 和 pm4 那条路共用同一份两级判定：规则库不可用时先问内置网盘表，别放弃
+        CopyDirectBridge.Decision decision = CopyDirectBridge.INSTANCE.decide(context, text,
+            CopyDirectHook.snapshot(module), hookedLoader,
+            message -> Note.first(module, "cue: " + message));
         if (decision == null) {
             Note.first(module, "cue: 规则没命中，放行");
             return original;

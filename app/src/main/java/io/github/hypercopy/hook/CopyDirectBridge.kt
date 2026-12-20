@@ -138,6 +138,48 @@ internal object CopyDirectBridge {
         )
     }
 
+    /** 两条接管路的日志前缀不一样（`b():` / `cue:`），口径由调用方给。 */
+    fun interface Trace {
+        fun log(text: String)
+    }
+
+    /**
+     * 两级判定：先问用户自己的规则，没命中再走只认域名的内置网盘表。
+     *
+     * 这两步的顺序是硬的——反过来就等于用户删掉的规则还在生效，或者用户特意排在上面的
+     * 目标被内置表抢先。[resolve] 和 [resolveBuiltIn] 各自的取舍写在各自的注释里。
+     *
+     * 以前这段十几行在 `CopyDirectHook.rewrite` 和 `CopyDirectCue.rewrite` 里各抄一份，
+     * 改一处忘另一处就会出现「`pm4.b` 那条路修好了，cue 那条路还落回浏览器」——
+     * 而这两条路在真机上命中哪条，取决于系统版本走哪个入口，肉眼看不出。
+     *
+     * @param trace 规则没命中时回调一次（内置表的结果，可能仍为 null），用来打一句诊断；
+     *   前缀由调用方拼，两处出处不同，日志里必须分得开。
+     */
+    fun decide(
+        context: Context,
+        text: String,
+        snapshot: String?,
+        classLoader: ClassLoader? = null,
+        trace: Trace? = null,
+    ): Decision? {
+        val fromRules = if (snapshot.isNullOrEmpty()) {
+            null
+        } else {
+            resolve(context, text, snapshot, classLoader)
+        }
+        if (fromRules != null) return fromRules
+        val builtIn = resolveBuiltIn(context, text, classLoader)
+        trace?.log(
+            "规则没给出结果，内置网盘表" + if (builtIn == null) {
+                "也没认出这段文本"
+            } else {
+                "认出 " + builtIn.packageName
+            },
+        )
+        return builtIn
+    }
+
     /**
      * 气泡标题。系统自己那套文案是 `在淘宝中打开`，这里跟着来；
      * 英文系统上用 `Open in X`，别在中文串里混着英文 App 名。

@@ -63,8 +63,18 @@ class CopyDirectFallbackTest {
     fun `两处接管都留了内置表兜底`() {
         val hook = File("src/main/java/io/github/hypercopy/hook/CopyDirectHook.java").readText()
         val cue = File("src/main/java/io/github/hypercopy/hook/CopyDirectCue.java").readText()
-        assertTrue("handler 路必须有内置表兜底", hook.contains("resolveBuiltIn(context, text,"))
-        assertTrue("cue 路必须有内置表兜底", cue.contains("resolveBuiltIn(context, text,"))
+        val bridge = File("src/main/java/io/github/hypercopy/hook/CopyDirectBridge.kt").readText()
+        // 两级判定已收进 bridge.decide()，两条路都必须走它，不许自己再抄一遍
+        assertTrue("handler 路必须走共用判定", hook.contains("INSTANCE.decide(context, text,"))
+        assertTrue("cue 路必须走共用判定", cue.contains("INSTANCE.decide(context, text,"))
+        assertTrue(
+            "共用判定里必须真的问内置表",
+            bridge.contains("val builtIn = resolveBuiltIn(context, text, classLoader)"),
+        )
+        assertTrue(
+            "共用判定里规则没命中不能提前返回，否则内置表永远轮不到",
+            bridge.contains("if (fromRules != null) return fromRules"),
+        )
         // 快照为空时不能再直接放行——那样内置表永远轮不到
         assertTrue(
             "handler 路不能因为快照为空就 return original",

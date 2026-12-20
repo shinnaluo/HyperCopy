@@ -1,3 +1,34 @@
+## v1.324 — 代码质量低：两条接管路的两级判定收进一处，改一处不会再漏另一处
+
+这轮查「代码质量低」，按上一版预告做复制直达的去重。三条钩子里，`pm4.b` 那条（handler）
+和 `z79.f` 那条（cue）都有一模一样的一小段：读规则快照 → `resolve()` → 没命中就问
+`resolveBuiltIn()` 内置网盘表 → 还不行才放行。两边逐字雷同，只有日志前缀不一样。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `CopyDirectHook.rewrite()` 与 `CopyDirectCue.rewrite()` 各有一份「规则库 → 内置表」两级判定，13 行几乎逐字相同 | 这段是**唯一**决定「气泡换不换」的逻辑。以后调优先级（比如内置表要排在规则前面、或者要新增第三级）只要漏改一份，就会出现「handler 那条路好了、cue 那条路还落回浏览器」——而真机上哪条路被走到取决于系统版本，肉眼分不出来，只能靠猜。v1.321 修图标时就正好要同时改两处 | 在 `CopyDirectBridge` 里加 `decide(context, text, snapshot, classLoader, trace)`：先 `resolve()`，有结果直接返回；否则 `resolveBuiltIn()` 并把结果回调给调用方打日志。两处改成各一行调用，前缀仍由调用方拼（`b():` / `cue:`） |
+
+`trace` 用 Kotlin `fun interface Trace`，Java 侧直接写 `message -> note(module, "b(): " + message)`
+就是一行 lambda，不需要 Java 那边再开一个匿名类。日志文案有一处微调：cue 路原来打
+「也没认出」，现在和 handler 路统一成「也没认出这段文本」——只在诊断日志里，行为不变。
+
+核过没问题的（同类项，不动）：
+- `resolve()` / `resolveBuiltIn()` 本身没有重复：一个查规则快照、一个只认域名，职责不重叠。
+- 两条路的「取文本」差异是真实的差异，不能合并：handler 从 `Bundle["in"]` 的 JSON 取
+  `recognitionText`，cue 从 `Intention.params` 取，且取不到时还能退到系统存的 intent URI。
+- 两条路的「判同一个包」行为不同也是故意的：cue 有原包名可比（相同就跳过改写），
+  handler 的入口 Bundle 里没有原包名，只能靠 `target_code`。
+- `Note.first` 与 `note` 仍是两条独立通道：前者只记第一次（cue 会被反复调），
+  后者每次都记（handler 需要看到每次进入）。
+
+`CopyDirectFallbackTest` 里「两处接管都留了内置表兜底」这条改为盯新结构：
+两条路都必须调 `INSTANCE.decide(`、`decide` 里必须真的问内置表、规则命中才允许提前返回。
+
+单测 792 → **792**（这次是改结构，没新增用例；原断言同步到新调用点）。
+
+下一轮查「要求多余权限」：把 `AndroidManifest.xml` 的 `uses-permission` 与
+`META-INF/xposed/scope.list` 逐条对一遍代码里真实的调用点，看有没有声明了却根本没用到的。
+
 ## v1.323 — 无用代码：cue 那条路少反射一个从不使用的键，方法注释不再两段叠着写
 
 这轮查「无用代码」，范围按上一版的预告限定在复制直达的三处钩子。这三个文件的共同难点是
