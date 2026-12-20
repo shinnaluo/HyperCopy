@@ -1,3 +1,25 @@
+## v1.340 — 代码质量低：cue 改写写不进也用「已改写」报成功
+
+这轮查「代码质量低」，先按上一版预告把 `hook/` 下 `catch (Throwable)` 的落点过了一遍：
+`CopyDirectHook`（图标 URI、快照、模式、调用痕、状态读写）、`CopyDirectBubble`（挂载、换图）都已
+按「留一条能看到真实原因的 WARN」处理成 `HookLog.w` + 说明，`HookLog.init` 读不到 prefs 也补过 WARN；
+`CopyDirectDexScan` 三处失败统一 `Log.d` 一句话。这些都合格。
+
+问题集中在 `CopyDirectCue.write`。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `write(cue, key, value)` 是 `void`：循环里没找到 `f5c.d(t62,Object)` 就直接返回，反射异常被空 `catch` 吞掉；`rewrite` 随后无条件落探针并打 `copy direct cue: X -> Y，标题=…` | 探针和日志都报「改写成功」，可四项里可能一项都没写进去——气泡还是系统选的那个 App。这与本项目反复踩过的形态一模一样（日志绿、现场红），而且会把排查引向 hook、作用域、字段名，唯独不会怀疑「写没成功」 | `write` 改为 `return boolean`（命中并 invoke 成功才 true，找不到方法/抛异常都 false）。`rewrite` 里目标包是根：写不进就 `Note` + `HookLog.w` 并 `return original`，不给系统原来那个 App 改名；App 名 / 标题 / 图标名写不进各自留一句 WARN 说明气泡上会看到什么，其余照旧 |
+
+核过、确认没问题的：`CopyDirectHook` 的 `iconUri`、`snapshot`、`rewriteRequested`、`noteCalled`、
+`writeState(UnlessOk)` 五处 catch 都有 WARN 与「这对接管意味着什么」的注释；`CopyDirectBubble`
+挂载失败 WARN、换图失败 DEBUG（包不存在是正常情况，不该刷 WARN），口径合理；`HookLog.i` 走 BASIC 档，
+复制直达的诊断行默认就能出来。
+
+单测 826 → **828**（新增 `CopyDirectCueWriteTest` 两条：write 必须回报成败、四项写入都必须检查返回值且目标包失败要整条放行）。
+
+下一轮查「要求多余权限」：`AndroidManifest.xml` 的 11 条权限与运行期申请再对一遍（`POST_NOTIFICATIONS`、`RECEIVE_SMS`、`FOREGROUND_SERVICE_SPECIAL_USE`、`QUERY_ALL_PACKAGES`），确认本轮没因删分支影响权限路径；顺便看 `SmsCodeBridgeReceiver` 这类 exported 组件有没有可以收窄的。
+
 ## v1.339 — 无用代码：minSdk 33 下恒真的版本分支（6 处）
 
 这轮查「无用代码」。按上一版预告把 `SDK_INT` 判断全扫了一遍：`minSdk = 33`，凡拿

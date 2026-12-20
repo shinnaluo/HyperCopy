@@ -147,17 +147,28 @@ public final class CopyDirectCue {
             Note.first(module, "cue: 系统本来就是 " + trimmed + "，不用改");
             return original;
         }
-        write(cue, packageKey, decision.getPackageName());
+        // 目标包是根：它没改成功，其余几项改了也只是给系统原来那个 App 换名字，不如整条放行
+        if (!write(cue, packageKey, decision.getPackageName())) {
+            Note.first(module, "cue: 目标包写不进，放行");
+            HookLog.w(module, LOG_TAG, "copy direct cue: 目标包写不进，放行 " + trimmed, null);
+            return original;
+        }
         // 气泡上的 App 名（「在夸克网盘中打开」里的「夸克网盘」）与标题分开两个键
-        if (nameKey != null) write(cue, nameKey, decision.getLabel());
-        if (titleKey != null) write(cue, titleKey, decision.getTitle());
+        if (nameKey != null && !write(cue, nameKey, decision.getLabel())) {
+            HookLog.w(module, LOG_TAG, "copy direct cue: App 名写不进，气泡会留着旧名字", null);
+        }
+        if (titleKey != null && !write(cue, titleKey, decision.getTitle())) {
+            HookLog.w(module, LOG_TAG, "copy direct cue: 标题写不进，气泡会留着旧标题", null);
+        }
         // 图标是 aicr 自己的 drawable 资源名（`app_icon_xxx` / `notification_icon_website`），
         // 不是 URI：系统按名字去自己包里取图，塞 URI 它取不到，整条 cue 可能被丢弃
         if (iconKey != null) {
             // 名字必须落地校验：`app_icon_com_quark_browser` 这种系统不认识的包里没有对应图，
             // 写进去等于没图标，气泡可能整块不画。取不到就换通用网页图。
-            write(cue, iconKey,
-                CopyDirectIcons.INSTANCE.usableResName(context, decision.getIconRes()));
+            if (!write(cue, iconKey,
+                CopyDirectIcons.INSTANCE.usableResName(context, decision.getIconRes()))) {
+                HookLog.w(module, LOG_TAG, "copy direct cue: 图标名写不进，会沿用系统图标", null);
+            }
         }
         CopyDirectBubble.remember(decision.getTitle(), decision.getLabel(), decision.getPackageName());
         CopyDirectProbe.mark("cue: " + trimmed + " -> " + decision.getPackageName());
@@ -202,19 +213,27 @@ public final class CopyDirectCue {
         return null;
     }
 
-    /** `f5c.d(t62, Object)` 写值。 */
-    private static void write(Object cue, Object key, String value) {
-        if (key == null || value == null) return;
+    /**
+     * `f5c.d(t62, Object)` 写值，返回「到底写进去没有」。
+     *
+     * 以前是 void：找不到方法直接返回、异常被 catch 吞掉，上层照样打「已改写」。
+     * 于是日志说改好了、气泡纹丝不动——本项目被这种「日志成功、现场失败」坑过好几次。
+     * 现在目标包没写进去就整条放行，其余项没写进去至少留一句 WARN。
+     */
+    private static boolean write(Object cue, Object key, String value) {
+        if (key == null || value == null) return false;
         try {
             for (Method method : cue.getClass().getDeclaredMethods()) {
                 if (!method.getName().equals("d") || method.getParameterCount() != 2) continue;
                 method.setAccessible(true);
                 method.invoke(cue, key, value);
-                return;
+                return true;
             }
         } catch (Throwable throwable) {
-            // 写不进就是这一项没改，别的照旧
+            // 写不进只是这一项没改；成不成由返回值告诉调用方
+            return false;
         }
+        return false;
     }
 
     /** 可选的键：拿不到就不是错误，只是少一条兜底路径。 */
