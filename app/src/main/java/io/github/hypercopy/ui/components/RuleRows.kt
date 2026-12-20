@@ -276,6 +276,18 @@ private const val TocRowBaseIndent = 4
 private const val TocRowIndentStep = 16
 
 /**
+ * 缩进行的引导线几何。
+ *
+ * 四个值必须一起动：线画在「上一级缩进起点再右移 [TocGuideInset]」，与正文之间留
+ * `TocRowIndentStep - TocGuideInset` 的空隙；上下各让 [TocGuideVerticalInset]，相邻两行的
+ * 线之间留出 2 倍这个值，看起来才是一段一段挂在父级下面，而不是一根连到底的通栏竖线。
+ */
+private val TocGuideInset = 5.dp
+private val TocGuideWidth = 2.dp
+private val TocGuideCorner = 1.dp
+private val TocGuideVerticalInset = 8.dp
+
+/**
  * 书籍目录页式的一条：编号 + 名称 + 右侧标注。
  * 组内优先级的层级靠左侧缩进和「第 N 优先级」小标题区分，同层多条 = 同层候选 App。
  */
@@ -325,12 +337,13 @@ internal fun RuleTocRow(
             // 缩进的行在左侧补一条引导线，层级是「挂在上一条下面」而不是凭空右移
             .drawBehind {
                 if (tierIndent <= 0) return@drawBehind
-                val lineX = (TocRowBaseIndent + (tierIndent - 1) * TocRowIndentStep).dp.toPx() + 5.dp.toPx()
+                val lineX = (TocRowBaseIndent + (tierIndent - 1) * TocRowIndentStep).dp.toPx() + TocGuideInset.toPx()
+                val inset = TocGuideVerticalInset.toPx()
                 drawRoundRect(
                     color = guideColor,
-                    topLeft = Offset(lineX, 8.dp.toPx()),
-                    size = Size(2.dp.toPx(), size.height - 16.dp.toPx()),
-                    cornerRadius = CornerRadius(1.dp.toPx()),
+                    topLeft = Offset(lineX, inset),
+                    size = Size(TocGuideWidth.toPx(), size.height - inset * 2),
+                    cornerRadius = CornerRadius(TocGuideCorner.toPx()),
                 )
             }
             .combinedClickable(

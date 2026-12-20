@@ -1,3 +1,29 @@
+## v1.302 — 规则行引导线的几何收成四个具名常量
+
+这轮查「布局逻辑复杂」。上一版预告点的是 `RuleRows` 引导线里那串裸数字、`RuleListSections`
+的分组块间距 10dp，以及 v1.294 把 `navigationBarsPadding()` 挂在传给 content 的 Modifier 上
+是否仍只落在滚动容器。
+
+`navigationBarsPadding()` 那一条核过是干净的：全仓只有 `SecondaryPageScaffold` 一处调用，
+九个二级页拿到的 Modifier 都交给 `LazyColumn` 或滚动 `Column`（`RuleEditorPage`、
+`SystemLinkAppDetailPage` 走 `.then(scrollModifier)`），没有挂到不可滚动的 `Box` 上。
+
+真正改的是引导线。`RuleTocRow` 的 `drawBehind` 里原本是 `5.dp`、`8.dp`、`2.dp`、`1.dp`、
+`size.height - 16.dp` 五个裸数字，彼此有依赖却看不出关系：线要画在「上一级缩进起点右移
+5dp」，宽度 2dp，上下各让 8dp（所以高度减的是 16），圆角 1dp。改缩进步长 `TocRowIndentStep`
+时很容易只改一处，线就跑到文字左边或者压到行外。现在收成 `TocGuideInset`、`TocGuideWidth`、
+`TocGuideCorner`、`TocGuideVerticalInset` 四个常量，KDoc 写明「四个要一起动」以及上下留白
+为什么是两倍。绘制结果与改前逐像素一致。
+
+分组块那 10dp 没动：它既不是 `SpacingSm` 也不是 `SpacingMd`，但改成 12dp 会实打实改变观感，
+不在「顺手」的范围内，留给 UI 统一那类再定。
+
+新增 `RuleGuideGeometryTest` 两条：四个常量在位；`drawBehind` 块里不再出现裸 dp 数字。
+
+下一轮查「功能欠缺」：网盘分享链接的深链解析（百度 `surl` 提取、123 网盘 scheme 改写、蓝奏域名族）
+目前规则库里一条都没有；另外邮件验证码的「复制到剪贴板 / 自动填入」两个开关与短信侧共用同一个
+prefs 键，脚注里没说清。
+
 ## v1.301 — 上岛文字先清洗；岛参数补息屏标题与 3072 字节守卫
 
 对照 HyperEnhance（另一个 HyperOS 超级岛模块）的做法，先把岛这一层能独立验证的部分收紧。
