@@ -1,3 +1,49 @@
+## v1.303 — 原生「复制直达」：把系统气泡的目标换成规则命中的 App
+
+用户要的是截图里那种效果：复制一条网盘链接，系统自己弹出「在夸克网盘中打开」。
+这条路和超级岛完全无关——气泡由 `com.xiaomi.aicr`（澎湃AI引擎）产出，模块只要在那个进程里
+把「打开哪个 App」换掉。
+
+先把真实契约摸清（反编译 4.14.0）：处理器类 `pm4` 实现 `w55`，入口是
+`Bundle b(Context, Bundle)`，入参 Bundle 的 `in` 是一段 JSON（`{tag, recognitionText}`），
+返回 `{target_code, target_out}`；`target_code == 0` 表示系统已经算出一个可用结果。所以接管
+不需要改它那 23 个 tag 分支，也不用碰 `wu8` 里那堆图标常量——等 `b()` 跑完，用同类的
+`Bundle f(title, desc, iconUri, Intent)` 造一份新的返回即可。
+
+改动：
+
+- `scope.list` 与 `arrays.xml` 同时加上 `com.xiaomi.aicr`。**用户要在 LSPosed 里手动勾选它**，
+  模块侧无法代劳；入口 `HookEntry.onPackageLoaded` 只对这一个包生效，其它包一律不管。
+- 新增 `CopyDirectHook`：按静态常量 `TAG == GetCopyDirectDataHandler` 认类（先试已知混淆名，
+  认不到再限时 3 秒扫短名类并逐个核对 TAG），hook 入口方法。所有失败路径都是「原样放行」：
+  系统没认出文本（`target_code != 0`）、快照没同步、规则没命中、改写异常，一律返回原结果，
+  绝不凭空造一个气泡。
+- 新增 `CopyDirectBridge`：用**同一份** `resolveRuleCandidates` 匹配，避免自己再写一套
+  匹配逻辑和 App 侧漂移。标题按系统口径生成「在 X 中打开」，图标不用系统那套只能取自家 drawable
+  的 `g()`，改为把目标 App 图标写进它 `externalCacheDir/action_copy_direct_icon/`、再用它自己的
+  `HceFileProvider` authority 生成 URI（和系统那条路径完全同构），写不出来就退回系统图标。
+- 规则怎么过去：新增 `RuleSnapshotSync`，把启用规则 `rulesToJson` 后写进 hook 侧共享 prefs
+  （`KEY_RULES_SNAPSHOT`，内容没变不重写），App 启动与每次规则落盘时同步一次。不让 App 现算
+  再递结果，是因为气泡只活几秒、等不起一次冷启动。
+- 新模式 `MiuiDirect`（存值 `miui_direct`），设置页在支持超级岛的机器上出现「小米复制直达（气泡）」。
+  非小米机器由 `effectiveJumpNotificationMode` 降级成普通通知，避免「选了之后复制完一片安静」。
+- 降级兜底：进入这个模式后模块自己一条通知都不发，所以 `PendingJumpCoordinator` 先读 hook 写回的
+  状态（`KEY_COPY_DIRECT_STATE`，形如 `ok:<类名>`），没挂着就当场按超级岛发，不会因为用户漏勾
+  一个作用域而彻底静默。渠道表里这个模式没有渠道（气泡归系统）。
+
+测试：新增 `CopyDirectModeTest`（4 条：存值读回、与超级岛/普通不同值、不支持机型降级、支持机型保持）；
+新增 `CopyDirectHookSourceTest`（7 条源文件守卫：作用域含 aicr、入口只认目标包、`target_code != 0`
+不改写、异常原样放行、走同一份规则引擎、图标目录与 authority、hook 侧不读规则文件）。
+顺手更新两处守门测试：作用域从「只有 system」改成「必须同时含 system 与 aicr」且不再出现 android；
+渠道测试改为「不提醒与复制直达都没有渠道」。722 → 734。
+
+**还没验证的**：真机效果（需要用户在 LSPosed 里勾上澎湃AI引擎并重启）。5.0 之后的版本若改了
+处理器类结构，`install` 会在 prefs 里写明 `未找到 ...` 或 `hook 失败: ...`，届时看诊断页即可。
+
+下一轮查「前后逻辑冲突」：设置页这个新模式与「绕过超级岛限制」开关的联动（目前那个开关只认
+超级岛与验证码岛）、记录页里这个模式的落库文案，以及 `effectiveJumpNotificationMode` 的降级
+在首页权限卡上的显示是否一致。
+
 ## v1.302 — 规则行引导线的几何收成四个具名常量
 
 这轮查「布局逻辑复杂」。上一版预告点的是 `RuleRows` 引导线里那串裸数字、`RuleListSections`

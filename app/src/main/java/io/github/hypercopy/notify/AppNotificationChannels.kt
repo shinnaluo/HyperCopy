@@ -51,6 +51,8 @@ object AppNotificationChannels {
         JumpNotificationMode.Normal -> JUMP_NORMAL
         JumpNotificationMode.Live -> JUMP_LIVE
         JumpNotificationMode.MiuiIsland -> JUMP_ISLAND
+        // 复制直达的气泡由系统自己弹，模块不参与，也就没有自己的渠道
+        JumpNotificationMode.MiuiDirect -> null
     }
 
     /**

@@ -59,6 +59,12 @@ internal fun jumpNotificationModeOptions(islandSupported: Boolean = true) = list
     } else {
         null
     },
+    // 复制直达同样靠小米这一套（`com.xiaomi.aicr` + 系统气泡），非小米机器上一律不出现
+    if (islandSupported) {
+        JumpNotificationModeOption(stringResource(R.string.jump_notification_mode_miui_direct), JumpNotificationMode.MiuiDirect)
+    } else {
+        null
+    },
 )
 
 /**

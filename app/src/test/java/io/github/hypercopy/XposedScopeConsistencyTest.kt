@@ -41,9 +41,18 @@ class XposedScopeConsistencyTest {
     }
 
     @Test
-    fun `作用域是 system 而不是 android`() {
+    fun `作用域里没有再写 android`() {
         val legacy = arrayScope()
         if (legacy.isEmpty()) return
-        assertTrue("hook 在 system_server 里，作用域必须是 system", legacy == setOf("system"))
+        assertTrue("android 是「一个叫 android 的 App」，勾了它等于什么都没勾", "android" !in legacy)
+    }
+
+    @Test
+    fun `剪贴板 hook 的宿主与复制直达的宿主都在作用域里`() {
+        val legacy = arrayScope()
+        if (legacy.isEmpty()) return
+        // 一个本进程（ClipboardService 跑在 system_server），一个跨进程（系统气泡在澎湃AI引擎里）
+        assertTrue("system_server", "system" in legacy)
+        assertTrue("复制直达", "com.xiaomi.aicr" in legacy)
     }
 }

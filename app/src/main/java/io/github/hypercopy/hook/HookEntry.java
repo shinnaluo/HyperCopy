@@ -107,6 +107,22 @@ public class HookEntry extends XposedModule {
             + ", api=" + getApiVersion());
     }
 
+    /**
+     * 复制直达：模块在 `com.xiaomi.aicr` 里要插一手，把系统选的目标 App 换成规则命中的那个。
+     *
+     * 其它包一律不管——作用域里多勾了谁，这里都不会多做一个 hook。
+     */
+    @Override
+    public void onPackageLoaded(@NonNull PackageLoadedParam param) {
+        if (!CopyDirectHook.targetPackage().equals(param.getPackageName())) return;
+        logDebug("copy direct package loaded: " + param.getPackageName());
+        try {
+            CopyDirectHook.install(this, param.getDefaultClassLoader());
+        } catch (Throwable throwable) {
+            logWarn("install copy direct hook failed", throwable);
+        }
+    }
+
     @Override
     public void onSystemServerStarting(@NonNull SystemServerStartingParam param) {
         installClipboardHooksWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);

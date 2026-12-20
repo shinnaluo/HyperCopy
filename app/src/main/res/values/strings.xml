@@ -44,6 +44,7 @@
     <string name="jump_notification_mode_normal">普通通知</string>
     <string name="jump_notification_mode_live">实时通知</string>
     <string name="jump_notification_mode_miui_island">小米超级岛</string>
+    <string name="jump_notification_mode_miui_direct">小米复制直达（气泡）</string>
     <string name="miui_island_bypass_restriction">绕过超级岛限制</string>
     <string name="miui_island_bypass_restriction_summary">发送小米超级岛通知前临时断开 xmsf 网络，仅 Shizuku 模式可用</string>
     <string name="detect_cloned_app">检测双开应用</string>

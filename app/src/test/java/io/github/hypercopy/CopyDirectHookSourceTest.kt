@@ -1,0 +1,72 @@
+package io.github.hypercopy
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 复制直达这套逻辑读源文件守着。
+ *
+ * 这里的东西没法在 JVM 单测里真跑：它 hook 的是厂商 App 的混淆类，只能在真机上验。
+ * 所以把「一旦改错就会静默失效」的几条约束钉在源码结构上——它们同时是给人看的规则说明。
+ */
+class CopyDirectHookSourceTest {
+
+    private fun source(path: String): String {
+        val file = File(path)
+        return if (file.exists()) file.readText() else ""
+    }
+
+    private val hook = source("src/main/java/io/github/hypercopy/hook/CopyDirectHook.java")
+    private val bridge = source("src/main/java/io/github/hypercopy/hook/CopyDirectBridge.kt")
+    private val entry = source("src/main/java/io/github/hypercopy/hook/HookEntry.java")
+    private val scope = source("src/main/resources/META-INF/xposed/scope.list")
+
+    @Test
+    fun `作用域里必须有澎湃AI引擎`() {
+        // 没有这一行，模块在那个进程里根本不加载，功能再对也不会生效
+        assertTrue(scope.lines().map { it.trim() }.contains("com.xiaomi.aicr"))
+    }
+
+    @Test
+    fun `入口在包加载时只认自己的目标包`() {
+        assertTrue(entry.contains("onPackageLoaded"))
+        assertTrue(entry.contains("CopyDirectHook.targetPackage()"))
+    }
+
+    @Test
+    fun `系统没认出文本时不改写`() {
+        // target_code != 0 意味着系统压根没准备气泡；这时候塞一个成功 Bundle 是凭空造气泡
+        assertTrue(hook.contains("target_code"))
+        assertTrue(hook.contains("!= 0) return original"))
+    }
+
+    @Test
+    fun `改写失败一律原样放行`() {
+        assertTrue(hook.contains("catch (Throwable throwable)"))
+        assertTrue(hook.contains("return original;"))
+    }
+
+    @Test
+    fun `匹配走的是同一份规则引擎`() {
+        // 自己另写一套匹配，早晚和 App 里的结果不一致（候选顺序、退让链、浏览器兜底都算在内）
+        assertTrue(bridge.contains("resolveRuleCandidates("))
+        assertTrue(bridge.contains("rulesFromJson("))
+    }
+
+    @Test
+    fun `图标落在系统自己认的目录和 authority 上`() {
+        assertTrue(bridge.contains("action_copy_direct_icon"))
+        assertTrue(bridge.contains("HceFileProvider"))
+    }
+
+    @Test
+    fun `规则快照由 App 推、hook 只读`() {
+        val sync = source("src/main/java/io/github/hypercopy/data/rules/RuleSnapshotSync.kt")
+        assertTrue(sync.contains("Config.KEY_RULES_SNAPSHOT"))
+        assertTrue(sync.contains("rulesToJson("))
+        // hook 侧不许自己读规则文件（跨 uid 读不到），只读 prefs 快照
+        assertEquals(false, hook.contains("filesDir"))
+    }
+}

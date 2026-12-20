@@ -14,6 +14,7 @@ enum class JumpNotificationMode(val value: String) {
     Normal(Config.JUMP_NOTIFICATION_MODE_NORMAL),
     Live(Config.JUMP_NOTIFICATION_MODE_LIVE),
     MiuiIsland(Config.JUMP_NOTIFICATION_MODE_MIUI_ISLAND),
+    MiuiDirect(Config.JUMP_NOTIFICATION_MODE_MIUI_DIRECT),
     ;
 
     companion object {
@@ -37,5 +38,10 @@ enum class JumpNotificationMode(val value: String) {
 fun effectiveJumpNotificationMode(
     mode: JumpNotificationMode,
     islandSupported: Boolean,
-): JumpNotificationMode =
-    if (mode == JumpNotificationMode.MiuiIsland && !islandSupported) JumpNotificationMode.Normal else mode
+): JumpNotificationMode = when {
+    mode == JumpNotificationMode.MiuiIsland && !islandSupported -> JumpNotificationMode.Normal
+    // 复制直达同样是小米私有那套（`com.xiaomi.aicr` + 系统气泡），非小米机器上选了它也
+    // 只会在复制后一片安静，连条普通通知都没有。降级到实时通知，至少还看得见。
+    mode == JumpNotificationMode.MiuiDirect && !islandSupported -> JumpNotificationMode.Normal
+    else -> mode
+}

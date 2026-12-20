@@ -36,6 +36,7 @@
     <string name="jump_notification_mode_normal">Normal notification</string>
     <string name="jump_notification_mode_live">Live notification</string>
     <string name="jump_notification_mode_miui_island">HyperIsland</string>
+    <string name="jump_notification_mode_miui_direct">MIUI copy bubble</string>
     <string name="miui_island_bypass_restriction">Bypass Super Island restriction</string>
     <string name="miui_island_bypass_restriction_summary">Temporarily disconnect xmsf network before sending Xiaomi Super Island notifications. Shizuku mode only.</string>
     <string name="detect_cloned_app">Detect cloned apps</string>

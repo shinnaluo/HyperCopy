@@ -13,6 +13,7 @@ import android.app.Notification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import io.github.hypercopy.App
 import io.github.hypercopy.AppIconCache
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
@@ -28,6 +29,7 @@ import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.rules.RuleUsageStore
+import io.github.hypercopy.data.settings.CopyDirectStatus
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -69,7 +71,23 @@ object PendingJumpCoordinator {
         sourceText: String = "",
     ) {
         val appContext = context.applicationContext
-        val mode = SettingsRepository(appContext).readJumpNotificationModeSetting()
+        val configured = SettingsRepository(appContext).readJumpNotificationModeSetting()
+        // 复制直达没有自己的通知：气泡由系统弹，模块只在 aicr 进程里改「打开哪个 App」。
+        // hook 真的挂着就什么都不发——否则一次复制会同时冒出系统气泡和我们的岛；
+        // 没挂着（用户没在 LSPosed 里勾那个作用域、或那一版改了类结构）就当场降级到超级岛，
+        // 不能因为一个勾选就让「复制之后一片安静」。
+        if (configured == JumpNotificationMode.MiuiDirect) {
+            if (CopyDirectStatus.isActive(App.xposedService)) {
+                HyperLog.d(TAG, "copy direct active, skip jump notification")
+                return
+            }
+            HyperLog.d(TAG, "copy direct hook not active, fall back to island")
+        }
+        val mode = if (configured == JumpNotificationMode.MiuiDirect) {
+            JumpNotificationMode.MiuiIsland
+        } else {
+            configured
+        }
         if (mode == JumpNotificationMode.None) {
             launch(appContext, jump, clearClipboardAfterJump, sourceText)
             return

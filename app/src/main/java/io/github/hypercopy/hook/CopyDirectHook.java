@@ -1,0 +1,250 @@
+package io.github.hypercopy.hook;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+
+import android.util.Log;
+
+import org.json.JSONObject;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Enumeration;
+
+import io.github.hypercopy.Config;
+import io.github.libxposed.api.XposedModule;
+
+/**
+ * 接管小米「复制直达」的结果：把系统选的那个 App 换成 HyperCopy 规则命中的 App。
+ *
+ * 系统侧的契约只有四个方法（反编译 `com.xiaomi.aicr` 4.14.0 得到，混淆名 `pm4`）：
+ * <ul>
+ *   <li>{@code Bundle b(Context, Bundle)}：入口，入参 Bundle 里 {@code in} 是一段 JSON
+ *       （{@code {tag:int, recognitionText:String}}），返回 {@code {target_code, target_out}}；</li>
+ *   <li>{@code Bundle f(String title, String desc, String iconUri, Intent)}：包一个成功结果；</li>
+ *   <li>{@code String g(Context, int)}：把自家资源 id 转成 FileProvider URI；</li>
+ *   <li>{@code Bundle a(...)}：失败结果。</li>
+ * </ul>
+ *
+ * 所以接管不需要碰 {@code wu8} 里那堆图标常量，也不用改任何分支——等 {@code b()} 跑完、
+ * 系统已经算好一个可用结果（{@code target_code == 0}）之后，用同一个 {@code f()} 造一份新的返回即可。
+ * 系统自己认不出这段文本时（{@code target_code != 0}）我们也不掺和：那时候没有气泡可换。
+ *
+ * 版本容错：类名和 {@code wu8} 一样是 R8 混淆出来的，换一版就可能变，所以先试已知名，
+ * 再按「静态常量 TAG == GetCopyDirectDataHandler」扫一遍 dex，全程限时；扫不到就如实记一句
+ * 「未接管」，不留任何半截 hook。
+ */
+public final class CopyDirectHook {
+
+    private static final String LOG_TAG = "HyperCopy";
+    private static final String TARGET_PACKAGE = "com.xiaomi.aicr";
+    /** 处理器类里的静态常量，用来认类——比认混淆名稳。 */
+    private static final String HANDLER_TAG = "GetCopyDirectDataHandler";
+    /** 已知的混淆名（4.14.0 实测）。换版本时会失效，失效就走 dex 扫描。 */
+    private static final String[] KNOWN_NAMES = {"pm4"};
+    /** 只扫名字短的类：R8 混淆出来的名字都很短，长名的一定不是它，省掉几千次反射。 */
+    private static final int MAX_SCAN_NAME_LENGTH = 6;
+    private static final long SCAN_BUDGET_MILLIS = 3000L;
+    /** 规则快照缓存：一次复制读一次 prefs 是跨进程 binder，连着复制会很吃亏。 */
+    private static final long SNAPSHOT_CACHE_MILLIS = 3000L;
+
+    private static volatile boolean installed;
+    private static volatile String cachedSnapshot;
+    private static volatile long cachedSnapshotAt;
+
+    private CopyDirectHook() {}
+
+    public static boolean install(XposedModule module, ClassLoader classLoader) {
+        if (installed) return true;
+        try {
+            Class<?> handlerClass = findHandlerClass(classLoader);
+            if (handlerClass == null) {
+                writeState(module, "未找到 " + HANDLER_TAG + "（可能版本不匹配）");
+                Log.w(LOG_TAG, "copy direct handler not found");
+                return false;
+            }
+            Method entry = handlerClass.getDeclaredMethod("b", Context.class, Bundle.class);
+            Method pack = handlerClass.getDeclaredMethod("f", String.class, String.class, String.class, Intent.class);
+            entry.setAccessible(true);
+            pack.setAccessible(true);
+            module.hook(entry).setId("hypercopy_copy_direct_entry").intercept(chain -> {
+                Object original = chain.proceed();
+                try {
+                    return rewrite(module, chain.getArgs().toArray(), original, pack);
+                } catch (Throwable throwable) {
+                    // 任何一步出问题都原样放行：少接管一次，也好过复制后什么都不弹
+                    Log.w(LOG_TAG, "copy direct rewrite failed", throwable);
+                    return original;
+                }
+            });
+            installed = true;
+            writeState(module, "ok:" + handlerClass.getName());
+            Log.i(LOG_TAG, "copy direct hooked: " + handlerClass.getName());
+            return true;
+        } catch (Throwable throwable) {
+            writeState(module, "hook 失败: " + throwable);
+            Log.w(LOG_TAG, "copy direct hook failed", throwable);
+            return false;
+        }
+    }
+
+    private static Object rewrite(XposedModule module, Object[] args, Object original, Method pack)
+        throws Exception {
+        if (!(original instanceof Bundle)) return original;
+        Bundle result = (Bundle) original;
+        // 系统自己没认出这段文本时没有气泡可换，别硬塞一个
+        if (result.getInt("target_code", -1) != 0) return original;
+        Context context = null;
+        Bundle input = null;
+        for (Object arg : args) {
+            if (arg instanceof Context) context = (Context) arg;
+            else if (arg instanceof Bundle) input = (Bundle) arg;
+        }
+        if (context == null || input == null) return original;
+        String text = recognitionText(input);
+        if (text == null || text.trim().isEmpty()) return original;
+        String snapshot = snapshot(module);
+        if (snapshot == null || snapshot.isEmpty()) return original;
+        CopyDirectBridge.Decision decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot);
+        if (decision == null) return original;
+        Object rewritten = pack.invoke(null, decision.getTitle(), decision.getDetail(), decision.getIconUri(),
+            decision.getIntent());
+        if (rewritten instanceof Bundle && ((Bundle) rewritten).getInt("target_code", -1) == 0) {
+            writeAlive(module);
+            Log.i(LOG_TAG, "copy direct -> " + decision.getPackageName());
+            return rewritten;
+        }
+        return original;
+    }
+
+    /** 入口 Bundle 里 `in` 是一段 JSON，认不出就返回 null（不认识的结构不猜）。 */
+    private static String recognitionText(Bundle input) {
+        try {
+            String raw = input.getString("in");
+            if (raw == null || raw.isEmpty()) return null;
+            JSONObject json = new JSONObject(raw);
+            String text = json.optString("recognitionText", "");
+            return text.isEmpty() ? null : text;
+        } catch (Throwable throwable) {
+            return null;
+        }
+    }
+
+    private static String snapshot(XposedModule module) {
+        long now = System.currentTimeMillis();
+        if (cachedSnapshot != null && now - cachedSnapshotAt < SNAPSHOT_CACHE_MILLIS) return cachedSnapshot;
+        try {
+            SharedPreferences prefs = module.getRemotePreferences(Config.PREFS_NAME);
+            cachedSnapshot = prefs.getString(Config.KEY_RULES_SNAPSHOT, null);
+            cachedSnapshotAt = now;
+            return cachedSnapshot;
+        } catch (Throwable throwable) {
+            return null;
+        }
+    }
+
+    private static void writeState(XposedModule module, String state) {
+        try {
+            module.getRemotePreferences(Config.PREFS_NAME).edit()
+                .putString(Config.KEY_COPY_DIRECT_STATE, state)
+                .commit();
+        } catch (Throwable ignored) {
+            // 写不进状态不影响接管本身
+        }
+    }
+
+    private static void writeAlive(XposedModule module) {
+        try {
+            module.getRemotePreferences(Config.PREFS_NAME).edit()
+                .putLong(Config.KEY_COPY_DIRECT_ALIVE, System.currentTimeMillis())
+                .commit();
+        } catch (Throwable ignored) {
+            // 心跳只是给诊断页看的
+        }
+    }
+
+    /**
+     * 找处理器类：先试已知混淆名，再按静态常量 TAG 扫 dex。
+     *
+     * 扫描只看短名类并限时 3 秒——扫描是为了将来某版改了混淆名还能自己找到，
+     * 找不到也只是这一版不接管，不影响任何别的功能。
+     */
+    private static Class<?> findHandlerClass(ClassLoader classLoader) {
+        for (String name : KNOWN_NAMES) {
+            Class<?> candidate = candidate(classLoader, name);
+            if (candidate != null) return candidate;
+        }
+        long deadline = System.currentTimeMillis() + SCAN_BUDGET_MILLIS;
+        try {
+            Field pathListField = Class.forName("dalvik.system.BaseDexClassLoader", false, classLoader)
+                .getDeclaredField("pathList");
+            pathListField.setAccessible(true);
+            Object pathList = pathListField.get(classLoader);
+            if (pathList == null) return null;
+            Field elementsField = pathList.getClass().getDeclaredField("dexElements");
+            elementsField.setAccessible(true);
+            Object[] elements = (Object[]) elementsField.get(pathList);
+            if (elements == null) return null;
+            for (Object element : elements) {
+                if (element == null || System.currentTimeMillis() > deadline) break;
+                Object dexFile = readField(element, "dexFile");
+                if (dexFile == null) continue;
+                Enumeration<String> entries = dexEntries(dexFile);
+                if (entries == null) continue;
+                while (entries.hasMoreElements()) {
+                    if (System.currentTimeMillis() > deadline) return null;
+                    String name = entries.nextElement();
+                    if (name == null || name.length() > MAX_SCAN_NAME_LENGTH) continue;
+                    Class<?> candidate = candidate(classLoader, name);
+                    if (candidate != null) return candidate;
+                }
+            }
+        } catch (Throwable throwable) {
+            Log.d(LOG_TAG, "copy direct dex scan unavailable", throwable);
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Enumeration<String> dexEntries(Object dexFile) {
+        try {
+            Method entries = dexFile.getClass().getMethod("entries");
+            Object value = entries.invoke(dexFile);
+            return value instanceof Enumeration ? (Enumeration<String>) value : null;
+        } catch (Throwable throwable) {
+            return null;
+        }
+    }
+
+    private static Object readField(Object target, String name) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(target);
+        } catch (Throwable throwable) {
+            return null;
+        }
+    }
+
+    /** 静态常量 TAG 对得上才算找到：只认名字的话，换个包就撞到不相干的类。 */
+    private static Class<?> candidate(ClassLoader classLoader, String name) {
+        try {
+            Class<?> clazz = Class.forName(name, false, classLoader);
+            Field tagField = clazz.getDeclaredField("TAG");
+            tagField.setAccessible(true);
+            Object value = tagField.get(null);
+            if (!HANDLER_TAG.equals(value)) return null;
+            clazz.getDeclaredMethod("b", Context.class, Bundle.class);
+            clazz.getDeclaredMethod("f", String.class, String.class, String.class, Intent.class);
+            return clazz;
+        } catch (Throwable throwable) {
+            return null;
+        }
+    }
+
+    static String targetPackage() {
+        return TARGET_PACKAGE;
+    }
+}

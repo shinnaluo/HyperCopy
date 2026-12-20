@@ -3,6 +3,7 @@ package io.github.hypercopy
 import android.app.Application
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.AppIoScope
+import io.github.hypercopy.data.rules.RuleSnapshotSync
 import io.github.hypercopy.data.rules.TriggerIndexSync
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.mail.MailCodePoller
@@ -26,6 +27,8 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
                 .onFailure { HyperLog.d(HyperLog.TAG, "schedule mail poll at startup failed", it) }
             // 启动时把触发索引同步给 hook（重启后 hook 内存为空，靠这一次补回，避免退化成全量转发）
             TriggerIndexSync.sync(this@App)
+            // 复制直达进程用它自己那份规则判「打开哪个 App」，重启后也得补一次
+            RuleSnapshotSync.sync(this@App)
         }
     }
 
