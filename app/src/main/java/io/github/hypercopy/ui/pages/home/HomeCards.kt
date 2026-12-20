@@ -45,6 +45,9 @@ import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.StatCardHeight
 import io.github.hypercopy.ui.framework.StatusColors
+import io.github.hypercopy.ui.framework.StatusWatermarkOffsetX
+import io.github.hypercopy.ui.framework.StatusWatermarkOffsetY
+import io.github.hypercopy.ui.framework.StatusWatermarkSize
 import io.github.hypercopy.ui.framework.WideLayoutBreakpoint
 import io.github.hypercopy.ui.pages.settings.jumpNotificationModeLabel
 import io.github.hypercopy.ui.activities.MailCodeActivity
@@ -156,17 +159,18 @@ internal fun MainStatusCard(
         colors = CardDefaults.defaultColors(color = statusBackground),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier.fillMaxSize().offset(34.dp, 38.dp),
-                contentAlignment = Alignment.BottomEnd,
-            ) {
-                Icon(
-                    modifier = Modifier.size(136.dp),
-                    imageVector = MiuixIcons.Copy,
-                    contentDescription = null,
-                    tint = statusColor.copy(alpha = 0.78f),
-                )
-            }
+            // 直接锚右下角再推出去，省掉中间那层「填满父容器再对齐」的 Box：
+            // 原来那一层的唯一作用就是把 offset 和 bottomEnd 拆成两处写，读起来像是
+            // 先铺满再整体平移，实际上等价于「图标右下角 = 卡片右下角 + 偏移」。
+            Icon(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(StatusWatermarkOffsetX, StatusWatermarkOffsetY)
+                    .size(StatusWatermarkSize),
+                imageVector = MiuixIcons.Copy,
+                contentDescription = null,
+                tint = statusColor.copy(alpha = 0.78f),
+            )
             Column(modifier = Modifier.fillMaxSize().padding(CardInnerPadding)) {
                 Text(
                     text = stringResource(if (active) R.string.status_working else R.string.status_not_active),

@@ -100,6 +100,19 @@ val DockInset = 96.dp
 val StatCardHeight = 112.dp
 
 /**
+ * 首页状态卡右下角那个「出界」的复制图标。
+ *
+ * 三处数值是一套的：图标本身 136dp，锚在卡片右下角后再往右下各推一截，
+ * 让它在卡片边缘被裁掉一角，看起来像水印而不是贴图。以前这三个数直接写在
+ * `offset(34.dp, 38.dp)` 和 `size(136.dp)` 里，谁也说不清调大调小时该动哪个、
+ * 另外两个要不要跟着动；单独命名之后，改尺寸只要保证「推出量 ≈ 尺寸的四分之一」
+ * 这个比例，视觉就不会散。
+ */
+val StatusWatermarkSize = 136.dp
+val StatusWatermarkOffsetX = 34.dp
+val StatusWatermarkOffsetY = 38.dp
+
+/**
  * 首页改用宽屏布局的宽度断点。
  *
  * 以前是 HomePage 里一个裸 `600.dp`，别处想跟着变（平板、分屏）只能再猜一次。

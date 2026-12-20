@@ -1,3 +1,31 @@
+## v1.320 — 权限面复核（无多余项），顺手收掉首页状态卡的水印魔法数字
+
+这轮按八类里的「要求多余权限」查了一遍清单，结论是**没有多余权限可删**，逐条见下。既然这一类
+已经见底，就把任务里挂着的遗留一并收掉：`MainStatusCard` 里 `offset(34.dp, 38.dp)` + `size(136.dp)`
+三个裸数字（属「布局逻辑复杂」类）。
+
+权限逐条核对（都有活调用方，不动）：
+
+| 权限 | 实际用途 |
+|---|---|
+| `INTERNET` | 云端规则同步、更新检查、IMAP 收验证码 |
+| `QUERY_ALL_PACKAGES` | 应用列表/白名单、规则候选的应用名与图标 |
+| `POST_NOTIFICATIONS` | 跳转通知、验证码提醒 |
+| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` | Shizuku 剪贴板监控前台服务（清单里已带 `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`） |
+| `RECEIVE_SMS` | `SmsCodeReceiver` 收系统短信 |
+| `RECEIVE_BOOT_COMPLETED` | `BootReceiver` 重排 IMAP 轮询与监控 |
+| 4 个 `io.github.hypercopy.permission.*`（signature） | 都不是清单组件权限，而是 `registerReceiver(..., broadcastPermission, ...)` 里的广播权限，hook 侧与 App 侧各持一端 |
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 状态卡水印的三个数字裸写在布局里 | 改图标大小不知道该动哪个，另外两个要不要跟着动也没依据；靠读代码猜「34 和 136 是什么关系」 | 收进 `AppDimens`：`StatusWatermarkSize/OffsetX/OffsetY`，注释写明「推出量 ≈ 尺寸四分之一」这条比例 |
+| 水印套了两层 Box | 外层 `fillMaxSize().offset(...)`，里层 `contentAlignment = BottomEnd`，读起来像「先铺满再整体平移」，实际等价于「右下角 + 偏移」 | 去掉中间层，直接 `align(Alignment.BottomEnd).offset(...).size(...)`，视觉等价、代码只表达一件事 |
+
+新增 `HomeStatusCardLayoutTest`（3 条）：布局里不许再出现裸数字、常量必须定义在 `AppDimens` 且比例合理、
+不许把中间那层 `fillMaxSize().offset(` 补回来。
+
+单测 777 → **780**。
+
 ## v1.319 — 复制直达：补一条不依赖规则库的底线
 
 照着 HyperEnhance 的 `CopyDirectHooks` 逐行对了一遍，问题不在 hook 挂没挂上，而在**两处接管都把
