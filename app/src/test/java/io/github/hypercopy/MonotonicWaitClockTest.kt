@@ -29,6 +29,18 @@ class MonotonicWaitClockTest {
         assertTrue("应改用 elapsedRealtime", source.contains("elapsedRealtime()"))
     }
 
+    @Test
+    fun `系统链接缓存用单调时钟`() {
+        val source = read("src/main/java/io/github/hypercopy/clipboard/handling/SystemLinkHandler.kt")
+        if (source.isEmpty()) return
+        // URL → 处理它的包、通用浏览器集合这两份缓存都按时间过期。用墙钟的话，时间被回拨后
+        // now - stampedAt 变负数，「负数 < TTL」恒成立，缓存永远不会过期：新装的 App 不被看见，
+        // 换了默认浏览器也还往老地方送。判定统一走 withinWindow。
+        assertTrue("缓存时效不该用墙钟", !source.contains("currentTimeMillis"))
+        assertTrue("应改用 elapsedRealtime", source.contains("SystemClock.elapsedRealtime()"))
+        assertTrue("时效判定应走 withinWindow", source.contains("withinWindow("))
+    }
+
     private fun read(path: String): String {
         val file = File(path)
         if (!file.exists()) return ""

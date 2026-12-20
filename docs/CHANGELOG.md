@@ -1,3 +1,28 @@
+## v1.312 — 反应慢：系统链接那两份缓存还在用墙钟，时间被回拨就永不过期
+
+上一轮预告的「反应慢」，先把 `createJump` 的查询开销算清楚，结论是不用动：
+
+- 每个**没见过的新链接**：1 次 `queryIntentActivities(url)`（跨进程 IPC），结果进 16 条 LRU × 60s；
+- 「哪些是通用浏览器」：60s 一次 `queryIntentActivities(example.com)`，其余全靠缓存；
+- 同一条链接反复复制：0 次查询；
+- 「规则该不该让给系统链接」那一步（`prefersSystemLink`）和真正建跳转那一步都会调 `createJump`，
+  但第二次全命中缓存，不会多打一次 binder。
+
+所以查询次数已经到底了，这轮没有加缓存。真正有问题的是缓存的**时效判定**：
+
+| 问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `genericWebPackages` / `queryHandlerPackages` 用 `System.currentTimeMillis()` 做 TTL，且写成裸的 `now - stampedAt < TTL` | 墙钟被用户改时间或 NTP 回拨后，`now - stampedAt` 是负数，「负数 < TTL」 恒成立，这份缓存就被钉死在旧值上：新装的 App 永远不被看见、换掉的默认浏览器还往老地方送。项目里 `RuleEngine.isInstalled`、断网等待、监控稳定窗口三处早改成 `elapsedRealtime()` + `withinWindow()`，只有这里漏了 | 两处都换成 `SystemClock.elapsedRealtime()` + `withinWindow(now, stampedAt, TTL)`，和其它缓存同源 |
+
+`withinWindow` 里带了 `now >= then` 前置判断，所以「时间往回跳」时这些缓存会老老实实过期重查，
+而不是像裸减法那样把过期当成新鲜。
+
+单测 749 → 750（`MonotonicWaitClockTest` 新增「系统链接缓存用单调时钟」，和既有的断网等待、
+监控稳定窗口两条守卫并列）。
+
+下一轮查「布局逻辑复杂」：`MainStatusCard` 里 `offset(34.dp, 38.dp)` + `size(136.dp)` 这组
+装饰图标的魔法数字，看能不能换成按容器比例定位。
+
 ## v1.311 — 复制直达没生效的两个真原因：作用域从来没下发过；系统认不出时我们直接弃权
 
 真机反馈是「不弹岛了（模式闸门生效），但气泡还是没被改」。这轮把 aicr 4.14.0 和

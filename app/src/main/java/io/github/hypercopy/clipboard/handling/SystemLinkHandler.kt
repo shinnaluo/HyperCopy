@@ -5,11 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.clipboard.jump.PendingJump
 import io.github.hypercopy.data.rules.extractFirstInputUrl
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.withinWindow
 
 object SystemLinkHandler {
     private const val GENERIC_WEB_URL = "https://www.example.com/"
@@ -90,9 +92,12 @@ object SystemLinkHandler {
     }
 
     private fun genericWebPackages(packageManager: PackageManager): Set<String> {
-        val now = System.currentTimeMillis()
+        // 用单调时钟 + 项目统一的 withinWindow：墙钟被回拨时 now - stampedAt 会变成负数，
+        // «负数 < TTL» 恒成立，这份「哪些是通用浏览器」的结论就被钉死在旧值上——
+        // 用户新装了浏览器、换了默认浏览器，复制链接还是往老地方送。
+        val now = SystemClock.elapsedRealtime()
         genericPackagesCache?.let { cached ->
-            if (now - genericPackagesCachedAt < GENERIC_CACHE_TTL_MILLIS) return cached
+            if (withinWindow(now, genericPackagesCachedAt, GENERIC_CACHE_TTL_MILLIS)) return cached
         }
         val computed = queryPackages(packageManager, systemViewIntent(Uri.parse(GENERIC_WEB_URL)))
         genericPackagesCache = computed
@@ -105,10 +110,10 @@ object SystemLinkHandler {
      * 同一个链接短时间内被复制多次时直接命中缓存，不再跨进程查询。
      */
     private fun queryHandlerPackages(packageManager: PackageManager, url: String): List<String> {
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         synchronized(urlHandlers) {
             urlHandlers[url]?.let { (stampedAt, packages) ->
-                if (now - stampedAt < URL_CACHE_TTL_MILLIS) return packages
+                if (withinWindow(now, stampedAt, URL_CACHE_TTL_MILLIS)) return packages
             }
         }
         val packages = queryPackages(packageManager, systemViewIntent(Uri.parse(url))).toList()
