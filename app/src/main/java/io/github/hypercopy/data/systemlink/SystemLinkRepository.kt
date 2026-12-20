@@ -9,6 +9,7 @@ import io.github.hypercopy.clipboard.privileged.ShellResult
 import io.github.hypercopy.data.rules.normalizeInputUrl
 import io.github.hypercopy.data.packageLabel
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.withinWindow
 import java.util.concurrent.ConcurrentHashMap
 
 data class SystemLinkApp(
@@ -42,7 +43,18 @@ class SystemLinkRepository(private val context: Context) {
             .sortedWith(compareBy<SystemLinkApp> { it.label }.thenBy { it.packageName })
     }
 
+    /**
+     * 系统用户列表。
+     *
+     * 「有几个用户、各自已装没装」是候选页和岛上按钮都要问的事。以前每次问都 fork 一次
+     * `su -c pm list users`（Shizuku 模式是 fork app_process），一进候选页就要付这笔钱，
+     * 而那一次恰好是界面首帧——页面在等一个 shell 进程，用户看到的是白屏几百毫秒。
+     * 通知发出时后台线程已经问过一遍，这里留 30 秒（和装包检查同一个口径）就够了：
+     * 用户列表不会在两秒内变，真加了分身重新进一次页面也就刷新了。
+     */
     fun readUsers(): List<AndroidUser> {
+        val now = System.currentTimeMillis()
+        usersCache?.takeIf { usersCacheFresh(it.checkedAt, now) }?.let { return it.users }
         val output = runFirstSuccessful("pm list users", "cmd user list")
         val users = Regex("UserInfo\\{(\\d+):([^:}]*)[:}]")
             .findAll(output)
@@ -55,6 +67,7 @@ class SystemLinkRepository(private val context: Context) {
             .toList()
         val result = if (users.any { it.id == 0 }) users else listOf(AndroidUser(0, "")) + users
         HyperLog.d(tag, "system users detected: ${result.joinToString { "${it.id}:${it.name}" }}")
+        usersCache = UsersCacheEntry(result, now)
         return result
     }
 
@@ -265,7 +278,19 @@ class SystemLinkRepository(private val context: Context) {
         val UUID_REGEX = Regex("""[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}""")
         const val PACKAGE_INSTALL_CACHE_MILLIS = 30_000L
         val packageInstallCache = ConcurrentHashMap<String, PackageInstallCacheEntry>()
+
+        /** 用户列表缓存，口径见 [usersCacheFresh]。 */
+        @Volatile
+        var usersCache: UsersCacheEntry? = null
     }
 
     private data class PackageInstallCacheEntry(val installed: Boolean, val checkedAt: Long)
+
+    private data class UsersCacheEntry(val users: List<AndroidUser>, val checkedAt: Long)
 }
+
+/** 用户列表缓存能不能用：和装包检查同样 30 秒，多问一次 shell 不值得。 */
+internal const val USERS_CACHE_TTL_MILLIS = 30_000L
+
+internal fun usersCacheFresh(checkedAt: Long, now: Long): Boolean =
+    withinWindow(now, checkedAt, USERS_CACHE_TTL_MILLIS)

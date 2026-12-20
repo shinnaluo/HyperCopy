@@ -1,3 +1,26 @@
+## v1.334 — 反应慢：候选页首帧在等一个 shell 进程
+
+这轮查「反应慢」，重点看通知/岛这条路有没有同步 IO 或主线程等待。通知本身没问题：
+`postNotification`、图标加载（`AppIconCache.loadNow`）、活动记录落库都在
+`HyperJumpNotification` 这个后台线程上跑，主线程那段只剩 `handler.post` 的定时器。
+
+问题出在候选页——也就是点岛体打开的那一页。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `JumpChoicePage` 的候选是 `remember(intentId) { PendingJumpCoordinator.peekChoices(...) }` 算出来的，而 `remember` 的 lambda 跑在**组合里、主线程上**；`peekChoices` 为了补分身行会调 `cloneChoices` → `SystemLinkRepository.readUsers()` + 每个用户一次 `isPackageInstalledForUser()`，前者是 `su -c pm list users`（Shizuku 模式是 fork app_process），后者是 `pm path --user N`——都是**同步 fork 一个进程再等它退出**，单次几十到几百毫秒 | 用户点岛体到看到候选之间，首帧就卡在这一串 exec 上：白屏一下才出列表，机器慢的时候要一秒。这些数据在通知发出时已经在后台线程算过一遍了（`jumpActions` 同样要问用户列表和装没装），主线程完全是在重复付费 | 给 `readUsers()` 加 30 秒缓存（和已有的 `isPackageInstalledForUser` 装包缓存同一个口径），由通知发出时那次后台查询预热；候选页随后命中缓存，一次 exec 都不做。真加了分身，30 秒后自然刷新；用户列表本来也不会秒级变化 |
+
+核过、确认不慢的：
+
+- `postNotification` 里 `packageLabel` / `readUsers` / `isPackageInstalledForUser` 都在 `HyperJumpNotification` 线程，主线程不参与；
+- `entry.cancel` 里的 `NotificationManagerCompat.cancel` 是一次轻量 binder 调用，还留在主线程可以接受；
+- 剪贴板热路径的缓存（1 秒设置快照、规则列表版本号、500ms stat、浏览器集 60s、URL→包 16 条）上一轮已核过，这轮没有新发现；
+- `HeadlessWebViewResolver` 的 `WebView` 创建本来就必须在主线程，且是在通知发出**之后**才 `post` 过去的，不影响岛先出现。
+
+单测 809 → **813**（新增 `SystemLinkUsersCacheTest` 四条：窗口内命中、到点重问、时间倒退不算新鲜、`readUsers` 里缓存判断必须在 fork 之前）。
+
+下一轮查「布局逻辑复杂」：`MainStatusCard` 里 `size(136.dp)` 被父约束夹成 112dp 那处（`StatusWatermarkSize` 与实际渲染高度不一致），以及 `DockInset = 96.dp` 与 `DockHeight = 62.dp` 的隐式耦合。
+
 ## v1.333 — 要求多余权限：清单没多余项，把散开的权限判断收成一处
 
 这轮查「要求多余权限」。先把运行期会弹框的那几条逐一对着调用点核了一遍：
