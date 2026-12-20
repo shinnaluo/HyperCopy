@@ -28,8 +28,6 @@ object Config {
      */
     const val KEY_RULES_SNAPSHOT = "rules_snapshot"
     const val KEY_RULES_SNAPSHOT_AT = "rules_snapshot_at"
-    /** 复制直达 hook 的心跳：每次成功改写写一次时间戳，App 据此决定要不要把这次提醒交给系统气泡。 */
-    const val KEY_COPY_DIRECT_ALIVE = "copy_direct_alive"
     /** 复制直达 hook 的装载结果（成功/失败原因），诊断页直接显示。 */
     const val KEY_COPY_DIRECT_STATE = "copy_direct_state"
     const val KEY_MIUI_ISLAND_BYPASS_RESTRICTION = "miui_island_bypass_restriction"

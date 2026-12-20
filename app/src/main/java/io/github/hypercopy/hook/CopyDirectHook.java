@@ -112,7 +112,6 @@ public final class CopyDirectHook {
         Object rewritten = pack.invoke(null, decision.getTitle(), decision.getDetail(), decision.getIconUri(),
             decision.getIntent());
         if (rewritten instanceof Bundle && ((Bundle) rewritten).getInt("target_code", -1) == 0) {
-            writeAlive(module);
             Log.i(LOG_TAG, "copy direct -> " + decision.getPackageName());
             return rewritten;
         }
@@ -152,16 +151,6 @@ public final class CopyDirectHook {
                 .commit();
         } catch (Throwable ignored) {
             // 写不进状态不影响接管本身
-        }
-    }
-
-    private static void writeAlive(XposedModule module) {
-        try {
-            module.getRemotePreferences(Config.PREFS_NAME).edit()
-                .putLong(Config.KEY_COPY_DIRECT_ALIVE, System.currentTimeMillis())
-                .commit();
-        } catch (Throwable ignored) {
-            // 心跳只是给诊断页看的
         }
     }
 

@@ -22,9 +22,4 @@ object CopyDirectStatus {
     }.getOrNull()
 
     fun isActive(service: XposedService?): Boolean = state(service).orEmpty().startsWith(OK_PREFIX)
-
-    /** 上一次真正改写成功的时间；从没成功过是 0。诊断页用来说明「装上了但一直没出手」。 */
-    fun lastRewrittenAt(service: XposedService?): Long = runCatching {
-        service?.getRemotePreferences(Config.PREFS_NAME)?.getLong(Config.KEY_COPY_DIRECT_ALIVE, 0L)
-    }.getOrNull() ?: 0L
 }

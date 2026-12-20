@@ -1,3 +1,33 @@
+## v1.306 — 删掉只写不读的「复制直达心跳」
+
+这轮查「无用代码」。上一版预告点的是 `CopyDirectStatus.lastRewrittenAt`——它读 prefs 里一个
+时间戳，而那个时间戳是 hook 每次改写成功时写进去的，全项目没有任何地方读它。
+
+代价不只是「多一个方法」：`writeAlive()` 是每次改写成功都跑一次
+`getRemotePreferences(...).edit().putLong(...).commit()`。这是跨进程写盘，`commit()` 还是同步落盘。
+也就是说每次复制触发的改写，都要为一颗没人看的心跳多付一次同步写。删。
+
+一起删的是整条链：`Config.KEY_COPY_DIRECT_ALIVE`、`CopyDirectHook.writeAlive()` 及其调用、
+`CopyDirectStatus.lastRewrittenAt()`。`KEY_COPY_DIRECT_STATE` 留着——它被 `isActive()` 读，
+是「hook 活着没有」的唯一判据，降级路径全靠它。
+
+**有意保留**：`Config.KEY_RULES_SNAPSHOT_AT` 同样只写不读，但它只在规则快照内容变化时才写一次
+（低频，不是每次复制），而且它是 hook 侧唯一能回答「快照是不是旧的」的东西，下一轮补诊断页就要用它。
+留着并在注释里写明用途，好过删掉再加回来。
+
+核过没问题的：`CopyDirectHook` 的 `TARGET_PACKAGE`（`targetPackage()` 用它认包名）、
+`MAX_SCAN_NAME_LENGTH` / `SCAN_BUDGET_MILLIS`（dex 扫描的两个上限）、`HANDLER_TAG` 都还有引用；
+`CopyDirectBridge.Decision.packageName` 被 `rewrite()` 的 `Log.i("copy direct -> ...")` 用着，
+不是纯装饰。
+
+单测 739 → 739（纯删除，没有新增用例；739 全绿）。
+
+下一轮查「代码质量低」：`PendingJumpCoordinator` 里 `submit()` 那几个分支（无候选 / 单候选 /
+多候选 / 复制直达）已经长到一屏放不下，`postNotification` 的 mode 参数是靠外部重读拼出来的，
+准备看能不能把「谁发通知、发哪种」收成一个返回决策的函数；顺带看 `CopyDirectBridge.resolve()`
+里那串 `runCatching` 嵌套有没有把真实错误吞掉。诊断页显示复制直达状态那件事记在待办里，
+等轮到「功能欠缺」再做。
+
 ## v1.305 — 规则页组间间距回到统一刻度
 
 这轮查「UI 不统一」。上一版预告点的是规则页分组块的裸 `10.dp`（v1.302 就发现、当时故意没动），
