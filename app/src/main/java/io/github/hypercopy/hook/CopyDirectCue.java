@@ -150,7 +150,7 @@ public final class CopyDirectCue {
         }
         if (decision == null) {
             // 和 pm4 那条路一样：规则库不可用时不放弃，先问内置网盘表
-            decision = CopyDirectBridge.INSTANCE.resolveBuiltIn(context, text);
+            decision = CopyDirectBridge.INSTANCE.resolveBuiltIn(context, text, hookedLoader);
             Note.first(module, "cue: 规则没给出结果，内置网盘表"
                 + (decision == null ? "也没认出" : "认出 " + decision.getPackageName()));
         }
@@ -168,8 +168,11 @@ public final class CopyDirectCue {
         if (titleKey != null) write(cue, titleKey, decision.getTitle());
         // 图标是 aicr 自己的 drawable 资源名（`app_icon_xxx` / `notification_icon_website`），
         // 不是 URI：系统按名字去自己包里取图，塞 URI 它取不到，整条 cue 可能被丢弃
-        if (iconKey != null && decision.getIconRes() != null) {
-            write(cue, iconKey, decision.getIconRes());
+        if (iconKey != null) {
+            // 名字必须落地校验：`app_icon_com_quark_browser` 这种系统不认识的包里没有对应图，
+            // 写进去等于没图标，气泡可能整块不画。取不到就换通用网页图。
+            write(cue, iconKey,
+                CopyDirectIcons.INSTANCE.usableResName(context, decision.getIconRes()));
         }
         CopyDirectBubble.remember(decision.getTitle(), decision.getLabel(), decision.getPackageName());
         CopyDirectProbe.mark("cue: " + trimmed + " -> " + decision.getPackageName());

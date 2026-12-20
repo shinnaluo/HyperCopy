@@ -180,7 +180,7 @@ public final class CopyDirectHook {
         if (decision == null) {
             // 规则库没命中、或者快照压根没同步过来——这时候如果直接放行，气泡就退回
             // 系统的「获取小米浏览器应用」。HyperEnhance 在这台机器上稳，是因为它只认域名。
-            decision = CopyDirectBridge.INSTANCE.resolveBuiltIn(context, text);
+            decision = CopyDirectBridge.INSTANCE.resolveBuiltIn(context, text, classLoader);
             note(module, "b(): 规则没给出结果，内置网盘表"
                 + (decision == null ? "也没认出这段文本" : "认出 " + decision.getPackageName()));
         }
@@ -194,8 +194,15 @@ public final class CopyDirectHook {
         // 旁边仍然会冒一个「打开链接」的通用气泡——用户看到的就是一个不肯听话的按钮。
         // f() 本来就是造成功结果的方法，系统自己能接受它给的 Bundle（成功路径也走它），
         // 所以这里不再区分：有气泡就换、没气泡就补一个。规则没命中时才真的放手。
+        String iconUri = iconUri(module, context, decision, iconOf);
+        if (iconUri == null) {
+            // 图标是 copyDirectData 里的必填项：给 null 的话整段 JSON 解不开，系统会退回
+            // 自己那份「获取小米浏览器应用」，界面上看起来就跟没接管一样。
+            note(module, "b(): 图标 URI 为空，这次不接管（宁可不动，也别把整条数据弄坏）");
+            return original;
+        }
         Object built = pack.invoke(null, decision.getTitle(), decision.getDetail(),
-            iconUri(module, context, decision, iconOf), decision.getIntent());
+            iconUri, decision.getIntent());
         if (built instanceof Bundle && ((Bundle) built).getInt("target_code", -1) == 0) {
             note(module, "b(): " + (targetCode == 0 ? "改写为 " : "系统原本没结果，补一个 ")
                 + decision.getPackageName()
@@ -216,7 +223,11 @@ public final class CopyDirectHook {
     private static String iconUri(XposedModule module, Context context,
         CopyDirectBridge.Decision decision, Method iconOf) {
         try {
-            int resId = CopyDirectIcons.INSTANCE.resId(context, decision.getIconRes());
+            // 目标 App 不在系统内置清单里时，`app_icon_xxx` 这个名字在 aicr 包里根本不存在，
+            // resId 会是 0；`pm4.g` 拿 0 只会给个空串。HyperEnhance 遇到同一情况的做法是
+            // 借系统自己的通用网页图（`notification_icon_website`），照抄这一手。
+            int resId = CopyDirectIcons.INSTANCE.resId(context,
+                CopyDirectIcons.INSTANCE.usableResName(context, decision.getIconRes()));
             if (resId != 0) {
                 Object uri = iconOf.invoke(null, context, resId);
                 if (uri instanceof String && !((String) uri).isEmpty()) return (String) uri;

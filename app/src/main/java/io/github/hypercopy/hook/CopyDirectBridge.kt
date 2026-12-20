@@ -92,7 +92,7 @@ internal object CopyDirectBridge {
             title = openTitle(label),
             detail = matched.rule.name.take(DETAIL_MAX),
             iconRes = CopyDirectIcons.resName(classLoader, packageName),
-            iconUri = writeIcon(context, packageName),
+            iconUri = writeIcon(context, packageName, classLoader),
             intent = intent.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) },
         )
     }
@@ -106,7 +106,7 @@ internal object CopyDirectBridge {
      *
      * 目标没装或不受理时返回 null——那样跳过去只会弹「应用未安装」，不如让系统自己兜。
      */
-    fun resolveBuiltIn(context: Context, text: String?): Decision? {
+    fun resolveBuiltIn(context: Context, text: String?, classLoader: ClassLoader? = null): Decision? {
         val target = CopyDirectDriveTable.lookup(text) ?: return null
         val url = CopyDirectDriveTable.firstUrl(text) ?: return null
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
@@ -124,8 +124,16 @@ internal object CopyDirectBridge {
             label = label,
             title = openTitle(label),
             detail = target.label.take(DETAIL_MAX),
-            iconRes = target.iconRes,
-            iconUri = writeIcon(context, target.packageName),
+            // 图标名不猜。表里那串 `app_icon_xxx` 只对系统内置的几个 App 成立，
+            // 夸克这种系统压根不认识的包根本没有对应 drawable，猜错就等于没图标。
+            // 有 aicr 的类加载器就直接问它自己的 `w40.a(pkg)`——它对认不出的包会
+            // 老老实实回 `notification_icon_website`，正是气泡画得出来的那张图。
+            iconRes = if (classLoader != null) {
+                CopyDirectIcons.resName(classLoader, target.packageName)
+            } else {
+                target.iconRes
+            },
+            iconUri = writeIcon(context, target.packageName, classLoader),
             intent = intent,
         )
     }
@@ -146,9 +154,18 @@ internal object CopyDirectBridge {
      * 再用它自己的 AUTHORITY 生成 URI——路径和文件格式都与系统那条路完全一致。
      *
      * 任何一步失败就返回 null（气泡退回系统给的图标），不是错误。
+     *
+     * [classLoader] 必须传 aicr 自己的类加载器：`Class.forName` 只带类名时用的是
+     * **调用方**（也就是 HyperCopy 模块）的加载器，那个加载器里根本没有 aicr 的类，
+     * 于是这条兜底路径永远返回 null——这正是不接管时「图标凭空消失」的真正原因。
      */
-    private fun writeIcon(context: Context, packageName: String): String? = runCatching {
-        val authority = Class.forName(HCE_PROVIDER_CLASS)
+    private fun writeIcon(context: Context, packageName: String, classLoader: ClassLoader? = null): String? = runCatching {
+        val clazz = if (classLoader != null) {
+            Class.forName(HCE_PROVIDER_CLASS, true, classLoader)
+        } else {
+            Class.forName(HCE_PROVIDER_CLASS)
+        }
+        val authority = clazz
             .getField("AUTHORITY")
             .get(null) as? String ?: return@runCatching null
         val dir = File(context.externalCacheDir, ICON_DIR).apply { mkdirs() }

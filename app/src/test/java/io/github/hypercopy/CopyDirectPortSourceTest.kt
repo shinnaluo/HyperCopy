@@ -32,7 +32,8 @@ class CopyDirectPortSourceTest {
     fun `气泡图标写的是资源名不是自造的 uri`() {
         // 系统的 copy_text_jump_app_icon_res 里放的是 app_icon_xxx / notification_icon_website
         // 这类资源名；塞 content:// 进去它取不到图，整条 cue 就可能不显示
-        assertTrue(cue.contains("write(cue, iconKey, decision.getIconRes())"))
+        assertTrue(cue.contains("write(cue, iconKey,"))
+        assertTrue(cue.contains("usableResName(context, decision.getIconRes())"))
         assertFalse(cue.contains("write(cue, iconKey, decision.getIconUri())"))
         assertTrue(bridge.contains("val iconRes: String"))
     }

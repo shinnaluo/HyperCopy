@@ -1,3 +1,36 @@
+## v1.321 — 复制直达：图标给 null 导致整条数据被系统丢掉（真机「还是不行」的根因）
+
+上一版把「规则快照 / 模式开关」这两个门禁拆了，还是不行。这一版按用户的意见，逐行对比
+HyperEnhance 的反编译结果，把两边**实际塞给系统的东西**摆在一起比，找到了差别不在门禁，
+而在图标：我们交出去的 `iconUri` 是 null，HyperEnhance 永远是 `pm4.g(ctx, resId)` 的真 URI。
+
+证据链（aicr 4.14.0 字节码）：
+
+1. `pm4.f(title, desc, iconUri, intent)` 生成的 JSON 是
+   `{"status":0,"copyDirectData":{"title":…,"description":…,"iconUri":…,"intentUri":Intent.toUri(1)}}`。
+2. 消费端 `q82.parse(String)` 把这个串用 kotlinx.serialization 解成 `CopyDirectData`，
+   四个字段都是非空 `String`。`iconUri` 为 null 时反序列化直接失败。
+3. `parse` 的失败分支不是抛错，而是返回 `r82(status, null, null, null, null)`——
+   标题、副标题、图标、跳转 intent 全空。系统拿不到可用数据，就退回它自己那份
+   「获取小米浏览器应用」。界面上看起来，和「hook 完全没生效」一模一样。
+
+而我们的两条图标兜底当时都是断的：
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 内置表里的图标名是照「`app_icon_` + 包名」猜的（`app_icon_com_quark_browser`） | 反编译 `w40.a(pkg)`：它也只是把包名拼成这个名字，**不检查图在不在**。夸克、123 网盘这些系统不认识的包，aicr 里根本没有这张 drawable，`getIdentifier` 返回 0 | 新增 `CopyDirectIcons.usableResName(context, name)`：名字落地查一次，查不到就换系统一定有的 `notification_icon_website`（HyperEnhance 用的就是这张） |
+| `writeIcon` 里 `Class.forName(HCE_PROVIDER_CLASS)` 没带类加载器 | 它会用**调用方**（HyperCopy 模块自己的 APK 加载器）去找 aicr 的 FileProvider，必然 `ClassNotFoundException`，这条兜底从来没成功过一次 | 加 `classLoader` 参数并 `Class.forName(name, true, loader)`；`resolve()` / `resolveBuiltIn()` 都把 aicr 的 loader 透传下来 |
+| `pm4.f(..., iconUri=null, ...)` 照发不误 | 见上：null 会让系统那条数据整块作废，等于主动把气泡顶回浏览器 | `rewrite()` 里图标仍为空就**不下发**（记一条日志后放行），宁可这次不接管，也不提交一份坏数据 |
+
+顺带把 cue 那条路也纳入同一套口径：写进 `copy_text_jump_app_icon_res` 的名字同样先落地校验，
+不再往里塞一个查不到的 drawable 名。
+
+新增 `CopyDirectIconTest`（5 条）：兜底常量取值、`Class.forName` 必须带 loader、`writeIcon` 签名、
+内置表命中要走 `w40`、两处接管都必须过 `usableResName` 且禁止下发空图标。
+`CopyDirectFallbackTest` / `CopyDirectPortSourceTest` 跟着新签名同步。
+
+单测 780 → **785**。
+
 ## v1.320 — 权限面复核（无多余项），顺手收掉首页状态卡的水印魔法数字
 
 这轮按八类里的「要求多余权限」查了一遍清单，结论是**没有多余权限可删**，逐条见下。既然这一类

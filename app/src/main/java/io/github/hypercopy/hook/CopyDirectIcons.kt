@@ -18,7 +18,15 @@ internal object CopyDirectIcons {
     /** 图标名生成器（混淆名，4.14.0 实测）。换版本失效时走兜底。 */
     private const val RES_CLASS = "w40"
     private const val ENTRY = "a"
-    private const val FALLBACK = "notification_icon_website"
+
+    /**
+     * 系统一定有、且一定画得出来的一张图（`wu8.notification_icon_website`）。
+     *
+     * 这是 HyperEnhance 的同一招：拿不到目标 App 的专属图标时，它也是把这张通用网页图
+     * 塞给气泡，而不是留空。留空的代价见 [io.github.hypercopy.hook.CopyDirectHook] 里
+     * `iconUri` 的注释。
+     */
+    const val WEB_FALLBACK = "notification_icon_website"
 
     /**
      * 包名 → 图标资源名。
@@ -35,7 +43,21 @@ internal object CopyDirectIcons {
             method.isAccessible = true
             (method.invoke(instance, packageName) as? String)?.takeIf { it.isNotBlank() }
         }.getOrNull()
-        return resolved ?: FALLBACK
+        return resolved ?: WEB_FALLBACK
+    }
+
+    /**
+     * 这个图标名在 aicr 包里真的存在吗？不存在就换成通用网页图。
+     *
+     * `w40.a(pkg)` 只是把包名拼成 `app_icon_<pkg 点换下划线>`，它不检查图在不在
+     * （反编译实证：一串 `replace` 加一个 `"app_icon_"`）。夸克、123 网盘这些系统
+     * 不认识的包，拼出来的名字在 aicr 里没有对应 drawable，写进 cue 就等于没图标，
+     * 写进 `pm4.f` 的 `iconUri` 就等于整条数据作废。所以名字必须落地校验一次。
+     */
+    fun usableResName(context: Context?, resName: String?): String {
+        val name = resName?.takeIf { it.isNotBlank() } ?: return WEB_FALLBACK
+        if (context == null) return name
+        return if (resId(context, name) != 0) name else WEB_FALLBACK
     }
 
     /** 资源名 → aicr 自己包里的 drawable id；取不到返回 0，调用方据此别用。 */
