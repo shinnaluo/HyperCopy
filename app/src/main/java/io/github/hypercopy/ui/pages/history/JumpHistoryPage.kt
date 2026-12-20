@@ -324,16 +324,30 @@ private fun EventRow(
             onLongClick = { onCopy(copyValue) },
         )
     } else {
+        // 没有码的事件以前压根没挂点击：整行看着和上面那条一样，点下去却什么都不发生，
+        // 而说明往往长到被省略号截断，想看完只能长按复制再粘到别处。点击也走复制，
+        // 和「验证码行点一下复制码」「跳转行点一下复制链接」对齐：这一页的点击语义就是拿走这行文本。
+        val tapCopy = eventTapCopy(event)
         HistoryRow(
             leading = dot,
             title = eventKindLabel(event.kind),
             timeText = timeText,
             lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
-            onClick = null,
+            onClick = tapCopy?.let { text -> { onCopy(text) } },
             onLongClick = { onCopy(copyValue) },
         )
     }
 }
+
+/**
+ * 点一下这条事件能拿走什么。
+ *
+ * 有验证码就给码（用户点这一行的目的就是那个码），没有码就给那行说明——说明是唯一带信息的字段，
+ * 长的时候会被省略号截断，点了能复制走才看得全。两处都空时返回 null：这时不留点击位，
+ * 免得点一下弹「已复制」却什么都没进剪贴板。
+ */
+internal fun eventTapCopy(event: EventEntry): String? =
+    event.code?.takeIf { it.isNotBlank() } ?: event.detail.takeIf { it.isNotBlank() }
 
 /**
  * 事件与跳转共用的一行：左边一个标记（圆点或应用图标），右边标题 + 时间，
