@@ -56,7 +56,7 @@ class JumpHistoryEventTapTest {
         val page = File("src/main/java/io/github/hypercopy/ui/pages/history/JumpHistoryPage.kt").readText()
         val row = page.substringAfter("private fun EventRow(").substringBefore("private fun HistoryRow(")
         val elseBranch = row.substringAfter("} else {")
-        assertEquals("非码事件那支必须挂 onClick", true, elseBranch.contains("onClick = tapCopy?.let"))
+        assertEquals("非码事件那支必须挂 onClick", true, elseBranch.contains("onClick = copyOrNothing"))
         assertEquals("不该再有 onClick = null", false, elseBranch.contains("onClick = null"))
     }
 }

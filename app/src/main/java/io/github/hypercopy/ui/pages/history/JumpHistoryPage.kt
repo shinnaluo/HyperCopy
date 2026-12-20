@@ -71,9 +71,7 @@ fun JumpHistoryPage(
     modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = PageBottomInset,
-    onEntryClick: (JumpHistoryEntry) -> Unit = {},
     onRetryEntry: (JumpHistoryEntry) -> Unit = {},
-    onEventClick: (EventEntry) -> Unit = {},
 ) {
     if (loading && entries.isEmpty() && events.isEmpty()) {
         LoadingPage(modifier = modifier.padding(top = topContentPadding))
@@ -110,6 +108,14 @@ fun JumpHistoryPage(
             )
             context.toast(if (ok) R.string.action_copied else R.string.clipboard_copy_failed)
         }
+    }
+
+    // 点击和长按在这页是同一件事：把这条记录的链接拿走。以前点击走 Activity 里另一套复制
+    // （另一个 toast、另一个失败文案），长按走这里的 copyText——同一个动作两处实现，
+    // 两边的文案还会各自演化。现在两条手势都走这一处，说法只剩一种。
+    val copyLink: (JumpHistoryEntry) -> Unit = { entry ->
+        val text = historyCopyText(entry.link)
+        if (text != null) copyText(text) else context.toast(R.string.events_copy_no_link)
     }
 
     LazyColumn(
@@ -169,7 +175,6 @@ fun JumpHistoryPage(
                         EventRow(
                             event = event,
                             timeText = AppTimeText.stamp(event.at),
-                            onClick = { onEventClick(event) },
                             onCopy = copyText,
                         )
                     }
@@ -198,7 +203,7 @@ fun JumpHistoryPage(
                                 entry.ruleName.takeIf { it.isNotBlank() },
                                 entry.link.takeIf { it.isNotBlank() },
                             ),
-                            onClick = { onEntryClick(entry) },
+                            onClick = { copyLink(entry) },
                             // 只给「启动了但没起来」的那种失败留重试：这条记录页在前台，
                             // 不受当初后台起 Activity 的限制，同一个链接常常一次就成
                             trailing = if (shouldOfferRetry(entry.result, entry.reason, entry.link)) {
@@ -211,16 +216,9 @@ fun JumpHistoryPage(
                             } else {
                                 null
                             },
-                            // 长按的语义是「拿走这条链接」：没有链接时说一声，
+                            // 长按同样是「拿走这条链接」：没有链接时说一声，
                             // 不要把应用名或包名塞进剪贴板——用户以为复制到了链接，粘出去才发现是别的
-                            onLongClick = {
-                                val text = historyCopyText(entry.link)
-                                if (text != null) {
-                                    copyText(text)
-                                } else {
-                                    context.toast(R.string.events_copy_no_link)
-                                }
-                            },
+                            onLongClick = { copyLink(entry) },
                         )
                     }
                     ExpandToggle(
@@ -299,7 +297,6 @@ private fun ExpandToggle(total: Int, expanded: Boolean, onToggle: () -> Unit) {
 private fun EventRow(
     event: EventEntry,
     timeText: String,
-    onClick: () -> Unit,
     onCopy: (String) -> Unit,
 ) {
     val dot = @Composable {
@@ -312,29 +309,29 @@ private fun EventRow(
     }
     // 验证码行把码本身放到标题位：翻历史时一眼就能看到六位数字，来源和时间各归各位
     val code = event.code
-    // 长按优先复制码，没有码就复制那行说明（命中规则名 / 失败原因都在里面）
-    val copyValue = code ?: event.detail
+    // 点击和长按都拿走这一行的文本：有码是码，没码是说明（命中规则名 / 失败原因都在里面）。
+    // 两处都空时不挂点击位，免得点一下弹「已复制」而剪贴板没变化
+    val tapCopy = eventTapCopy(event)
+    val copyOrNothing: (() -> Unit)? = tapCopy?.let { text -> { onCopy(text) } }
     if (code != null) {
         HistoryRow(
             leading = dot,
             title = code,
             timeText = timeText,
             lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
-            onClick = onClick,
-            onLongClick = { onCopy(copyValue) },
+            onClick = copyOrNothing,
+            onLongClick = copyOrNothing,
         )
     } else {
         // 没有码的事件以前压根没挂点击：整行看着和上面那条一样，点下去却什么都不发生，
-        // 而说明往往长到被省略号截断，想看完只能长按复制再粘到别处。点击也走复制，
-        // 和「验证码行点一下复制码」「跳转行点一下复制链接」对齐：这一页的点击语义就是拿走这行文本。
-        val tapCopy = eventTapCopy(event)
+        // 而说明往往长到被省略号截断，想看完只能长按复制再粘到别处。
         HistoryRow(
             leading = dot,
             title = eventKindLabel(event.kind),
             timeText = timeText,
             lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
-            onClick = tapCopy?.let { text -> { onCopy(text) } },
-            onLongClick = { onCopy(copyValue) },
+            onClick = copyOrNothing,
+            onLongClick = copyOrNothing,
         )
     }
 }
