@@ -50,6 +50,8 @@ public final class CopyDirectCue {
     private static final long SCAN_BUDGET_MILLIS = 3000L;
 
     private static volatile boolean installed;
+    /** 装钩子时的 aicr 类加载器：算图标资源名要用它去问系统自己的 `w40`。 */
+    private static volatile ClassLoader hookedLoader;
     private static volatile Object packageKey;
     private static volatile Object nameKey;
     private static volatile Object iconKey;
@@ -64,6 +66,7 @@ public final class CopyDirectCue {
 
     public static synchronized boolean install(XposedModule module, ClassLoader classLoader) {
         if (installed) return true;
+        hookedLoader = classLoader;
         try {
             Class<?> cueClass = findCueClass(classLoader);
             if (cueClass == null) {
@@ -137,7 +140,8 @@ public final class CopyDirectCue {
             Note.first(module, "cue: 拿不到 Context，放行");
             return original;
         }
-        CopyDirectBridge.Decision decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot);
+        CopyDirectBridge.Decision decision =
+            CopyDirectBridge.INSTANCE.resolve(context, text, snapshot, hookedLoader);
         if (decision == null) {
             Note.first(module, "cue: 规则没命中，放行");
             return original;
@@ -150,9 +154,12 @@ public final class CopyDirectCue {
         // 气泡上的 App 名（「在夸克网盘中打开」里的「夸克网盘」）与标题分开两个键
         if (nameKey != null) write(cue, nameKey, decision.getLabel());
         if (titleKey != null) write(cue, titleKey, decision.getTitle());
-        if (iconKey != null && decision.getIconUri() != null) {
-            write(cue, iconKey, decision.getIconUri());
+        // 图标是 aicr 自己的 drawable 资源名（`app_icon_xxx` / `notification_icon_website`），
+        // 不是 URI：系统按名字去自己包里取图，塞 URI 它取不到，整条 cue 可能被丢弃
+        if (iconKey != null && decision.getIconRes() != null) {
+            write(cue, iconKey, decision.getIconRes());
         }
+        CopyDirectBubble.remember(decision.getTitle(), decision.getLabel(), decision.getPackageName());
         CopyDirectProbe.mark("cue: " + trimmed + " -> " + decision.getPackageName());
         HookLog.i(module, LOG_TAG, "copy direct cue: " + trimmed + " -> "
             + decision.getPackageName() + "，标题=" + decision.getTitle());

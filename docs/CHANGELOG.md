@@ -1,3 +1,24 @@
+## v1.316 — 复制直达：照 HyperEnhance 把三处 hook 补齐，图标改回系统认的资源名
+
+用户要求「看一下我发你的模块，尝试一下完整的移植」。把 HyperEnhance 0.1.71 反编译里的
+`dev.isleping.CopyDirectHooks` 逐行对完，我们是**只移植了一半**：它挂三处，我们只有两处，
+而且图标那条口径是错的。
+
+| 差异 | 后果 | 这一版 |
+|---|---|---|
+| 图标写的是自造的 `content://`（`HceFileProvider`），系统要的是自家 drawable **资源名**（`w40.a(包名)` → `app_icon_xxx` / `notification_icon_website`） | 名字对不上，系统取不到图，这条 cue 就不按我们的数据重建气泡 | cue 那条路直接写资源名；`pm4` 那条路改用系统的 `g(Context, int)` 生成它能读的 URI |
+| 少第三处 hook：`BubbleView.a(CueData)` | 图标只能落回「网页」地球；HyperEnhance 是在气泡画的那一下把 ImageView 换成目标 App 图标 | 新增 `CopyDirectBubble`，按文案反查包名换图标；决策进程与气泡进程不同，目标额外落一行到 `externalCacheDir` |
+| 图标资源名靠硬编码 | 换版本、换 App 就失效 | 反射问系统自己的 `w40.a(包名)`，取不到退回 `notification_icon_website` |
+
+新增 `CopyDirectIcons`（资源名/资源 id 两个口子）与 `CopyDirectBubble`（第三处 hook），
+`CopyDirectBridge.Decision` 多带一个 `iconRes`。三处 hook 各自独立 try/catch，
+厂商换个类名只坏一处，不影响另外两处。
+
+新增 `CopyDirectPortSourceTest`（5 条）守：图标写资源名不写 URI、资源名向系统要、
+handler 走 `g()`、第三处钩子存在且跨进程留痕、三处各自独立开关。
+
+单测 760 → **765**。
+
 ## v1.315 — 整包备份补全：删过的云规则名册、已加入的短信包一起带走
 
 用户问「当前备份能不能完整备份下我的所有设置」，核下来 prefs 是全量 dump（44 个设置项自动跟上），

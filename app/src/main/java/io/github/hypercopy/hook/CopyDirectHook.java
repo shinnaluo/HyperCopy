@@ -70,12 +70,16 @@ public final class CopyDirectHook {
             }
             Method entry = handlerClass.getDeclaredMethod("b", Context.class, Bundle.class);
             Method pack = handlerClass.getDeclaredMethod("f", String.class, String.class, String.class, Intent.class);
+            // g(Context, int)：把自家 drawable 资源 id 换成 FileProvider URI。
+            // 气泡认的是自家资源，图标必须走这条路，不能自己拼 content://。
+            Method icon = handlerClass.getDeclaredMethod("g", Context.class, int.class);
             entry.setAccessible(true);
             pack.setAccessible(true);
+            icon.setAccessible(true);
             module.hook(entry).setId("hypercopy_copy_direct_entry").intercept(chain -> {
                 Object original = chain.proceed();
                 try {
-                    return rewrite(module, chain.getArgs().toArray(), original, pack);
+                    return rewrite(module, chain.getArgs().toArray(), original, pack, icon, classLoader);
                 } catch (Throwable throwable) {
                     // 任何一步出问题都原样放行：少接管一次，也好过复制后什么都不弹
                     HookLog.w(module, LOG_TAG, "copy direct rewrite failed", throwable);
@@ -133,8 +137,8 @@ public final class CopyDirectHook {
         writeStateUnlessOk(module, "已进入进程 " + processName + "，等 hook 挂载");
     }
 
-    private static Object rewrite(XposedModule module, Object[] args, Object original, Method pack)
-        throws Exception {
+    private static Object rewrite(XposedModule module, Object[] args, Object original, Method pack,
+        Method iconOf, ClassLoader classLoader) throws Exception {
         if (!(original instanceof Bundle)) return original;
         // hook 装上了不代表该动手：用户可能选的是超级岛/普通通知
         boolean requested = rewriteRequested(module);
@@ -172,7 +176,8 @@ public final class CopyDirectHook {
             note(module, "b(): 没有规则快照（App 侧没同步过来）");
             return original;
         }
-        CopyDirectBridge.Decision decision = CopyDirectBridge.INSTANCE.resolve(context, text, snapshot);
+        CopyDirectBridge.Decision decision =
+            CopyDirectBridge.INSTANCE.resolve(context, text, snapshot, classLoader);
         if (decision == null) {
             note(module, "b(): 规则没命中，放行系统结果");
             return original;
@@ -183,8 +188,8 @@ public final class CopyDirectHook {
         // 旁边仍然会冒一个「打开链接」的通用气泡——用户看到的就是一个不肯听话的按钮。
         // f() 本来就是造成功结果的方法，系统自己能接受它给的 Bundle（成功路径也走它），
         // 所以这里不再区分：有气泡就换、没气泡就补一个。规则没命中时才真的放手。
-        Object built = pack.invoke(null, decision.getTitle(), decision.getDetail(), decision.getIconUri(),
-            decision.getIntent());
+        Object built = pack.invoke(null, decision.getTitle(), decision.getDetail(),
+            iconUri(module, context, decision, iconOf), decision.getIntent());
         if (built instanceof Bundle && ((Bundle) built).getInt("target_code", -1) == 0) {
             note(module, "b(): " + (targetCode == 0 ? "改写为 " : "系统原本没结果，补一个 ")
                 + decision.getPackageName()
@@ -193,6 +198,27 @@ public final class CopyDirectHook {
         }
         note(module, "b(): f() 没能造出成功结果，放行系统结果");
         return original;
+    }
+
+    /**
+     * 图标 URI：优先用系统自己的 `g(Context, int)`。
+     *
+     * 它会把这个资源画进 aicr 自己的 FileProvider 目录并生成它认的 URI；我们自己拼的
+     * `content://`（`CopyDirectBridge.writeIcon`）在很多机器上子进程读不到，气泡就没图标。
+     * 拿不到资源 id 时才退回自拼的那份。
+     */
+    private static String iconUri(XposedModule module, Context context,
+        CopyDirectBridge.Decision decision, Method iconOf) {
+        try {
+            int resId = CopyDirectIcons.INSTANCE.resId(context, decision.getIconRes());
+            if (resId != 0) {
+                Object uri = iconOf.invoke(null, context, resId);
+                if (uri instanceof String && !((String) uri).isEmpty()) return (String) uri;
+            }
+        } catch (Throwable throwable) {
+            HookLog.w(module, LOG_TAG, "copy direct icon uri failed", throwable);
+        }
+        return decision.getIconUri();
     }
 
     private static String processName() {

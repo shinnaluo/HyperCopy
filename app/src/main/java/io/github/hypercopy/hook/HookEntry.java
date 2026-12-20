@@ -151,6 +151,15 @@ public class HookEntry extends XposedModule {
                 logWarn("install copy direct cue hook failed", throwable);
             }
         }
+        // 第三段：气泡自己画的时候把图标换成目标 App 的（系统只认自家 drawable 名，
+        // 内置清单外的 App 一律给网页图标）。挂在气泡类上，和上两段互不依赖。
+        if (!CopyDirectBubble.isInstalled()) {
+            try {
+                CopyDirectBubble.install(this, classLoader);
+            } catch (Throwable throwable) {
+                logWarn("install copy direct bubble hook failed", throwable);
+            }
+        }
         if (CopyDirectHook.isInstalled()) return;
         try {
             CopyDirectHook.install(this, classLoader);

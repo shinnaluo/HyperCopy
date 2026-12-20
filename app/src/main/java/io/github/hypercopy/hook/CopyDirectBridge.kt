@@ -38,6 +38,12 @@ internal object CopyDirectBridge {
         val label: String,
         val title: String,
         val detail: String,
+        /**
+         * 气泡认的图标是 aicr 自己的 drawable **资源名**（`app_icon_xxx` /
+         * `notification_icon_website`），不是 URI。cue 那条路直接写这个名字，
+         * handler 那条路再用 `pm4.g(Context, int)` 把它换成系统自己的 URI。
+         */
+        val iconRes: String,
         val iconUri: String?,
         val intent: Intent,
     )
@@ -48,7 +54,12 @@ internal object CopyDirectBridge {
      * [rulesJson] 是 App 推过来的启用规则快照；空串或坏 JSON 一律当没有规则——
      * 那是同步还没跑到或者被清掉了，不是用户删光了规则，不该报错。
      */
-    fun resolve(context: Context, text: String, rulesJson: String?): Decision? {
+    fun resolve(
+        context: Context,
+        text: String,
+        rulesJson: String?,
+        classLoader: ClassLoader? = null,
+    ): Decision? {
         if (text.isBlank() || rulesJson.isNullOrBlank()) return null
         // 快照坏掉是「App 还没同步过来」或者「刚被清掉」，属于正常状态，不当错误报
         val rules = runCatching { rulesFromJson(rulesJson) }.getOrNull() ?: return null
@@ -79,6 +90,7 @@ internal object CopyDirectBridge {
             label = label,
             title = openTitle(label),
             detail = matched.rule.name.take(DETAIL_MAX),
+            iconRes = CopyDirectIcons.resName(classLoader, packageName),
             iconUri = writeIcon(context, packageName),
             intent = intent.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) },
         )
