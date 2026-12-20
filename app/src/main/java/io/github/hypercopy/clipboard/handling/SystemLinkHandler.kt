@@ -122,11 +122,10 @@ object SystemLinkHandler {
     }
 
     private fun queryPackages(packageManager: PackageManager, intent: Intent): Set<String> {
-        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-        }.mapNotNull { it.activityInfo?.packageName }.toSet()
+        // minSdk 33：带 flags 的重载恒可用，旧重载早就废了，不用再留分支
+        return packageManager.queryIntentActivities(
+            intent,
+            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+        ).mapNotNull { it.activityInfo?.packageName }.toSet()
     }
 }

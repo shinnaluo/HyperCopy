@@ -2,7 +2,6 @@ package io.github.hypercopy.ui.components
 
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,12 +54,8 @@ internal fun loadPickableActivities(packageManager: PackageManager, packageName:
         val intent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setPackage(packageName)
-        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(intent, 0)
-        }
+        // minSdk 33：只留带 flags 的重载
+        val resolved = packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
         resolved.mapNotNull { it.activityInfo?.name }.toSet()
     }.getOrDefault(emptySet())
     return info.activities.orEmpty()

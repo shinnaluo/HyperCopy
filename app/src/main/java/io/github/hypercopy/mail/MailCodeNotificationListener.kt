@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import io.github.hypercopy.HyperLog
@@ -181,12 +180,8 @@ class MailCodeNotificationListener : NotificationListenerService() {
             addAction(Intent.ACTION_USER_PRESENT)
         }
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("UnspecifiedRegisterReceiverFlag")
-                registerReceiver(receiver, filter)
-            }
+            // minSdk 33：注册广播必须带导出标志，这里固定不导出
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
             screenReceiver = receiver
         }.onFailure { HyperLog.d(TAG, "register screen receiver failed", it) }
     }

@@ -3,7 +3,6 @@ package io.github.hypercopy.ui.components
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,12 +46,8 @@ internal data class PickableApp(
 /** 读取可启动应用列表，供「选择跳转应用」使用。 */
 internal fun loadPickableApps(packageManager: PackageManager): List<PickableApp> {
     val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        packageManager.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
-    } else {
-        @Suppress("DEPRECATION")
-        packageManager.queryIntentActivities(launcher, 0)
-    }
+    // minSdk 33：只留带 flags 的重载
+    val activities = packageManager.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
     return activities
         .filter { it.activityInfo?.packageName?.isNotBlank() == true }
         .distinctBy { it.activityInfo.packageName }

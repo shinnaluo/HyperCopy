@@ -1,3 +1,33 @@
+## v1.339 — 无用代码：minSdk 33 下恒真的版本分支（6 处）
+
+这轮查「无用代码」。按上一版预告把 `SDK_INT` 判断全扫了一遍：`minSdk = 33`，凡拿
+`TIRAMISU`(33) 及更低版本做门槛的分支都是恒真，只剩 `ClipboardMonitorForegroundService`
+的 `UPSIDE_DOWN_CAKE`(34) 是真分叉，保留。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `SystemLinkHandler.queryPackages`、`AppActivityPickerDialog.loadPickableActivities`、`PackagePickerDialog.loadPickableApps`、`AppListPage.loadInstalledApps` 各有 `if (SDK_INT >= TIRAMISU) 新重载 else @Suppress("DEPRECATION") 旧重载`；`MailCodeNotificationListener.registerScreenReceiver` 有 `RECEIVER_NOT_EXPORTED` 与不带标志两分支；`HookEntry` 清剪贴板有 `clearPrimaryClip()` 与 `setPrimaryClip(newPlainText(""))` 两分支（判 `>= P`） | 这些 else 分支一条都执行不到，`@Suppress("DEPRECATION")` 压着的是早就不存在的兼容问题。读代码时它们会让人以为还要照顾 Android 12 及以下，每改一次这几处都得顺着想一遍不存在的场景——`PermissionRequests.kt` 里那句注释抱怨的就是同一件事 | 六处全部只留恒真的那一支，删掉旧重载与 `@Suppress`，同时删掉四处已经不用的 `import android.os.Build`（Kotlin 四处 + `HookEntry.java` 一处；`SystemLinkHandler` 原本就是全限定名，无导入可删）。行为零变化：留下的是原来真正在跑的那一支 |
+
+修的过程中红了一次，如实记一下：`ClipboardLabelInvariantTest` 的「清空剪贴板是唯一不带前缀的写入」这条
+断言的是 `HookEntry.java` 里必须有 `newPlainText(Config.CLIP_LABEL_CLEAR, "")`——而那句恰好就在被删的
+`else` 分支里，也就是说这条断言一直在给一段死代码上锁。改成按文件分别断言：App 侧仍是「空 label + 空文本」
+（`AppClipboard`），hook 侧改成 `clearPrimaryClip()`（`clearPrimaryClip` 不产生更多 ClipData，没有 label
+可漏，回流风险不变），并把这个理由写进测试注释。
+
+核过、确认没问题的：
+
+- `ClipboardMonitorForegroundService` 的 `UPSIDE_DOWN_CAKE` 判断保留——33 的设备上确实为假；
+- 删分支后 `queryIntentActivities` 四处仍带 `ResolveInfoFlags`，`MATCH_DEFAULT_ONLY` 的语义没丢；
+- `HookEntry` 里 `ClipData` 仍被十几处使用，只删了 `android.os.Build` 导入，没有连带删错；
+- 全仓未发现残留的 `TODO`/注释掉的旧实现块。
+
+单测 822 → **826**（新增 `DeadVersionBranchTest` 四条：恒真分支清零、只留带 flags 的查询重载、清剪贴板无 API 28 兜底、注册广播必须带导出标志；`ClipboardLabelInvariantTest` 一条按新写法调整，条数不变）。
+
+补一句提交范围：`AppActivityPickerDialog.kt` 与 `PackagePickerDialog.kt` 原来是 CRLF 换行，
+这次一改就被 `.gitattributes` 的 `* text=auto` 归一成 LF，diff 里会看到整文件变化，功能改动只有那三行。
+
+下一轮查「代码质量低」：`hook/` 下几个 Java hook 类的异常吞掉与日志级别是否一致（`catch (Throwable)` 后只 `Log.d` 的地方），以及 `CopyDirect*` 五个文件之间的职责边界有没有重叠。
+
 ## v1.338 — UI 不统一：诊断页四张卡的「结论行」有的标红有的灰
 
 这轮查「UI 不统一」。先按上一版预告核了诊断页三张卡的状态行措辞：「还没发出过验证码通知，

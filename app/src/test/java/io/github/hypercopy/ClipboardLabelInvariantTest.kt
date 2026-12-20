@@ -43,16 +43,17 @@ class ClipboardLabelInvariantTest {
             .find(config)?.groupValues?.get(1)
         assertEquals("", clear)
 
-        // 两处清空都必须是「空 label + 空文本」这一对，否则空 label 会被当成用户复制
+        // 两处清空各用各的写法，都满足「不回流」：
+        // App 侧写「空 label + 空文本」这一对，否则空 label 会被当成用户复制；
+        // hook 侧（system_server 里）调 clearPrimaryClip()，那条路径根本不产生 ClipData，
+        // 也就没有 label 可漏。以前那段是 API 28 的兜底，minSdk 33 之后恒不可达，已删。
         listOf(
-            "src/main/java/io/github/hypercopy/clipboard/AppClipboard.kt",
-            "src/main/java/io/github/hypercopy/hook/HookEntry.java",
-        ).forEach { path ->
+            "src/main/java/io/github/hypercopy/clipboard/AppClipboard.kt" to
+                "newPlainText(Config.CLIP_LABEL_CLEAR, \"\")",
+            "src/main/java/io/github/hypercopy/hook/HookEntry.java" to "clearPrimaryClip()",
+        ).forEach { (path, expected) ->
             val text = source(path) ?: return@forEach
-            assertTrue(
-                "$path 的清空写入应当写成 newPlainText(CLIP_LABEL_CLEAR, \"\")",
-                text.contains("newPlainText(Config.CLIP_LABEL_CLEAR, \"\")"),
-            )
+            assertTrue("$path 的清空写入应当写成 $expected", text.contains(expected))
         }
     }
 

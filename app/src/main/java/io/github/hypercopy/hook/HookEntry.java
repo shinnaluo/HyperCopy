@@ -10,7 +10,6 @@ import android.content.IntentFilter;
 import android.content.ClipboardManager;
 import android.app.Activity;
 import android.os.Binder;
-import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -370,11 +369,8 @@ public class HookEntry extends XposedModule {
                                 return;
                             }
                         }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            clipboard.clearPrimaryClip();
-                        } else {
-                            clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_CLEAR, ""));
-                        }
+                        // minSdk 33：clearPrimaryClip() 从 API 28 就有，旧兜底分支恒不可达
+                        clipboard.clearPrimaryClip();
                         setResultCode(Activity.RESULT_OK);
                         logDebug("clipboard cleared in system_server by LSPosed");
                     } catch (Throwable throwable) {

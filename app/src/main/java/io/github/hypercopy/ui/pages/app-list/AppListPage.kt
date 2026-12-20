@@ -2,7 +2,6 @@ package io.github.hypercopy.ui.pages.applist
 
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,12 +134,8 @@ private fun AppListItem(app: InstalledApp, checked: Boolean, onCheckedChange: (B
 
 private fun loadInstalledApps(packageManager: PackageManager): List<InstalledApp> {
     val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        packageManager.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
-    } else {
-        @Suppress("DEPRECATION")
-        packageManager.queryIntentActivities(launcherIntent, 0)
-    }
+    // minSdk 33：只留带 flags 的重载
+    val activities = packageManager.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
     return activities
         .filter { it.activityInfo?.packageName?.isNotBlank() == true }
         .distinctBy { it.activityInfo.packageName }
