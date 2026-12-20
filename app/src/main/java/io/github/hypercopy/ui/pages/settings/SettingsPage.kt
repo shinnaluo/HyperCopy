@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
@@ -35,6 +34,7 @@ import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchRow
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.data.settings.JumpNotificationMode
@@ -62,7 +62,7 @@ internal fun SettingsPage(
     onSettingsImported: () -> Unit = {},
     modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current

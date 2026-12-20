@@ -41,6 +41,7 @@ import io.github.hypercopy.ui.components.eventKindColor
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.PackageIcon
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
@@ -69,7 +70,7 @@ fun JumpHistoryPage(
     loading: Boolean = false,
     modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
     onEntryClick: (JumpHistoryEntry) -> Unit = {},
     onRetryEntry: (JumpHistoryEntry) -> Unit = {},
     onEventClick: (EventEntry) -> Unit = {},

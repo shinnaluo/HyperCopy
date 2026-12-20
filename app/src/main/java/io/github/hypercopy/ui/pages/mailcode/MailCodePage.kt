@@ -30,6 +30,7 @@ import io.github.hypercopy.mail.MailPackages
 import io.github.hypercopy.mail.MailPollPolicy
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -37,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.unit.dp
 
 /** 「立即检查」撞上已在跑的那一轮时最多等多久：一轮收信正常几秒，长到 15 秒就别让它干等了。 */
 private const val BusyWaitMillis = 15_000L
@@ -61,7 +61,7 @@ fun MailCodePage(
     /** 总开关改动：写盘与排/撤闹钟由调用方（设置页那次也一样）统一做。 */
     onMailCodeEnabledChange: (Boolean) -> Unit,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current

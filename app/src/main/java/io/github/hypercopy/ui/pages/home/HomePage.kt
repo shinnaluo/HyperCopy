@@ -51,6 +51,7 @@ import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
@@ -74,7 +75,6 @@ import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.ui.unit.dp
 
 @Composable
 fun HomePage(
@@ -83,7 +83,7 @@ fun HomePage(
     clipboardMonitorMode: ClipboardMonitorMode,
     onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current

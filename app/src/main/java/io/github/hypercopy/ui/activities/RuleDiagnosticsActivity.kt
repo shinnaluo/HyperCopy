@@ -4,8 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.PageTopInset
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
@@ -23,7 +23,7 @@ class RuleDiagnosticsActivity : ComponentActivity() {
                     DiagnosticsPage(
                         modifier = scrollModifier,
                         topContentPadding = paddingValues.calculateTopPadding() + PageTopInset,
-                        bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
+                        bottomContentPadding = paddingValues.calculateBottomPadding() + PageBottomInset,
                     )
                 }
             }

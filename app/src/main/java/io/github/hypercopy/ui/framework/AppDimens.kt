@@ -22,6 +22,16 @@ val PagePadding = 12.dp
  * 同一套「从顶栏往下 12dp」在每个页面里各写一遍，改一次要翻四个文件。
  */
 val PageTopInset = 12.dp
+
+/**
+ * 列表内容底部固定的呼吸留白。
+ *
+ * 以前这个 16 写在两处：每个页面参数默认值 `bottomContentPadding: Dp = 16.dp`，
+ * 以及每个二级页 Activity 里 `paddingValues.calculateBottomPadding() + 16.dp`。
+ * 同一页里两个 16 各自独立，改一处另一处不动；规则页还额外再 `+ 12.dp`，
+ * 于是同一个「最后一项离底边多远」在五个 Tab 里有两种结果。
+ */
+val PageBottomInset = 16.dp
 /**
  * 通用间距刻度。
  *

@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.clipboard.jump.PendingJumpCoordinator
 import io.github.hypercopy.data.AppIoScope
@@ -20,6 +19,7 @@ import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryEntry
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.PageTopInset
 import io.github.hypercopy.ui.framework.SecondaryPageScaffold
@@ -70,7 +70,7 @@ class JumpHistoryActivity : ComponentActivity() {
                         loading = snapshot == null,
                         modifier = scrollModifier,
                         topContentPadding = paddingValues.calculateTopPadding() + PageTopInset,
-                        bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
+                        bottomContentPadding = paddingValues.calculateBottomPadding() + PageBottomInset,
                         onEntryClick = { entry ->
                             if (entry.link.isNotBlank()) {
                                 val copied = copyToClipboard(context, entry.link)

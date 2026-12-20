@@ -26,11 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.LoadingPage
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.PagePadding
@@ -52,7 +52,7 @@ fun AppListPage(
     selectedPackages: Set<String>,
     onPackageCheckedChange: (String, Boolean) -> Unit,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
 ) {
     val context = LocalContext.current.applicationContext
     var searchQuery by remember { mutableStateOf("") }

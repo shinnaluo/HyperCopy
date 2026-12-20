@@ -11,9 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.appColorModeFromValue
 import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.PageTopInset
@@ -42,7 +42,7 @@ class ThemeSettingsActivity : ComponentActivity() {
                                 settingsRepository.persistColorMode(it.value)
                             },
                             topContentPadding = paddingValues.calculateTopPadding() + PageTopInset,
-                            bottomContentPadding = paddingValues.calculateBottomPadding() + 16.dp,
+                            bottomContentPadding = paddingValues.calculateBottomPadding() + PageBottomInset,
                         )
                     }
                 }

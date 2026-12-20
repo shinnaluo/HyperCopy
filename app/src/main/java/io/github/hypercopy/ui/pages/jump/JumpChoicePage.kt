@@ -18,6 +18,7 @@ import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.SettingsArrow
 import io.github.hypercopy.ui.components.SettingsRow
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppIconSize
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -37,7 +38,7 @@ fun JumpChoicePage(
     onChoice: (PendingJumpCoordinator.JumpChoiceInfo) -> Unit,
     modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
 ) {
     if (choices.isEmpty()) {
         EmptyPage(

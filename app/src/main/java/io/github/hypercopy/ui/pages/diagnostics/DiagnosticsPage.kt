@@ -39,6 +39,7 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXxs
@@ -62,7 +63,7 @@ import androidx.compose.ui.unit.Dp
 fun DiagnosticsPage(
     modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
 ) {
     val context = LocalContext.current.applicationContext
     val repository = remember { RuleRepository(context) }

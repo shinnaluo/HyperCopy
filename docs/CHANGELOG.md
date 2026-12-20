@@ -1,3 +1,36 @@
+## v1.322 — UI 统一：底部留白收成一份常量，规则 Tab 不再比别的 Tab 多一截
+
+这轮查「UI 不统一」。上一轮把首页状态卡的水印魔法数字收进 `AppDimens` 之后，顺手把
+「页面四边的留白」也过了一遍。左右 `PagePadding`、顶部 `PageTopInset` 都是单一来源，
+唯独**底部**那个 16dp 写了两遍、还有一页在它上面又叠了一层。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 底部留白在页面参数默认值 `bottomContentPadding: Dp = 16.dp` 里写一份，在二级页 Activity 的 `paddingValues.calculateBottomPadding() + 16.dp` 里又写一份 | 同一个数在两处各自成立：谁改了页面默认值，六个二级页的调用点不会有任何变化（它们传的是自己的 16），反之亦然。同一条「最后一项离底边多远」的规则，在代码里有两个可以单独改的旋钮 | 新增 `PageBottomInset = 16.dp`；10 个页面的参数默认值和 6 个二级页 Activity 的偏移量全部改从这一个常量取 |
+| 规则 Tab 的内容底部是 `bottomContentPadding + 12.dp`，其它四个 Tab 都是一分不加 | 主页面底栏是同一套 `DockInset`，五个 Tab 里只有规则页最后一列多出 12dp 空地。没有任何注释说明这 12 是为什么留的，看着就是一次调间距留下的尾巴 | 去掉 `+ 12.dp`，五个 Tab 统一按 `PageBottomInset` |
+| 云规则分区塞进规则页时 `topContentPadding = 4.dp` | `SpacingXs` 就是 4dp，同一处却裸写了数字，跟旁边 `top = SpacingXs` 自相矛盾 | 改 `SpacingXs` |
+
+顺带清掉 11 个文件的 `import androidx.compose.ui.unit.dp`——它们的最后一个 dp 字面量
+就是这次收掉的那个 16，常量一接手，导入就空了，留着只是噪声。
+
+新增 `PageInsetSourceTest`（4 条）：常量只有一份且 AppDimens 里 16dp 只允许
+`SpacingLg` / `PageBottomInset` 两个有名字的；十个页面参数默认值必须走常量；
+六个二级页 Activity 不许再写 `+ 16.dp`；任何页面不许在 `bottomContentPadding` 之上再加数。
+
+核过没问题的（同类项，不动）：
+- 左右留白：十个页面与 `AppScreen` / `AppSettingsTab` 全部走 `PagePadding`，没有裸值。
+- 顶部留白：六个二级页 Activity 与两个主 Tab 容器都走 `PageTopInset`。
+- 标题栏：九个二级页里八个走 `SecondaryPageScaffold`；`RuleBrowserPage` 保留自绘，
+  但那行是浏览器地址栏（返回键 + 输入框 + 打开按钮），不是标题栏，注释已写明原因。
+- 空态/加载态：`EmptyPage` / `LoadingPage` / `LoadingPageWithDefaultLabel` 已覆盖全部列表页，
+  页面里没有手写的进度圈或灰字空态。
+- 字号：`fontSize` 只出现在 `AppDimens` 的五个常量定义处，页面里没有裸 sp。
+
+单测 785 → **789**。
+
+下一轮查「无用代码」：`CopyDirectHook` / `CopyDirectCue` 两条接管路径在 v1.321 之后
+又多了几处只写不读的字段和只记不用的日志，对着调用图逐个问「还有谁在用」。
+
 ## v1.321 — 复制直达：图标给 null 导致整条数据被系统丢掉（真机「还是不行」的根因）
 
 上一版把「规则快照 / 模式开关」这两个门禁拆了，还是不行。这一版按用户的意见，逐行对比

@@ -48,6 +48,7 @@ import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.components.titleRes
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.CapsuleShape
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.PagePadding
@@ -80,7 +81,7 @@ import androidx.compose.ui.unit.Dp
 fun CloudRulesPage(
     modifier: Modifier = Modifier,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
     showInstalledOnly: Boolean = false,
     cloudSource: String = Config.CLOUD_SOURCE_ACCELERATED,
     refreshTrigger: Int = 0,

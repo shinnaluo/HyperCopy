@@ -7,10 +7,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppColorMode
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.PagePadding
@@ -27,7 +27,7 @@ fun ThemeSettingsPage(
     colorMode: AppColorMode,
     onColorModeChange: (AppColorMode) -> Unit,
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
     modifier: Modifier = Modifier,
 ) {
     val colorModeOptions = colorModeOptions()

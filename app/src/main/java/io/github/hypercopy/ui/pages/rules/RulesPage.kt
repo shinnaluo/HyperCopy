@@ -52,6 +52,7 @@ import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.ruleCategories
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.SystemLinkHandlingCard
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXs
@@ -79,7 +80,7 @@ fun RulesPage(
     onEditModeChange: (Boolean) -> Unit = {},
     onRuleActionsAvailableChange: (Boolean) -> Unit = {},
     topContentPadding: Dp = PagePadding,
-    bottomContentPadding: Dp = 16.dp,
+    bottomContentPadding: Dp = PageBottomInset,
     systemLinkUserId: Int = 0,
     /** 上层在整包导入后加一，这里据此重读规则和分组，不用重启应用。 */
     refreshKey: Int = 0,
@@ -649,7 +650,7 @@ fun RulesPage(
                 // 云规则并进来当同层分区：顶栏、底栏、返回手势都不用换一套
                 CloudRulesPage(
                     modifier = Modifier.weight(1f),
-                    topContentPadding = 4.dp,
+                    topContentPadding = SpacingXs,
                     bottomContentPadding = bottomContentPadding,
                     showInstalledOnly = cloudShowInstalledOnly,
                     cloudSource = cloudSource,
@@ -664,7 +665,7 @@ fun RulesPage(
                     start = PagePadding,
                     top = SpacingXs,
                     end = PagePadding,
-                    bottom = bottomContentPadding + 12.dp,
+                    bottom = bottomContentPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(SpacingMd),
             ) {
