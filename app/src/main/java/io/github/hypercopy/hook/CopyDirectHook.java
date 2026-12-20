@@ -152,9 +152,10 @@ public final class CopyDirectHook {
         // 系统真的调到我们头上了吗？这是「装上但没生效」和「压根没装上」之间唯一的分界点，
         // 每个进程只记一次，免得每次复制都刷一行。probe 文件可能被清掉，所以这条结论
         // 同时写进 prefs，诊断页直接读得到——不然就只能猜。
-        if (!notedEntry) {
+        // 先写成功再落「记过」的标记：commit 失败时下次复制还要再试一次，
+        // 否则诊断页会永远停在一句「系统没调用过」——那是假的
+        if (!notedEntry && noteCalled(module, targetCode, requested)) {
             notedEntry = true;
-            noteCalled(module, targetCode, requested);
         }
         Context context = null;
         Bundle input = null;
@@ -307,15 +308,17 @@ public final class CopyDirectHook {
      * 系统到底调不调」。两个问题混在一个字符串里，就会出现「状态写着 ok，气泡却一动不动」
      * 却查不出是哪种情况。
      */
-    private static void noteCalled(XposedModule module, int targetCode, boolean requested) {
+    /** 写「系统调用过」这条线索；返回是否真的落盘，调用方据此决定要不要下次再试。 */
+    private static boolean noteCalled(XposedModule module, int targetCode, boolean requested) {
         try {
-            module.getRemotePreferences(Config.PREFS_NAME).edit()
+            return module.getRemotePreferences(Config.PREFS_NAME).edit()
                 .putString(Config.KEY_COPY_DIRECT_CALL, "target_code=" + targetCode
                     + (requested ? "，当前模式是复制直达（会改写）" : "，当前模式不是复制直达（不改写）"))
                 .commit();
         } catch (Throwable throwable) {
             // 写不进只是少了条线索，不影响接管——但要看得出是「没调用」还是「写不进」
             HookLog.w(module, LOG_TAG, "copy direct call mark failed", throwable);
+            return false;
         }
     }
 
@@ -330,20 +333,23 @@ public final class CopyDirectHook {
         }
     }
 
-    /** 已经挂上就不再用「没找到 / 失败」把它盖掉——多进程里后跑的那个不该推翻结论。 */
+    /**
+     * 已经挂上就不再用「没找到 / 失败」把它盖掉——多进程里后跑的那个不该推翻结论。
+     *
+     * 读失败和「还没写过」是两件事：前者不知道现状，这次就不写。否则多进程抢跑时，
+     * 一次读失败就会把别人写好的 ok 覆盖成「没找到」，诊断页从此一直说没接管。
+     */
     private static void writeStateUnlessOk(XposedModule module, String state) {
-        String current = readState(module);
-        if (current != null && current.startsWith("ok")) return;
-        writeState(module, state);
-    }
-
-    private static String readState(XposedModule module) {
+        String current;
         try {
-            return module.getRemotePreferences(Config.PREFS_NAME)
+            current = module.getRemotePreferences(Config.PREFS_NAME)
                 .getString(Config.KEY_COPY_DIRECT_STATE, null);
         } catch (Throwable throwable) {
-            return null;
+            HookLog.w(module, LOG_TAG, "copy direct state read failed: " + state, throwable);
+            return;
         }
+        if (current != null && current.startsWith("ok")) return;
+        writeState(module, state);
     }
 
     /**
