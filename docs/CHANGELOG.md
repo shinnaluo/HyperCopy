@@ -1,3 +1,21 @@
+## v1.332 — 代码质量低：两处 hook 的「扫 dex 找混淆类」合成一份
+
+这轮查「代码质量低」，按上一版预告从复制直达的两处 hook 往下看。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `CopyDirectHook.findHandlerClass` 与 `CopyDirectCue.findCueClass` 里各有一份几乎逐字相同的扫 dex 实现：`pathList` 反射、`dexElements`、逐 `dexFile.entries()`、`MAX_SCAN_NAME_LENGTH`、`SCAN_BUDGET_MILLIS` 限时三秒、`dexEntries` / `readField` 两个私有小工具各一份。两处唯一差别是「这个名字对应的类是不是我要的」的判据和日志头 | 同一套逻辑两份，改一份忘另一份不会编译报错、也不会单测报错，只会在真机上表现成「某一版某个 hook 找不到类」，而且没有报错指向这里。这半年为了容错在这段上动过好几次（限时、短名阈值、loader），每动一次都得记得改两处 | 新增 `hook/CopyDirectDexScan.java`：`find(classLoader, knownNames, matcher, what)`，判据做成 `Matcher` 回调（两个 hook 各自只留自己的 `candidate()`），日志头由调用方给（`copy direct` / `copy direct cue`）。两处 `findHandlerClass` / `findCueClass` 收成一行委托，删掉各自的常量与 `dexEntries` / `readField` 抄件 |
+
+顺手清掉的：`CopyDirectHook` 与 `CopyDirectCue` 里不再需要的 `Enumeration`、`Log` 导入。
+
+核过、这轮不改的：
+- `CopyDirectHook.rewrite` / `CopyDirectCue.rewrite` 里「取 Context / 取 Bundle 字段 / 打日志」看着像重复，但两边的取值路径本质不同（一个是入参数组里挑 `Context` + `Bundle.getString("in")` 解 JSON，一个是从 `CueData.b().getParams()` 里取 `intention` 元素再取 content），强行合并只会多一层难懂的抽象，留着更清楚。
+- `DiagnosticsCards.kt` 那几张卡的三段式骨架（标题 / 正文 / 按钮）暂不动：下一步先看有没有真正重复到影响一致性的地方，不为「看着重复」改 UI 结构。
+
+单测 805 → **807**（新增 `CopyDirectDexScanSourceTest` 两条：两个 hook 都不许再自己实现扫 dex；`CopyDirectDexScan.find` 恰好被调用两次、预算常量只有一处）。
+
+下一轮查「要求多余权限」：清单已在前一轮逐条对过调用点，这轮改看运行期主动申请的那几条（通知、短信、`QUERY_ALL_PACKAGES` 的使用是否越界），以及有没有申请了但只在某个模式用得到的权限。
+
 ## v1.331 — 无用代码：删掉 CopyDirectStatus.isActive
 
 这轮查「无用代码」，按上一版预告从复制直达这半年的迭代痕迹扫过去。

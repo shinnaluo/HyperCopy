@@ -5,13 +5,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 
-import android.util.Log;
-
 import org.json.JSONObject;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Enumeration;
 
 import io.github.hypercopy.Config;
 import io.github.libxposed.api.XposedModule;
@@ -44,9 +41,6 @@ public final class CopyDirectHook {
     private static final String HANDLER_TAG = "GetCopyDirectDataHandler";
     /** 已知的混淆名（4.14.0 实测）。换版本时会失效，失效就走 dex 扫描。 */
     private static final String[] KNOWN_NAMES = {"pm4"};
-    /** 只扫名字短的类：R8 混淆出来的名字都很短，长名的一定不是它，省掉几千次反射。 */
-    private static final int MAX_SCAN_NAME_LENGTH = 6;
-    private static final long SCAN_BUDGET_MILLIS = 3000L;
     /** 规则快照缓存：一次复制读一次 prefs 是跨进程 binder，连着复制会很吃亏。 */
     private static final long SNAPSHOT_CACHE_MILLIS = 3000L;
 
@@ -371,64 +365,12 @@ public final class CopyDirectHook {
     /**
      * 找处理器类：先试已知混淆名，再按静态常量 TAG 扫 dex。
      *
-     * 扫描只看短名类并限时 3 秒——扫描是为了将来某版改了混淆名还能自己找到，
-     * 找不到也只是这一版不接管，不影响任何别的功能。
+     * 扫 dex 那套（拿 dexElements、限时三秒、筛短名）和 cue 那边原来各抄了一份，
+     * 现在收在 [CopyDirectDexScan] 里，这里只提供判据。
      */
     private static Class<?> findHandlerClass(ClassLoader classLoader) {
-        for (String name : KNOWN_NAMES) {
-            Class<?> candidate = candidate(classLoader, name);
-            if (candidate != null) return candidate;
-        }
-        long deadline = System.currentTimeMillis() + SCAN_BUDGET_MILLIS;
-        try {
-            Field pathListField = Class.forName("dalvik.system.BaseDexClassLoader", false, classLoader)
-                .getDeclaredField("pathList");
-            pathListField.setAccessible(true);
-            Object pathList = pathListField.get(classLoader);
-            if (pathList == null) return null;
-            Field elementsField = pathList.getClass().getDeclaredField("dexElements");
-            elementsField.setAccessible(true);
-            Object[] elements = (Object[]) elementsField.get(pathList);
-            if (elements == null) return null;
-            for (Object element : elements) {
-                if (element == null || System.currentTimeMillis() > deadline) break;
-                Object dexFile = readField(element, "dexFile");
-                if (dexFile == null) continue;
-                Enumeration<String> entries = dexEntries(dexFile);
-                if (entries == null) continue;
-                while (entries.hasMoreElements()) {
-                    if (System.currentTimeMillis() > deadline) return null;
-                    String name = entries.nextElement();
-                    if (name == null || name.length() > MAX_SCAN_NAME_LENGTH) continue;
-                    Class<?> candidate = candidate(classLoader, name);
-                    if (candidate != null) return candidate;
-                }
-            }
-        } catch (Throwable throwable) {
-            Log.d(LOG_TAG, "copy direct dex scan unavailable", throwable);
-        }
-        return null;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Enumeration<String> dexEntries(Object dexFile) {
-        try {
-            Method entries = dexFile.getClass().getMethod("entries");
-            Object value = entries.invoke(dexFile);
-            return value instanceof Enumeration ? (Enumeration<String>) value : null;
-        } catch (Throwable throwable) {
-            return null;
-        }
-    }
-
-    private static Object readField(Object target, String name) {
-        try {
-            Field field = target.getClass().getDeclaredField(name);
-            field.setAccessible(true);
-            return field.get(target);
-        } catch (Throwable throwable) {
-            return null;
-        }
+        return CopyDirectDexScan.find(classLoader, KNOWN_NAMES, CopyDirectHook::candidate,
+            "copy direct");
     }
 
     /** 静态常量 TAG 对得上才算找到：只认名字的话，换个包就撞到不相干的类。 */

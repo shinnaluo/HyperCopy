@@ -1,11 +1,9 @@
 package io.github.hypercopy.hook;
 
 import android.content.Context;
-import android.util.Log;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Enumeration;
 import java.util.Map;
 
 import io.github.libxposed.api.XposedModule;
@@ -44,9 +42,6 @@ public final class CopyDirectCue {
     private static final String NAME_KEY_FIELD = "COPY_TEXT_JUMP_APP_NAME_KEY";
     private static final String ICON_KEY_FIELD = "COPY_TEXT_JUMP_APP_ICON_RES_KEY";
     private static final String TITLE_KEY_FIELD = "COPY_TEXT_CUE_TITLE_KEY";
-    /** 只扫名字短的类：R8 混淆出来的名字都很短。 */
-    private static final int MAX_SCAN_NAME_LENGTH = 6;
-    private static final long SCAN_BUDGET_MILLIS = 3000L;
 
     private static volatile boolean installed;
     /** 装钩子时的 aicr 类加载器：算图标资源名要用它去问系统自己的 `w40`。 */
@@ -279,40 +274,10 @@ public final class CopyDirectCue {
         }
     }
 
+    /** 找 cue 生成器：先试已知混淆名，再扫 dex；扫 dex 那套在 [CopyDirectDexScan]。 */
     private static Class<?> findCueClass(ClassLoader classLoader) {
-        for (String name : KNOWN_NAMES) {
-            Class<?> candidate = candidate(classLoader, name);
-            if (candidate != null) return candidate;
-        }
-        long deadline = System.currentTimeMillis() + SCAN_BUDGET_MILLIS;
-        try {
-            Field pathListField = Class.forName("dalvik.system.BaseDexClassLoader", false, classLoader)
-                .getDeclaredField("pathList");
-            pathListField.setAccessible(true);
-            Object pathList = pathListField.get(classLoader);
-            if (pathList == null) return null;
-            Field elementsField = pathList.getClass().getDeclaredField("dexElements");
-            elementsField.setAccessible(true);
-            Object[] elements = (Object[]) elementsField.get(pathList);
-            if (elements == null) return null;
-            for (Object element : elements) {
-                if (element == null || System.currentTimeMillis() > deadline) break;
-                Object dexFile = readField(element, "dexFile");
-                if (dexFile == null) continue;
-                Enumeration<String> entries = dexEntries(dexFile);
-                if (entries == null) continue;
-                while (entries.hasMoreElements()) {
-                    if (System.currentTimeMillis() > deadline) return null;
-                    String name = entries.nextElement();
-                    if (name == null || name.length() > MAX_SCAN_NAME_LENGTH) continue;
-                    Class<?> candidate = candidate(classLoader, name);
-                    if (candidate != null) return candidate;
-                }
-            }
-        } catch (Throwable throwable) {
-            Log.d(LOG_TAG, "copy direct cue dex scan unavailable", throwable);
-        }
-        return null;
+        return CopyDirectDexScan.find(classLoader, KNOWN_NAMES, CopyDirectCue::candidate,
+            "copy direct cue");
     }
 
     private static Class<?> candidate(ClassLoader classLoader, String name) {
@@ -321,27 +286,6 @@ public final class CopyDirectCue {
             clazz.getDeclaredField(PACKAGE_KEY_FIELD);
             if (findEntry(clazz) == null) return null;
             return clazz;
-        } catch (Throwable throwable) {
-            return null;
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Enumeration<String> dexEntries(Object dexFile) {
-        try {
-            Method entries = dexFile.getClass().getMethod("entries");
-            Object value = entries.invoke(dexFile);
-            return value instanceof Enumeration ? (Enumeration<String>) value : null;
-        } catch (Throwable throwable) {
-            return null;
-        }
-    }
-
-    private static Object readField(Object target, String name) {
-        try {
-            Field field = target.getClass().getDeclaredField(name);
-            field.setAccessible(true);
-            return field.get(target);
         } catch (Throwable throwable) {
             return null;
         }
