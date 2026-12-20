@@ -1,3 +1,27 @@
+## v1.337 — 前后逻辑冲突：接管成功那行日志报的是「另一个」图标的有没有
+
+这轮查「前后逻辑冲突」。先核了`pm4.b`与`z79.f`两条路对同一段文本的判定：两边都调
+`CopyDirectBridge.decide`，快照、类加载器、trace 前缀都由调用方传同一份，判定本身不会分叉；
+`CopyDirectBubble.remember` 存的标题就是 `z79` 写进 `copy_text_cue_title` 的那个值，`BY_TEXT`
+同时存的 `label` 只用于「标题里带 App 名」那一档兜底，不会串包。这两处没问题。
+
+问题在 `CopyDirectHook.rewrite` 成功后那一行诊断日志。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 日志写 `图标=` 时判的是 `decision.getIconUri() == null`，而真正交给 `pm4.f(Title, Desc, iconUri, Intent)` 的是局部变量 `iconUri`——它先问系统的 `pm4.g(Context, int)`，拿不到才退回 `decision.getIconUri()`（自拼 FileProvider） | 自拼那份在多数机器上写不成功，于是「g() 成功、气泡图标正常」这个最常见的好情况，日志一律打成「图标=无」。真机排查时这行是唯一线索，它说无、人就会去查 FileProvider/权限，方向整个错。日志和实际行为不一致，属于前后逻辑冲突 | 改成按 `iconUri` 与 `decision.getIconUri()` 是否同一个值来判断来源，日志里直接写「系统资源图」还是「自拼 URI」。实际交付的 URI 一个字符没变，只是把话说对 |
+
+核过、确认没问题的：
+
+- 两条路的判定口径一致（同一个 `decide`、同一份快照、同一套内置表）；
+- `BY_TEXT` 的键：`remember` 拿的是 `decision.getTitle()`（`在X中打开`）与 `label`，气泡标题取的正是前者，`packageFor` 先精确后包含，能对上；
+- `intentUriKey`（`q82.COPY_TEXT_INTENT_URI_KEY`）只被读、没被写，是取不到 `recognitionText` 时的兜底来源，不构成冲突；
+- 规则路 `detail` 取的是规则名、内置表路取的是 App 名，同一字段两种含义——确实不齐，但改它等于改气泡第二行文案，属视觉变更，等真机能看气泡再定，先记着。
+
+单测 818 → **820**（新增 `CopyDirectIconLogTest` 两条：日志必须按真正交出去的 `iconUri` 判来源、且 `iconUri()` 必须先问系统资源再退回自拼）。
+
+下一轮查「UI 不统一」：诊断页三张卡（剪贴板链路 / 小米复制直达 / 规则库）的状态行措辞与「已接管/未接管」口径是否一致；再核全仓 Toast 与 Snackbar 的用法有没有同义不同词。
+
 ## v1.336 — 功能欠缺：气泡换图标那一步取反了字段，从来没生效过
 
 这轮查「功能欠缺」。先核了上一版预告里的副标题问题：`z79.f` 写 cue 时

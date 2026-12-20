@@ -191,9 +191,13 @@ public final class CopyDirectHook {
         Object built = pack.invoke(null, decision.getTitle(), decision.getDetail(),
             iconUri, decision.getIntent());
         if (built instanceof Bundle && ((Bundle) built).getInt("target_code", -1) == 0) {
+            // 这一行必须报「真正交出去的」那个图标：iconUri() 会先问系统的 g()，
+            // 拿不到才退回自拼的那份。而 decision.getIconUri() 只是后者——自拼那份
+            // 在多数机器上写不成功，按它记日志就会在图标明明有图的时候打一句「无」，
+            // 把人往「图标坏了」的方向带。
             note(module, "b(): " + (targetCode == 0 ? "改写为 " : "系统原本没结果，补一个 ")
                 + decision.getPackageName()
-                + "，图标=" + (decision.getIconUri() == null ? "无" : "有"));
+                + "，图标=" + (iconUri.equals(decision.getIconUri()) ? "自拼 URI" : "系统资源图"));
             return built;
         }
         note(module, "b(): f() 没能造出成功结果，放行系统结果");
