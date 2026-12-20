@@ -1,3 +1,26 @@
+## v1.338 — UI 不统一：诊断页四张卡的「结论行」有的标红有的灰
+
+这轮查「UI 不统一」。先按上一版预告核了诊断页三张卡的状态行措辞：「还没发出过验证码通知，
+暂时判断不了」「106 条规则，没有重复」「没接管：…」口径一致，都是「一句结论 + 细节」，
+没有同义不同词；占位符个数与中英文条目也都对得上（`values` / `values-en` 各一条，无缺漏）。
+
+问题在配色。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 同一页里，剪贴板链路卡把规则链路的失败标成 `StatusColors.Danger`，而超级岛「会被系统拦」、规则库「其中 45 条重复」「另有 45 条静态问题」、复制直达「没接管」四条结论行一律 `onSurfaceVariantSummary`，和「正常，没有被拦」「没有重复」长得一模一样 | 诊断页的用法是「扫一眼看出有没有毛病」。同一页两套表达，用户必须逐字读完才知道哪行是故障，等于把配色这个信号白白丢掉；「没接管」这种最要命的状态和「正常」视觉同级，更不合理 | 新增 `DiagnosticLevel { Neutral, Warn, Bad }` 与 `diagnosticColor(level)` 收成唯一出口（`Warn` 用 `StatusColors.WarningText`，12sp 正文用的深一档；`Bad` 用 `StatusColors.Danger`，与链路卡保持一致）。四处结论行改走它：会被拦→Warn、有重复→Warn、静态体检汇总→Warn、没接管→Bad；「判断不了」「读不到状态」仍 Neutral，不吓人 |
+
+核过、确认没问题的：
+
+- 四张卡的版式（标题 headline1 + 结论 body2 + 细节 body2）本来就一致，不用动；
+- `diagnostics_rules_ok/duplicated`、`diagnostics_audit_summary/more` 的中英文占位符个数一致；
+- 「读不到状态」与「没接管」的语义分叉是 v1.330 做的，这轮沿用、没有回退；
+- 「超级岛探测 / 规则库 / 小米复制直达」三个标题的命名风格不齐（一个带「探测」），但那是标题不是状态，属文案范畴、改动会动到卡片标题，先不动。
+
+单测 820 → **822**（新增 `DiagnosticsVerdictColorTest` 两条：配色只能走 `diagnosticColor` 且级别分轻重，不能一律 Danger）。
+
+下一轮查「无用代码」：`minSdk 33` 下恒真的 `SDK_INT >= TIRAMISU` 分支（`SystemLinkHandler.kt:125`、`MailCodeNotificationListener.kt:184`、`AppActivityPickerDialog.kt:58`、`PackagePickerDialog.kt:50`、`AppListPage.kt:138`、`HookEntry.java` 的 `>= P`）逐处确认能否直接落地；再顺手扫一遍全仓 `TODO`/注释掉的旧实现。
+
 ## v1.337 — 前后逻辑冲突：接管成功那行日志报的是「另一个」图标的有没有
 
 这轮查「前后逻辑冲突」。先核了`pm4.b`与`z79.f`两条路对同一段文本的判定：两边都调

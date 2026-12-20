@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.App
 import io.github.hypercopy.R
@@ -68,14 +69,18 @@ internal fun IslandProbeCard() {
                 text = stringResource(R.string.diagnostics_island_probe),
                 style = MiuixTheme.textStyles.headline1,
             )
+            val blocked = SmsCodeNotifier.islandProbeState()
             Text(
-                text = when (SmsCodeNotifier.islandProbeState()) {
+                text = when (blocked) {
                     null -> stringResource(R.string.diagnostics_island_unknown)
                     true -> stringResource(R.string.diagnostics_island_blocked)
                     false -> stringResource(R.string.diagnostics_island_ok)
                 },
                 style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                // 会被拦是「能跑但打了折扣」，用警告色；判断不了不是毛病，不上色
+                color = diagnosticColor(
+                    if (blocked == true) DiagnosticLevel.Warn else DiagnosticLevel.Neutral,
+                ),
             )
         }
     }
@@ -110,7 +115,9 @@ internal fun RuleAuditCard(
                     stringResource(R.string.diagnostics_rules_duplicated, ruleCount, duplicateExtras.size)
                 },
                 style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = diagnosticColor(
+                    if (duplicateExtras.isEmpty()) DiagnosticLevel.Neutral else DiagnosticLevel.Warn,
+                ),
             )
             if (duplicateExtras.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -132,7 +139,7 @@ internal fun RuleAuditCard(
                 Text(
                     text = stringResource(R.string.diagnostics_audit_summary, auditIssues.size),
                     style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = diagnosticColor(DiagnosticLevel.Warn),
                     modifier = Modifier.padding(top = SpacingXxs),
                 )
                 auditIssues.take(AUDIT_PREVIEW_LIMIT).forEach { issue ->
@@ -175,6 +182,24 @@ internal fun HintLine(text: String) {
 
 /** 静态体检的预览条数：卡片里铺三条足够定位，再多就该去规则页逐条改了。 */
 private const val AUDIT_PREVIEW_LIMIT = 3
+
+/**
+ * 诊断结论的轻重。只用来决定这行字要不要上色，不参与任何判定。
+ *
+ * 诊断页里「结论」和「细节」是两种东西：结论要一眼看出有没有毛病，细节（每条静态问题、
+ * 每一行提示）保持中性即可。以前四张卡的结论行全是 `onSurfaceVariantSummary`，
+ * 而剪贴板链路那张卡早就把失败标成了 `StatusColors.Danger`——同一页两套表达，
+ * 用户扫一眼分不出「正常」和「没接管」。
+ */
+internal enum class DiagnosticLevel { Neutral, Warn, Bad }
+
+/** 结论行的颜色：中性 / 要注意 / 出问题。12sp 正文用 Text 那组深色，别用图标色压倒白底。 */
+@Composable
+internal fun diagnosticColor(level: DiagnosticLevel): Color = when (level) {
+    DiagnosticLevel.Neutral -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+    DiagnosticLevel.Warn -> StatusColors.WarningText
+    DiagnosticLevel.Bad -> StatusColors.Danger
+}
 
 /** 一条静态体检发现的说明文案；每种毛病的改法完全不同，各说各的。 */
 @Composable
@@ -224,7 +249,10 @@ internal fun CopyDirectCard() {
                     else -> stringResource(R.string.diagnostics_copy_direct_none)
                 },
                 style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                // 只有「确认没接管」才是问题；「读不到状态」是这一页自己没连上，不吓人
+                color = diagnosticColor(
+                    if (state == null && service != null) DiagnosticLevel.Bad else DiagnosticLevel.Neutral,
+                ),
             )
             // 「挂上了」和「系统真的走这条路」是两件事。只显示前者的后果是：状态写着 ok、
             // 气泡却一动不动，用户和我们都没法判断是没注入还是注入了没被调用。
