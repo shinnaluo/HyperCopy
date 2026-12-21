@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.data.rules.CloudIgnoreStore
@@ -45,6 +44,7 @@ import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.SettingsRow
+import io.github.hypercopy.ui.components.SettingsRowProgress
 import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.components.titleRes
 import io.github.hypercopy.ui.framework.AppIconSize
@@ -67,7 +67,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -510,7 +509,7 @@ internal fun CloudSmsPackCard(
             onClick = if (downloading) null else if (added) onRemove else onDownload,
             trailing = {
                 if (downloading) {
-                    CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
+                    SettingsRowProgress()
                 } else {
                     SmallIconButton(
                         icon = if (added) MiuixIcons.Basic.Check else MiuixIcons.Download,
@@ -557,10 +556,7 @@ internal fun CloudRuleCard(
             onClick = if (downloading) null else onDownload,
             trailing = {
                 if (downloading) {
-                    CircularProgressIndicator(
-                        size = 20.dp,
-                        strokeWidth = 2.dp,
-                    )
+                    SettingsRowProgress()
                 } else {
                     // 有新版本时把对勾换回下载图标：这一下点下去是「更新」，不是「已装」
                     val isUpToDate = downloaded && !outdated

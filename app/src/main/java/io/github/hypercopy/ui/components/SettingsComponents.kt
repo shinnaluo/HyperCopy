@@ -23,6 +23,7 @@ import io.github.hypercopy.ui.framework.IconSizeSm
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
@@ -103,6 +104,18 @@ fun GroupHeader(
         color = color,
         modifier = modifier.padding(start = SpacingXs, top = topPadding),
     )
+}
+
+/**
+ * 行尾「这一行正忙着」的唯一画法：20dp 的小转圈。
+ *
+ * 之前云规则页的下载行和邮箱验证码页的「立即检查」各写一遍：前者 20dp 小转圈，
+ * 后者只把副标题改成「正在检查…」、箭头还亮着、行也还能点，点下去像按钮坏了。
+ * 统一到这里，并把「转圈时不可点」写成约定：用它的行必须同时给 [SettingsRow] 传 `onClick = null`。
+ */
+@Composable
+fun SettingsRowProgress() {
+    CircularProgressIndicator(size = 20.dp, strokeWidth = 2.dp)
 }
 
 /** 可点的一行，尾部箭头。 */

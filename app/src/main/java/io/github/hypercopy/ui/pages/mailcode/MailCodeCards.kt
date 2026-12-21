@@ -8,8 +8,10 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
 import io.github.hypercopy.mail.MailPackages
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
+import io.github.hypercopy.ui.components.SettingsArrow
 import io.github.hypercopy.ui.components.SettingsIconGap
 import io.github.hypercopy.ui.components.SettingsRow
+import io.github.hypercopy.ui.components.SettingsRowProgress
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SwitchAction
 import io.github.hypercopy.ui.framework.AppTimeText
@@ -205,7 +207,9 @@ internal fun MailProgressCard(
             title = stringResource(R.string.mail_code_next_poll),
             summary = nextPollText,
         )
-        SettingsActionWithArrow(
+        // 跑起来之后的画法和云规则页的下载行一致：尾部换成一枚 20dp 小转圈、行不再可点。
+        // 以前只把副标题改成「正在检查…」、箭头照旧亮着也还能点，点下去没反应像按钮坏了。
+        SettingsRow(
             icon = MiuixIcons.Refresh,
             title = stringResource(R.string.mail_code_check_now),
             summary = when {
@@ -215,7 +219,8 @@ internal fun MailProgressCard(
                 // 该讲「点下去做什么」，不是讲整条链路怎么工作
                 else -> stringResource(R.string.mail_code_check_summary)
             },
-            onClick = onCheckNow,
+            onClick = if (checking) null else onCheckNow,
+            trailing = { if (checking) SettingsRowProgress() else SettingsArrow() },
         )
     }
 }
