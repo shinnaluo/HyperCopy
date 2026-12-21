@@ -31,7 +31,10 @@ import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.clipboard.AppClipboard
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.events.EventEntry
+import io.github.hypercopy.data.events.EventKind
+import io.github.hypercopy.data.events.RecordStats
 import io.github.hypercopy.data.events.isCodeMiss
+import io.github.hypercopy.data.events.summarizeRecords
 import io.github.hypercopy.data.history.JumpHistoryEntry
 import io.github.hypercopy.data.history.JumpResult
 import io.github.hypercopy.R
@@ -91,10 +94,11 @@ fun JumpHistoryPage(
 
     var eventsExpanded by remember { mutableStateOf(false) }
     var entriesExpanded by remember { mutableStateOf(false) }
-    // 「只看未识别」：排查漏取时最常干的事，翻 100 条找那几条没提取出来的太费劲
-    var onlyMissed by remember { mutableStateOf(false) }
-    val missedEvents = remember(events) { events.filter { it.isCodeMiss() } }
-    val visibleEvents = if (onlyMissed) missedEvents else events
+    // 分类筛选：验证码、短信、未识别各是一类，以前只有「全部 / 未识别」两档，
+    // 短信记录进来以后不分就没法只看短信（一天几十条会把码挤下去）
+    var filter by remember { mutableStateOf(RecordFilter.All) }
+    val stats = remember(events) { summarizeRecords(events, System.currentTimeMillis()) }
+    val visibleEvents = remember(events, filter) { events.filter { filter.accepts(it) } }
 
     // 这一页就是「偶尔翻一眼」：不搜、不删、不导出，只往下看。
     // 记录本身 3 天自动过期，界面上留一句说明就够。
@@ -127,26 +131,21 @@ fun JumpHistoryPage(
         verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         if (events.isNotEmpty()) {
+            item { StatsCard(stats) }
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_events)) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm)) {
-                    CategoryChip(
-                        text = stringResource(R.string.events_filter_all),
-                        selected = !onlyMissed,
-                        onClick = {
-                            onlyMissed = false
-                            eventsExpanded = false
-                        },
-                    )
-                    CategoryChip(
-                        text = stringResource(R.string.events_filter_missed),
-                        selected = onlyMissed,
-                        onClick = {
-                            onlyMissed = true
-                            // 筛出来的多半只有几条，还留着「展开」的状态会让人以为列表被切了
-                            eventsExpanded = false
-                        },
-                    )
+                    RecordFilter.entries.forEach { option ->
+                        CategoryChip(
+                            text = stringResource(option.labelRes),
+                            selected = filter == option,
+                            onClick = {
+                                filter = option
+                                // 筛出来的多半只有几条，还留着「展开」的状态会让人以为列表被切了
+                                eventsExpanded = false
+                            },
+                        )
+                    }
                 }
             }
             item {
@@ -161,10 +160,10 @@ fun JumpHistoryPage(
                             ),
                         ) {
                             EmptyTextBlock(
-                                title = stringResource(R.string.events_filter_missed_empty),
-                                summary = stringResource(R.string.events_filter_missed_empty_hint),
+                                title = stringResource(filter.emptyTitleRes),
+                                summary = stringResource(filter.emptyHintRes),
                                 actionLabel = stringResource(R.string.events_filter_all),
-                                onAction = { onlyMissed = false },
+                                onAction = { filter = RecordFilter.All },
                             )
                         }
                     }
@@ -184,9 +183,9 @@ fun JumpHistoryPage(
                 }
             }
         }
-        // 只看未识别时把跳转明细整段收起来：那部分是「跳没跳成」，和漏取码无关，
+        // 只看验证码/未识别时把跳转明细整段收起来：那部分是「跳没跳成」，和码无关，
         // 留着只会把要看的几行挤到屏幕外面
-        if (!onlyMissed && entries.isNotEmpty()) {
+        if (filter == RecordFilter.All && entries.isNotEmpty()) {
             item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.events_section_jumps)) }
             item {
                 Card {
@@ -287,7 +286,7 @@ private fun jumpOutcomeText(entry: JumpHistoryEntry): String? {
 
 /** 只在真的还有没显示的内容时才出现；展开后给一条「收起」，省得滑回顶部。 */
 @Composable
-private fun ExpandToggle(total: Int, expanded: Boolean, onToggle: () -> Unit) {
+internal fun ExpandToggle(total: Int, expanded: Boolean, onToggle: () -> Unit) {
     if (total <= COLLAPSED_COUNT) return
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         TextButton(
@@ -330,6 +329,17 @@ private fun EventRow(
             onClick = copyOrNothing,
             onLongClick = copyOrNothing,
         )
+    } else if (event.kind == EventKind.Sms) {
+        // 短信行的标题位放来源（尾号），下面是正文摘要：和验证码行同一个逻辑——
+        // 一眼看到「谁发的、说了什么」，类型已经由上面的分类把住了
+        HistoryRow(
+            leading = dot,
+            title = event.source?.takeIf { it.isNotBlank() } ?: eventKindLabel(event.kind),
+            timeText = timeText,
+            lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
+            onClick = copyOrNothing,
+            onLongClick = copyOrNothing,
+        )
     } else {
         // 没有码的事件以前压根没挂点击：整行看着和上面那条一样，点下去却什么都不发生，
         // 而说明往往长到被省略号截断，想看完只能长按复制再粘到别处。
@@ -352,7 +362,9 @@ private fun EventRow(
  * 免得点一下弹「已复制」却什么都没进剪贴板。
  */
 internal fun eventTapCopy(event: EventEntry): String? =
-    event.code?.takeIf { it.isNotBlank() } ?: event.detail.takeIf { it.isNotBlank() }
+    event.code?.takeIf { it.isNotBlank() }
+        ?: event.body?.takeIf { it.isNotBlank() }
+        ?: event.detail.takeIf { it.isNotBlank() }
 
 /**
  * 事件与跳转共用的一行：左边一个标记（圆点或应用图标），右边标题 + 时间，
@@ -361,7 +373,7 @@ internal fun eventTapCopy(event: EventEntry): String? =
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HistoryRow(
+internal fun HistoryRow(
     leading: @Composable () -> Unit,
     title: String,
     timeText: String,
@@ -429,4 +441,100 @@ private fun openInBrowser(context: Context, link: String): Boolean {
     val launched = runCatching { context.startActivity(intent) }.isSuccess
     if (!launched) context.toast(R.string.history_browse_failed)
     return launched
+}
+
+/**
+ * 记录页的分类筛选。
+ *
+ * 每一档自己带空态文案：以前「筛空了」只有一句「这段时间没有未识别的验证码」，
+ * 换到短信这档就会说错话——用同一个空态文案比没有空态更容易误导。
+ */
+internal enum class RecordFilter(
+    val labelRes: Int,
+    val emptyTitleRes: Int,
+    val emptyHintRes: Int,
+) {
+    All(R.string.events_filter_all, R.string.events_empty, R.string.events_empty_summary),
+    Code(
+        R.string.records_filter_code,
+        R.string.records_filter_code_empty,
+        R.string.records_filter_code_empty_hint,
+    ),
+    Sms(
+        R.string.records_filter_sms,
+        R.string.records_filter_sms_empty,
+        R.string.records_filter_sms_empty_hint,
+    ),
+    Missed(
+        R.string.events_filter_missed,
+        R.string.events_filter_missed_empty,
+        R.string.events_filter_missed_empty_hint,
+    ),
+    ;
+
+    fun accepts(entry: EventEntry): Boolean = when (this) {
+        All -> true
+        Code -> entry.kind == EventKind.SmsCode && !entry.code.isNullOrBlank()
+        Sms -> entry.kind == EventKind.Sms
+        Missed -> entry.isCodeMiss()
+    }
+}
+
+/**
+ * 记录页顶部那张统计卡。
+ *
+ * 只数「今天」和「近 7 天」这几个数：记录本身只留 3～7 天，再拉长成月/年统计
+ * 既没有数据支撑，也和「只留这几天」的说法对不上。
+ */
+@Composable
+private fun StatsCard(stats: RecordStats) {
+    Card {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CardInnerPadding, vertical = ListRowVerticalPadding),
+        ) {
+            StatRow(
+                label = stringResource(R.string.records_stat_codes),
+                value = stringResource(R.string.records_unit_count, stats.codesToday),
+                hint = if (stats.codeMissesToday > 0) {
+                    stringResource(R.string.records_stat_codes_missed, stats.codeMissesToday)
+                } else {
+                    null
+                },
+            )
+            StatRow(
+                label = stringResource(R.string.records_stat_sms_today),
+                value = stringResource(R.string.records_unit_count, stats.smsToday),
+            )
+            StatRow(
+                label = stringResource(R.string.records_stat_sms_week),
+                value = stringResource(R.string.records_unit_count, stats.sms7d),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatRow(label: String, value: String, hint: String? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.weight(1f),
+        )
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(end = SpacingSm),
+            )
+        }
+        Text(text = value, style = MiuixTheme.textStyles.body1)
+    }
 }

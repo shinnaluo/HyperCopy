@@ -64,11 +64,13 @@ class EventRetentionTest {
 
     @Test
     fun smsCodesSurviveEvenWhenTheyAreTheOldest() {
-        // 100 条跳转记录更新，10 条验证码更旧：验证码不能被「先删最旧的」挤掉
+        // 100 条跳转记录更新，10 条验证码更旧：验证码不能被「先删最旧的」挤掉。
+        // 名额是按组算的（跳转 100 / 验证码 30），所以两边都在额度内时一条都不该被裁
         val mixed = (0 until 100).map { event(now - it * 1_000L) } +
             (0 until 10).map { event(now - (1_000 + it) * 1_000L, code = "12345$it") }
         val kept = trimToLimits(mixed, maxEntries = 100, maxSmsCodes = 30)
-        assertEquals(100, kept.size)
+        assertEquals(110, kept.size)
+        assertEquals(100, kept.count { it.kind == EventKind.Matched })
         assertEquals(10, kept.count { it.kind == EventKind.SmsCode })
     }
 
@@ -92,7 +94,8 @@ class EventRetentionTest {
             if (index % 3 == 0) event(now - index * 1_000L, code = "9000$index") else event(now - index * 1_000L)
         }
         val kept = trimToLimits(entries, maxEntries = 100, maxSmsCodes = 30)
-        assertTrue(kept.size <= 100)
+        // 各组各守自己的额度：跳转 ≤100、验证码 ≤30，总数是两者之和而不是 100
+        assertTrue(kept.count { it.kind != EventKind.SmsCode } <= 100)
         assertTrue(kept.count { it.kind == EventKind.SmsCode } <= 30)
     }
 }

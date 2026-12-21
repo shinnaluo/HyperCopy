@@ -32,9 +32,9 @@ class JumpHistoryCopyPathTest {
     @Test
     fun `事件行的点击与长按是同一个 lambda`() {
         assertTrue("事件行的两条手势都要用 copyOrNothing", page.contains("val copyOrNothing"))
-        // 码行和非码行各一次：两处都用同一个 copyOrNothing，不再一行能点一行不能
-        assertEquals(2, page.split("onClick = copyOrNothing").size - 1)
-        assertEquals(2, page.split("onLongClick = copyOrNothing").size - 1)
+        // 码行、短信行、其余事件行各一次：三处都用同一个 copyOrNothing，不再一行能点一行不能
+        assertEquals(3, page.split("onClick = copyOrNothing").size - 1)
+        assertEquals(3, page.split("onLongClick = copyOrNothing").size - 1)
     }
 
     @Test

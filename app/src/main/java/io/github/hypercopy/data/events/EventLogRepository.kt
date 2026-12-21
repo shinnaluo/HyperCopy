@@ -43,7 +43,15 @@ enum class EventKind {
     Failed,
 
     /** 从短信里提取到验证码，已复制 / 已提示。 */
-    SmsCode;
+    SmsCode,
+
+    /**
+     * 收到一条短信本身（不管里面有没有验证码）。
+     *
+     * 以前短信只有「提取到码」才有痕迹，用户想回头找一条没认出码的短信只能进系统短信应用翻；
+     * 现在每条短信在记录里留一条，配合 [SmsCode] 就能看出「这条短信来过、但没认出码」。
+     */
+    Sms;
 
     companion object {
         fun fromName(name: String): EventKind = EventKind.entries.firstOrNull { it.name == name } ?: NoMatch
@@ -73,7 +81,26 @@ data class EventEntry(
      * 判定就失效。现在写成结构化字段，detail 只负责给人看。
      */
     val imageMiss: Boolean = false,
-)
+    /**
+     * 来源：短信记录里是发送方（号码尾号，或解析出的机构名），其他类型留空。
+     *
+     * 单独一个字段而不是拼进 [detail]：记录页要按来源分组数条数，拼在文案里就只能靠字符串切分，
+     * 换语言或改一下分隔符就全废。
+     */
+    val source: String? = null,
+    /**
+     * 原始正文摘要（短信正文、通知正文），最多 [BODY_LIMIT] 字。
+     *
+     * 记录页要在列表里直接看出这条是什么内容，再点进去太麻烦；只留摘要是因为整条正文
+     * 里往往带着银行尾号、订单号这类东西，记录页不该变成第二个短信收件箱。
+     */
+    val body: String? = null,
+) {
+    companion object {
+        /** 正文摘要留多少个字：够看清是哪条短信，又不至于把整条正文存下来。 */
+        const val BODY_LIMIT = 120
+    }
+}
 
 /**
  * 验证码「看得到却没提取出来」的条数。
@@ -110,8 +137,24 @@ object EventLogRepository {
      */
     private const val MAX_SMS_CODES = 30
 
+    /**
+     * 短信记录最多这么多条。
+     *
+     * 短信和跳转事件不是一类东西：一天几十条很正常，100 条的总名额一天就满了。
+     * 单独给一份名额，跳转事件那边照旧。
+     */
+    internal const val MAX_SMS_MESSAGES = 200
+
     /** 记录只留 3 天：验证码几分钟就失效，跳转事件过了两天也没人再回头看。 */
     internal const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
+
+    /**
+     * 短信记录留 7 天。
+     *
+     * 验证码的寿命是分钟级，短信不是：用户回头找一条「前几天的登录提醒」很常见。
+     * 两类的保留期分开，页面上按类型各说一句，别再用一个数字笼统带过。
+     */
+    internal const val SMS_KEEP_MILLIS = 7L * 24 * 60 * 60 * 1000
     private const val FLUSH_INTERVAL_MILLIS = 1_000L
 
     private val lock = Any()
@@ -146,11 +189,25 @@ object EventLogRepository {
         code: String? = null,
         ruleId: String? = null,
         imageMiss: Boolean = false,
+        source: String? = null,
+        body: String? = null,
     ) {
         val appContext = context.applicationContext
         synchronized(lock) {
             val list = load(appContext)
-            list.add(0, EventEntry(System.currentTimeMillis(), kind, detail, code, ruleId, imageMiss))
+            list.add(
+                0,
+                EventEntry(
+                    at = System.currentTimeMillis(),
+                    kind = kind,
+                    detail = detail,
+                    code = code,
+                    ruleId = ruleId,
+                    imageMiss = imageMiss,
+                    source = source,
+                    body = body?.take(EventEntry.BODY_LIMIT),
+                ),
+            )
             trim(list)
             dirty = true
         }
@@ -235,6 +292,8 @@ object EventLogRepository {
                     code = item.optString("code").takeIf { it.isNotEmpty() },
                     ruleId = item.optString("rule").takeIf { it.isNotEmpty() },
                     imageMiss = item.optBoolean("img", false),
+                    source = item.optString("src").takeIf { it.isNotEmpty() },
+                    body = item.optString("txt").takeIf { it.isNotEmpty() },
                 ),
             )
         }
@@ -259,6 +318,8 @@ object EventLogRepository {
                     entry.code?.let { put("code", it) }
                     entry.ruleId?.let { put("rule", it) }
                     if (entry.imageMiss) put("img", true)
+                    entry.source?.let { put("src", it) }
+                    entry.body?.let { put("txt", it) }
                 },
             )
         }
@@ -267,15 +328,22 @@ object EventLogRepository {
 }
 
 /**
- * 只留下 [EventLogRepository.KEEP_MILLIS] 内的记录。
+ * 一条记录该留多久。
+ *
+ * 验证码和跳转事件都是 3 天（码几分钟就失效，跳转事件过了两天也没人回头看），
+ * 短信留 7 天（用户回头找一条登录提醒很常见）。两类分开算，不再拿一个数字笼统套所有记录。
+ */
+internal fun retentionMillisOf(kind: EventKind): Long =
+    if (kind == EventKind.Sms) EventLogRepository.SMS_KEEP_MILLIS else EventLogRepository.KEEP_MILLIS
+
+/**
+ * 只留下各自保留期内的记录。
  *
  * 单独拎出来是为了能直接单测：这一层不碰文件也不碰 Context。时间戳在未来的（改过系统时间）
  * 一并保留，用户刚记的一条不该因为时钟不准被吞掉。
  */
-internal fun retainWithinWindow(entries: List<EventEntry>, now: Long): List<EventEntry> {
-    val cutoff = now - EventLogRepository.KEEP_MILLIS
-    return entries.filter { it.at >= cutoff }
-}
+internal fun retainWithinWindow(entries: List<EventEntry>, now: Long): List<EventEntry> =
+    entries.filter { it.at >= now - retentionMillisOf(it.kind) }
 
 /**
  * 这条记录是不是「验证码没提取出来」。
@@ -308,30 +376,99 @@ internal fun summarizeMisses(entries: List<EventEntry>): CodeMissSummary {
 }
 
 /**
- * 按条数上限裁剪：先删最旧的记录，但验证码另有 [maxSmsCodes] 条的上限。
+ * 记录分成三组各自计名额：跳转事件、验证码、短信。
  *
- * 一次复制就可能刷出「命中 + 启动」好几条跳转记录，纯按时间裁剪会把刚收到的验证码挤掉，
- * 所以验证码即使更旧也排在非验证码之后被删；反过来，验证码本身也不能无限占位——
- * 超过 [maxSmsCodes] 条时同样从最旧的开始删，给事件记录留出名额。入参约定 index 0 是最新的。
+ * 以前只有「验证码 vs 其余」两档，短信进来以后必须再分一层：一天几十条短信会按 100 条的总名额
+ * 把跳转事件挤干净，而跳转事件恰恰是排查「为什么没跳」时唯一能看的东西。
+ */
+private enum class LimitGroup { Jump, SmsCode, Sms }
+
+private fun limitGroupOf(kind: EventKind): LimitGroup = when (kind) {
+    EventKind.SmsCode -> LimitGroup.SmsCode
+    EventKind.Sms -> LimitGroup.Sms
+    else -> LimitGroup.Jump
+}
+
+/**
+ * 记录页顶部那几行统计。
  *
- * 不需要裁剪时原样返回（同一个实例），调用方可以据此判断有没有改动。
+ * 全是纯计数，放在这里而不是页面里：页面每次重组都要算一遍，算错了也看不出来；
+ * 单独拎出来就能对「今天」的边界直接写单测。
+ */
+data class RecordStats(
+    /** 今天识别出的验证码条数（带码的那种）。 */
+    val codesToday: Int = 0,
+    /** 今天没认出来的验证码条数。 */
+    val codeMissesToday: Int = 0,
+    /** 今天收到的短信条数。 */
+    val smsToday: Int = 0,
+    /** 7 天内收到的短信条数。 */
+    val sms7d: Int = 0,
+)
+
+/** 当天零点的墙上时间戳，按本地时区算（用户看到的「今天」就是手机的今天）。 */
+internal fun startOfDay(at: Long): Long {
+    val calendar = java.util.Calendar.getInstance()
+    calendar.timeInMillis = at
+    calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+    calendar.set(java.util.Calendar.MINUTE, 0)
+    calendar.set(java.util.Calendar.SECOND, 0)
+    calendar.set(java.util.Calendar.MILLISECOND, 0)
+    return calendar.timeInMillis
+}
+
+/** 数记录页顶部的几个数。纯函数，不碰文件，方便直接单测。 */
+internal fun summarizeRecords(entries: List<EventEntry>, now: Long): RecordStats {
+    val dayStart = startOfDay(now)
+    val weekStart = now - EventLogRepository.SMS_KEEP_MILLIS
+    var codes = 0
+    var misses = 0
+    var smsToday = 0
+    var sms7d = 0
+    entries.forEach { entry ->
+        when (entry.kind) {
+            EventKind.SmsCode -> {
+                if (entry.at < dayStart) return@forEach
+                if (entry.code.isNullOrBlank()) misses++ else codes++
+            }
+            EventKind.Sms -> {
+                if (entry.at < weekStart) return@forEach
+                sms7d++
+                if (entry.at >= dayStart) smsToday++
+            }
+            else -> Unit
+        }
+    }
+    return RecordStats(codesToday = codes, codeMissesToday = misses, smsToday = smsToday, sms7d = sms7d)
+}
+
+/**
+ * 按条数上限裁剪：每组各自封顶，超了就删这一组里最旧的，别的组一条不动。
+ *
+ * 一次复制就可能刷出「命中 + 启动」好几条跳转记录，纯按时间裁剪会把刚收到的验证码挤掉；
+ * 反过来，验证码/短信也不能无限占位，超了就从自己组里最旧的开始删，给别的组留出名额。
+ * 入参约定 index 0 是最新的。不需要裁剪时原样返回（同一个实例），调用方据此判断有没有改动。
  */
 internal fun trimToLimits(entries: List<EventEntry>, maxEntries: Int, maxSmsCodes: Int): List<EventEntry> {
-    val smsCount = entries.count { it.kind == EventKind.SmsCode }
-    if (entries.size <= maxEntries && smsCount <= maxSmsCodes) return entries
+    fun limitOf(group: LimitGroup): Int = when (group) {
+        LimitGroup.Jump -> maxEntries
+        LimitGroup.SmsCode -> maxSmsCodes
+        LimitGroup.Sms -> EventLogRepository.MAX_SMS_MESSAGES
+    }
+
+    val counts = HashMap<LimitGroup, Int>()
+    entries.forEach { counts[limitGroupOf(it.kind)] = (counts[limitGroupOf(it.kind)] ?: 0) + 1 }
+    fun overflowed(): LimitGroup? = LimitGroup.entries.firstOrNull { (counts[it] ?: 0) > limitOf(it) }
+
+    var group: LimitGroup? = overflowed() ?: return entries
     val kept = entries.toMutableList()
-    var smsKept = smsCount
-    var index = kept.lastIndex
-    while (index >= 0 && (kept.size > maxEntries || smsKept > maxSmsCodes)) {
-        if (kept[index].kind == EventKind.SmsCode) {
-            if (smsKept <= maxSmsCodes) {
-                index--
-                continue
-            }
-            smsKept--
-        }
+    while (true) {
+        val over = group ?: break
+        val index = kept.indexOfLast { limitGroupOf(it.kind) == over }
+        if (index < 0) break
         kept.removeAt(index)
-        index--
+        counts[over] = (counts[over] ?: 1) - 1
+        group = overflowed()
     }
     return kept
 }

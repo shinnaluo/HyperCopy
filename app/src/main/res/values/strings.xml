@@ -472,6 +472,18 @@
     <string name="home_events_empty">暂无记录</string>
     <string name="home_events_summary">最近 %1$s · %2$s</string>
     <string name="home_events_summary_count">共 %1$d 条</string>
+    <string name="event_sms_message">收到短信</string>
+    <string name="records_filter_code">验证码</string>
+    <string name="records_filter_sms">短信</string>
+    <string name="records_filter_code_empty">这段时间没有识别成功的验证码</string>
+    <string name="records_filter_code_empty_hint">切到「全部」能看到验证码、短信和跳转记录。</string>
+    <string name="records_filter_sms_empty">这段时间没有收到短信</string>
+    <string name="records_filter_sms_empty_hint">短信记录跟着验证码总开关走，关掉时不记。</string>
+    <string name="records_stat_codes">今日验证码</string>
+    <string name="records_stat_codes_missed">未识别 %1$d</string>
+    <string name="records_stat_sms_today">今日短信</string>
+    <string name="records_stat_sms_week">近 7 天短信</string>
+    <string name="records_unit_count">%1$d 条</string>
     <string name="events_title">活动记录</string>
     <string name="events_filter_all">全部</string>
     <string name="events_filter_missed">未识别</string>
@@ -704,7 +716,7 @@
     <string name="diagnostics_reset_usage">重置使用频率</string>
     <string name="diagnostics_reset_usage_summary">已累计 %1$d 次命中，清零后重新按使用频率排</string>
     <string name="diagnostics_reset_usage_done">使用频率已清零</string>
-    <string name="events_retention_hint">只保留最近 3 天、最多 100 条（其中验证码最多 30 条），更早的会自动清理</string>
+    <string name="events_retention_hint">跳转与验证码留 3 天、最多 100 条（其中验证码最多 30 条）；短信留 7 天、最多 200 条。更早的会自动清理</string>
     <string name="mail_code_ocr_title">识别图片验证码</string>
     <string name="mail_code_ocr_summary">正文没有数字时，用离线 OCR 认邮件图片里的码；较慢，单封最多 3 张图，正文能取到码就不会走这里</string>
     <string name="mail_clients_title">通知监听</string>

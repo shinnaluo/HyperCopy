@@ -226,6 +226,15 @@ object StatusColors {
     private val DangerDark = Color(0xFFFF6B63)
 
     /**
+     * 中性色：既不是成功也不是警告的记录（比如「收到一条短信」这种纯记事）。
+     *
+     * 以前只有成功/警告/危险三档，一条普通短信被涂成绿色会被读成「处理成功」，
+     * 涂成橙色又像出了问题。这类记录该是不带态度的灰色。
+     */
+    private val NeutralLight = Color(0xFF6B6B6B)
+    private val NeutralDark = Color(0xFFB3B3B3)
+
+    /**
      * 小号文字专用的深一档取值。
      *
      * 浅色下 `#36D167` 当 12sp 正文压在白卡上只有 1.9:1，首页那几行状态字基本看不清；
@@ -248,4 +257,7 @@ object StatusColors {
 
     val Danger: Color
         @Composable get() = if (isSystemInDarkTheme()) DangerDark else DangerLight
+
+    val Neutral: Color
+        @Composable get() = if (isSystemInDarkTheme()) NeutralDark else NeutralLight
 }

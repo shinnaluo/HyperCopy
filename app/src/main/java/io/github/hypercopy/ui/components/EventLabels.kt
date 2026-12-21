@@ -21,6 +21,7 @@ fun eventKindLabel(kind: EventKind): String = stringResource(
         EventKind.PermissionLost -> R.string.event_permission_lost
         EventKind.Failed -> R.string.event_failed
         EventKind.SmsCode -> R.string.event_sms_code
+        EventKind.Sms -> R.string.event_sms_message
     },
 )
 
@@ -36,4 +37,5 @@ fun eventKindColor(kind: EventKind): Color = when (kind) {
     EventKind.PermissionLost -> StatusColors.Danger
     EventKind.Failed -> StatusColors.Danger
     EventKind.SmsCode -> StatusColors.Success
+    EventKind.Sms -> StatusColors.Neutral
 }

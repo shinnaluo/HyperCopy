@@ -38,6 +38,9 @@ class SmsCodeReceiver : BroadcastReceiver() {
                 val sender = (pdus.firstOrNull() as? ByteArray)?.let { bytes ->
                     runCatching { SmsMessage.createFromPdu(bytes, format)?.displayOriginatingAddress }.getOrNull()
                 }.orEmpty()
+                // 先记「收到过这条短信」，再进验证码处理：顺序反过来时，认不出码的短信
+                // 在记录里就只剩下一条「未识别」，正文本身看不到
+                SmsInboxRecorder.record(context, body, sender)
                 SmsCodeDispatcher.dispatch(context, body, sender)
             } catch (throwable: Throwable) {
                 HyperLog.d(TAG, "handle sms broadcast failed", throwable)
@@ -62,6 +65,7 @@ class SmsCodeBridgeReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
+                SmsInboxRecorder.record(context, body, sender)
                 SmsCodeDispatcher.dispatch(context, body, sender)
             } finally {
                 pending.finish()
