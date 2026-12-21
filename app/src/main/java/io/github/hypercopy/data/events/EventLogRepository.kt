@@ -59,7 +59,15 @@ enum class EventKind {
      * 单独一类而不是塞进 [Sms]：被拦的短信不会再进验证码提取，用户排查「某个验证码怎么收不到」时
      * 第一眼就该看到「它被某条规则拦了」，而不是在一堆普通短信里翻。
      */
-    Block;
+    Block,
+
+    /**
+     * 应用发出一条通知。
+     *
+     * 单独一类，不和短信混在一起：短信是「进了手机的消息」，通知是「某个应用想让你看一眼」，
+     * 排查「我明明看到通知了，怎么没记下来」时，这两件事得分开数。
+     */
+    Notice;
 
     companion object {
         fun fromName(name: String): EventKind = EventKind.entries.firstOrNull { it.name == name } ?: NoMatch
@@ -159,6 +167,14 @@ object EventLogRepository {
      * 单独给一份名额，跳转事件那边照旧。
      */
     internal const val MAX_SMS_MESSAGES = 200
+
+    /**
+     * 通知记录最多这么多条。
+     *
+     * 通知比短信更密（群消息、下载进度、天气预警），给太少一上午就满了，
+     * 给太多又会把跳转事件和验证码挤到看不见，300 条大约是一两天的量。
+     */
+    internal const val MAX_NOTICES = 300
 
     /** 记录只留 3 天：验证码几分钟就失效，跳转事件过了两天也没人再回头看。 */
     internal const val KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
@@ -400,11 +416,12 @@ internal fun summarizeMisses(entries: List<EventEntry>): CodeMissSummary {
  * 以前只有「验证码 vs 其余」两档，短信进来以后必须再分一层：一天几十条短信会按 100 条的总名额
  * 把跳转事件挤干净，而跳转事件恰恰是排查「为什么没跳」时唯一能看的东西。
  */
-private enum class LimitGroup { Jump, SmsCode, Sms }
+private enum class LimitGroup { Jump, SmsCode, Sms, Notice }
 
 private fun limitGroupOf(kind: EventKind): LimitGroup = when (kind) {
     EventKind.SmsCode -> LimitGroup.SmsCode
     EventKind.Sms -> LimitGroup.Sms
+    EventKind.Notice -> LimitGroup.Notice
     else -> LimitGroup.Jump
 }
 
@@ -423,6 +440,8 @@ data class RecordStats(
     val smsToday: Int = 0,
     /** 7 天内收到的短信条数。 */
     val sms7d: Int = 0,
+    /** 今天记录到的通知条数。 */
+    val noticeToday: Int = 0,
 )
 
 /** 当天零点的墙上时间戳，按本地时区算（用户看到的「今天」就是手机的今天）。 */
@@ -444,6 +463,7 @@ internal fun summarizeRecords(entries: List<EventEntry>, now: Long): RecordStats
     var misses = 0
     var smsToday = 0
     var sms7d = 0
+    var noticeToday = 0
     entries.forEach { entry ->
         when (entry.kind) {
             EventKind.SmsCode -> {
@@ -455,10 +475,17 @@ internal fun summarizeRecords(entries: List<EventEntry>, now: Long): RecordStats
                 sms7d++
                 if (entry.at >= dayStart) smsToday++
             }
+            EventKind.Notice -> if (entry.at >= dayStart) noticeToday++
             else -> Unit
         }
     }
-    return RecordStats(codesToday = codes, codeMissesToday = misses, smsToday = smsToday, sms7d = sms7d)
+    return RecordStats(
+        codesToday = codes,
+        codeMissesToday = misses,
+        smsToday = smsToday,
+        sms7d = sms7d,
+        noticeToday = noticeToday,
+    )
 }
 
 /**
@@ -473,6 +500,7 @@ internal fun trimToLimits(entries: List<EventEntry>, maxEntries: Int, maxSmsCode
         LimitGroup.Jump -> maxEntries
         LimitGroup.SmsCode -> maxSmsCodes
         LimitGroup.Sms -> EventLogRepository.MAX_SMS_MESSAGES
+        LimitGroup.Notice -> EventLogRepository.MAX_NOTICES
     }
 
     val counts = HashMap<LimitGroup, Int>()

@@ -177,6 +177,8 @@ internal val SmsCardText = intArrayOf(
     R.string.settings_sms_delete_after_code_summary,
     R.string.settings_sms_suppress_notification,
     R.string.settings_sms_suppress_notification_summary,
+    R.string.settings_notice_record,
+    R.string.settings_notice_record_summary,
 )
 
 @Composable
@@ -195,12 +197,14 @@ internal fun SmsSettingsCard(
     notifyMinutesOptions: List<NotifyMinutesOption>,
     smsDeleteAfterCode: Boolean,
     smsSuppressNotification: Boolean,
+    noticeRecord: Boolean,
     onSmsCodeEnabledChange: (Boolean) -> Unit,
     onRequestSmsCodeNotifyPermission: () -> Unit,
     onSmsCodeClipboardChange: (Boolean) -> Unit,
     onSmsCodeIslandChange: (Boolean) -> Unit,
     onSmsDeleteAfterCodeChange: (Boolean) -> Unit,
     onSmsSuppressNotificationChange: (Boolean) -> Unit,
+    onNoticeRecordChange: (Boolean) -> Unit,
     onSmsCodeAutoFillChange: (Boolean) -> Unit,
     onSmsCodeFillDelayChange: (Int) -> Unit,
     onSmsCodeNotifyMinutesChange: (Int) -> Unit,
@@ -319,6 +323,15 @@ internal fun SmsSettingsCard(
                 summary = stringResource(R.string.settings_sms_suppress_notification_summary),
                 checked = smsSuppressNotification,
                 onCheckedChange = { onSmsSuppressNotificationChange(!smsSuppressNotification) },
+            )
+            // 记录通知不属于「验证码」，放在这里是因为它跟上面两个开关共用同一条通知监听通道：
+            // 用户开过邮箱验证码，通知使用权已经在手，这里只是把它再借来记一条记录
+            SwitchAction(
+                icon = MiuixIcons.Notes,
+                title = stringResource(R.string.settings_notice_record),
+                summary = stringResource(R.string.settings_notice_record_summary),
+                checked = noticeRecord,
+                onCheckedChange = { onNoticeRecordChange(!noticeRecord) },
             )
         }
         SettingsActionWithArrow(

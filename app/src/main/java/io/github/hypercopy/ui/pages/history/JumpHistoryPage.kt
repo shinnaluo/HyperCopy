@@ -332,14 +332,19 @@ private fun EventRow(
             onClick = copyOrNothing,
             onLongClick = copyOrNothing,
         )
-    } else if (event.kind == EventKind.Sms) {
+    } else if (event.kind == EventKind.Sms || event.kind == EventKind.Notice) {
         // 短信行的标题位放来源（尾号），下面是正文摘要：和验证码行同一个逻辑——
-        // 一眼看到「谁发的、说了什么」，类型已经由上面的分类把住了
+        // 一眼看到「谁发的、说了什么」，类型已经由上面的分类把住了。
+        // 通知行同样用应用名当标题；它多一个「原始标题」行（detail），正文摘要跟在后面
         HistoryRow(
             leading = dot,
             title = event.source?.takeIf { it.isNotBlank() } ?: eventKindLabel(event.kind),
             timeText = timeText,
-            lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
+            lines = listOfNotNull(
+                event.detail.takeIf { it.isNotBlank() },
+                // 短信的 detail 本身就是正文摘要，再摆一次 body 就是同一句话写两遍
+                event.body?.takeIf { it.isNotBlank() && event.kind == EventKind.Notice },
+            ),
             onClick = copyOrNothing,
             onLongClick = copyOrNothing,
         )
@@ -478,6 +483,11 @@ internal enum class RecordFilter(
         R.string.records_filter_block_empty,
         R.string.records_filter_block_empty_hint,
     ),
+    Notice(
+        R.string.records_filter_notice,
+        R.string.records_filter_notice_empty,
+        R.string.records_filter_notice_empty_hint,
+    ),
     ;
 
     fun accepts(entry: EventEntry): Boolean = when (this) {
@@ -486,6 +496,7 @@ internal enum class RecordFilter(
         Sms -> entry.kind == EventKind.Sms
         Missed -> entry.isCodeMiss()
         Block -> entry.kind == EventKind.Block
+        Notice -> entry.kind == EventKind.Notice
     }
 }
 
@@ -519,6 +530,10 @@ private fun StatsCard(stats: RecordStats) {
             StatRow(
                 label = stringResource(R.string.records_stat_sms_week),
                 value = stringResource(R.string.records_unit_count, stats.sms7d),
+            )
+            StatRow(
+                label = stringResource(R.string.records_stat_notice_today),
+                value = stringResource(R.string.records_unit_count, stats.noticeToday),
             )
         }
     }

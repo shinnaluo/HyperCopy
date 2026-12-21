@@ -88,6 +88,7 @@ internal fun AppSettingsTab(
                 smsCodeNotifyGranted = smsCodeNotifyGranted,
                 smsDeleteAfterCode = settingsState.smsDeleteAfterCode,
                 smsSuppressNotification = settingsState.smsSuppressNotification,
+                noticeRecord = settingsState.noticeRecord,
                 mailCodeEnabled = settingsState.mailCodeEnabled,
         ),
         callbacks = SettingsCallbacks(
@@ -158,6 +159,10 @@ internal fun AppSettingsTab(
             onSmsDeleteAfterCodeChange = {
                 settingsState.smsDeleteAfterCode = it
                 settingsRepository.persistSmsDeleteAfterCode(it)
+            },
+            onNoticeRecordChange = {
+                settingsState.noticeRecord = it
+                settingsRepository.persistNoticeRecord(it)
             },
             onSmsSuppressNotificationChange = {
                 settingsState.smsSuppressNotification = it

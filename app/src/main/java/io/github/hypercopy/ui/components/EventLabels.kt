@@ -23,6 +23,7 @@ fun eventKindLabel(kind: EventKind): String = stringResource(
         EventKind.SmsCode -> R.string.event_sms_code
         EventKind.Sms -> R.string.event_sms_message
         EventKind.Block -> R.string.event_sms_blocked
+        EventKind.Notice -> R.string.event_notice
     },
 )
 
@@ -40,4 +41,5 @@ fun eventKindColor(kind: EventKind): Color = when (kind) {
     EventKind.SmsCode -> StatusColors.Success
     EventKind.Sms -> StatusColors.Neutral
     EventKind.Block -> StatusColors.Danger
+    EventKind.Notice -> StatusColors.Neutral
 }

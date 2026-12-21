@@ -10,6 +10,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.notice.NoticeRecorder
 import io.github.hypercopy.sms.SmsCodeDispatcher
 import io.github.hypercopy.sms.SmsCodeEcho
 import io.github.hypercopy.sms.SmsNotificationGuard
@@ -87,6 +88,8 @@ class MailCodeNotificationListener : NotificationListenerService() {
         // 这个回调是全机每一条通知都会走进来的：先看总开关，关着时只读一个键就返回。
         // 以前是先把包名丢给白名单判一遍（为此要建设置仓库、读追加包名、切字符串），
         // 开关关着也照做一次，纯属白花。
+        // 记录通知是独立开关，和邮箱验证码互不影响：邮箱关着也照样记
+        NoticeRecorder.handle(this, posted)
         if (!settings.readMailCodeEnabled()) return
         val label = MailPackages.labelFor(this, posted.packageName, settings.readMailExtraPackages()) ?: return
         val notification = posted.notification ?: return

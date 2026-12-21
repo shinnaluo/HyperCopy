@@ -580,6 +580,13 @@
     <string name="sms_block_error_duplicate">已经有同样的规则了</string>
     <string name="sms_block_error_invalid">号码或号段不合法：至少三位数字</string>
     <string name="sms_block_save_failed">保存失败，请重试</string>
+    <string name="event_notice">应用通知</string>
+    <string name="records_filter_notice">通知</string>
+    <string name="records_filter_notice_empty">还没有通知记录</string>
+    <string name="records_filter_notice_empty_hint">在设置里打开「记录应用通知」后，这里会留下每条通知的标题和摘要</string>
+    <string name="records_stat_notice_today">今日通知</string>
+    <string name="settings_notice_record">记录应用通知</string>
+    <string name="settings_notice_record_summary">把别的应用发的通知记进活动记录（要通知使用权；默认关）</string>
     <string name="settings_sms_delete_after_code">提取后删除短信</string>
     <string name="settings_sms_delete_after_code_summary">验证码已经进剪贴板或输入框，就把这条短信删掉（删了找不回）</string>
     <string name="settings_sms_suppress_notification">拦掉短信应用通知</string>

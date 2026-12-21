@@ -526,6 +526,13 @@
     <string name="sms_block_error_duplicate">An identical rule already exists</string>
     <string name="sms_block_error_invalid">Invalid number or prefix: at least three digits</string>
     <string name="sms_block_save_failed">Saving failed, try again</string>
+    <string name="event_notice">Notification</string>
+    <string name="records_filter_notice">Notifications</string>
+    <string name="records_filter_notice_empty">No notifications yet</string>
+    <string name="records_filter_notice_empty_hint">Turn on "Record app notifications" in settings to keep each title and summary here</string>
+    <string name="records_stat_notice_today">Notifications today</string>
+    <string name="settings_notice_record">Record app notifications</string>
+    <string name="settings_notice_record_summary">Log notifications from other apps into the activity list (needs notification access; off by default)</string>
     <string name="settings_sms_delete_after_code">Delete SMS after extraction</string>
     <string name="settings_sms_delete_after_code_summary">Once the code is copied or typed, delete that message (cannot be undone)</string>
     <string name="settings_sms_suppress_notification">Hide the messaging app notification</string>

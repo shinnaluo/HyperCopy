@@ -461,6 +461,7 @@ internal data class SettingsValues(
     val smsCodeNotifyGranted: Boolean,
     val smsDeleteAfterCode: Boolean,
     val smsSuppressNotification: Boolean,
+    val noticeRecord: Boolean,
     val mailCodeEnabled: Boolean,
 )
 
@@ -488,6 +489,7 @@ internal data class SettingsCallbacks(
     val onSmsCodeIslandChange: (Boolean) -> Unit,
     val onSmsDeleteAfterCodeChange: (Boolean) -> Unit,
     val onSmsSuppressNotificationChange: (Boolean) -> Unit,
+    val onNoticeRecordChange: (Boolean) -> Unit,
     val onSmsCodeFillDelayChange: (Int) -> Unit,
     val onSmsCodeKeywordsChange: (String) -> Unit,
     val onSmsCodePatternChange: (String) -> Unit,

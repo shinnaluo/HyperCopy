@@ -155,6 +155,9 @@ object Config {
     /** 提取成功后拦掉短信应用自己弹的那条通知（跟我们的通知重复）。 */
     const val KEY_SMS_SUPPRESS_NOTIFICATION = "sms_suppress_notification"
 
+    /** 把收到的应用通知记进活动记录。 */
+    const val KEY_NOTICE_RECORD = "notice_record"
+
     /** 默认关：装完不主动去碰短信，等用户自己打开。 */
     const val DEFAULT_SMS_CODE_ENABLED = false
 
@@ -168,6 +171,13 @@ object Config {
 
     /** 默认关：拦短信应用的通知会让人以为短信没来，先让用户自己选。 */
     const val DEFAULT_SMS_SUPPRESS_NOTIFICATION = false
+
+    /**
+     * 默认关：记录所有通知比记录短信敏感得多。
+     *
+     * 通知里会出现聊天内容、银行短信摘要、验证码本身，用户没主动打开就不该留。
+     */
+    const val DEFAULT_NOTICE_RECORD = false
 
     /** 默认开：收到验证码就复制并键入，短信应用在前台时只复制不键入。 */
     const val DEFAULT_SMS_CODE_AUTO_FILL = true

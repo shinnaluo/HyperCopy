@@ -360,6 +360,14 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putBoolean(Config.KEY_SMS_DELETE_AFTER_CODE, value) }
     }
 
+    fun readNoticeRecord(): Boolean {
+        return preferences().getBoolean(Config.KEY_NOTICE_RECORD, Config.DEFAULT_NOTICE_RECORD)
+    }
+
+    fun persistNoticeRecord(value: Boolean) {
+        preferences().edit { putBoolean(Config.KEY_NOTICE_RECORD, value) }
+    }
+
     fun readSmsSuppressNotification(): Boolean {
         return preferences().getBoolean(
             Config.KEY_SMS_SUPPRESS_NOTIFICATION,
