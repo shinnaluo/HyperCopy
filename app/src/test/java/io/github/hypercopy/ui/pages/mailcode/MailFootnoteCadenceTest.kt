@@ -32,7 +32,8 @@ class MailFootnoteCadenceTest {
         val zh = value(strings(""), "mail_code_footnote")
         if (zh.isEmpty()) return
         assertFalse("实际节奏会退避，不能写成每 15 分钟一次", zh.contains("每 15 分钟"))
-        assertTrue("要交代夜间是按小时", zh.contains("夜里"))
+        assertFalse("夜间单独一档已经撤掉，别再写按小时", zh.contains("夜里按小时"))
+        assertTrue("要交代白天夜里同一个节奏", zh.contains("白天夜里一个节奏"))
         assertTrue("要交代没新邮件时会放慢", zh.contains("没收到新邮件"))
         assertTrue("退避上限要给出量级", zh.contains("1 小时"))
     }
@@ -42,7 +43,8 @@ class MailFootnoteCadenceTest {
         val en = value(strings("-en"), "mail_code_footnote")
         if (en.isEmpty()) return
         assertFalse("英文也不能写死 every 15 minutes", en.contains("every 15 minutes"))
-        assertTrue("要交代夜里按小时", en.contains("hourly overnight"))
+        assertFalse("夜间单独一档已经撤掉", en.contains("hourly overnight"))
+        assertTrue("要交代白天夜里同一个节奏", en.contains("same cadence day and night"))
         assertTrue("要交代空收时会放慢", en.contains("stays quiet"))
         assertFalse("字符串资源里裸单引号会崩编译", en.contains("'"))
     }

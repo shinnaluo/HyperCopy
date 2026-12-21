@@ -644,7 +644,7 @@
     <string name="mail_code_status_paused">Paused</string>
     <string name="mail_code_others_summary">Handled by the same notification listener, with no account to fill in here</string>
     <string name="mail_code_others_summary_no_access">No notification access yet, so nothing from these three can be picked up</string>
-    <string name="mail_code_footnote">Notifications come first: the code is read when the mail app posts it, with no battery cost and no account access. IMAP is only a fallback — 15 minutes apart during the day, easing to an hour when the inbox stays quiet, hourly overnight, plus a catch-up on screen-on and when the app returns to the foreground. The auth code stays on this device but is included in a full backup by default, so a new device needs no re-entry; turn off “Include auth code” to keep it out of the file.</string>
+    <string name="mail_code_footnote">Notifications come first: the code is read when the mail app posts it, with no battery cost and no account access. IMAP is only a fallback — 15 minutes apart, easing to an hour when the inbox stays quiet, the same cadence day and night, plus a catch-up on screen-on and when the app returns to the foreground. The auth code stays on this device but is included in a full backup by default, so a new device needs no re-entry; turn off “Include auth code” to keep it out of the file.</string>
     <string name="mail_code_channel_name">Email codes</string>
     <string name="mail_code_channel_description">Codes extracted from email</string>
     <string name="mail_code_auth_failed_title">Email codes: sign-in rejected</string>

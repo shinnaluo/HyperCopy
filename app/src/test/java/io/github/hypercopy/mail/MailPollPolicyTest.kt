@@ -17,30 +17,22 @@ class MailPollPolicyTest {
     private fun minutes(millis: Long) = millis / 60_000L
 
     @Test
-    fun nightWindowCoversLateEveningAndEarlyMorning() {
-        assertTrue(MailPollPolicy.isNight(23))
-        assertTrue(MailPollPolicy.isNight(0))
-        assertTrue(MailPollPolicy.isNight(6))
-        assertFalse(MailPollPolicy.isNight(7))
-        assertFalse(MailPollPolicy.isNight(22))
-    }
-
-    @Test
     fun dayTimerStartsAtFifteenMinutesAndStretches() {
         // 白天、没有空查记录：保持 v1.84 的节奏
-        assertEquals(15L, minutes(MailPollPolicy.timerIntervalMillis(hour = 10, emptyStreak = 0)))
+        assertEquals(15L, minutes(MailPollPolicy.timerIntervalMillis(emptyStreak = 0)))
         // 还没到阈值，不许提前退避
-        assertEquals(15L, minutes(MailPollPolicy.timerIntervalMillis(hour = 10, emptyStreak = 2)))
-        assertEquals(30L, minutes(MailPollPolicy.timerIntervalMillis(hour = 10, emptyStreak = 3)))
-        assertEquals(60L, minutes(MailPollPolicy.timerIntervalMillis(hour = 10, emptyStreak = 4)))
+        assertEquals(15L, minutes(MailPollPolicy.timerIntervalMillis(emptyStreak = 2)))
+        assertEquals(30L, minutes(MailPollPolicy.timerIntervalMillis(emptyStreak = 3)))
+        assertEquals(60L, minutes(MailPollPolicy.timerIntervalMillis(emptyStreak = 4)))
         // 上限是 1 小时，不会无限翻倍
-        assertEquals(60L, minutes(MailPollPolicy.timerIntervalMillis(hour = 10, emptyStreak = 12)))
+        assertEquals(60L, minutes(MailPollPolicy.timerIntervalMillis(emptyStreak = 12)))
     }
 
     @Test
-    fun nightIntervalIsAtLeastAnHour() {
-        assertEquals(60L, minutes(MailPollPolicy.timerIntervalMillis(hour = 2, emptyStreak = 0)))
-        assertEquals(60L, minutes(MailPollPolicy.timerIntervalMillis(hour = 23, emptyStreak = 5)))
+    fun nightUsesTheSameCadenceAsDay() {
+        // v1.368 起不再按钟点分档：凌晨抓到一封码，下一轮也是 15 分钟，不是干等一小时
+        assertEquals(15L, minutes(MailPollPolicy.timerIntervalMillis(emptyStreak = 0)))
+        assertEquals(60L, minutes(MailPollPolicy.timerIntervalMillis(emptyStreak = 5)))
     }
 
     @Test
@@ -70,20 +62,29 @@ class MailPollPolicyTest {
     fun nextPollFollowsTheSameIntervalTheSchedulerUses() {
         val last = 1_700_000_000_000L
         assertEquals(
-            last + MailPollPolicy.timerIntervalMillis(hour = 10, emptyStreak = 0),
-            MailPollPolicy.nextPollAtMillis(last, hour = 10, emptyStreak = 0),
+            last + MailPollPolicy.timerIntervalMillis(emptyStreak = 0),
+            MailPollPolicy.nextPollAtMillis(last, emptyStreak = 0),
         )
-        // 白天最勤是 15 分钟
-        assertEquals(15L * 60_000L, MailPollPolicy.nextPollAtMillis(last, hour = 10, emptyStreak = 0)!! - last)
-        // 夜里整点一次
-        assertEquals(60L * 60_000L, MailPollPolicy.nextPollAtMillis(last, hour = 2, emptyStreak = 0)!! - last)
+        // 最勤是 15 分钟，白天夜里一样
+        assertEquals(15L * 60_000L, MailPollPolicy.nextPollAtMillis(last, emptyStreak = 0)!! - last)
         // 空查攒多了退到上限，也不会超过一小时
-        assertEquals(60L * 60_000L, MailPollPolicy.nextPollAtMillis(last, hour = 10, emptyStreak = 12)!! - last)
+        assertEquals(60L * 60_000L, MailPollPolicy.nextPollAtMillis(last, emptyStreak = 12)!! - last)
+    }
+
+    @Test
+    fun intervalMinutesAgreesWithTheAlarmInterval() {
+        // 「判邮件是不是这一轮才到的」用的是分钟版，两边必须同源，不然窗口会算错
+        listOf(0, 2, 3, 4, 12).forEach { streak ->
+            assertEquals(
+                minutes(MailPollPolicy.timerIntervalMillis(emptyStreak = streak)),
+                MailPollPolicy.intervalMinutes(streak),
+            )
+        }
     }
 
     @Test
     fun nextPollIsUnknownBeforeTheFirstRun() {
-        assertNull(MailPollPolicy.nextPollAtMillis(0L, hour = 10, emptyStreak = 0))
+        assertNull(MailPollPolicy.nextPollAtMillis(0L, emptyStreak = 0))
     }
 
     @Test

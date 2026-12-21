@@ -7,10 +7,13 @@ package io.github.hypercopy.mail
  * 会唤醒设备），后者在「锁屏看一眼时间又放下」的场景下等于每隔一分钟拨一次 TLS——一次收信是
  * 一次握手 + 登录 + 选中 + 搜索 + 退出，五六个来回，比一次闹钟贵得多。
  *
- * 现在两条都按「最近有没有收到东西」自适应：
+ * 两条都按「最近有没有收到东西」自适应：
  * - 连着几轮没新邮件，说明这会儿没人给你发码，间隔翻倍往上退，最多退到 1 小时；
  * - 一旦抓到邮件就把连击清零，立刻回到最勤的节奏，不会因为退避而漏掉紧接着的第二封。
- * - 夜里（[NIGHT_START_HOUR] 起）定时轮询直接按小时计，用户凌晨收验证码的概率远低于白天。
+ *
+ * 这里以前还有一档「夜间按小时」，v1.368 撤掉了：夜里本来就靠空查退避停在 1 小时，
+ * 单独一条夜间规则只剩副作用——凌晨真收到一封码之后，接下来那几轮还得干等一整小时。
+ * 统一成「抓到就回 15 分钟」，白天夜里一个口径。
  *
  * 这里全是纯函数：不读时间、不碰 prefs，方便单测把每个边界都跑一遍。
  */
@@ -19,18 +22,11 @@ internal object MailPollPolicy {
     /** 连续多少轮空查之后开始退避；前几轮保持原节奏，避免刚配置完就退成半小时。 */
     const val STREAK_THRESHOLD = 3
 
-    /** 定时轮询的白天间隔（分钟）：和 v1.84 上线时一致，功能上不打折。 */
-    const val DAY_INTERVAL_MINUTES = 15L
+    /** 定时轮询的基础间隔（分钟）：和 v1.84 上线时一致，功能上不打折。 */
+    const val BASE_INTERVAL_MINUTES = 15L
 
     /** 退避上限（分钟）：再久就变成「靠缘分」了，1 小时是用户还能接受的兜底频率。 */
     const val MAX_INTERVAL_MINUTES = 60L
-
-    /** 夜间定时间隔（分钟）：整点一次就够了。 */
-    const val NIGHT_INTERVAL_MINUTES = 60L
-
-    /** 白天/夜间的分界：`[NIGHT_START_HOUR, NIGHT_END_HOUR)` 算夜里。 */
-    const val NIGHT_START_HOUR = 23
-    const val NIGHT_END_HOUR = 7
 
     /** 亮屏补查的基础冷却：2 分钟。比原来那 1 分钟松一档，用户感觉不到差别。 */
     const val OPPORTUNISTIC_BASE_MILLIS = 2 * 60_000L
@@ -47,19 +43,18 @@ internal object MailPollPolicy {
     /** 亮屏补查退避后的上限：15 分钟，正好等于白天的定时间隔，再长就纯属靠闹钟了。 */
     const val OPPORTUNISTIC_MAX_MILLIS = 15 * 60_000L
 
-    fun isNight(hour: Int): Boolean = hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR
-
     /**
      * 下一次定时轮询等多久（毫秒）。
      *
-     * @param hour 本地时间的小时（0–23）
+     * 不再看几点：夜里也走这一套，靠空查退避自然停在 1 小时。
+     *
      * @param emptyStreak 连续空查轮数（0 表示上一轮抓到了邮件）
      */
-    fun timerIntervalMillis(hour: Int, emptyStreak: Int): Long {
-        val base = if (isNight(hour)) NIGHT_INTERVAL_MINUTES else DAY_INTERVAL_MINUTES
-        val stretched = stretch(base, emptyStreak)
-        return stretched * 60_000L
-    }
+    fun timerIntervalMillis(emptyStreak: Int): Long =
+        stretch(BASE_INTERVAL_MINUTES, emptyStreak) * 60_000L
+
+    /** 这一轮实际是按多长的间隔跑的（分钟）：判「邮件是不是这一轮才到的」要用它。 */
+    fun intervalMinutes(emptyStreak: Int): Long = stretch(BASE_INTERVAL_MINUTES, emptyStreak)
 
     /**
      * 下一次定时检查大约落在什么时刻。
@@ -68,12 +63,11 @@ internal object MailPollPolicy {
      * 就没有可说的时刻。界面靠这个函数回答「它到底什么时候会查」，不然用户只能干等。
      *
      * @param lastPollAt 上一轮检查的开始时刻（毫秒）
-     * @param hour 本地时间的小时（0–23）
      * @param emptyStreak 连续空查轮数
      */
-    fun nextPollAtMillis(lastPollAt: Long, hour: Int, emptyStreak: Int): Long? {
+    fun nextPollAtMillis(lastPollAt: Long, emptyStreak: Int): Long? {
         if (lastPollAt <= 0L) return null
-        return lastPollAt + timerIntervalMillis(hour, emptyStreak)
+        return lastPollAt + timerIntervalMillis(emptyStreak)
     }
 
     /**

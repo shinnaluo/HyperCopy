@@ -106,7 +106,6 @@ object MailCodePoller {
         }
         val alarmManager = app.getSystemService(AlarmManager::class.java) ?: return
         val interval = MailPollPolicy.timerIntervalMillis(
-            hour = java.time.LocalTime.now().hour,
             emptyStreak = settings.readMailEmptyStreak(),
         )
         val at = System.currentTimeMillis() + interval
@@ -234,10 +233,7 @@ object MailCodePoller {
             val streakBefore = settings.readMailEmptyStreak()
             // 这一轮是在什么间隔上跑的要记下来：邮件可能是上一轮之后才到的，
             // 用固定的 30 分钟窗口判就会把它当过期（见 MailRecency.windowMinutes）
-            val intervalMinutes = MailPollPolicy.timerIntervalMillis(
-                hour = java.time.LocalTime.now().hour,
-                emptyStreak = streakBefore,
-            ) / 60_000L
+            val intervalMinutes = MailPollPolicy.intervalMinutes(streakBefore)
             settings.persistMailLastPollAt(System.currentTimeMillis())
             // 先把下一轮排上再连网：系统随时可能在收信途中把进程收掉，只靠 finally 里排的话，
             // 被收掉的那一次之后整条兜底通道就没有下一次闹钟了，而且用户看不到任何异常。

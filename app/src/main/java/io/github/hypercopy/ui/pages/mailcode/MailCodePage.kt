@@ -99,7 +99,6 @@ fun MailCodePage(
         !info.imapConfigured -> stringResource(R.string.mail_code_next_poll_unconfigured)
         else -> MailPollPolicy.nextPollAtMillis(
             lastPollAt = info.lastPollAt,
-            hour = java.time.LocalTime.now().hour,
             emptyStreak = info.emptyStreak,
         )?.let { AppTimeText.dateTime(it) }
             ?: stringResource(R.string.mail_code_next_poll_pending)
