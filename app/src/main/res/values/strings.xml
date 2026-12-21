@@ -499,6 +499,15 @@
     <string name="sms_rule_len_range">%1$d-%2$d 位</string>
     <string name="sms_rule_summary">%1$s · %2$s · 优先级 %3$d</string>
     <string name="records_rule_hit">规则：%1$s</string>
+    <string name="event_sms_blocked">已拦截</string>
+    <string name="block_record_detail">命中%1$s「%2$s」</string>
+    <string name="block_target_sender">号码</string>
+    <string name="block_target_segment">号段</string>
+    <string name="block_target_sender_regex">号码正则</string>
+    <string name="block_target_content_regex">内容正则</string>
+    <string name="records_filter_block">拦截</string>
+    <string name="records_filter_block_empty">这段时间没有拦截记录</string>
+    <string name="records_filter_block_empty_hint">在「短信拦截」里加规则后，命中的短信会记在这里。</string>
     <string name="events_title">活动记录</string>
     <string name="events_filter_all">全部</string>
     <string name="events_filter_missed">未识别</string>

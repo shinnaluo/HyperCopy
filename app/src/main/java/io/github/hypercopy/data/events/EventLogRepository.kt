@@ -51,7 +51,15 @@ enum class EventKind {
      * 以前短信只有「提取到码」才有痕迹，用户想回头找一条没认出码的短信只能进系统短信应用翻；
      * 现在每条短信在记录里留一条，配合 [SmsCode] 就能看出「这条短信来过、但没认出码」。
      */
-    Sms;
+    Sms,
+
+    /**
+     * 一条短信被黑名单拦下来了。
+     *
+     * 单独一类而不是塞进 [Sms]：被拦的短信不会再进验证码提取，用户排查「某个验证码怎么收不到」时
+     * 第一眼就该看到「它被某条规则拦了」，而不是在一堆普通短信里翻。
+     */
+    Block;
 
     companion object {
         fun fromName(name: String): EventKind = EventKind.entries.firstOrNull { it.name == name } ?: NoMatch

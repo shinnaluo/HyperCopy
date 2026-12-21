@@ -446,6 +446,15 @@
     <string name="sms_rule_len_range">%1$d-%2$d chars</string>
     <string name="sms_rule_summary">%1$s · %2$s · priority %3$d</string>
     <string name="records_rule_hit">Rule: %1$s</string>
+    <string name="event_sms_blocked">Blocked</string>
+    <string name="block_record_detail">%1$s matched "%2$s"</string>
+    <string name="block_target_sender">Number</string>
+    <string name="block_target_segment">Prefix</string>
+    <string name="block_target_sender_regex">Number regex</string>
+    <string name="block_target_content_regex">Content regex</string>
+    <string name="records_filter_block">Blocked</string>
+    <string name="records_filter_block_empty">Nothing blocked in this period</string>
+    <string name="records_filter_block_empty_hint">Add rules under SMS blocking and matched messages show up here.</string>
     <string name="events_title">Activity</string>
     <string name="events_filter_all">All</string>
     <string name="events_filter_missed">Missed</string>

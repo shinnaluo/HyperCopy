@@ -473,6 +473,11 @@ internal enum class RecordFilter(
         R.string.events_filter_missed_empty,
         R.string.events_filter_missed_empty_hint,
     ),
+    Block(
+        R.string.records_filter_block,
+        R.string.records_filter_block_empty,
+        R.string.records_filter_block_empty_hint,
+    ),
     ;
 
     fun accepts(entry: EventEntry): Boolean = when (this) {
@@ -480,6 +485,7 @@ internal enum class RecordFilter(
         Code -> entry.kind == EventKind.SmsCode && !entry.code.isNullOrBlank()
         Sms -> entry.kind == EventKind.Sms
         Missed -> entry.isCodeMiss()
+        Block -> entry.kind == EventKind.Block
     }
 }
 
