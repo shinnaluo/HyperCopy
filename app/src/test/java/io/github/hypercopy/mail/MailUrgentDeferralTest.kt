@@ -1,6 +1,7 @@
 package io.github.hypercopy.mail
 
 import java.io.File
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,15 +49,35 @@ class MailUrgentDeferralTest {
 
     @Test
     fun 待查只用一次() {
+        // 兑现点从 requestPoll 挪到 pollNow：闹钟和界面「立即检查」也走 pollNow，
+        // 只在 requestPoll 里清的话，这两条路兑过之后标记还挂着，下一次亮屏白打一轮连查
+        val body = poller
+            .substringAfter("fun pollNow(")
+            .substringBefore("val previous = settings.readMailStatus()")
         assertTrue(
-            "开跑前要清掉待查，否则每次亮屏都强查一轮",
-            poller.contains("if (pending) settings.persistMailUrgentPending(false)"),
+            "真开跑前要清掉待查，否则每次亮屏都强查一轮",
+            body.contains("settings.persistMailUrgentPending(false)"),
         )
-        // 清的位置在真正下发之前，冷却挡回时不清（还没兑现）
-        val body = poller.substringAfter("fun requestPoll(").substringBefore("pollExecutor().execute")
         assertTrue(
-            "清标记必须排在冷却判定之后",
-            body.indexOf("persistMailUrgentPending(false)") > body.indexOf("sinceLast in 0 until cooldown"),
+            "清标记必须排在开关与账号两道闸之后：被闸挡回的那一轮并没有真的查",
+            body.indexOf("persistMailUrgentPending(false)") > body.indexOf("hasMailImapAccount()"),
+        )
+        assertFalse(
+            "requestPoll 不再自己清，同一个状态只留一个兑现点",
+            poller.substringAfter("fun requestPoll(").substringBefore("fun burst(")
+                .contains("persistMailUrgentPending(false)"),
+        )
+    }
+
+    @Test
+    fun 关掉总开关时待查作废() {
+        val switch = File("src/main/java/io/github/hypercopy/mail/MailCodeSwitch.kt")
+            .readText()
+            .replace(Regex("""/\*.*?\*/"""), "")
+            .replace(Regex("""//[^\n]*"""), "")
+        assertTrue(
+            "关掉开关要把待查清掉，不然重新打开后第一下亮屏会白跑一轮 55 秒连查",
+            switch.contains("persistMailUrgentPending(false)"),
         )
     }
 

@@ -137,6 +137,7 @@ object MailCodePoller {
      *
      * 息屏时不查，但 [urgent] 的那一下不会白丢：记一笔待查，等下一次亮屏的首个请求按强查补上。
      * 否则「锁屏时到了封验证码邮件」这条最常走的路，要等 2–15 分钟冷却才动，码早过期了。
+     * 待查的兑现点在 [pollNow]：只要能真跑一轮就算兑过，不限于走这一条路进来的。
      *
      * 界面上点「立即检查」不走这里，直接调 [pollNow]：那条路要能拿到去向（
      * [MailPollResult]），也要能绕开这两道闸。
@@ -174,9 +175,6 @@ object MailCodePoller {
             HyperLog.d(TAG, "mail poll skipped, ${(cooldown - sinceLast) / 1000}s of cooldown left")
             return
         }
-        // 决定要跑了，待查标记先清掉：清在这里而不是跑完之后，是为了「跑完又失败」时
-        // 不至于把一笔已经兑过的待查留到下次亮屏再强查一遍。
-        if (pending) settings.persistMailUrgentPending(false)
         pollExecutor().execute {
             runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }
             // 强信号这一趟不能「查一下就走」：邮件可能还差一秒才落进 IMAP
@@ -228,6 +226,10 @@ object MailCodePoller {
                 settings.persistMailStatus(Config.MAIL_STATUS_NONE, 0L)
                 return MailPollResult.SkippedNoAccount
             }
+            // 这一轮真开跑了，息屏时攒下的那笔待查就算兑现——不管它是被亮屏强查、闹钟
+            // 还是界面上的「立即检查」叫起来的。清在这里而不是 requestPoll 里，是因为
+            // 那两条路兑过之后标记还挂着，下一次亮屏会白打一轮 55 秒连查。
+            if (settings.readMailUrgentPending()) settings.persistMailUrgentPending(false)
             val previous = settings.readMailStatus()
             val streakBefore = settings.readMailEmptyStreak()
             // 这一轮是在什么间隔上跑的要记下来：邮件可能是上一轮之后才到的，

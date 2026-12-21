@@ -15,6 +15,11 @@ import io.github.hypercopy.data.settings.SettingsRepository
  */
 internal fun setMailCodeEnabled(context: Context, enabled: Boolean) {
     val app = context.applicationContext
-    SettingsRepository(app).persistMailCodeEnabled(enabled)
+    val settings = SettingsRepository(app)
+    settings.persistMailCodeEnabled(enabled)
+    // 关掉的时候把「息屏攒下的待查」一起作废：标记记的是「刚才那封邮件还没查」，
+    // 用户既然把功能关了，这笔账就不该留到下次打开——否则重新打开后第一下亮屏
+    // 会凭一笔早就过期的待查白跑一轮 55 秒连查
+    if (!enabled) settings.persistMailUrgentPending(false)
     if (enabled) MailCodePoller.resetBackoff(app) else MailCodePoller.cancel(app)
 }
