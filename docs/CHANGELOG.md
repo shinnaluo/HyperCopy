@@ -1,3 +1,20 @@
+## v1.348 — 代码质量低：云端规则解析不再把空壳当成功
+
+这轮查「代码质量低」。长函数普遍是 `@Composable`，拆开只会把状态拆散，先不动；目光落到
+`CloudRulesRepository` 的 `parseRuleContent`：它既自己抄了一遍 `rulesFromJson` 的形状判断，
+又把「解析不出东西」和「解析成功」混成同一个返回值。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `parseRuleContent` 对空正文、`[]`、`{}`、`{"error":"..."}`、以及根本不是 JSON 的正文（加速源被运营商或代理插一页 HTML 公告就是这么来的）一律返回一条 `matchRegex` 为空的 `RuleConfig`；`downloadRule` 照常返回、`mergeRule` 照常落库、`versionStore.save` 照常记下 hash | 一条空壳规则进库后不进触发索引、永远匹配不到任何文本，但用户看到的是「已添加」，版本账上还记着这是最新——之后点「下载全部」也不会重下，库里永久多一条不生效的规则、体检里多一条问题。数据坏了，却没有任何地方报过错 | 新增顶层 `internal fun parseCloudRuleContent(text)`：形状判断改用现成的 `rulesFromJson`（删掉抄来的三个分支），解析异常包成 `ParseFailed`，最后校验「匹配正则或触发器至少有一个非空」，空壳直接报 `ParseFailed`。上层 `runCatching` 原本就把 `ParseFailed` 翻成「云端内容解析失败，稍后再试」，既不落库也不记 hash |
+
+核过没问题的：`parseRuleContent` 的 `[` / `{` / `rules` 三分支与 `rulesFromJson` 语义一致，删掉不会丢形状（云端规则文件就是 JSON，短信包走的是另一条 `downloadSmsKeywords`）；
+`mergeRule` 的 `indexOfSameRule` 不会因这次改动变化；`CloudRuleError.ParseFailed` 到文案的映射已有测试（`CloudRuleErrorTextTest`）覆盖。
+
+单测 848 → **854**（新增 `CloudRuleParsingTest` 六条：解析结果 null、匹配正则与触发器都空、触发器只有空白，三种都必须报 `ParseFailed`；
+有匹配正则、只有触发器的两种放行；再加一条源码接线检查——两条下载路径都必须走 `parseCloudRuleContent`，且 `parseRuleContent` 不许再出现。
+JSON 那一层没写成用例：单测里的 `org.json` 是空实现、构造器直接抛，走真 JSON 反而测不到这段判断，这条缘由也写进了代码注释）
+
 ## v1.347 — 无用代码：数捕获组的实现留了两份，收成一份
 
 这轮查「无用代码」。先把常规几种死代码挨个扫过一遍，结论是干净的（见下），

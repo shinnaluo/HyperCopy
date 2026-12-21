@@ -89,7 +89,7 @@ class CloudRulesRepository(private val source: String = Config.CLOUD_SOURCE_GITH
         if (cloudRule.downloadUrl.isBlank()) throw CloudRuleException(CloudRuleError.MissingDownloadUrl)
         HyperLog.d(TAG, "downloadRuleFromAccelerated: ${cloudRule.downloadUrl}")
         val raw = readText(cloudRule.downloadUrl)
-        val parsed = parseRuleContent(raw)
+        val parsed = parseCloudRuleContent(raw)
         val stableId = "cloud_${cloudRule.folder}_${cloudRule.fileNameWithoutExt()}"
         val category = resolveCategory(cloudRule.folder, parsed.category)
         return parsed.copy(id = stableId, name = cloudRule.name, category = category)
@@ -124,35 +124,13 @@ class CloudRulesRepository(private val source: String = Config.CLOUD_SOURCE_GITH
     private fun downloadRuleFromGithub(cloudRule: CloudRule): RuleConfig {
         if (cloudRule.downloadUrl.isBlank()) throw CloudRuleException(CloudRuleError.MissingDownloadUrl)
         val raw = readText(cloudRule.downloadUrl)
-        val parsed = parseRuleContent(raw)
+        val parsed = parseCloudRuleContent(raw)
         val stableId = "cloud_${cloudRule.folder}_${cloudRule.fileNameWithoutExt()}"
         val category = resolveCategory(cloudRule.folder, parsed.category)
         return parsed.copy(id = stableId, name = cloudRule.name, category = category)
     }
 
     // ===== 通用 =====
-
-    private fun parseRuleContent(text: String): RuleConfig {
-        if (text.isBlank()) return RuleConfig(name = "", matchRegex = "", parameterRegex = "", target = RuleTarget(type = RuleTargetType.Url, template = ""))
-        val trimmed = text.trim()
-        return when {
-            trimmed.startsWith("[") -> {
-                val array = JSONArray(trimmed)
-                val first = array.optJSONObject(0) ?: JSONObject()
-                ruleConfigFromJson(first)
-            }
-            trimmed.startsWith("{") -> {
-                val obj = JSONObject(trimmed)
-                val rulesArray = obj.optJSONArray("rules")
-                if (rulesArray != null && rulesArray.length() > 0) {
-                    ruleConfigFromJson(rulesArray.optJSONObject(0) ?: JSONObject())
-                } else {
-                    ruleConfigFromJson(obj)
-                }
-            }
-            else -> ruleConfigFromJson(JSONObject())
-        }
-    }
 
     private fun resolveCategory(folder: String, parsed: RuleCategory): RuleCategory = when (folder) {
         FOLDER_LINK -> RuleCategory.Link
@@ -259,3 +237,39 @@ enum class CloudRuleError {
 }
 
 class CloudRuleException(val error: CloudRuleError, cause: Throwable? = null) : Exception(error.name, cause)
+
+/**
+ * 云端规则文件的正文 -> 一条规则。
+ *
+ * 形状判断复用 [rulesFromJson]，不再自己抄一遍 `[` / `{` / `rules` 那三个分支。
+ *
+ * 关键是最后那道「到底有没有匹配条件」的检查：空正文、`[]`、`{}`、`{"error":"..."}`、
+ * 以及根本不是 JSON 的一页 HTML（加速源被运营商或代理插了公告页就是这么来的），
+ * 以前全都会解析成一条「匹配正则和触发器都是空的」规则。它不进触发索引、永远匹配不到任何文本，
+ * 却照样装进规则库、版本账也记上 hash——用户看到的是「已添加」，之后再点「下载全部」
+ * 也不会重下，因为账上写着已经是最新。留着它在库里只会占一行、并在体检里刷一条问题。
+ * 解析不出来就报解析失败，让上层弹「云端内容解析失败」，比装作装好了强。
+ */
+internal fun parseCloudRuleContent(text: String): RuleConfig {
+    val parsed = try {
+        rulesFromJson(text).firstOrNull()
+    } catch (e: Exception) {
+        throw CloudRuleException(CloudRuleError.ParseFailed, e)
+    }
+    return usableCloudRule(parsed)
+}
+
+/**
+ * 解析结果到底是不是一条能用的规则。
+ *
+ * 只认一件事：有没有匹配条件。没有匹配正则、也没有触发器，这条规则永远匹配不到任何文本。
+ * 拆出来是为了能直接单测——`org.json` 在单测里是空实现，走真 JSON 反而测不到这段判断。
+ */
+internal fun usableCloudRule(rule: RuleConfig?): RuleConfig {
+    if (rule == null) throw CloudRuleException(CloudRuleError.ParseFailed)
+    if (rule.matchRegex.isBlank() && rule.triggerRegexes.none { it.isNotBlank() }) {
+        throw CloudRuleException(CloudRuleError.ParseFailed)
+    }
+    return rule
+}
+
