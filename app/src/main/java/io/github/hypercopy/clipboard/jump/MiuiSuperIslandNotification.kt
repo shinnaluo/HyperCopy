@@ -32,7 +32,13 @@ object MiuiSuperIslandNotification {
         jumpActions.forEachIndexed { index, jumpAction ->
             actions.putParcelable(
                 actionKey(index),
-                MiuiIslandParam.action(context, android.R.drawable.ic_menu_view, jumpAction.title, jumpAction.pendingIntent),
+                // 按钮图标跟着目标 App 走：多按钮时用户就是靠图标分辨「哪个去哪」的，
+                // 之前三个按钮共用一枚系统占位图，这条线索等于没有
+                MiuiIslandParam.action(
+                    appIcon(context, jumpAction.packageName.ifBlank { packageName }),
+                    jumpAction.title,
+                    jumpAction.pendingIntent,
+                ),
             )
         }
         val pics = Bundle().apply {

@@ -1,6 +1,7 @@
 package io.github.hypercopy.ui.pages.history
 
 import io.github.hypercopy.data.history.JumpResult
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,5 +48,40 @@ class JumpRetryPolicyTest {
     fun `没有链接不给重试`() {
         assertFalse(shouldOfferRetry(JumpResult.FAILED, JumpResult.REASON_LAUNCH_FAILED, ""))
         assertFalse(shouldOfferRetry(JumpResult.FAILED, JumpResult.REASON_LAUNCH_FAILED, "   "))
+    }
+
+    @Test
+    fun `重试没意义的失败改成用浏览器打开`() {
+        // 目标应用压根不认这类链接：再点一次还是同样结果，但换个浏览器就能看到内容
+        assertEquals(
+            HistoryRowAction.BROWSE,
+            historyRowAction(JumpResult.FAILED, JumpResult.REASON_TARGET_REJECTS, "https://example.com/a"),
+        )
+        // 只把 App 拉起来、没进到对应页面：内容没看到，浏览器里还能看
+        assertEquals(
+            HistoryRowAction.BROWSE,
+            historyRowAction(JumpResult.OPEN_APP_ONLY, "", "https://example.com/a"),
+        )
+    }
+
+    @Test
+    fun `能重试的先给重试 不给两个按钮`() {
+        assertEquals(
+            HistoryRowAction.RETRY,
+            historyRowAction(JumpResult.EXPIRED, "", "https://example.com/a"),
+        )
+        // 关键子断言：重试优先，别在重试旁边再摆一个浏览器按钮挤成一排
+        assertEquals(
+            HistoryRowAction.RETRY,
+            historyRowAction(JumpResult.FAILED, JumpResult.REASON_LAUNCH_FAILED, "https://example.com/a"),
+        )
+    }
+
+    @Test
+    fun `成功和老记录不给任何按钮`() {
+        assertEquals(HistoryRowAction.NONE, historyRowAction(JumpResult.OK, "", "https://example.com/a"))
+        assertEquals(HistoryRowAction.NONE, historyRowAction("", "", "https://example.com/a"))
+        // 失败但没链接：浏览器也没东西可打开
+        assertEquals(HistoryRowAction.NONE, historyRowAction(JumpResult.FAILED, JumpResult.REASON_TARGET_REJECTS, ""))
     }
 }

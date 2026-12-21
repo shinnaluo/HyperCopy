@@ -71,6 +71,15 @@ object PendingJumpCoordinator {
         alternatives: List<PendingJump> = emptyList(),
         sourceText: String = "",
     ) {
+        // 同一个落点已经在岛上挂着，就不再弹第二条。
+        //
+        // 夸克这类 App 复制分享时会把同一件事写两次剪贴板：先写纯链接，紧接着写一整段
+        // 「我用夸克网盘分享了…链接：https://…」。两次文本不同，上层的文本去重挡不住，
+        // 于是同一条链接连着上两次岛——用户看到的就是「弹了两次」。
+        if (isShowingSameTarget(jump)) {
+            HyperLog.d(TAG, "same target already on island, skip duplicate: ${jump.packageName}")
+            return
+        }
         val appContext = context.applicationContext
         val configured = SettingsRepository(appContext).readJumpNotificationModeSetting()
         // 复制直达没有自己的通知：气泡由系统弹，模块只在 aicr 进程里改「打开哪个 App」。
@@ -329,6 +338,25 @@ object PendingJumpCoordinator {
         }
     }
 
+    /**
+     * 岛上挂着的这条，和这次要提交的是不是同一个落点。
+     *
+     * 只比地址：同一条分享链接常常以不同包装被写两次剪贴板，落点却是同一个。
+     * 末尾斜杠不算区别（`https://a.com/x` 与 `https://a.com/x/` 是同一个页面）。
+     */
+    private fun isShowingSameTarget(jump: PendingJump): Boolean {
+        val entry = pending ?: return false
+        return sameTarget(entry.jump.targetUrl, jump.targetUrl)
+    }
+
+    /**
+     * 两个落点地址算不算同一条。空值一律按「说不清」处理：宁可再上一次岛，也别把该弹的吞掉。
+     */
+    internal fun sameTarget(showing: String?, incoming: String?): Boolean {
+        if (showing.isNullOrBlank() || incoming.isNullOrBlank()) return false
+        return showing.trimEnd('/') == incoming.trimEnd('/')
+    }
+
     private fun postNotification(context: Context, entry: Entry, mode: JumpNotificationMode) {
         if (pending?.id != entry.id) return
         val collapsed = entry.collapsed && entry.choices.size > 1
@@ -478,17 +506,22 @@ object PendingJumpCoordinator {
         }
         return targets.map { target ->
             when (target) {
+                // 按钮上的图标跟着目标应用走：岛上有两个按钮时，用户是「看图标找 App」的，
+                // 之前三个分支都用同一枚系统占位图标，等于把这条线索全丢了
                 is JumpActionTarget.User -> JumpAction(
                     userActionTitle(context, target.userId, userNames),
                     confirmPendingIntent(context, entry.id, target.userId, 0),
+                    jump.packageName,
                 )
                 is JumpActionTarget.Choice -> JumpAction(
                     candidateLabel(context, entry.choices[target.index], target.index),
                     confirmPendingIntent(context, entry.id, null, target.index),
+                    entry.choices[target.index].packageName,
                 )
                 JumpActionTarget.Plain -> JumpAction(
                     context.getString(R.string.action_jump),
                     confirmPendingIntent(context, entry.id, null, 0),
+                    jump.packageName,
                 )
             }
         }
@@ -843,6 +876,8 @@ object PendingJumpCoordinator {
     data class JumpAction(
         val title: String,
         val pendingIntent: PendingIntent,
+        /** 这个按钮会把内容送进哪个 App；岛上按它取图标，空串则退回落点自己的图标。 */
+        val packageName: String = "",
     )
 
     /** 候选页展示用的一条；不直接暴露 PendingJump，省得 UI 层碰到 Intent。 */

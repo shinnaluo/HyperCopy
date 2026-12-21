@@ -39,6 +39,16 @@ object MiuiIslandParam {
         ).build()
     }
 
+    /**
+     * 图标已经在手（比如目标 App 的图标）时走这个。
+     *
+     * 岛上有两个跳转按钮时，用户分不清哪个去哪个 App，就是靠图标认的；
+     * 三个按钮全用同一枚系统占位图，等于把这条线索丢了。
+     */
+    fun action(icon: Icon, title: String, pendingIntent: PendingIntent): Notification.Action {
+        return Notification.Action.Builder(icon, title, pendingIntent).build()
+    }
+
     /** 把动作、图片和参数挂到通知上，两个岛共用这一段。 */
     fun attach(notification: Notification, actions: Bundle, pics: Bundle, param: String) {
         val extras = Bundle()

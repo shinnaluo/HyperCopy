@@ -296,7 +296,13 @@ object ClipboardTextHandler {
                         R.string.event_detail_parse_failed,
                         activeRule.name,
                     )
-                    fallbackToSystemLink(context, redirectedUrl, settings, source)
+                    // 兜底两道：先交给「专属 App」，交不出去再交给浏览器。
+                    // 系统链接那一步用的是「专属 App」口径（通用浏览器被明确排除），
+                    // 所以短链解开后落到一个「只有浏览器能打开」的普通网页时，它必然交不出去——
+                    // 以前这里就直接结束了，用户看到的是复制完什么都没发生。
+                    if (!fallbackToSystemLink(context, redirectedUrl, settings, source)) {
+                        fallbackToBrowser(context, redirectedUrl, activeRule.name, settings, source)
+                    }
                     return@launch
                 }
                 val targetPackageName = jumpPackageName(context, activeRule.target.packageName, intent)
@@ -395,6 +401,45 @@ object ClipboardTextHandler {
         if (shouldIgnoreJump(source, jump.packageName, settings.ignoreJumpApp)) return false
         HyperLog.d(TAG, "fallback to system link after parse failed: ${jump.packageName}")
         submitJump(context, jump, settings.systemLinkClearClipboardAfterJump, sourceText = url)
+        return true
+    }
+
+    /**
+     * 解析失败后的最后一道兜底：用浏览器打开这条链接。
+     *
+     * [fallbackToSystemLink] 走的是「专属 App」口径（[SystemLinkHandler.createJump] 明确把通用浏览器
+     * 排除在外），所以短链解开后落到一个只有浏览器能打开的普通网页时，那条兜底必然返回 false，
+     * 然后整条链路静默结束——用户看到的是「复制完什么都没发生，记录里只有一条解析失败」。
+     * 这里直接发 ACTION_VIEW，不指定包名，交给系统去挑默认浏览器。
+     */
+    private fun fallbackToBrowser(
+        context: Context,
+        url: String,
+        title: String,
+        settings: SettingsRepository.ClipboardSettings,
+        source: String,
+    ): Boolean {
+        val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return false
+        val scheme = uri.scheme.orEmpty()
+        if (!scheme.equals("http", true) && !scheme.equals("https", true)) return false
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        // 连浏览器都没有（干净系统/被禁用的机器）：仍然保持静默，别弹一个必然失败的按钮
+        val target = intent.resolveActivity(context.packageManager)?.packageName.orEmpty()
+        if (target.isBlank()) return false
+        if (shouldIgnoreJump(source, target, settings.ignoreJumpApp)) return false
+        HyperLog.d(TAG, "fallback to browser after parse failed: $target")
+        submitJump(
+            context,
+            PendingJump.IntentJump(
+                title = title,
+                intent = intent,
+                packageName = target,
+                ruleId = null,
+            ),
+            settings.systemLinkClearClipboardAfterJump,
+            sourceText = url,
+        )
         return true
     }
 

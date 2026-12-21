@@ -1,5 +1,8 @@
 package io.github.hypercopy.ui.pages.history
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -199,17 +202,27 @@ fun JumpHistoryPage(
                                 entry.link.takeIf { it.isNotBlank() },
                             ),
                             onClick = { copyLink(entry) },
-                            // 只给「启动了但没起来」的那种失败留重试：这条记录页在前台，
-                            // 不受当初后台起 Activity 的限制，同一个链接常常一次就成
-                            trailing = if (shouldOfferRetry(entry.result, entry.reason, entry.link)) {
-                                {
-                                    TextButton(
-                                        text = stringResource(R.string.history_retry),
-                                        onClick = { onRetryEntry(entry) },
-                                    )
+                            // 尾部按钮：能重试给重试（这条记录页在前台，不受当初后台起 Activity 的限制）；
+                            // 重试没意义的失败（目标 App 不认这类链接 / 只拉起 App 没进页面）给「浏览器打开」，
+                            // 让用户换一条路把内容看到，而不是回剪贴板再复制一遍得到同样的结果
+                            trailing = when (historyRowAction(entry.result, entry.reason, entry.link)) {
+                                HistoryRowAction.RETRY -> {
+                                    {
+                                        TextButton(
+                                            text = stringResource(R.string.history_retry),
+                                            onClick = { onRetryEntry(entry) },
+                                        )
+                                    }
                                 }
-                            } else {
-                                null
+                                HistoryRowAction.BROWSE -> {
+                                    {
+                                        TextButton(
+                                            text = stringResource(R.string.history_browse),
+                                            onClick = { openInBrowser(context, entry.link) },
+                                        )
+                                    }
+                                }
+                                HistoryRowAction.NONE -> null
                             },
                             // 长按同样是「拿走这条链接」：没有链接时说一声，
                             // 不要把应用名或包名塞进剪贴板——用户以为复制到了链接，粘出去才发现是别的
@@ -396,4 +409,24 @@ private fun HistoryRow(
         }
         trailing?.let { it() }
     }
+}
+
+/**
+ * 把记录里那条链接交给浏览器。
+ *
+ * 不指定包名，交给系统默认浏览器：用户装的哪个都行，我们不该替他挑。
+ * 不是 http(s) 的链接（有些 App 的私有 scheme）浏览器也打不开，这种情况说清楚，
+ * 不要让按钮点下去像没反应。
+ */
+private fun openInBrowser(context: Context, link: String): Boolean {
+    val uri = runCatching { Uri.parse(link) }.getOrNull() ?: return false
+    val scheme = uri.scheme.orEmpty()
+    if (!scheme.equals("http", true) && !scheme.equals("https", true)) {
+        context.toast(R.string.history_browse_failed)
+        return false
+    }
+    val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val launched = runCatching { context.startActivity(intent) }.isSuccess
+    if (!launched) context.toast(R.string.history_browse_failed)
+    return launched
 }

@@ -355,6 +355,8 @@
     <string name="toast_jump_open_app_only">目标应用不接这类链接，已打开应用，链接仍在剪贴板</string>
     <string name="history_retry">重试</string>
     <string name="history_retry_started">已重新发起跳转</string>
+    <string name="history_browse">浏览器打开</string>
+    <string name="history_browse_failed">打不开这条链接：不是网页地址，或没有浏览器</string>
     <string name="toast_jump_failed_clipboard_cleared">跳转失败，剪贴板已清空</string>
     <string name="toast_jump_expired">跳转提示已过期，请重新复制链接</string>
     <string name="toast_shizuku_unavailable">Shizuku 不可用，请先启动 Shizuku</string>
