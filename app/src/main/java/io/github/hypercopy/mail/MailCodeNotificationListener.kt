@@ -105,9 +105,15 @@ class MailCodeNotificationListener : NotificationListenerService() {
         // 同样「没有数字」，但一天十几封，全拉去跑 ML Kit 纯属白耗电，先用意图词过一道。
         if (body.isEmpty() || body.none { it.isDigit() }) {
             // 正文没有数字只说明「码不在通知里」，不代表这封不是发码邮件：QQ 邮箱的通知常常
-            // 只写发件人和标题。白名单邮箱 App 弹了新邮件本身就是最强的信号——刚有东西进了
-            // 收件箱，先催一次强查（绕开亮屏冷却），再看要不要动 OCR。
-            // 意图词只用来决定 OCR：促销、账单、发货通知同样没有数字，但没必要跑 ML Kit。
+            // 只写发件人和标题，所以先拿主题/正文过一道意图词，决定这封值不值得立刻收一次信。
+            // 以前这里是不管什么邮件都催一轮「查一次 + 连查 5 次」，促销、发货、账单通知
+            // 同样没有数字，一天几十封就是几十轮白干的 IMAP 会话——现在只有像发码的才动手，
+            // 其余交给 15 分钟的定时轮询兜底，最坏也就是晚一轮。
+            if (!MailIntent.shouldPoll(body) && !MailIntent.shouldPoll(senderHint)) {
+                HyperLog.d(TAG, "mail notification from $label not code-like, skip urgent poll")
+                return
+            }
+            // 强词只管 OCR：弱词命中说明「可能是」，跑 ML Kit 不划算，等收信看正文更准
             val looksLikeCode = MailIntent.hasCodeIntent(body) || MailIntent.hasCodeIntent(senderHint)
             if (looksLikeCode && tryImageThenPoll(posted, label, senderHint)) return
             HyperLog.d(TAG, "mail notification from $label without digits, ask urgent poll")

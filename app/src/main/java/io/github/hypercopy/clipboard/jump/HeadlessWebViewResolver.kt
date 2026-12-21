@@ -29,6 +29,33 @@ object HeadlessWebViewResolver {
     private var reusableWebView: WebView? = null
     private var webViewBusy = false
 
+    /**
+     * 池子空闲多久就拆掉实例。
+     *
+     * 复用省的是「下一次」那几百毫秒，代价是一直留着一个 Chromium 渲染进程（100–200MB 常驻）。
+     * 短链解析本来就是低频事件，隔几分钟没人用就该收掉：内存压下来，系统不必为了腾地方去杀别的进程，
+     * 间接也省电。下次要用再重新初始化一次，用户感觉不到。
+     */
+    private const val IDLE_DESTROY_MILLIS = 3 * 60_000L
+    private val idleDestroy = Runnable { destroyIdleWebView() }
+
+    /** 用完的实例放回池子，并起一个空闲计时；期间又有解析进来就撤掉计时。 */
+    private fun scheduleIdleDestroy() {
+        handler.removeCallbacks(idleDestroy)
+        handler.postDelayed(idleDestroy, IDLE_DESTROY_MILLIS)
+    }
+
+    private fun destroyIdleWebView() {
+        if (webViewBusy) return
+        val view = reusableWebView ?: return
+        reusableWebView = null
+        runCatching {
+            view.loadUrl("about:blank")
+            view.destroy()
+        }
+        HyperLog.d(TAG, "headless webview destroyed after idle")
+    }
+
     fun resolveAndLaunch(
         context: Context,
         url: String,
@@ -177,13 +204,15 @@ object HeadlessWebViewResolver {
 
         private fun acquire(context: Context): WebView? {
             if (webViewBusy) return null
+            // 这一趟要用池子：先把空闲回收的计时撤掉，免得解析到一半实例被拆
+            handler.removeCallbacks(idleDestroy)
             val view = reusableWebView ?: runCatching { WebView(context) }.getOrNull() ?: return null
             reusableWebView = view
             webViewBusy = true
             return view
         }
 
-        /** 解析结束不销毁实例，清空当前页面后放回池子等下次复用。 */
+        /** 解析结束不立刻销毁，清空当前页面后放回池子；空闲太久由 [scheduleIdleDestroy] 收掉。 */
         private fun release(view: WebView) {
             runCatching {
                 view.webViewClient = WebViewClient()
@@ -191,6 +220,7 @@ object HeadlessWebViewResolver {
                 view.loadUrl("about:blank")
             }
             webViewBusy = false
+            scheduleIdleDestroy()
         }
 
         private fun handleUrl(nextUrl: String): Boolean {

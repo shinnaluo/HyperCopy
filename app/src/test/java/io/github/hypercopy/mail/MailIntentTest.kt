@@ -51,4 +51,22 @@ class MailIntentTest {
         assertTrue(MailIntent.hasCodeIntent("VERIFICATION CODE"))
         assertTrue(MailIntent.hasCodeIntent("One-Time Code"))
     }
+
+    @Test
+    fun 弱词只放行收信不放行OCR() {
+        // 主题里写“Security alert / 登录提醒”的邮件八成在发码，值得收一次信；
+        // 但没写「验证码」，不该花几百毫秒去跑 ML Kit
+        assertTrue(MailIntent.shouldPoll("Security alert for your account"))
+        assertTrue(MailIntent.shouldPoll("您有一次新的登录"))
+        assertFalse(MailIntent.hasCodeIntent("Security alert for your account"))
+    }
+
+    @Test
+    fun 促销发货账单通知不催收信() {
+        assertFalse(MailIntent.shouldPoll("双十一大促 全场五折"))
+        assertFalse(MailIntent.shouldPoll("您的包裹已发出"))
+        assertFalse(MailIntent.shouldPoll("本月账单已出"))
+        assertFalse(MailIntent.shouldPoll(""))
+        assertFalse(MailIntent.shouldPoll(null))
+    }
 }
