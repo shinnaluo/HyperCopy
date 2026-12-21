@@ -72,6 +72,7 @@ object MiuiIslandParam {
         shareTitle: String,
         actions: List<Action>,
         asTextButtons: Boolean = false,
+        withBigIsland: Boolean = true,
     ): String {
         val param = compose(
             ticker = ticker,
@@ -87,6 +88,7 @@ object MiuiIslandParam {
             actions = actions,
             asTextButtons = asTextButtons,
             tight = false,
+            withBigIsland = withBigIsland,
         )
         if (param.toByteArray(Charsets.UTF_8).size <= PARAM_BYTE_LIMIT) return param
         // 正常字数下走不到这里。真超了就把三处正文压到 12 个码点重来：系统对超限的
@@ -106,6 +108,7 @@ object MiuiIslandParam {
             actions = actions,
             asTextButtons = asTextButtons,
             tight = true,
+            withBigIsland = withBigIsland,
         )
     }
 
@@ -124,6 +127,7 @@ object MiuiIslandParam {
         actions: List<Action>,
         asTextButtons: Boolean,
         tight: Boolean,
+        withBigIsland: Boolean,
     ): String {
         val tick = IslandText.title(ticker)
         val title = IslandText.title(bigTitle)
@@ -139,6 +143,21 @@ object MiuiIslandParam {
                 put(actionJson(action.copy(title = IslandText.title(action.title)), action.background.takeUnless { asTextButtons }))
             }
         }
+        // 只带小岛形态时必须把 bigIslandArea 整段省掉：系统每收到一次带大岛区域的更新，
+        // 就会把岛重新摊成大岛一次（收成小岛那一刻会再摊一次，而且这次没有按钮——
+        // 用户看到的就是「大岛 → 小岛 → 又一个没有按钮的大岛」）。
+        val islandParams = JSONObject()
+            .put("islandProperty", 1)
+            .put("islandPriority", 2)
+            .put("islandOrder", false)
+            .put("dismissIsland", false)
+            .put("maxSize", false)
+            .put("needCloseAnimation", withBigIsland)
+            .put("smallIslandArea", smallIslandArea())
+            .put("shareData", JSONObject().put("title", share))
+        if (withBigIsland) {
+            islandParams.put("bigIslandArea", bigIslandArea(title, front, body, rightPic))
+        }
         val actionParams = JSONObject()
             .put("protocol", 3)
             .put("business", "code")
@@ -148,21 +167,10 @@ object MiuiIslandParam {
             .put("aodTitle", baseT.ifBlank { tick })
             .put("enableFloat", true)
             .put("isShowNotification", true)
-            .put("islandFirstFloat", true)
+            // 首次浮起时不摊开：只有真有大岛内容时才值得摊
+            .put("islandFirstFloat", withBigIsland)
             .put("tickerPic", PIC_APP_ICON)
-            .put(
-                "param_island",
-                JSONObject()
-                    .put("islandProperty", 1)
-                    .put("islandPriority", 2)
-                    .put("islandOrder", false)
-                    .put("dismissIsland", false)
-                    .put("maxSize", false)
-                    .put("needCloseAnimation", true)
-                    .put("bigIslandArea", bigIslandArea(title, front, body, rightPic))
-                    .put("smallIslandArea", smallIslandArea())
-                    .put("shareData", JSONObject().put("title", share)),
-            )
+            .put("param_island", islandParams)
             .put("iconTextInfo", iconTextInfo(iconTitle, iconBody))
             .put("baseInfo", JSONObject().put("title", baseT).put("content", baseC).put("type", 2))
         if (asTextButtons) {

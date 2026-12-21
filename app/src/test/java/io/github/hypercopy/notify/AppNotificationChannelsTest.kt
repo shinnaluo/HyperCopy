@@ -23,17 +23,15 @@ class AppNotificationChannelsTest {
     }
 
     @Test
-    fun `不提醒和复制直达都没有自己的渠道`() {
+    fun `不提醒没有自己的渠道`() {
         assertNull(AppNotificationChannels.idForJumpMode(JumpNotificationMode.None))
-        // 复制直达的气泡由系统弹，模块这边一条通知都不发，建渠道只会多出一条永远空的设置项
-        assertNull(AppNotificationChannels.idForJumpMode(JumpNotificationMode.MiuiDirect))
     }
 
     @Test
     fun `每种提醒方式一个渠道、互不重复`() {
         val ids = JumpNotificationMode.entries.mapNotNull { AppNotificationChannels.idForJumpMode(it) }
-        // 两类没有渠道：不提醒、复制直达（气泡归系统）
-        assertEquals(JumpNotificationMode.entries.size - 2, ids.size)
+        // 只有「不提醒」没有渠道
+        assertEquals(JumpNotificationMode.entries.size - 1, ids.size)
         assertEquals(ids.size, ids.toSet().size)
         assertTrue(ids.none { it.isBlank() })
         // 跟短信/邮箱/前台服务也得分得开，否则渠道会被别的通知借用

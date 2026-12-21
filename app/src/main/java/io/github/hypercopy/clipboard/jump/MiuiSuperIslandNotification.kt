@@ -94,6 +94,8 @@ object MiuiSuperIslandNotification {
             shareTitle = title,
             actions = emptyList(),
             asTextButtons = false,
+            // 小岛就是小岛：不带 bigIslandArea，否则系统收到这条更新会再摊一次大岛
+            withBigIsland = false,
         )
         MiuiIslandParam.attach(notification, Bundle(), pics, param)
     }

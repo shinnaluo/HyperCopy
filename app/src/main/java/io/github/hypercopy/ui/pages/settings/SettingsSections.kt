@@ -70,9 +70,6 @@ internal fun shouldShowIslandBypassSwitch(
     clipboardMonitorMode: ClipboardMonitorMode,
 ): Boolean {
     if (clipboardMonitorMode != ClipboardMonitorMode.Shizuku) return false
-    // 复制直达自己不发岛，但它的降级路径就是发岛（hook 没挂上时按超级岛走），
-    // 这个开关同样是那一次的救命绳，不能按「不发岛」把它藏掉。
-    if (jumpNotificationMode == JumpNotificationMode.MiuiDirect) return true
     return jumpNotificationMode == JumpNotificationMode.MiuiIsland || smsIslandActive
 }
 

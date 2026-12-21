@@ -10,11 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import io.github.hypercopy.App
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleAuditIssue
 import io.github.hypercopy.data.rules.RuleAuditKind
-import io.github.hypercopy.data.settings.CopyDirectStatus
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
@@ -215,54 +213,3 @@ private fun auditIssueText(issue: RuleAuditIssue): String = when (issue.kind) {
 
 internal val DiagnosticsMargin = PaddingValues(horizontal = CardInnerPadding, vertical = CardInnerPadding)
 
-/**
- * 复制直达挂上没有。
- *
- * 这个模式没有自己的通知、也没有自己的界面：气泡是系统弹的，模块只在 `com.xiaomi.aicr`
- * 进程里改「打开哪个 App」。所以 hook 没挂上时，用户看到的现象是「一切如常」——
- * 气泡照出、只是跳的还是系统选的 App，最难自查的一种失败。
- *
- * 这里直接显示 hook 侧写回来的原文：`ok:<类名>` 是挂上了，`未找到 …` / `hook 失败 …` 是没挂上，
- * 空则是连状态都没写回来（多半是作用域没勾，或那个进程没被注入）。
- */
-@Composable
-internal fun CopyDirectCard() {
-    Card {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
-            verticalArrangement = Arrangement.spacedBy(SpacingXs),
-        ) {
-            Text(
-                text = stringResource(R.string.diagnostics_copy_direct),
-                style = MiuixTheme.textStyles.headline1,
-            )
-            // 三种情况必须分开说：写得不一样，用户才知道该去动哪里。
-            // 「服务没连上」是这一页自己读不到东西，跟 hook 有没有挂上无关——
-            // 以前这两种都落到「没接管」那句上，于是连 LSPosed 都没连上的时候，
-            // 页面也在教用户「去 LSPosed 里勾上小米澎湃 AI 引擎」，指错了地方。
-            val service = App.xposedService
-            val state = CopyDirectStatus.state(service)?.takeIf { it.isNotBlank() }
-            Text(
-                text = when {
-                    state != null -> stringResource(R.string.diagnostics_copy_direct_state, state)
-                    service == null -> stringResource(R.string.diagnostics_copy_direct_disconnected)
-                    else -> stringResource(R.string.diagnostics_copy_direct_none)
-                },
-                style = MiuixTheme.textStyles.body2,
-                // 只有「确认没接管」才是问题；「读不到状态」是这一页自己没连上，不吓人
-                color = diagnosticColor(
-                    if (state == null && service != null) DiagnosticLevel.Bad else DiagnosticLevel.Neutral,
-                ),
-            )
-            // 「挂上了」和「系统真的走这条路」是两件事。只显示前者的后果是：状态写着 ok、
-            // 气泡却一动不动，用户和我们都没法判断是没注入还是注入了没被调用。
-            CopyDirectStatus.called(service)?.let { called ->
-                Text(
-                    text = stringResource(R.string.diagnostics_copy_direct_call, called),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-        }
-    }
-}

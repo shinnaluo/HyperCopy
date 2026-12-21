@@ -50,18 +50,6 @@ class IslandBypassVisibilityTest {
     }
 
     @Test
-    fun copyDirectModeShowsSwitch() {
-        // 复制直达不发岛，但 hook 没挂上时它的降级动作就是发岛——这次也得能绕过限制
-        assertTrue(
-            shouldShowIslandBypassSwitch(
-                jumpNotificationMode = JumpNotificationMode.MiuiDirect,
-                smsIslandActive = false,
-                clipboardMonitorMode = ClipboardMonitorMode.Shizuku,
-            ),
-        )
-    }
-
-    @Test
     fun lsposedModeHidesSwitchEvenWhenIslandsAreOn() {
         assertFalse(
             shouldShowIslandBypassSwitch(

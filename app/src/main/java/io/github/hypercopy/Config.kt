@@ -19,26 +19,6 @@ object Config {
     const val KEY_COLOR_MODE = "color_mode"
     const val KEY_CLIPBOARD_MONITOR_MODE = "clipboard_monitor_mode"
     const val KEY_JUMP_NOTIFICATION_MODE = "jump_notification_mode"
-    /**
-     * 规则快照：把启用规则整份序列化后塞进 hook 侧共享的 prefs。
-     *
-     * 复制直达跑在 `com.xiaomi.aicr` 进程里，读不到 App 私有的规则文件；又没有义务为一次
-     * 「这条链接该用哪个 App 打开」去唤醒 App（气泡只活几秒，等进程冷启动早过去了）。
-     * 所以规则由 App 推过去、那边只读：匹配逻辑仍是同一份 [io.github.hypercopy.data.rules.resolveRuleCandidates]。
-     */
-    const val KEY_RULES_SNAPSHOT = "rules_snapshot"
-    const val KEY_RULES_SNAPSHOT_AT = "rules_snapshot_at"
-    /** 复制直达 hook 的装载结果（成功/失败原因），诊断页直接显示。 */
-    const val KEY_COPY_DIRECT_STATE = "copy_direct_state"
-
-    /**
-     * 系统到底有没有调用过我们的入口方法。
-     *
-     * [KEY_COPY_DIRECT_STATE] 只说明「hook 挂上了」，说明不了「系统会不会走这条路」——
-     * 挂上了但系统从来不调用，表现和没挂上一模一样。aicr 进程里第一次被调用时写一次这个键，
-     * 诊断页就能回答「到底谁没动」。
-     */
-    const val KEY_COPY_DIRECT_CALL = "copy_direct_call"
     const val KEY_MIUI_ISLAND_BYPASS_RESTRICTION = "miui_island_bypass_restriction"
     const val KEY_APP_LIST_WORK_MODE = "app_list_work_mode"
     const val KEY_IGNORE_JUMP_APP = "ignore_jump_app"
@@ -97,15 +77,6 @@ object Config {
     const val JUMP_NOTIFICATION_MODE_NORMAL = "normal"
     const val JUMP_NOTIFICATION_MODE_LIVE = "live"
     const val JUMP_NOTIFICATION_MODE_MIUI_ISLAND = "miui_island"
-    /**
-     * 小米原生「复制直达」气泡。
-     *
-     * 和超级岛是两条完全不同的路：岛上那一套是模块自己发通知、自己塞 `miui.focus.*`；
-     * 这里是把结果交给系统的复制直达（`com.xiaomi.aicr` 的 `GetCopyDirectDataHandler`），
-     * 气泡长什么样、什么时候消失全由系统决定，模块只负责换掉「打开哪个 App」。
-     */
-    const val JUMP_NOTIFICATION_MODE_MIUI_DIRECT = "miui_direct"
-
     const val APP_LIST_WORK_MODE_WHITELIST = "whitelist"
     const val APP_LIST_WORK_MODE_BLACKLIST = "blacklist"
 

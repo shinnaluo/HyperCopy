@@ -48,11 +48,17 @@ class XposedScopeConsistencyTest {
     }
 
     @Test
-    fun `剪贴板 hook 的宿主与复制直达的宿主都在作用域里`() {
+    fun `剪贴板 hook 的宿主在作用域里`() {
         val legacy = arrayScope()
         if (legacy.isEmpty()) return
-        // 一个本进程（ClipboardService 跑在 system_server），一个跨进程（系统气泡在澎湃AI引擎里）
+        // ClipboardService 跑在 system_server，就只有这一个宿主
         assertTrue("system_server", "system" in legacy)
-        assertTrue("复制直达", "com.xiaomi.aicr" in legacy)
+    }
+
+    @Test
+    fun `作用域只剩 system 一个条目`() {
+        // 放弃「复制直达」之后不再 hook 澎湃 AI 引擎：剪贴板是 system_server 送过来的，
+        // aicr 那边没有我们要插的东西，多勾一个包只是白白多注入一个进程
+        assertEquals(setOf("system"), fileScope())
     }
 }

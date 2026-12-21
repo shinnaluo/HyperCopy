@@ -1,3 +1,28 @@
+## v1.359 — 那条「第三次大岛」其实不是第二次提交 / 彻底去掉「复制直达」
+
+v1.358 那道「同落点只上一座岛」的闸，在真机上看起来还是弹了两次。用户给出的时序把真相说清了：
+**大岛（含按钮）→ 小岛 → 大岛（不含按钮）**，而且「点一下第一次的岛就不会再出现」。
+那不是两次提交，是收成小岛那条更新被系统又摊开了一次。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 8 秒没人点就收成小岛，而小岛那次重发的参数里仍然带着大岛区域（`bigIslandArea`）和 `islandFirstFloat`。系统每收到一次带大岛区域的更新，就把岛重新摊开一次 | 用户看到「大岛 → 小岛 → 又一个大岛」，这次的大岛没有跳转按钮，既不能点也没意义，像模块坏了；点过一次岛之后 `pending` 已清空、不再重发，所以「点了就不再弹」 | `MiuiIslandParam.build` 加 `withBigIsland`：`applySmall` 传 false，小岛那条更新把 `bigIslandArea` 整段省掉，`islandFirstFloat` / `needCloseAnimation` 跟着关；点小岛展开时走的仍是 `apply`，大岛与按钮照常回来 |
+| v1.358 的去重只比 `pending.jump.targetUrl`。落点 Intent 只按包名拉起 App（模板里没拼 URL）时 `intent.data` 是 null，两个 null 按「说不清」处理，闸等于没装 | 夸克这类网盘规则的落点就是「拉起云取/夸克」，地址在剪贴板原文里而不在 Intent 里，一次都没被拦下 | 判重改成「落点指纹」：先取 `targetUrl`，取不到就退回**剪贴板原文里第一个 http(s) 链接**。两次文本不同但链接同一个，指纹一致 |
+| 就算指纹能对上，`pending` 一旦过期（多候选 8+5 秒）或被点掉就清空，紧接着送进来的同一条又成了新跳转 | 解析短链、落地页解析那条路是异步行进，慢一点就会跨过岛的时限，于是还是两座岛 | 额外记一份「最近上岛的指纹 + 时刻」，10 秒内同指纹一律不再上岛；窗口比大岛寿命短，用户十几秒后真的再复制同一条仍会正常弹 |
+| 地址比较原来只忽略末尾斜杠 | 夸克的分享链接带 `#/list/share` 前端路由，两版文本一个有片段一个没有就会判成两条；scheme/host 大小写同理 | `normalizeTarget`：去 `#` 片段、去末尾斜杠、scheme 与 host 转小写；查询参数保持原样（`?id=1` 与 `?id=2` 是两个页面） |
+| 「复制直达」要 hook `com.xiaomi.aicr`（澎湃 AI 引擎）：8 个 `CopyDirect*` 文件约 1400 行、11 个单测、作用域里一个额外包、设置里一个「小米复制直达（气泡）」选项、诊断页一张卡 | 系统气泡第二条链路和超级岛抢同一件事：气泡被改/没被改都看不出来，还多注入一个进程；实际收益只是「换掉系统气泡里的目标 App」，而岛已经把这件事做得更清楚 | 整条删掉：`scope.list` 与 `xposed_array` 只剩 `system`；`JumpNotificationMode.MiuiDirect` / `JumpDelivery.Silent` / `jumpNotificationPostMode` 一并移除；设置选项、诊断卡、`CopyDirectStatus`、`RuleSnapshotSync`（只为 aicr 进程推规则快照而存在）全部删除 |
+
+核过没问题的：剪贴板 hook 本来就挂在 `system_server` 的 `ClipboardService` 上，删掉 aicr 之后
+监听链路一条不少；`submit` 的判重仍在「跳转方式」判定之前，直接跳转模式（`None`）不受影响；
+「就在目标应用里复制」那道闸、候选按钮、清空剪贴板开关都没动；老用户 prefs 里若还存着
+`miui_direct`，`JumpNotificationMode.from` 认不出来会退到「不提醒」，不会弹两套 UI。
+
+删掉的单测 12 个（11 个 `CopyDirect*Test` + `DiagnosticsCopyDirectTextTest`），改的 6 个
+（`JumpDeliveryTest`、`AppNotificationChannelsTest`、`IslandBypassVisibilityTest`、
+`XposedScopeConsistencyTest`、`DeadCodeGuardTest`、`DiagnosticsVerdictColorTest`）；
+`SameTargetIslandTest` 4 → 8 条、`IslandParamHardeningTest` 3 → 4 条，
+新增指纹、归一化与小岛形态的用例。单测 907 → **854**。
+
 ## v1.358 — 三条「复制完没结果」的收口：同链接不再弹两次岛 / 浏览器兜底 / 记录页换条路
 
 用户实测反馈：v1.356 上复制夸克网盘链接会连着弹两次超级岛。顺着这条把「复制完到底怎么了」

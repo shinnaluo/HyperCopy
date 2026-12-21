@@ -195,9 +195,6 @@ fun DiagnosticsPage(
 
             // 复制了没反应，是 hook 没送来还是规则没命中？这行时间戳直接回答
             item { ClipboardChainCard() }
-
-            // 选了复制直达却还是系统那个 App：这一行说清 hook 到底挂上没有
-            item { CopyDirectCard() }
     
 
             // 规则库体检：重复项以前只能在规则页筛出来再点清理，这里直接给结论和出口

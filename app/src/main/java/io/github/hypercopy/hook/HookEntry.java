@@ -105,66 +105,6 @@ public class HookEntry extends XposedModule {
         logDebug("module loaded: process=" + processName
             + ", systemServer=" + param.isSystemServer()
             + ", api=" + getApiVersion());
-        // 复制直达最要紧的一件事是「模块到底有没有进 aicr 进程」。
-        // 以前这件事只能靠 `logcat -s HyperCopy` 或者那个探针文件反推，两者都可能被刷掉、被清掉；
-        // 现在进程一进来就在状态里留一笔，App 的诊断页直接能看见「进没进」。
-        if (CopyDirectHook.isTargetProcess(processName)) {
-            CopyDirectHook.noteProcess(this, processName);
-        }
-    }
-
-    /**
-     * 复制直达：模块在 `com.xiaomi.aicr` 里要插一手，把系统选的目标 App 换成规则命中的那个。
-     *
-     * 其它包一律不管——作用域里多勾了谁，这里都不会多做一个 hook。
-     */
-    @Override
-    public void onPackageLoaded(@NonNull PackageLoadedParam param) {
-        installCopyDirect("onPackageLoaded", param.getPackageName(), param.getDefaultClassLoader());
-    }
-
-    /**
-     * 兜底再试一次。
-     *
-     * `onPackageLoaded` 那一刻 Application 还没建好，类加载器也未必铺完；厂商 App 里
-     * 有些类要等 Application.onCreate 之后才可达。`install` 本身幂等（装过就直接返回），
-     * 所以这里多问一次不会挂两遍，只会在第一次真的没挂上时补上。
-     */
-    @Override
-    public void onPackageReady(@NonNull PackageReadyParam param) {
-        installCopyDirect("onPackageReady", param.getPackageName(), param.getClassLoader());
-    }
-
-    private void installCopyDirect(String source, String packageName, ClassLoader classLoader) {
-        if (!CopyDirectHook.isTargetProcess(packageName)) return;
-        logDebug("copy direct package " + source + ": " + packageName
-            + ", cueInstalled=" + CopyDirectCue.isInstalled()
-            + ", installed=" + CopyDirectHook.isInstalled());
-        if (classLoader == null) return;
-        // 两个钩子各管一段，谁先谁后都行：handler 管「系统算出来的目标」，
-        // cue 管「气泡最终写的那个包名」。真机上只要 cue 那条在，气泡就一定被改。
-        if (!CopyDirectCue.isInstalled()) {
-            try {
-                CopyDirectCue.install(this, classLoader);
-            } catch (Throwable throwable) {
-                logWarn("install copy direct cue hook failed", throwable);
-            }
-        }
-        // 第三段：气泡自己画的时候把图标换成目标 App 的（系统只认自家 drawable 名，
-        // 内置清单外的 App 一律给网页图标）。挂在气泡类上，和上两段互不依赖。
-        if (!CopyDirectBubble.isInstalled()) {
-            try {
-                CopyDirectBubble.install(this, classLoader);
-            } catch (Throwable throwable) {
-                logWarn("install copy direct bubble hook failed", throwable);
-            }
-        }
-        if (CopyDirectHook.isInstalled()) return;
-        try {
-            CopyDirectHook.install(this, classLoader);
-        } catch (Throwable throwable) {
-            logWarn("install copy direct hook failed", throwable);
-        }
     }
 
     @Override

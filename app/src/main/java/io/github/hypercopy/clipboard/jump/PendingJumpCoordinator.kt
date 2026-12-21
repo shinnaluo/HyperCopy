@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.app.Notification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -30,7 +31,6 @@ import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.settings.JumpDelivery
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.data.settings.jumpDelivery
-import io.github.hypercopy.data.settings.jumpNotificationPostMode
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.notify.AppNotificationChannels
@@ -53,6 +53,17 @@ object PendingJumpCoordinator {
     /** 8 秒没动就收成小岛，小岛再留这么久；仍没点就彻底消失。 */
     private const val SMALL_EXPIRE_MILLIS = 5_000L
 
+    /**
+     * 同一个落点在这段时间内再来一次，一律当成「同一次复制被送了两遍」。
+     *
+     * 比大岛寿命（多候选时 8 + 5 秒）短一点：岛上那条还挂着时靠 pending 判，过了时限
+     * 之后靠这个窗口兜；窗口再长，用户隔十几秒真的又复制一次同一条链接就会被平白吞掉。
+     */
+    private const val SAME_TARGET_WINDOW_MILLIS = 10_000L
+
+    /** 文本里的 http(s) 链接：取到空白或中文标点为止。 */
+    private val URL_PATTERN = Regex("https?://[^\\s\"'<>，。；、！？【】（）《》「」]+", RegexOption.IGNORE_CASE)
+
     /** 候选页最多列这么多条。和候选解析共用同一个数，免得两边各改一处。 */
     private const val MAX_CHOICES = Config.MAX_JUMP_CHOICES
     private val handler = Handler(Looper.getMainLooper())
@@ -64,6 +75,12 @@ object PendingJumpCoordinator {
     @Volatile
     private var pending: Entry? = null
 
+    /** 最近一次真上岛的落点指纹与时刻：给「岛上那条已经过期了」这一路兜底。 */
+    @Volatile
+    private var lastTargetKey: String? = null
+    @Volatile
+    private var lastTargetAt = 0L
+
     fun submit(
         context: Context,
         jump: PendingJump,
@@ -71,36 +88,32 @@ object PendingJumpCoordinator {
         alternatives: List<PendingJump> = emptyList(),
         sourceText: String = "",
     ) {
-        // 同一个落点已经在岛上挂着，就不再弹第二条。
+        // 同一个落点不该连着上两次岛。
         //
         // 夸克这类 App 复制分享时会把同一件事写两次剪贴板：先写纯链接，紧接着写一整段
         // 「我用夸克网盘分享了…链接：https://…」。两次文本不同，上层的文本去重挡不住，
-        // 于是同一条链接连着上两次岛——用户看到的就是「弹了两次」。
-        if (isShowingSameTarget(jump)) {
-            HyperLog.d(TAG, "same target already on island, skip duplicate: ${jump.packageName}")
+        // 于是同一条链接连弹两次——用户看到的就是「弹了两次」。
+        //
+        // 判重靠「落点指纹」而不是「正在显示的那一条」：只看 pending 会漏两种情况——
+        // ① 落点 Intent 不带 data（只按包名拉起 App），指纹得退回剪贴板原文里的链接；
+        // ② 上一条已经过了时限（或已收成小岛被点掉），pending 清空，同一个链接再送进来
+        //    就当成全新的了。第二种正是「装上新版还是弹两次」的原因，所以再多记一份
+        //    最近一次上岛的指纹与时刻，[SAME_TARGET_WINDOW_MILLIS] 内同指纹一律不再弹。
+        val targetKey = targetKey(jump, sourceText)
+        if (isShowingSameTarget(targetKey)) {
+            HyperLog.d(TAG, "same target already on island, skip duplicate: ${jump.packageName} key=$targetKey")
             return
         }
         val appContext = context.applicationContext
         val configured = SettingsRepository(appContext).readJumpNotificationModeSetting()
-        // 复制直达没有自己的通知：气泡由系统弹，模块只在 aicr 进程里改「打开哪个 App」。
-        // 这里一律什么都不发。
-        //
-        // 以前这里还要先问一句「hook 活着没有」，只有活着才安静，否则降级发岛。那是错的：
-        // 判断依据是跨进程读一个 prefs 键，读不到就等于没装——用户只要漏勾作用域、系统换了类名，
-        // 或者 App 进程根本连不上 LSPosed 服务，一次复制就会同时冒出系统气泡和我们的岛。
-        // 选了气泡模式就该让系统那一个说话；hook 挂了等于少改一次跳转，不该变成两套 UI 打架。
         when (jumpDelivery(configured)) {
-            JumpDelivery.Silent -> {
-                HyperLog.d(TAG, "copy direct mode, leave it to system bubble")
-                return
-            }
             JumpDelivery.Launch -> {
                 launch(appContext, jump, clearClipboardAfterJump, sourceText)
                 return
             }
             JumpDelivery.Notify -> Unit
         }
-        val mode = jumpNotificationPostMode(configured)
+        val mode = configured
         if (!canPostJumpNotification(appContext, mode)) {
             HyperLog.d(TAG, "jump notification unavailable, launch directly")
             launch(appContext, jump, clearClipboardAfterJump, sourceText)
@@ -113,6 +126,7 @@ object PendingJumpCoordinator {
         entry.collapseRunnable = Runnable { collapseToSmallIsland(appContext, id) }
         pending?.cancel(appContext)
         pending = entry
+        rememberTarget(targetKey)
         createChannel(appContext, mode)
         notificationHandler.post { postNotification(appContext, entry, mode) }
         if (jump is PendingJump.WebViewJump) {
@@ -166,7 +180,7 @@ object PendingJumpCoordinator {
         entry.collapsed = true
         HyperLog.d(TAG, "jump island collapse to small, keep ${SMALL_EXPIRE_MILLIS}ms")
         notificationHandler.post {
-            postNotification(appContext, entry, jumpNotificationPostMode(SettingsRepository(appContext).readJumpNotificationModeSetting()))
+            postNotification(appContext, entry, SettingsRepository(appContext).readJumpNotificationModeSetting())
         }
     }
 
@@ -187,7 +201,7 @@ object PendingJumpCoordinator {
         handler.postDelayed(entry.expireRunnable, CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         FocusIslandSlot.holdJump(CHOICE_EXPIRE_MILLIS + SMALL_EXPIRE_MILLIS)
         notificationHandler.post {
-            postNotification(appContext, entry, jumpNotificationPostMode(SettingsRepository(appContext).readJumpNotificationModeSetting()))
+            postNotification(appContext, entry, SettingsRepository(appContext).readJumpNotificationModeSetting())
         }
     }
 
@@ -344,17 +358,71 @@ object PendingJumpCoordinator {
      * 只比地址：同一条分享链接常常以不同包装被写两次剪贴板，落点却是同一个。
      * 末尾斜杠不算区别（`https://a.com/x` 与 `https://a.com/x/` 是同一个页面）。
      */
-    private fun isShowingSameTarget(jump: PendingJump): Boolean {
-        val entry = pending ?: return false
-        return sameTarget(entry.jump.targetUrl, jump.targetUrl)
+    private fun isShowingSameTarget(key: String?): Boolean {
+        val current = key?.takeIf { it.isNotBlank() } ?: return false
+        pending?.let { entry ->
+            val shown = targetKey(entry.jump, entry.sourceText)
+            if (shown != null && sameTarget(shown, current)) return true
+        }
+        // 岛上那条可能已经过期/被点掉了（pending 清空），但同一个落点紧跟着又来一次时，
+        // 那仍然是「同一次复制」被送了两遍——按时间窗再挡一道。
+        if (lastTargetKey != current) return false
+        return SystemClock.elapsedRealtime() - lastTargetAt <= SAME_TARGET_WINDOW_MILLIS
+    }
+
+    /** 记下这次真的上了岛的落点，供 [isShowingSameTarget] 的时间窗判断用。 */
+    private fun rememberTarget(key: String?) {
+        lastTargetKey = key
+        lastTargetAt = SystemClock.elapsedRealtime()
     }
 
     /**
-     * 两个落点地址算不算同一条。空值一律按「说不清」处理：宁可再上一次岛，也别把该弹的吞掉。
+     * 这次跳转的「落点指纹」。
+     *
+     * 优先用落点地址；落点 Intent 不带 data（只按包名拉起 App，或者模板里没拼 URL）时，
+     * 退回剪贴板原文里第一个链接——同一段分享文案里的链接和纯链接那一版是同一个地址，
+     * 这样「先写纯链接、再写整段文案」两次也能认出是同一件事。
+     * 两处都拿不到地址就返回 null：说不清，退回「只比正在显示的那条」，宁可多弹也不吞。
+     */
+    internal fun targetKey(jump: PendingJump, sourceText: String): String? =
+        targetKey(jump.targetUrl, sourceText)
+
+    internal fun targetKey(targetUrl: String?, sourceText: String): String? =
+        normalizeTarget(targetUrl) ?: normalizeTarget(firstUrlIn(sourceText))
+
+    /** 文本里第一个 http(s) 链接，取到空白或中文标点为止。 */
+    internal fun firstUrlIn(text: String): String? =
+        URL_PATTERN.find(text)?.value
+
+    /**
+     * 两个落点地址算不算同一条。
+     *
+     * 空值一律按「说不清」处理：宁可再上一次岛，也别把该弹的吞掉。
      */
     internal fun sameTarget(showing: String?, incoming: String?): Boolean {
-        if (showing.isNullOrBlank() || incoming.isNullOrBlank()) return false
-        return showing.trimEnd('/') == incoming.trimEnd('/')
+        val left = normalizeTarget(showing) ?: return false
+        val right = normalizeTarget(incoming) ?: return false
+        return left == right
+    }
+
+    /**
+     * 地址归一：去空白、去 `#` 片段、去末尾斜杠、scheme 与 host 转小写。
+     *
+     * 夸克那种分享链接带 `#/list/share` 前端路由，同一页面在两次写入里可能一个有片段、
+     * 一个没有；scheme/host 的大小写也不该算成两个地址。查询参数保持原样——参数不同
+     * 通常就是不同的页面（`?id=1` 和 `?id=2`），不能当同一条吞掉。
+     */
+    internal fun normalizeTarget(raw: String?): String? {
+        val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val withoutFragment = text.substringBefore('#').trimEnd('/')
+        val schemeEnd = withoutFragment.indexOf("://")
+        if (schemeEnd <= 0) return withoutFragment
+        val scheme = withoutFragment.substring(0, schemeEnd).lowercase()
+        val rest = withoutFragment.substring(schemeEnd + 3)
+        val authorityEnd = rest.indexOfFirst { it == '/' || it == '?' }
+        val authority = (if (authorityEnd < 0) rest else rest.substring(0, authorityEnd)).lowercase()
+        val tail = if (authorityEnd < 0) "" else rest.substring(authorityEnd)
+        return scheme + "://" + authority + tail
     }
 
     private fun postNotification(context: Context, entry: Entry, mode: JumpNotificationMode) {

@@ -41,7 +41,7 @@ final class HookLog {
     /**
      * INFO 级别：默认日志级别就包含，不需要用户先去设置里开调试。
      *
-     * 复制直达这类「装到别人进程里、出了问题没有任何界面可看」的链路必须用这一档——
+     * 「装进 system_server 里、出了问题没有任何界面可看」的链路必须用这一档——
      * 用 [d] 的话，日志级别还是默认值时一行都不出来，现场等于全黑。
      */
     static void i(XposedInterface xposed, String tag, String message) {

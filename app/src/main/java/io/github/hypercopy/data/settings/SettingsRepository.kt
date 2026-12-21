@@ -171,12 +171,11 @@ class SettingsRepository(private val context: Context) {
         )
 
     /**
-     * 跳转方式的写入必须同步落盘：它不只给本进程读。
+     * 跳转方式的写入同步落盘。
      *
-     * hook 侧在 aicr 进程里用 `getRemotePreferences` 读同一个键来决定「要不要改写系统气泡」
-     * （见 `CopyDirectHook.rewriteRequested`，缓存 3 秒）。`apply()` 只保证本进程内存里立刻可见，
-     * 落盘是异步的，跨进程那一侧走的是文件——切完模式马上复制一次，hook 可能还读到旧值，
-     * 于是用户明明选了超级岛，系统的复制直达气泡照样被改，两套东西一起弹出来。
+     * 这个键写下去就会被「下一次复制」立刻读到（`PendingJumpCoordinator.submit` 每条都读），
+     * 而用户切模式之后的第一件事往往就是复制一条试试。`apply()` 只保证本进程内存里立刻可见、
+     * 落盘是异步的，进程在这中间被回收就会退回旧值，表现成「刚切成超级岛又弹了别的样」。
      * 这一下同步写盘只在用户拨开关时发生，代价可以接受。
      */
     fun persistJumpNotificationMode(value: String) {
@@ -617,10 +616,10 @@ private var cachedPreferences: SharedPreferences? = null
  * `commit = true` 会在主线程同步 fsync，连拨几个开关就能看出停顿；而 apply 在内存里立即生效，
  * 系统会在 onPause / 进程退出时刷盘，读侧拿到的仍是最新值。
  *
- * 但这句「读侧」只对**本进程**成立：hook 跑在 aicr 里去读 `getRemotePreferences`，
- * 那是另一个进程走文件读（细节见 [persistJumpNotificationMode]），所以 hook 要读的键不能 apply。
+ * 但这句「读侧」只对**本进程**成立：hook 侧的 remote prefs 是另一个进程走文件读
+ * （细节见 [persistJumpNotificationMode]），那边要读的键不能 apply。
  * 只有「写完必须立刻落盘」的几处保留 commit：桌面图标的显隐（组件状态是 prefs 的投影，
- * 两者不能错开）、一次性迁移写入，以及 hook 跨进程要读的跳转方式。
+ * 两者不能错开）、一次性迁移写入，以及切完马上就要生效的跳转方式。
  */
 internal fun settingsPreferences(context: Context): SharedPreferences {
     cachedPreferences?.let { return it }

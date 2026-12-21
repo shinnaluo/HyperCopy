@@ -8,7 +8,5 @@
     -->
     <string-array name="xposed_scope">
         <item>system</item>
-        <!-- 复制直达：系统气泡由 com.xiaomi.aicr 产出，规则改写就发生在这个进程里 -->
-        <item>com.xiaomi.aicr</item>
     </string-array>
 </resources>

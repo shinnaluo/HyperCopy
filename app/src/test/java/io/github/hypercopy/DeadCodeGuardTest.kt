@@ -165,14 +165,4 @@ class DeadCodeGuardTest {
             .map { it.name }
         assertEquals("只允许 HookAppContext 反射 currentApplication", listOf("HookAppContext.java"), holders)
     }
-
-    @Test
-    fun `三处要 Context 的地方都走 HookAppContext`() {
-        // 各自再抄一遍反射，就会出现「有的缓存、有的不缓存」；统一从这一处取
-        val dir = File("src/main/java/io/github/hypercopy/hook")
-        listOf("CopyDirectProbe.java", "CopyDirectCue.java", "CopyDirectBubble.java").forEach { name ->
-            val text = File(dir, name).readText()
-            assertTrue(name + " 应该走 HookAppContext.current()", text.contains("HookAppContext.current()"))
-        }
-    }
 }

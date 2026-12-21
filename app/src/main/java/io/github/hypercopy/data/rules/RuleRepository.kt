@@ -465,7 +465,6 @@ class RuleRepository(private val context: Context) {
             }
             // 规则变了就顺手把 hook 侧的触发索引刷新一遍
             TriggerIndexSync.sync(context)
-            RuleSnapshotSync.sync(context)
             ruleChanges.tryEmit(Unit)
         }
     }
