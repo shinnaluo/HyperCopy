@@ -299,6 +299,27 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putString(Config.KEY_SMS_CODE_PATTERN, value) }
     }
 
+    /** 被用户关掉的验证码规则 id。存集合而不是把规则本身抄进文件：内置规则升级后仍然能生效。 */
+    fun readSmsCodeRuleDisabled(): Set<String> {
+        return preferences().getStringSet(Config.KEY_SMS_CODE_RULES_DISABLED, emptySet()).orEmpty()
+    }
+
+    fun persistSmsCodeRuleDisabled(value: Set<String>) {
+        preferences().edit { putStringSet(Config.KEY_SMS_CODE_RULES_DISABLED, value) }
+    }
+
+    /** 自定义验证码规则的 JSON 数组原文，空串表示一条都没有。 */
+    fun readSmsCodeRuleCustom(): String {
+        return preferences().getString(Config.KEY_SMS_CODE_RULES_CUSTOM, "").orEmpty()
+    }
+
+    fun persistSmsCodeRuleCustom(value: String): Boolean {
+        if (!preferences().edit().putString(Config.KEY_SMS_CODE_RULES_CUSTOM, value).commit()) {
+            return false
+        }
+        return true
+    }
+
     /** 注入前的等待毫秒数，默认 0（收到就填）。 */
     fun readSmsCodeFillDelay(): Int {
         return preferences().getInt(Config.KEY_SMS_CODE_FILL_DELAY, 0)

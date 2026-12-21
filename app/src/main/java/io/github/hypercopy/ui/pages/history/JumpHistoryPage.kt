@@ -325,7 +325,10 @@ private fun EventRow(
             leading = dot,
             title = code,
             timeText = timeText,
-            lines = listOfNotNull(event.detail.takeIf { it.isNotBlank() }),
+            lines = listOfNotNull(
+                event.detail.takeIf { it.isNotBlank() },
+                event.ruleName?.let { stringResource(R.string.records_rule_hit, it) },
+            ),
             onClick = copyOrNothing,
             onLongClick = copyOrNothing,
         )

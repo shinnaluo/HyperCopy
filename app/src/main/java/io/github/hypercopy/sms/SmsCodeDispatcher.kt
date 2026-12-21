@@ -8,6 +8,8 @@ import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
+import io.github.hypercopy.data.rules.SmsCodeRuleEngine
+import io.github.hypercopy.data.rules.SmsCodeRuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.notify.shouldFallbackToClipboard
@@ -42,7 +44,12 @@ object SmsCodeDispatcher {
         }
 
         val keywords = SmsCodeExtractor.parseKeywords(settings.readSmsCodeKeywords())
-        val code = SmsCodeExtractor.extract(
+        // 先走规则库：专项规则（银行/运营商/开发者平台）能按各自的口径认码，
+        // 认不出再退回老的「关键词 + 形态」提取。规则库没有命中时行为与以前完全一样。
+        val ruleMatch = runCatching {
+            SmsCodeRuleEngine.match(body, SmsCodeRuleRepository(context).rules())
+        }.getOrNull()
+        val code = ruleMatch?.code ?: SmsCodeExtractor.extract(
             body,
             keywords,
             SmsCodeExtractor.parsePattern(settings.readSmsCodePattern()),
@@ -86,6 +93,7 @@ object SmsCodeDispatcher {
             EventKind.SmsCode,
             codeSource(context, company, sender, fromMail),
             code,
+            ruleName = ruleMatch?.rule?.name?.takeIf { it.isNotBlank() },
         )
         // 先注入：注入走一次有序广播，正常几十毫秒就回来了，拿到结果才知道该不该弹通知
         val filled = if (autoFill) {

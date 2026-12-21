@@ -133,6 +133,9 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.activities.SmsCodeRulesActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.activities.MailCodeActivity"
             android:exported="false" />
 

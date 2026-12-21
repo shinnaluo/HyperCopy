@@ -95,6 +95,13 @@ data class EventEntry(
      * 里往往带着银行尾号、订单号这类东西，记录页不该变成第二个短信收件箱。
      */
     val body: String? = null,
+    /**
+     * 命中的验证码规则名（「银行」「通用（中文）」这类）。
+     *
+     * 单独一个字段而不是塞进 [detail]：detail 是「谁发的」，规则名是「怎么认出来的」，
+     * 排查识别不准时这两件事必须分得开，拼在一起就只能靠字符串切。
+     */
+    val ruleName: String? = null,
 ) {
     companion object {
         /** 正文摘要留多少个字：够看清是哪条短信，又不至于把整条正文存下来。 */
@@ -191,6 +198,7 @@ object EventLogRepository {
         imageMiss: Boolean = false,
         source: String? = null,
         body: String? = null,
+        ruleName: String? = null,
     ) {
         val appContext = context.applicationContext
         synchronized(lock) {
@@ -206,6 +214,7 @@ object EventLogRepository {
                     imageMiss = imageMiss,
                     source = source,
                     body = body?.take(EventEntry.BODY_LIMIT),
+                    ruleName = ruleName,
                 ),
             )
             trim(list)
@@ -294,6 +303,7 @@ object EventLogRepository {
                     imageMiss = item.optBoolean("img", false),
                     source = item.optString("src").takeIf { it.isNotEmpty() },
                     body = item.optString("txt").takeIf { it.isNotEmpty() },
+                    ruleName = item.optString("ruleName").takeIf { it.isNotEmpty() },
                 ),
             )
         }
@@ -320,6 +330,7 @@ object EventLogRepository {
                     if (entry.imageMiss) put("img", true)
                     entry.source?.let { put("src", it) }
                     entry.body?.let { put("txt", it) }
+                    entry.ruleName?.let { put("ruleName", it) }
                 },
             )
         }

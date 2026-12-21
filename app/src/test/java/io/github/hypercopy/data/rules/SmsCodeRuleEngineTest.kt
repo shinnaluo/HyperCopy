@@ -1,0 +1,123 @@
+package io.github.hypercopy.data.rules
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/**
+ * 验证码规则库的单测。
+ *
+ * 规则库是「谁先认出来就算谁的」，所以这里的断言既看码，也看是哪条规则认出来的——
+ * 只断言码的话，把优先级改错了测试也发现不了。
+ */
+class SmsCodeRuleEngineTest {
+
+    private val rules = BuiltinSmsCodeRules.rules
+
+    private fun match(text: String) = SmsCodeRuleEngine.match(text, rules)
+
+    @Test
+    fun `银行短信由银行规则认出来`() {
+        val result = match("【招商银行】您正在进行手机银行登录，验证码 831904，5分钟内有效。")
+        assertEquals("831904", result?.code)
+        assertEquals("银行", result?.rule?.name)
+    }
+
+    @Test
+    fun `没写机构名的中文短信由通用规则兜底`() {
+        val result = match("您的验证码是 4821，请勿告诉他人。")
+        assertEquals("4821", result?.code)
+        assertEquals("通用（中文）", result?.rule?.name)
+    }
+
+    @Test
+    fun `英文短信取六位数字码`() {
+        val result = match("Use code 731284 to sign in. It expires in 10 minutes.")
+        assertEquals("731284", result?.code)
+        assertEquals("通用（英文）", result?.rule?.name)
+    }
+
+    @Test
+    fun `八位日期不会被当成验证码`() {
+        // 20261221 在通用规则的 4-8 位区间里，但它是日期，不该被认成码
+        assertNull(match("您的验证码是 20261221"))
+    }
+
+    @Test
+    fun `全角数字按半角认`() {
+        val result = match("您的验证码是 ８３１９０４")
+        assertEquals("831904", result?.code)
+    }
+
+    @Test
+    fun `关掉规则后它不再参与匹配`() {
+        val disabled = rules.map { if (it.id == "sms.general.cn") it.copy(enabled = false) else it }
+        assertNull(SmsCodeRuleEngine.match("您的验证码是 4821，请勿告诉他人。", disabled))
+    }
+
+    @Test
+    fun `自定义规则优先级更高时先认`() {
+        val custom = SmsCodeRule(
+            id = "custom.corp",
+            name = "自家公司",
+            keywords = listOf("员工登录"),
+            shapes = setOf(CodeShape.Digits),
+            minLength = 6,
+            maxLength = 6,
+            priority = 200,
+            builtin = false,
+            example = "员工登录验证码 556677",
+        )
+        val result = SmsCodeRuleEngine.match("员工登录验证码 556677，10 分钟内有效", rules + custom)
+        assertEquals("556677", result?.code)
+        assertEquals("自家公司", result?.rule?.name)
+    }
+
+    @Test
+    fun `正则规则只取捕获组`() {
+        val custom = SmsCodeRule(
+            id = "custom.regex",
+            name = "正则规则",
+            keywords = emptyList(),
+            shapes = setOf(CodeShape.Digits),
+            minLength = 4,
+            maxLength = 8,
+            regex = """PIN:\s*(\d{4})""",
+            priority = 300,
+            builtin = false,
+        )
+        val result = SmsCodeRuleEngine.match("Your PIN: 4587", rules + custom)
+        assertEquals("4587", result?.code)
+    }
+
+    @Test
+    fun `只认字母数字混合的规则不会被纯数字顶掉`() {
+        val alnumOnly = SmsCodeRule(
+            id = "custom.alnum",
+            name = "混合码",
+            keywords = listOf("code"),
+            shapes = setOf(CodeShape.Alnum),
+            minLength = 6,
+            maxLength = 6,
+            priority = 400,
+            builtin = false,
+        )
+        // 六位纯数字不该算混合码；文本里也没有混合码，所以这条规则一无所获
+        assertNull(SmsCodeRuleEngine.match("code 123456", listOf(alnumOnly)))
+        assertEquals("A1B2C3", SmsCodeRuleEngine.match("code A1B2C3", listOf(alnumOnly))?.code)
+    }
+
+    @Test
+    fun `关键词后面隔一句话也能取到码`() {
+        // 关键词后面余下一整句再给码，60 字窗口要够长
+        val result = match("【中国移动】您本次登录的动态密码为 604218，如非本人操作请忽略本短信。")
+        assertEquals("604218", result?.code)
+        assertEquals("运营商", result?.rule?.name)
+    }
+
+    @Test
+    fun `内置规则 id 不重复`() {
+        val ids = BuiltinSmsCodeRules.rules.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+    }
+}

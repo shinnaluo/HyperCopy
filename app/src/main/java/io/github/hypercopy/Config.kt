@@ -134,6 +134,12 @@ object Config {
     /** 用户自定义的验证码正则；留空用内置那条。 */
     const val KEY_SMS_CODE_PATTERN = "sms_code_pattern"
 
+    /** 被用户关掉的验证码规则 id（内置规则只读，只能开关）。 */
+    const val KEY_SMS_CODE_RULES_DISABLED = "sms_code_rules_disabled"
+
+    /** 用户自定义验证码规则的 JSON 数组。 */
+    const val KEY_SMS_CODE_RULES_CUSTOM = "sms_code_rules_custom"
+
     /** 收到短信后延迟多少毫秒再注入，给刚打开、输入框还没出来的页面留时间。 */
     const val KEY_SMS_CODE_FILL_DELAY = "sms_code_fill_delay"
 

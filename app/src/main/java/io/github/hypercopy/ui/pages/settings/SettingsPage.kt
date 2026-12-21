@@ -493,6 +493,7 @@ internal data class SettingsCallbacks(
     val onMailCodeEnabledChange: (Boolean) -> Unit,
     val onOpenMailCode: () -> Unit,
     val onOpenSmsCodeGuard: () -> Unit,
+    val onOpenSmsCodeRules: () -> Unit,
     val onOpenDiagnostics: () -> Unit,
     val onOpenTheme: () -> Unit,
     val onOpenAppList: () -> Unit,
