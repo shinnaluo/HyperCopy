@@ -43,6 +43,15 @@ object MailCodePoller {
     val isBusy: Boolean get() = running.get()
 
     /**
+     * 强信号之后还要盯多久。
+     *
+     * 邮箱 App 的通知通常在它自己取到信时就弹了，而邮件落到 IMAP 上可能还晚一两秒；
+     * 只查一次就收手，很容易第一次空手、然后干等一小时闹钟——用户看到的还是「没反应」。
+     * 这里在之后的半分钟里补几次，抓到邮件（空查连击清零）就立刻停。
+     */
+    internal val BURST_DELAYS_MILLIS = longArrayOf(4_000L, 6_000L, 10_000L, 15_000L, 20_000L)
+
+    /**
      * 一轮检查的去向。
      *
      * 以前 [pollNow] 返回 Unit，三种「压根没跑」的情形在界面上和「跑完了」长得一模一样：
@@ -152,8 +161,33 @@ object MailCodePoller {
         }
         pollExecutor().execute {
             runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }
+            // 强信号这一趟不能「查一下就走」：邮件可能还差一秒才落进 IMAP
+            if (urgent) runCatching { burst(app) }.onFailure { HyperLog.d(TAG, "mail burst failed", it) }
         }
     }
+
+    /**
+     * 强信号之后的连查：抓不到邮件就按 [BURST_DELAYS_MILLIS] 再试几轮，抓到就停。
+     *
+     * 判停用空查连击：真抓到邮件时 [pollNow] 会把它清零，所以这里不用另外记账。
+     * 息屏、关开关、账号被清掉都会立刻收手，不会留一个后台线程自己跑。
+     */
+    private fun burst(app: Context) {
+        val settings = SettingsRepository(app)
+        BURST_DELAYS_MILLIS.forEach { delay ->
+            if (!shouldKeepBursting(app, settings)) return
+            Thread.sleep(delay)
+            if (!shouldKeepBursting(app, settings)) return
+            runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }
+        }
+    }
+
+    private fun shouldKeepBursting(app: Context, settings: SettingsRepository): Boolean =
+        settings.readMailCodeEnabled() &&
+            settings.hasMailImapAccount() &&
+            // 上一轮抓到了邮件：连击已清零，没必要再盯
+            settings.readMailEmptyStreak() > 0 &&
+            isInteractive(app)
 
     /**
      * 真跑一轮；阻塞，调用方负责放到后台线程。
