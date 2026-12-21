@@ -251,9 +251,14 @@ internal class CloudRulesDownloadFlow(
     private suspend fun downloadSmsPack(rule: CloudRule) {
         runCatching { cloudRepository.downloadSmsKeywords(rule) }
             .onSuccess { keywords ->
-                val added = settingsRepository.mergeSmsKeywords(keywords)
-                // 记下这个包塞进了哪些词，撤的时候按这本账回退
-                packStore.save(rule.stableId(), rule.name, keywords)
+                // 和普通规则那条路一样，落盘不能在主线程：包账本是读整份 JSON 再原子重写，
+                // 关键词还要读一遍本地词表，两个都在点击回调的线程上就是白送一次卡帧
+                val added = withContext(Dispatchers.IO) {
+                    val count = settingsRepository.mergeSmsKeywords(keywords)
+                    // 记下这个包塞进了哪些词，撤的时候按这本账回退
+                    packStore.save(rule.stableId(), rule.name, keywords)
+                    count
+                }
                 context.toast(
                     if (added > 0) {
                         context.getString(R.string.cloud_toast_sms_added, rule.name, added)

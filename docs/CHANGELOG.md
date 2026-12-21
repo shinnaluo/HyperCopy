@@ -1,3 +1,27 @@
+## v1.349 — 反应慢：单条短信包的关键词账在主线程上读整份 JSON 再重写
+
+这轮按顺序先查「要求多余权限」，本身没查出新问题（见下），于是接着查「反应慢」，
+在云规则下载这条路上找到一处漏网的主线程落盘。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `CloudRulesDownloadFlow.downloadSmsPack`（单条短信包：点一个包右边的「下载」）把 `settingsRepository.mergeSmsKeywords` 和 `packStore.save` 直接写在 `onSuccess` 里，跑在 `rememberCoroutineScope` 的主线程上；同文件里普通规则那条路明确写了「合并要读整库 rules.json 再整份写回，不能在主线程做」并包了 `withContext(Dispatchers.IO)`，批量路也是靠外层 IO 包住 `installOne`，撤包 `handleRemovePack` 也包了 | `SmsPackStore.save` 要先 `read()` 解析整份 JSON、再经 `AtomicWrite` 重写文件，`mergeSmsKeywords` 还要读一遍本地词表——两次真磁盘 IO 落在一次点击回调里。包里词多、文件大或存储慢时就是肉眼可见的一次卡顿，StrictMode 也会直接报警。同一条链路上三种写法只有这一处漏了，属实现不一致带来的遗漏而非有意选择 | 把这两步收进 `withContext(Dispatchers.IO)` 再出 toast；新增 `CloudPackWriteOffMainThreadTest` 两条（按花括号切出函数体：`downloadSmsPack` 里的 `mergeSmsKeywords` 与 `packStore.save` 必须在 IO 块之后、`downloadBatch` 的 `installOne` 必须被 IO 包住），防止以后又漂回主线程 |
+
+核过没问题的（「要求多余权限」这一类的结论，省得下轮重查）：
+`AndroidManifest.xml` 11 条权限逐条对上调用点——`INTERNET`（云规则、IMAP）、`QUERY_ALL_PACKAGES`（任意包的图标与应用名）、
+`POST_NOTIFICATIONS`（`AppNotificationChannels.canDeliver`、跳转提醒、Shizuku 前台服务通知）、`FOREGROUND_SERVICE` +
+`FOREGROUND_SERVICE_SPECIAL_USE`（`ClipboardMonitorForegroundService.startForeground` 用的就是 `TYPE_SPECIAL_USE`）、
+`RECEIVE_SMS`（`SmsCodeReceiver`）、`RECEIVE_BOOT_COMPLETED`（`BootReceiver`），四条自定义 `signature` 权限
+（`CLEAR_CLIPBOARD` / `SYNC_TRIGGERS` / `WRITE_CLIPBOARD` / `INJECT_TEXT`）分别用作广播的收发权限，无只声明不校验的；
+合并清单里除这 11 条只有 androidx 的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` 与 Shizuku 的 `API_V23`，都是库自带、
+调用点存在的普通权限，`ACCESS_NETWORK_STATE` 仍被 `tools:node="remove"` 拦住没有混进来。
+另核：切到 Shizuku 模式前先要 `POST_NOTIFICATIONS` 是必要的（该模式靠前台服务维持监听，通知关掉等于没有状态位），
+`ClipboardMonitorController.startForCurrentMode` 会读已落盘的模式，与直接传 mode 等价。
+
+单测 854 → **856**（新增 `CloudPackWriteOffMainThreadTest` 两条源码接线检查）
+
+下一轮查「布局逻辑复杂」：`HomeCards` 的水印与状态卡约束、`AppDock` 玻璃层与 `DockInset` 的分段、`SecondaryPageScaffold` 的 padding 计算，看还有没有靠父约束夹出来的尺寸。
+
 ## v1.348 — 代码质量低：云端规则解析不再把空壳当成功
 
 这轮查「代码质量低」。长函数普遍是 `@Composable`，拆开只会把状态拆散，先不动；目光落到
