@@ -1,3 +1,19 @@
+## v1.346 — UI 不统一：「复制」在全 App 都是 Copy 图标，只有规则编辑页画了个箭头
+
+这轮查「UI 不统一」，接上一版预告。扫的是跨页面同类元素的图标口径。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 规则编辑页右上角「导出规则」的图标是 `MiuixIcons.Forward`（一个向右的箭头），而它做的事是 `AppClipboard.copyVerified` 把规则 JSON 塞进剪贴板；全 App 其它复制位置（首页码卡、设置项、邮件码卡、记录页）都画 `MiuixIcons.Copy` | 同一个动作两种长相，而且箭头是「转发 / 下一步」的通用语义，用户第一眼会以为点下去是分享或者翻页；更别扭的是这页紧挨着它的右边就是一个真·分享按钮（`UploadCloud` 提交到 GitHub），两个箭头并排，只能靠点一下才知道谁是谁 | 换成 `MiuixIcons.Copy`，跟全 App 的复制对齐；`Forward` 的 import 一起换掉，这页不再引用它 |
+
+核过没问题的：`wrap` 的返回栏——13 个二级页里 11 个走 `SecondaryPageScaffold`，`RuleBrowserPage` 是地址栏自绘（返回键已是 `IconButton`，与别处一致），`RuleEditorPage` 走脚手架只挂 actions，没有第二套标题栏；「可点进」的行尾箭头统一是 `ChevronForward`（规则行、首页卡片），没有混用；次级文字颜色全 App 只有 `onSurfaceVariantSummary` 一个 token，无裸 `onSurfaceVariant`；空态/加载态只有 `EmptyPage`/`EmptyTextBlock`/`LoadingPage` 三个入口，没有页面自拼一段「加载中…」；字号没有裸 `xx.sp`（全走 `AppDimens`）。复制直达这轮没碰。
+
+单测 844 → **846**（新增 `CopyIconConsistencyTest` 两条：编辑页复制按钮必须是 `Copy` 且页面不再出现 `Forward`；
+全 ui 目录里不存在「用箭头图标做复制」的文件）。
+
+下一轮查「无用代码」：前几轮清过 minSdk 33 恒真分支与死类，这轮往后扫——只被测试引用、实际没有调用方的导出函数，
+`ui/components` 里没人用的 `@Composable`，以及 `data/` 层留下的一次性迁移代码。
+
 ## v1.345 — 前后逻辑冲突：记录页复制只留一条路，两条手势说同一句话
 
 这轮查「前后逻辑冲突」，接上一版预告：记录页的「点击」和「长按」做同一件事，却是两套实现。

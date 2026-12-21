@@ -66,7 +66,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Forward
+import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.UploadCloud
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -175,7 +175,7 @@ private fun RuleEditorForm(
                         context.toast(if (copied) R.string.rule_toast_exported else R.string.clipboard_copy_failed)
                     },
                 ) {
-                    Icon(imageVector = MiuixIcons.Forward, contentDescription = stringResource(R.string.action_export_rule))
+                    Icon(imageVector = MiuixIcons.Copy, contentDescription = stringResource(R.string.action_export_rule))
                 }
                 IconButton(
                     onClick = {
