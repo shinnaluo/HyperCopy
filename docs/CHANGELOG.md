@@ -1,3 +1,18 @@
+## v1.357 — 前后逻辑冲突：「就在目标应用里复制」的闸，换规则之后没人再判
+
+v1.356 给短链解析加了「解开后二次分发」：真地址归另一条规则，就换那条规则重拼意图。
+但「同 App 不跳」这道闸只在入口判过一次，判的是入口规则自己的目标包。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 入口那条 `WebViewResolveAndOpen` 规则在 `handle()` 里判过 `shouldIgnoreJump(rule.target.packageName)`，可二次分发换了规则之后，`submitIntentJump` 里那道闸走不到——`startWebViewResolve` 的解析分支是自己拼 `PendingJump.IntentJump` 直接提交的 | 同一个设置两条提交路径两种待遇。具体场景：用户在淘宝里复制一条 `t.cn` 短链，解开后真地址归淘宝规则，目标包 = `com.taobao.taobao` = 复制来源，本该被「同 App 不跳」拦下并记一笔，实际却把淘宝又拉起来一次、还顺手清空剪贴板 | 在换规则、拿到 `targetPackageName` 之后、`submitJump` 之前补判一次 `shouldIgnoreJump`；命中就走 `recordIgnoredSameApp` 记一笔再 `return@launch`，与另外两条提交路径口径一致 |
+
+核过没问题的：入口那道闸保留（它拦的是「规则目标就是当前 App」的更早一步，早拦能省掉一次短链解析的网络请求）；
+`activeRule` 已确定之后才判，换规则与不换规则（`effective == null` 退回入口规则）两条都覆盖；
+候选按钮 `buildAlternatives` 本来就逐个候选判闸，不受影响；清空剪贴板开关只在真提交时才生效，被拦下不会误清。
+
+单测 899 → **900**（`SameAppSkipRecordTest` 加一条：换规则那段里闸必须在提交之前）
+
 ## v1.356 — 功能欠缺：跟一墨工具学到的三件事落地（变换链 / 链接部件 / 落地页解析 + 二次分发）
 
 对着同类 App「一墨工具」（`com.moting.floatwidget`）的规则引擎逐条比过之后，挑了三条跟我们缺口对应、

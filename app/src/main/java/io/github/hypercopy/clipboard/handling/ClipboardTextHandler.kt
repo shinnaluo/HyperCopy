@@ -300,6 +300,13 @@ object ClipboardTextHandler {
                     return@launch
                 }
                 val targetPackageName = jumpPackageName(context, activeRule.target.packageName, intent)
+                // 换规则之后要重判一次「就在目标应用里复制」：入口规则判的是它自己的目标包，
+                // 而短链解开后落到哪条规则、去哪个 App，是这时候才知道的。
+                // 用户从淘宝复制 t.cn 短链、解开后归淘宝规则，正是这个设置该拦住的场景。
+                if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
+                    recordIgnoredSameApp(context, source, targetPackageName)
+                    return@launch
+                }
                 submitJump(
                     context,
                     PendingJump.IntentJump(
