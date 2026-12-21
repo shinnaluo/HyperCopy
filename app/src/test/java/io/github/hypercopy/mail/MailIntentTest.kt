@@ -1,5 +1,6 @@
 package io.github.hypercopy.mail
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,5 +69,59 @@ class MailIntentTest {
         assertFalse(MailIntent.shouldPoll("本月账单已出"))
         assertFalse(MailIntent.shouldPoll(""))
         assertFalse(MailIntent.shouldPoll(null))
+    }
+
+    @Test
+    fun 主题明写验证码算强信号() {
+        assertEquals(
+            MailIntent.MailHint.Strong,
+            MailIntent.hintOf("Microsoft account security code", "Microsoft"),
+        )
+        assertEquals(
+            MailIntent.MailHint.Strong,
+            MailIntent.hintOf("【工商银行】您的验证密码", "工商银行"),
+        )
+    }
+
+    @Test
+    fun 只写登录提醒算弱信号() {
+        assertEquals(
+            MailIntent.MailHint.Weak,
+            MailIntent.hintOf("Security alert for your account", "Microsoft"),
+        )
+        assertEquals(
+            MailIntent.MailHint.Weak,
+            MailIntent.hintOf("您有一次新的登录", "某某银行"),
+        )
+    }
+
+    @Test
+    fun 发件人带验证字样不放水() {
+        // 发件人叫「XX 验证中心」不代表这封在发码：弱词只认主题
+        assertEquals(
+            MailIntent.MailHint.None,
+            MailIntent.hintOf("本周精选好物", "极验验证中心"),
+        )
+        // 但发件人明写“验证码服务”这种强词仍然算——它发的确实可能是码
+        assertEquals(
+            MailIntent.MailHint.Strong,
+            MailIntent.hintOf("请查收", "某某验证码中心"),
+        )
+    }
+
+    @Test
+    fun 营销主题压过登录安全这类弱词() {
+        assertEquals(MailIntent.MailHint.None, MailIntent.hintOf("登录领券，满 199 减 50", "某商城"))
+        assertEquals(MailIntent.MailHint.None, MailIntent.hintOf("账户安全月：限时活动来袭", "某支付"))
+        assertEquals(MailIntent.MailHint.None, MailIntent.hintOf("Your invoice is ready", "Billing"))
+    }
+
+    @Test
+    fun 强信号不受负向词影响() {
+        // 极少数「验证码」出现在促销标题里也不能放过：漏码比多拨一次贵得多
+        assertEquals(
+            MailIntent.MailHint.Strong,
+            MailIntent.hintOf("验证码已发送（本次含优惠券）", "某银行"),
+        )
     }
 }

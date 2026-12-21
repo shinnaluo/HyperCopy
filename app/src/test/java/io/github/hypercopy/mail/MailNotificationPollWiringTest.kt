@@ -8,10 +8,11 @@ import org.junit.Test
 /**
  * 邮件通知 → 立刻查一次收件箱这条接线。
  *
- * 这条线两头都踩过坑：早先是过一道窄意图词，认不出就整条丢掉，码明明到了模块却一声不响；
- * 后来改成不管什么邮件都催一轮「查一次 + 连查 5 次」，促销、发货、账单通知一样触发，
- * 一天几十封就几十轮白干的 IMAP 会话。现在按主题/正文的宽词表判：像发码才催收信，
- * 不像就等 15 分钟的定时轮询兜底（最坏晚一轮，不再有白拨）。
+ * 这条线踩过三次坑：早先是过一道窄意图词，认不出就整条丢掉，码明明到了模块却一声不响；
+ * 后来改成不管什么邮件都催一轮「查一次 + 连查 5 次」，促销、发货、账单一样触发；
+ * 再后来按主题宽词表判，但把发件人一起拼进去匹配，等于放水（发件人叫「XX 验证中心」的营销
+ * 邮件全放行）。现在分三档：强信号（主题明写验证码）立刻查 + 可动 OCR；弱信号（登录 / 安全
+ * 提醒）只查不吃配额上限；其余等 15 分钟的定时轮询。
  */
 class MailNotificationPollWiringTest {
 
@@ -23,29 +24,46 @@ class MailNotificationPollWiringTest {
     }
 
     @Test
-    fun 像发码的通知才催强查() {
-        // 关键分支：body 没有数字 → 先过宽词表，像发码才走「OCR 认图 / 催轮询」
+    fun 分支按三档判定而不是一个大杂烩词表() {
         val branch = branch()
-        assertTrue("没有数字时没过意图词门", branch.contains("MailIntent.shouldPoll"))
-        assertTrue("命中后没催轮询", branch.contains("requestPoll(this, urgent = true)"))
+        assertTrue("没有走三档判定", branch.contains("MailIntent.hintOf"))
+        assertTrue("没有强信号分支", branch.contains("MailHint.Strong"))
+        assertTrue("没有弱信号分支", branch.contains("MailHint.Weak"))
+        assertTrue("没有跳过分支", branch.contains("MailHint.None"))
     }
 
     @Test
-    fun 不像发码的通知不催轮询() {
-        // 促销、发货、账单通知同样「没有数字」，以前每条都催一轮收信
-        val branch = branch()
-        assertTrue("没有跳过分支", branch.contains("not code-like"))
+    fun 强信号立刻催查询() {
+        val strong = branch().substringAfter("MailHint.Strong ->").substringBefore("MailHint.Weak ->")
+        assertTrue("强信号没催轮询", strong.contains("requestPoll(this, urgent = true)"))
+    }
+
+    @Test
+    fun 弱信号要先过配额才催查询() {
+        val weak = branch().substringAfter("MailHint.Weak ->").substringBefore("MailHint.None ->")
+        assertTrue("弱信号没过配额", weak.contains("claimWeakPoll()"))
+        assertTrue("弱信号没催轮询", weak.contains("requestPoll(this, urgent = true)"))
         assertTrue(
-            "跳过分支必须落在 requestPoll 之前",
-            branch.indexOf("not code-like") < branch.indexOf("requestPoll(this, urgent = true)"),
+            "配额判断必须在催轮询之前",
+            weak.indexOf("claimWeakPoll()") < weak.indexOf("requestPoll(this, urgent = true)"),
         )
     }
 
     @Test
-    fun 弱词只决定要不要收信不决定OCR() {
-        // OCR 贵：只有强词命中才动 ML Kit；弱词命中的走收信看正文
-        val branch = branch()
-        assertTrue("OCR 门槛没有单独用强词", branch.contains("MailIntent.hasCodeIntent"))
+    fun 弱信号不触发OCR() {
+        // OCR 贵：只有强信号才动 ML Kit，弱信号走收信看正文
+        val weak = branch().substringAfter("MailHint.Weak ->").substringBefore("MailHint.None ->")
+        assertTrue("弱信号不该碰 OCR", !weak.contains("tryImageThenPoll"))
+    }
+
+    @Test
+    fun 主题与发件人分开取() {
+        // 主题位（TEXT / BIG_TEXT）和发件人位（TITLE）不能拼成一条再判，否则发件人里的“验证”会放水
+        assertTrue("没有单独取主题", source.contains("notificationSubject(notification)"))
+        val subject = source.substringAfter("private fun notificationSubject(")
+            .substringBefore("private fun notificationText(")
+        assertTrue("主题位没读 BIG_TEXT", subject.contains("EXTRA_BIG_TEXT"))
+        assertTrue("主题位不该读 TITLE", !subject.contains("EXTRA_TITLE"))
     }
 
     private fun branch(): String = source

@@ -103,21 +103,36 @@ class MailCodeNotificationListener : NotificationListenerService() {
         // 通知里没有数字，三种可能：不是验证码邮件、码在正文图片里（Apple、部分银行）、
         // 通知只写了「请查看邮件」。后两种才值得动 OCR 和一次收信；促销、账单、发货通知
         // 同样「没有数字」，但一天十几封，全拉去跑 ML Kit 纯属白耗电，先用意图词过一道。
+        // 主题行（邮件 App 把「主题 + 首行摘要」放在 TEXT / BIG_TEXT 里，TITLE 位是发件人）。
+        // 判定按这两个字段分开做：主题回答「这封在说什么」，发件人只用来认「是不是发码的号」。
+        val subjectHint = notificationSubject(notification).orEmpty()
         if (body.isEmpty() || body.none { it.isDigit() }) {
             // 正文没有数字只说明「码不在通知里」，不代表这封不是发码邮件：QQ 邮箱的通知常常
-            // 只写发件人和标题，所以先拿主题/正文过一道意图词，决定这封值不值得立刻收一次信。
-            // 以前这里是不管什么邮件都催一轮「查一次 + 连查 5 次」，促销、发货、账单通知
-            // 同样没有数字，一天几十封就是几十轮白干的 IMAP 会话——现在只有像发码的才动手，
-            // 其余交给 15 分钟的定时轮询兜底，最坏也就是晚一轮。
-            if (!MailIntent.shouldPoll(body) && !MailIntent.shouldPoll(senderHint)) {
-                HyperLog.d(TAG, "mail notification from $label not code-like, skip urgent poll")
-                return
+            // 只写发件人和主题，所以先按主题判一档，再决定要不要立刻收一次信。
+            when (MailIntent.hintOf(subjectHint.ifBlank { body }, senderHint)) {
+                MailIntent.MailHint.Strong -> {
+                    // 主题明写着验证码：先试通知里的图（有些邮箱把码画在图里），认不到就立刻收信
+                    if (tryImageThenPoll(posted, label, senderHint)) return
+                    HyperLog.d(TAG, "mail notification from $label has strong code subject, urgent poll")
+                    MailCodePoller.requestPoll(this, urgent = true)
+                }
+
+                MailIntent.MailHint.Weak -> {
+                    // 只写到「登录 / 安全提醒」这类间接说法：值得看一眼，但不值得花 OCR。
+                    // 这种标题在营销邮件里也会出现（“登录领券”“账户安全月”），所以再卡一道
+                    // 每小时配额，免得一天几十封广告把 IMAP 拨穿。
+                    if (!claimWeakPoll()) {
+                        HyperLog.d(TAG, "mail notification from $label weak subject, quota used up, wait for timer")
+                        return
+                    }
+                    HyperLog.d(TAG, "mail notification from $label weak subject, urgent poll within quota")
+                    MailCodePoller.requestPoll(this, urgent = true)
+                }
+
+                MailIntent.MailHint.None -> {
+                    HyperLog.d(TAG, "mail notification from $label not code-like, skip urgent poll")
+                }
             }
-            // 强词只管 OCR：弱词命中说明「可能是」，跑 ML Kit 不划算，等收信看正文更准
-            val looksLikeCode = MailIntent.hasCodeIntent(body) || MailIntent.hasCodeIntent(senderHint)
-            if (looksLikeCode && tryImageThenPoll(posted, label, senderHint)) return
-            HyperLog.d(TAG, "mail notification from $label without digits, ask urgent poll")
-            MailCodePoller.requestPoll(this, urgent = true)
             return
         }
 
@@ -157,6 +172,37 @@ class MailCodeNotificationListener : NotificationListenerService() {
         HyperLog.d(TAG, "sms app notification cancelled=$cancelled")
         // 撤掉了就不用再往下走：这条不是验证码邮件，也不该催 IMAP 轮询
         return cancelled
+    }
+
+    /**
+     * 弱信号（主题只写「登录 / 安全提醒」）触发收信的小时配额。
+     *
+     * 强信号不限次数：主题里明写验证码的邮件一天没几封。弱信号不一样——「账户」「security」
+     * 这类词在营销标题里到处都是，不限次数等于把 v1.368 省下的那点又还回去。配额按小时重置，
+     * 记在服务实例上：服务被系统回收后计数归零，这没关系，它本来就只是防连续轰炸。
+     */
+    private var weakPollWindowStart = 0L
+    private var weakPollCount = 0
+
+    private fun claimWeakPoll(): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - weakPollWindowStart >= WEAK_POLL_WINDOW_MILLIS) {
+            weakPollWindowStart = now
+            weakPollCount = 0
+        }
+        if (weakPollCount >= WEAK_POLL_LIMIT) return false
+        weakPollCount++
+        return true
+    }
+
+    /** 主题行：邮件 App 把「主题 + 首行摘要」放在这几个位里，TITLE 位是发件人。 */
+    private fun notificationSubject(notification: Notification): String? {
+        val extras = notification.extras ?: return null
+        return buildList {
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.let { add(it.toString()) }
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.let { add(it.toString()) }
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it.toString()) }
+        }.joinToString(" ").trim().takeIf { it.isNotEmpty() }
     }
 
     /** 通知里能读到的文字。正文提取和短信通知抑制共用这一处，避免两套口径。 */
@@ -252,5 +298,11 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
         /** 同一邮箱 App 的图片识别冷却：一分钟内只认一张，够覆盖「一条验证码 + 一条广告」。 */
         const val OCR_COOLDOWN_MILLIS = 60_000L
+
+        /** 弱信号每小时最多催几次收信。强信号不限：主题明写验证码的邮件一天也没几封。 */
+        const val WEAK_POLL_LIMIT = 6
+
+        /** 弱信号配额的重置窗口。 */
+        const val WEAK_POLL_WINDOW_MILLIS = 60 * 60 * 1000L
     }
 }
