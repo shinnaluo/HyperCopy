@@ -149,8 +149,25 @@ object Config {
     /** 通知在通知栏留多少分钟；0 表示一直留着，直到点掉或被新的一条替换。 */
     const val KEY_SMS_CODE_NOTIFY_MINUTES = "sms_code_notify_minutes"
 
+    /** 提取成功后把这条短信从短信库里删掉。 */
+    const val KEY_SMS_DELETE_AFTER_CODE = "sms_delete_after_code"
+
+    /** 提取成功后拦掉短信应用自己弹的那条通知（跟我们的通知重复）。 */
+    const val KEY_SMS_SUPPRESS_NOTIFICATION = "sms_suppress_notification"
+
     /** 默认关：装完不主动去碰短信，等用户自己打开。 */
     const val DEFAULT_SMS_CODE_ENABLED = false
+
+    /**
+     * 默认关：删短信是不可逆动作。
+     *
+     * 用户要的是「验证码拿走、短信别留着」，但删错了就找不回来，所以必须由用户自己打开，
+     * 而且只在真的提取成功那一条上生效。
+     */
+    const val DEFAULT_SMS_DELETE_AFTER_CODE = false
+
+    /** 默认关：拦短信应用的通知会让人以为短信没来，先让用户自己选。 */
+    const val DEFAULT_SMS_SUPPRESS_NOTIFICATION = false
 
     /** 默认开：收到验证码就复制并键入，短信应用在前台时只复制不键入。 */
     const val DEFAULT_SMS_CODE_AUTO_FILL = true
@@ -178,6 +195,13 @@ object Config {
     /** 让 system_server 往当前焦点注入一段按键。 */
     const val ACTION_INJECT_TEXT = "io.github.hypercopy.action.INJECT_TEXT"
 
+    /**
+     * 让 system_server 删掉一条已经入过库的短信（按号码 + 时间戳定位）。
+     *
+     * 普通应用没有写短信库的权限，验证码提取成功后想「把这条短信抹掉」只能借 system_server 的身份。
+     */
+    const val ACTION_DELETE_SMS = "io.github.hypercopy.action.DELETE_SMS"
+
     /** 通知上的「填入」按钮，也用于点通知本体时的「只复制」。 */
     const val ACTION_SMS_CODE_FILL = "io.github.hypercopy.action.SMS_CODE_FILL"
 
@@ -185,11 +209,16 @@ object Config {
     const val EXTRA_SMS_CODE_COPY_ONLY = "io.github.hypercopy.extra.SMS_CODE_COPY_ONLY"
 
     const val PERMISSION_WRITE_CLIPBOARD = "io.github.hypercopy.permission.WRITE_CLIPBOARD"
+    const val PERMISSION_DELETE_SMS = "io.github.hypercopy.permission.DELETE_SMS"
     const val PERMISSION_INJECT_TEXT = "io.github.hypercopy.permission.INJECT_TEXT"
 
     const val EXTRA_SMS_BODY = "io.github.hypercopy.extra.SMS_BODY"
     const val EXTRA_SMS_SENDER = "io.github.hypercopy.extra.SMS_SENDER"
     const val EXTRA_SMS_CODE = "io.github.hypercopy.extra.SMS_CODE"
+
+    /** 要删除的那条短信的发送号码与入库时间（毫秒）。 */
+    const val EXTRA_SMS_ADDRESS = "io.github.hypercopy.extra.SMS_ADDRESS"
+    const val EXTRA_SMS_DATE = "io.github.hypercopy.extra.SMS_DATE"
     const val EXTRA_CLIP_TEXT = "io.github.hypercopy.extra.CLIP_TEXT"
 
     /** 注入前等多少毫秒，system_server 侧在注入线程上 sleep，不占主线程。 */

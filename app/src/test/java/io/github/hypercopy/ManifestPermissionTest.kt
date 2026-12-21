@@ -28,7 +28,7 @@ class ManifestPermissionTest {
             .toSet()
 
     @Test
-    fun `权限清单就是这十一条，多加一条必须写进测试`() {
+    fun `权限清单就是这十二条，多加一条必须写进测试`() {
         assertEquals(
             setOf(
                 // 云规则下载、老式 http 短链跟一次 301
@@ -47,6 +47,8 @@ class ManifestPermissionTest {
                 "io.github.hypercopy.permission.SYNC_TRIGGERS",
                 "io.github.hypercopy.permission.WRITE_CLIPBOARD",
                 "io.github.hypercopy.permission.INJECT_TEXT",
+                // 提取到验证码后删掉这条短信，得借 system_server 的身份去写短信库
+                "io.github.hypercopy.permission.DELETE_SMS",
             ),
             declaredPermissions(),
         )
@@ -58,7 +60,7 @@ class ManifestPermissionTest {
             .findAll(manifest)
             .map { it.groupValues[1] }
             .toList()
-        assertEquals("四个能力权限一个都不能少", 4, declared.size)
+        assertEquals("五个能力权限一个都不能少", 5, declared.size)
         declared.forEach {
             assertTrue("必须是 signature，否则普通 App 能冒充 hook 进程", it.contains("protectionLevel=\"signature\""))
             assertTrue(it.contains("io.github.hypercopy.permission."))

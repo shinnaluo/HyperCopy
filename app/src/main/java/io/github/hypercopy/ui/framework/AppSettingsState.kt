@@ -40,6 +40,8 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
     var smsCodePattern by mutableStateOf(repository.readSmsCodePattern())
     var smsCodeBlockedApps by mutableStateOf(repository.readSmsCodeBlockedApps())
     var smsCodeNotifyMinutes by mutableIntStateOf(repository.readSmsCodeNotifyMinutes())
+    var smsDeleteAfterCode by mutableStateOf(repository.readSmsDeleteAfterCode())
+    var smsSuppressNotification by mutableStateOf(repository.readSmsSuppressNotification())
     var mailCodeEnabled by mutableStateOf(repository.readMailCodeEnabled())
 
     /**
@@ -76,6 +78,8 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
         smsCodePattern = repository.readSmsCodePattern()
         smsCodeBlockedApps = repository.readSmsCodeBlockedApps()
         smsCodeNotifyMinutes = repository.readSmsCodeNotifyMinutes()
+        smsDeleteAfterCode = repository.readSmsDeleteAfterCode()
+        smsSuppressNotification = repository.readSmsSuppressNotification()
         mailCodeEnabled = repository.readMailCodeEnabled()
     }
 }

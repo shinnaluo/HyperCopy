@@ -29,12 +29,19 @@ import io.github.hypercopy.notify.shouldFallbackToClipboard
  */
 object SmsCodeDispatcher {
 
-    fun dispatch(context: Context, body: String, sender: String) = handle(context, body, sender, fromMail = false)
+    fun dispatch(context: Context, body: String, sender: String, timestampMillis: Long = 0L) =
+        handle(context, body, sender, fromMail = false, timestampMillis = timestampMillis)
 
     /** 邮箱来源：走邮箱总开关，通知走独立渠道，活动记录里显示「QQ邮箱」这类来源名。 */
     fun dispatchMail(context: Context, body: String, sender: String) = handle(context, body, sender, fromMail = true)
 
-    private fun handle(context: Context, body: String, sender: String, fromMail: Boolean) {
+    private fun handle(
+        context: Context,
+        body: String,
+        sender: String,
+        fromMail: Boolean,
+        timestampMillis: Long = 0L,
+    ) {
         if (body.isBlank()) return
         val settings = SettingsRepository(context)
         if (fromMail) {
@@ -80,6 +87,8 @@ object SmsCodeDispatcher {
             return
         }
 
+        // 记下这个码，通知监听那边据此撤掉短信应用自己弹的那条（设置里开了才生效）
+        SmsCodeEcho.remember(code)
         val company = SmsCodeExtractor.parseCompany(body)
         val writeClipboard = settings.readSmsCodeClipboard()
         val autoFill = settings.readSmsCodeAutoFill()
@@ -142,6 +151,9 @@ object SmsCodeDispatcher {
                 channel = if (fromMail) AppNotificationChannels.MAIL_CODE else AppNotificationChannels.SMS_CODE,
             )
         }
+        // 删短信放在这里：码已经进了剪贴板 / 输入框 / 通知，删掉原件不再影响用户拿到码。
+        // 邮箱来源没有「短信」可删，直接从源头排除
+        if (!fromMail) SmsDeleter.requestDelete(context, sender, timestampMillis)
     }
 
     /**

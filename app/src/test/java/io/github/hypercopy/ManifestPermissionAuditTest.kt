@@ -45,6 +45,8 @@ class ManifestPermissionAuditTest {
         "io.github.hypercopy.permission.SYNC_TRIGGERS",
         "io.github.hypercopy.permission.WRITE_CLIPBOARD",
         "io.github.hypercopy.permission.INJECT_TEXT",
+        // 删短信：system_server 侧接收器，签名权限防别人冒充
+        "io.github.hypercopy.permission.DELETE_SMS",
     )
 
     @Test
@@ -74,7 +76,7 @@ class ManifestPermissionAuditTest {
         val blocks = Regex("""<permission\s+android:name="([^"]+)"\s+android:protectionLevel="([^"]+)"""")
             .findAll(text)
             .associate { it.groupValues[1] to it.groupValues[2] }
-        assertEquals(4, blocks.size)
+        assertEquals(5, blocks.size)
         blocks.forEach { (name, level) ->
             assertEquals("$name 必须是 signature，否则别的应用也能收这些广播", "signature", level)
         }
@@ -90,6 +92,7 @@ class ManifestPermissionAuditTest {
             "PERMISSION_SYNC_TRIGGERS",
             "PERMISSION_WRITE_CLIPBOARD",
             "PERMISSION_INJECT_TEXT",
+            "PERMISSION_DELETE_SMS",
         ).forEach { constant ->
             assertTrue("$constant 应当有对应的 Config 常量", text.contains("const val $constant"))
         }

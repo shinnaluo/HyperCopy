@@ -492,6 +492,10 @@
 
     <string name="settings_sms_code">SMS codes</string>
     <string name="settings_sms_code_summary">Extract the code from a new SMS and copy it</string>
+    <string name="settings_sms_delete_after_code">Delete SMS after extraction</string>
+    <string name="settings_sms_delete_after_code_summary">Once the code is copied or typed, delete that message (cannot be undone)</string>
+    <string name="settings_sms_suppress_notification">Hide the messaging app notification</string>
+    <string name="settings_sms_suppress_notification_summary">Drop the messaging app\'s own notification when a code is extracted, keep only ours</string>
     <string name="settings_sms_code_clipboard">Copy to clipboard</string>
     <string name="settings_sms_code_clipboard_summary">Put the extracted code on the clipboard right away</string>
     <string name="settings_sms_code_island">Show codes on HyperIsland</string>

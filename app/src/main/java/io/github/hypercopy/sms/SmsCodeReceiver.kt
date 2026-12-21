@@ -38,10 +38,14 @@ class SmsCodeReceiver : BroadcastReceiver() {
                 val sender = (pdus.firstOrNull() as? ByteArray)?.let { bytes ->
                     runCatching { SmsMessage.createFromPdu(bytes, format)?.displayOriginatingAddress }.getOrNull()
                 }.orEmpty()
+                // 入库时间戳：删短信时靠它定位那一条（同号码同正文的两条时间戳一定不同）
+                val timestamp = (pdus.firstOrNull() as? ByteArray)?.let { bytes ->
+                    runCatching { SmsMessage.createFromPdu(bytes, format)?.timestampMillis }.getOrNull()
+                } ?: 0L
                 // 先过拦截闸：命中黑名单且动作是「不处理」时，后面一步都不该发生。
                 // 顺序反过来就等于先提取再拦，用户会先收到一条验证码通知再看到「已拦截」
                 if (SmsIntake.handle(context, body, sender)) {
-                    SmsCodeDispatcher.dispatch(context, body, sender)
+                    SmsCodeDispatcher.dispatch(context, body, sender, timestamp)
                 }
             } catch (throwable: Throwable) {
                 HyperLog.d(TAG, "handle sms broadcast failed", throwable)
@@ -67,7 +71,12 @@ class SmsCodeBridgeReceiver : BroadcastReceiver() {
         Thread {
             try {
                 if (SmsIntake.handle(context, body, sender)) {
-                    SmsCodeDispatcher.dispatch(context, body, sender)
+                    SmsCodeDispatcher.dispatch(
+                        context,
+                        body,
+                        sender,
+                        intent.getLongExtra(Config.EXTRA_SMS_DATE, 0L),
+                    )
                 }
             } finally {
                 pending.finish()

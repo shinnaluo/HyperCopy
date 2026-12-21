@@ -18,6 +18,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Alarm
 import top.yukonga.miuix.kmp.icon.extended.Blocklist
 import top.yukonga.miuix.kmp.icon.extended.Copy
+import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Email
 import top.yukonga.miuix.kmp.icon.extended.File
@@ -170,6 +171,10 @@ internal val SmsCardText = intArrayOf(
     R.string.settings_sms_code_rules,
     R.string.settings_sms_code_rules_summary,
     R.string.settings_sms_code_summary,
+    R.string.settings_sms_delete_after_code,
+    R.string.settings_sms_delete_after_code_summary,
+    R.string.settings_sms_suppress_notification,
+    R.string.settings_sms_suppress_notification_summary,
 )
 
 @Composable
@@ -186,10 +191,14 @@ internal fun SmsSettingsCard(
     smsCodeKeywords: String,
     smsCodeNotifyMinutes: Int,
     notifyMinutesOptions: List<NotifyMinutesOption>,
+    smsDeleteAfterCode: Boolean,
+    smsSuppressNotification: Boolean,
     onSmsCodeEnabledChange: (Boolean) -> Unit,
     onRequestSmsCodeNotifyPermission: () -> Unit,
     onSmsCodeClipboardChange: (Boolean) -> Unit,
     onSmsCodeIslandChange: (Boolean) -> Unit,
+    onSmsDeleteAfterCodeChange: (Boolean) -> Unit,
+    onSmsSuppressNotificationChange: (Boolean) -> Unit,
     onSmsCodeAutoFillChange: (Boolean) -> Unit,
     onSmsCodeFillDelayChange: (Int) -> Unit,
     onSmsCodeNotifyMinutesChange: (Int) -> Unit,
@@ -291,6 +300,22 @@ internal fun SmsSettingsCard(
                 startAction = { SettingsIcon(imageVector = MiuixIcons.Tune) },
                 insideMargin = SettingsItemMargin,
                 onSelectedIndexChange = { onSmsCodeNotifyMinutesChange(notifyMinutesOptions[it].value) },
+            )
+            // 这两条都只在「提取成功」那一刻起作用，所以放在验证码开关里面：
+            // 总开关关着的时候它们本来就不会被触发，摆出来只会让人以为哪儿不对
+            SwitchAction(
+                icon = MiuixIcons.Delete,
+                title = stringResource(R.string.settings_sms_delete_after_code),
+                summary = stringResource(R.string.settings_sms_delete_after_code_summary),
+                checked = smsDeleteAfterCode,
+                onCheckedChange = { onSmsDeleteAfterCodeChange(!smsDeleteAfterCode) },
+            )
+            SwitchAction(
+                icon = MiuixIcons.Blocklist,
+                title = stringResource(R.string.settings_sms_suppress_notification),
+                summary = stringResource(R.string.settings_sms_suppress_notification_summary),
+                checked = smsSuppressNotification,
+                onCheckedChange = { onSmsSuppressNotificationChange(!smsSuppressNotification) },
             )
         }
         SettingsActionWithArrow(

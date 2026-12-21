@@ -352,6 +352,25 @@ class SettingsRepository(private val context: Context) {
             .coerceIn(0, 60)
     }
 
+    fun readSmsDeleteAfterCode(): Boolean {
+        return preferences().getBoolean(Config.KEY_SMS_DELETE_AFTER_CODE, Config.DEFAULT_SMS_DELETE_AFTER_CODE)
+    }
+
+    fun persistSmsDeleteAfterCode(value: Boolean) {
+        preferences().edit { putBoolean(Config.KEY_SMS_DELETE_AFTER_CODE, value) }
+    }
+
+    fun readSmsSuppressNotification(): Boolean {
+        return preferences().getBoolean(
+            Config.KEY_SMS_SUPPRESS_NOTIFICATION,
+            Config.DEFAULT_SMS_SUPPRESS_NOTIFICATION,
+        )
+    }
+
+    fun persistSmsSuppressNotification(value: Boolean) {
+        preferences().edit { putBoolean(Config.KEY_SMS_SUPPRESS_NOTIFICATION, value) }
+    }
+
     fun persistSmsCodeNotifyMinutes(value: Int) {
         preferences().edit {
             putInt(Config.KEY_SMS_CODE_NOTIFY_MINUTES, value.coerceIn(0, 60))

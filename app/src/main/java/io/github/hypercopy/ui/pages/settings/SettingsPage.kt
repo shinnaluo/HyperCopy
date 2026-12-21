@@ -459,6 +459,8 @@ internal data class SettingsValues(
     val smsCodeBlockedApps: Set<String>,
     val smsCodeNotifyMinutes: Int,
     val smsCodeNotifyGranted: Boolean,
+    val smsDeleteAfterCode: Boolean,
+    val smsSuppressNotification: Boolean,
     val mailCodeEnabled: Boolean,
 )
 
@@ -484,6 +486,8 @@ internal data class SettingsCallbacks(
     val onSmsCodeAutoFillChange: (Boolean) -> Unit,
     val onSmsCodeClipboardChange: (Boolean) -> Unit,
     val onSmsCodeIslandChange: (Boolean) -> Unit,
+    val onSmsDeleteAfterCodeChange: (Boolean) -> Unit,
+    val onSmsSuppressNotificationChange: (Boolean) -> Unit,
     val onSmsCodeFillDelayChange: (Int) -> Unit,
     val onSmsCodeKeywordsChange: (String) -> Unit,
     val onSmsCodePatternChange: (String) -> Unit,

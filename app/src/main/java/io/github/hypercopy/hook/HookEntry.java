@@ -61,6 +61,7 @@ public class HookEntry extends XposedModule {
     private boolean hooksInstalled = false;
     private boolean clearReceiverRegistered = false;
     private boolean smsReceiverRegistered = false;
+    private boolean deleteSmsRegistered = false;
     private boolean writeClipboardRegistered = false;
     private boolean injectTextRegistered = false;
     /** 反射拿到的系统 Context 缓存下来，避免每次复制都遍历字段找 Context。 */
@@ -324,6 +325,7 @@ public class HookEntry extends XposedModule {
             registerTriggerReceiver(context);
             // 验证码链路：短信监听 + 写剪贴板 + 注入按键，都挂在系统进程里，不需要 App 侧额外权限
             registerSmsReceiver(context);
+            registerDeleteSmsReceiver(context);
             registerWriteClipboardReceiver(context);
             registerInjectTextReceiver(context);
             return true;
@@ -419,6 +421,7 @@ public class HookEntry extends XposedModule {
                         String format = extras.getString("format");
                         StringBuilder body = new StringBuilder();
                         String sender = "";
+                        long timestamp = 0L;
                         for (Object pdu : pdus) {
                             if (!(pdu instanceof byte[])) continue;
                             android.telephony.SmsMessage message =
@@ -428,6 +431,7 @@ public class HookEntry extends XposedModule {
                                 String address = message.getDisplayOriginatingAddress();
                                 if (address != null) sender = address;
                             }
+                            if (timestamp == 0L) timestamp = message.getTimestampMillis();
                             // 长短信被拆成多段，拼回去才是完整正文
                             String part = message.getDisplayMessageBody();
                             if (part != null) body.append(part);
@@ -436,7 +440,8 @@ public class HookEntry extends XposedModule {
                         Intent out = new Intent(Config.ACTION_SMS_CODE_DETECTED)
                             .setComponent(new ComponentName(Config.APPLICATION_ID, SMS_BRIDGE_RECEIVER_CLASS))
                             .putExtra(Config.EXTRA_SMS_BODY, body.toString())
-                            .putExtra(Config.EXTRA_SMS_SENDER, sender);
+                            .putExtra(Config.EXTRA_SMS_SENDER, sender)
+                            .putExtra(Config.EXTRA_SMS_DATE, timestamp);
                         ctx.sendBroadcastAsUser(out, android.os.Process.myUserHandle());
                         logDebug("sms forwarded to app, length=" + body.length());
                     } catch (Throwable throwable) {
@@ -448,6 +453,45 @@ public class HookEntry extends XposedModule {
             logDebug("sms receiver registered in system_server");
         } catch (Throwable throwable) {
             logWarn("register sms receiver failed", throwable);
+        }
+    }
+
+    /**
+     * 让 system_server 代删一条短信。
+     *
+     * 提取到验证码以后想把这条短信抹掉，普通应用没有写短信库的权限（WRITE_SMS 只给默认短信应用），
+     * 只能借系统身份。定位用「号码 + 入库时间戳」：时间戳直接取自 PDU，比正文比对靠谱得多，
+     * 同号码同正文的两条短信也不会误删——它们的时间戳一定不同。
+     */
+    private void registerDeleteSmsReceiver(Context context) {
+        if (deleteSmsRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter(Config.ACTION_DELETE_SMS);
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (!Config.ACTION_DELETE_SMS.equals(intent.getAction())) return;
+                    String address = intent.getStringExtra(Config.EXTRA_SMS_ADDRESS);
+                    long date = intent.getLongExtra(Config.EXTRA_SMS_DATE, 0L);
+                    if (address == null || address.isEmpty() || date <= 0L) return;
+                    try {
+                        android.content.ContentResolver resolver = ctx.getContentResolver();
+                        int deleted = resolver.delete(
+                            android.provider.Telephony.Sms.CONTENT_URI,
+                            "address = ? AND date = ?",
+                            new String[]{address, String.valueOf(date)}
+                        );
+                        setResultCode(deleted > 0 ? android.app.Activity.RESULT_OK : android.app.Activity.RESULT_CANCELED);
+                        logDebug("delete sms rows=" + deleted);
+                    } catch (Throwable throwable) {
+                        logWarn("delete sms failed", throwable);
+                    }
+                }
+            }, filter, Config.PERMISSION_DELETE_SMS, null, Context.RECEIVER_EXPORTED);
+            deleteSmsRegistered = true;
+            logDebug("delete sms receiver registered");
+        } catch (Throwable throwable) {
+            logWarn("register delete sms receiver failed", throwable);
         }
     }
 

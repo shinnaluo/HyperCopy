@@ -11,6 +11,8 @@ import android.service.notification.StatusBarNotification
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.sms.SmsCodeDispatcher
+import io.github.hypercopy.sms.SmsCodeEcho
+import io.github.hypercopy.sms.SmsNotificationGuard
 
 /**
  * 从邮箱 App 的通知里捡验证码。
@@ -77,10 +79,14 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val posted = sbn ?: return
+        // 短信应用自己弹的那条，和我们刚提取出来的码重复：撤掉它，用户就只看到一条带「填入」的通知。
+        // 这段放在最前面——后面的邮箱白名单判断会直接 return，短信通知根本走不到那一步。
+        // 整个回调只建一个设置仓库，两条判断共用
+        val settings = SettingsRepository(this)
+        if (suppressSmsAppNotification(posted, settings)) return
         // 这个回调是全机每一条通知都会走进来的：先看总开关，关着时只读一个键就返回。
         // 以前是先把包名丢给白名单判一遍（为此要建设置仓库、读追加包名、切字符串），
         // 开关关着也照做一次，纯属白花。
-        val settings = SettingsRepository(this)
         if (!settings.readMailCodeEnabled()) return
         val label = MailPackages.labelFor(this, posted.packageName, settings.readMailExtraPackages()) ?: return
         val notification = posted.notification ?: return
@@ -88,13 +94,7 @@ class MailCodeNotificationListener : NotificationListenerService() {
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
         val extras = notification.extras ?: return
-        val pieces = buildList {
-            extras.getCharSequence(Notification.EXTRA_TITLE)?.let { add(it.toString()) }
-            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.let { add(it.toString()) }
-            extras.getCharSequence(Notification.EXTRA_TEXT)?.let { add(it.toString()) }
-            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it.toString()) }
-        }
-        val body = pieces.joinToString(" ").trim()
+        val body = notificationText(notification).orEmpty()
         // 通知标题在邮件 App 里通常就是发件人，用来在活动记录里指认「是哪一封」
         val senderHint = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         // 通知里没有数字，三种可能：不是验证码邮件、码在正文图片里（Apple、部分银行）、
@@ -114,6 +114,51 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
         HyperLog.d(TAG, "mail notification from $label, len=${body.length}")
         SmsCodeDispatcher.dispatchMail(this, body, label)
+    }
+
+    /**
+     * 撤掉短信应用自己弹的通知。
+     *
+     * 只在设置里开了「拦掉短信应用的通知」、包名确实是默认短信应用、而且正文里带着刚认出的那个码时
+     * 才动手。三个条件缺一不可：短信应用还会弹「话费提醒」「流量预警」这类通知，正文里没有那个码，
+     * 那些一条都不该碰。
+     *
+     * @return true 表示这条通知已经被处理掉，调用方不要再往下走
+     */
+    private fun suppressSmsAppNotification(
+        posted: StatusBarNotification,
+        settings: SettingsRepository,
+    ): Boolean {
+        // 全机每条通知都会走进来一次，先读开关；关着就到此为止
+        val enabled = settings.readSmsSuppressNotification()
+        if (!enabled) return false
+        val defaultSms = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()
+        // 包名粗筛：不是默认短信应用就不必去翻 extras 了
+        if (defaultSms == null || posted.packageName != defaultSms) return false
+        val notification = posted.notification ?: return false
+        val text = notificationText(notification) ?: return false
+        val suppress = SmsNotificationGuard.shouldSuppress(
+            enabled = enabled,
+            defaultSmsPackage = defaultSms,
+            packageName = posted.packageName,
+            hasRecentCode = SmsCodeEcho.matches(text),
+        )
+        if (!suppress) return false
+        val cancelled = runCatching { cancelNotification(posted.key) }.isSuccess
+        HyperLog.d(TAG, "sms app notification cancelled=$cancelled")
+        // 撤掉了就不用再往下走：这条不是验证码邮件，也不该催 IMAP 轮询
+        return cancelled
+    }
+
+    /** 通知里能读到的文字。正文提取和短信通知抑制共用这一处，避免两套口径。 */
+    private fun notificationText(notification: Notification): String? {
+        val extras = notification.extras ?: return null
+        return buildList {
+            extras.getCharSequence(Notification.EXTRA_TITLE)?.let { add(it.toString()) }
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.let { add(it.toString()) }
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.let { add(it.toString()) }
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it.toString()) }
+        }.joinToString(" ").trim().takeIf { it.isNotEmpty() }
     }
 
     /**

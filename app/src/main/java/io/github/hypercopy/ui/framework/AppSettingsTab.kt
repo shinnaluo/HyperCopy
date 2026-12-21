@@ -85,6 +85,8 @@ internal fun AppSettingsTab(
                 smsCodeBlockedApps = settingsState.smsCodeBlockedApps,
                 smsCodeNotifyMinutes = settingsState.smsCodeNotifyMinutes,
                 smsCodeNotifyGranted = smsCodeNotifyGranted,
+                smsDeleteAfterCode = settingsState.smsDeleteAfterCode,
+                smsSuppressNotification = settingsState.smsSuppressNotification,
                 mailCodeEnabled = settingsState.mailCodeEnabled,
         ),
         callbacks = SettingsCallbacks(
@@ -151,6 +153,14 @@ internal fun AppSettingsTab(
             onSmsCodeClipboardChange = {
                 settingsState.smsCodeClipboard = it
                 settingsRepository.persistSmsCodeClipboard(it)
+            },
+            onSmsDeleteAfterCodeChange = {
+                settingsState.smsDeleteAfterCode = it
+                settingsRepository.persistSmsDeleteAfterCode(it)
+            },
+            onSmsSuppressNotificationChange = {
+                settingsState.smsSuppressNotification = it
+                settingsRepository.persistSmsSuppressNotification(it)
             },
             onSmsCodeIslandChange = {
                 settingsState.smsCodeIsland = it
