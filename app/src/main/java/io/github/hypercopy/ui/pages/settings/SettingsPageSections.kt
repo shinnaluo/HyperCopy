@@ -122,6 +122,7 @@ internal fun LazyListScope.settingsSmsSection(
             onOpenPatternDialog = onOpenPatternDialog,
             onOpenSmsCodeGuard = callbacks.onOpenSmsCodeGuard,
             onOpenSmsCodeRules = callbacks.onOpenSmsCodeRules,
+            onOpenSmsBlock = callbacks.onOpenSmsBlock,
         )
     }
     // 邮箱验证码：独立卡片，短信关着也在

@@ -170,6 +170,8 @@ internal val SmsCardText = intArrayOf(
     R.string.settings_sms_code_pattern_summary,
     R.string.settings_sms_code_rules,
     R.string.settings_sms_code_rules_summary,
+    R.string.settings_sms_block,
+    R.string.settings_sms_block_summary,
     R.string.settings_sms_code_summary,
     R.string.settings_sms_delete_after_code,
     R.string.settings_sms_delete_after_code_summary,
@@ -207,6 +209,7 @@ internal fun SmsSettingsCard(
     onOpenPatternDialog: () -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
     onOpenSmsCodeRules: () -> Unit,
+    onOpenSmsBlock: () -> Unit,
 ) {
     Card {
         SwitchAction(
@@ -329,6 +332,12 @@ internal fun SmsSettingsCard(
             title = stringResource(R.string.settings_sms_code_rules),
             summary = stringResource(R.string.settings_sms_code_rules_summary),
             onClick = onOpenSmsCodeRules,
+        )
+        SettingsActionWithArrow(
+            icon = MiuixIcons.Blocklist,
+            title = stringResource(R.string.settings_sms_block),
+            summary = stringResource(R.string.settings_sms_block_summary),
+            onClick = onOpenSmsBlock,
         )
     }
 }

@@ -17,6 +17,7 @@ import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
+import io.github.hypercopy.ui.activities.SmsBlockActivity
 import io.github.hypercopy.ui.activities.SmsCodeRulesActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
 import io.github.hypercopy.ui.pages.settings.SettingsCallbacks
@@ -207,6 +208,9 @@ internal fun AppSettingsTab(
                 context.startActivity(Intent(context, MailCodeActivity::class.java))
             },
             onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
+            onOpenSmsBlock = {
+                context.startActivity(Intent(context, SmsBlockActivity::class.java))
+            },
             onOpenSmsCodeRules = {
                 context.startActivity(Intent(context, SmsCodeRulesActivity::class.java))
             },
