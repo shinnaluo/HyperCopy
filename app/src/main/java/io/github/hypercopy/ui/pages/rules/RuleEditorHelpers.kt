@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleCategory
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.captureGroupCountOrNull
 import io.github.hypercopy.data.rules.toJson
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.SpacingSm
@@ -225,8 +226,7 @@ internal fun extractionHasNoCaptureGroup(extractionRegexes: List<String>): Boole
 }
 
 /** 捕获组个数；写不通的正则当 0（那种情况由 [firstInvalidRegex] 先报）。 */
-internal fun captureGroupCount(pattern: String): Int =
-    runCatching { Regex(pattern).toPattern().matcher("").groupCount() }.getOrDefault(0)
+internal fun captureGroupCount(pattern: String): Int = captureGroupCountOrNull(pattern) ?: 0
 
 /**
  * 编辑器里那几行取码正则，真正会存进规则的是哪几条。

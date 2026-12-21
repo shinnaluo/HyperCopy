@@ -1,3 +1,26 @@
+## v1.347 — 无用代码：数捕获组的实现留了两份，收成一份
+
+这轮查「无用代码」。先把常规几种死代码挨个扫过一遍，结论是干净的（见下），
+唯一真正多余的东西是一段重复实现——写完之后靠新加的守卫才发现它其实有三份。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| `runCatching { Regex(pattern).toPattern().matcher("").groupCount() }` 在仓库里有两份：`data/rules/TemplatePlaceholders.kt` 里的私有实现（返回 `Int?`，正则写不通就跳过模板体检，宁可漏报不误报），`ui/pages/rules/RuleEditorHelpers.kt` 里的 `internal` 版本（返回 `Int`，写不通当 0，因为编辑器那边「正则编译不过」已由 `isValidRegex` 先报过）、`data/rules/RuleDiagnostics.kt` 静态体检里内联的一份（`mapNotNull` 里直接写） | 同一个算法两处维护，差异只在编译失败时的返回值。以后想改算法（比如改用 `Pattern.compile` 带选项、或把 `matcher("")` 换成更省内存的写法），改一处忘另一处，两个页面就会对同一条正则给出不同的组数——模板体检说「`${r2}` 序号超范围」，编辑器却说正常，用户完全看不懂 | 新增 `data/rules/RegexGroupCount.kt`，只留 `internal fun captureGroupCountOrNull(pattern): Int?`；模板体检与静态体检（`RuleDiagnostics`）直接用它（保持 null 跳过）；编辑器侧 `captureGroupCount` 退成一行 `?: 0` 的转调，两处语义差异交给调用方表达 |
+
+核过没问题的（这几项扫完确实没有多余代码，记下来免得下轮重复扫）：
+顶层声明零引用——只有 `HookEntry`、`SmsCodeReceiver` 两个类不被代码引用，都是框架/manifest 入口；
+私有函数在文件内都有调用；`strings.xml` 706 条里只有 `app_name`、`xposed_description` 不被 `R.string` 引用
+（前者给 manifest 的 label、后者给 Xposed 模块描述，都是资源引用）；drawable/mipmap/xml 资源零未引用；
+没有 `@Suppress("unused")`/`@Keep` 兜着的东西；顶层 `val`/`const` 常量全部被引用过。
+`ui` 目录里 81 处「看似未使用的 import」全是 `getValue`/`setValue`——`by remember { mutableStateOf }`
+靠它们提供委托运算符，删了会直接编译红，不是死代码。复制直达这轮没碰。
+
+单测 846 → **848**（新增 `RegexGroupCountSourceTest` 两条：数捕获组的实现只允许出现在一个文件里——这条当场就抓出第三份、红过一次，改完才绿；
+两处调用分别保留自己的「写不通怎么办」语义）。
+
+下一轮查「代码质量低」：老一代文件里函数过长/参数过多的地方，以及 Java hook 那侧残留的重复判空与
+`catch (Throwable ignored)` 吞异常点，挑一处确实影响可读性或掩盖失败的收口。
+
 ## v1.346 — UI 不统一：「复制」在全 App 都是 Copy 图标，只有规则编辑页画了个箭头
 
 这轮查「UI 不统一」，接上一版预告。扫的是跨页面同类元素的图标口径。

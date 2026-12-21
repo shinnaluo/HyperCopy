@@ -197,7 +197,7 @@ fun auditRules(rules: List<RuleConfig>, installed: Set<String>): List<RuleAuditI
         }
 
         // 组数取所有触发器里最宽的那条：多触发器允许写法不同，只要有够用的就不算错
-        val groupCount = triggers.mapNotNull { pattern -> runCatching { Regex(pattern).toPattern().matcher("").groupCount() }.getOrNull() }
+        val groupCount = triggers.mapNotNull { pattern -> captureGroupCountOrNull(pattern) }
             .maxOrNull() ?: 0
         val wanted = PLACEHOLDER?.findAll(rule.target.template)?.mapNotNull { match ->
             (match.groups[1]?.value ?: match.groups[2]?.value)?.toIntOrNull()

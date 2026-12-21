@@ -35,7 +35,7 @@ private val LEGACY_KEY = Regex("""^p(\d+)$""")
  */
 internal fun templateIssues(template: String, extractionRegexes: List<String>): List<TemplateIssue> {
     val seen = LinkedHashSet<TemplateIssue>()
-    val groupCounts = extractionRegexes.map(::captureGroupCount)
+    val groupCounts = extractionRegexes.map(::captureGroupCountOrNull)
     val totalGroups = groupCounts.sumOf { it ?: 0 }
     TEMPLATE_PLACEHOLDER.findAll(template).forEach { match ->
         val key = match.groupValues[2].trim()
@@ -78,7 +78,3 @@ internal fun templateIssues(template: String, extractionRegexes: List<String>): 
     }
     return seen.toList()
 }
-
-/** 一条正则有几个捕获组；编译不过返回 null（调用方据此跳过判定）。 */
-private fun captureGroupCount(pattern: String): Int? =
-    runCatching { Regex(pattern).toPattern().matcher("").groupCount() }.getOrNull()
