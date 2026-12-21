@@ -2,7 +2,6 @@ package io.github.hypercopy.ui.pages.jump
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,10 +17,11 @@ import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.PackageIcon
 import io.github.hypercopy.ui.components.SettingsArrow
 import io.github.hypercopy.ui.components.SettingsRow
-import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppIconSize
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.pageContentPadding
 import top.yukonga.miuix.kmp.basic.Card
 import androidx.compose.ui.unit.dp
 
@@ -51,12 +51,7 @@ fun JumpChoicePage(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = PagePadding,
-            top = topContentPadding,
-            end = PagePadding,
-            bottom = bottomContentPadding,
-        ),
+        contentPadding = pageContentPadding(top = topContentPadding, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.jump_choice_header)) }

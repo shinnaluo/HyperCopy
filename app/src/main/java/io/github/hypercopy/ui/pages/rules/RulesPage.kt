@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +55,7 @@ import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.pageContentPadding
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -661,12 +661,7 @@ fun RulesPage(
             }
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(
-                    start = PagePadding,
-                    top = SpacingXs,
-                    end = PagePadding,
-                    bottom = bottomContentPadding,
-                ),
+                contentPadding = pageContentPadding(top = SpacingXs, bottom = bottomContentPadding),
                 verticalArrangement = Arrangement.spacedBy(SpacingMd),
             ) {
                 if (selectedCategory == RulePageCategory.System) {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,14 +47,18 @@ import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.components.titleRes
-import io.github.hypercopy.ui.framework.PageBottomInset
+import io.github.hypercopy.ui.framework.AppIconSize
 import io.github.hypercopy.ui.framework.CapsuleShape
 import io.github.hypercopy.ui.framework.CardInnerPadding
+import io.github.hypercopy.ui.framework.IconSizeSm
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.StatusColors
+import io.github.hypercopy.ui.framework.pageContentPadding
+import io.github.hypercopy.ui.framework.pageHeaderPadding
 import io.github.hypercopy.ui.framework.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,8 +76,6 @@ import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.hypercopy.ui.framework.AppIconSize
-import io.github.hypercopy.ui.framework.IconSizeSm
 import androidx.compose.ui.unit.Dp
 
 @Composable
@@ -344,7 +345,7 @@ private fun CloudRulesHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = SpacingXs),
+            .pageHeaderPadding(topContentPadding),
         horizontalArrangement = Arrangement.spacedBy(SpacingSm),
     ) {
         listOf(RulePageCategory.Link, RulePageCategory.Text, RulePageCategory.Sms).forEach { category ->
@@ -372,14 +373,9 @@ private fun CloudRulesError(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = PagePadding,
-            // 顶栏已经把 topContentPadding 吃掉了（它自己开始于那个位置），这一栏只用常规间距，
-            // 和正常列表那支一致：以前这里再叠一次，错误卡比列表低 topContentPadding 那么多
-            top = SpacingXs,
-            end = PagePadding,
-            bottom = bottomContentPadding,
-        ),
+        // 顶栏已经把 topContentPadding 吃掉了（它自己开始于那个位置），这一栏只用常规间距，
+        // 和正常列表那支一致：以前这里再叠一次，错误卡比列表低 topContentPadding 那么多
+        contentPadding = pageContentPadding(top = SpacingXs, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         item {

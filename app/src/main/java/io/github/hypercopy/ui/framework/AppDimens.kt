@@ -1,9 +1,13 @@
 package io.github.hypercopy.ui.framework
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -32,6 +36,26 @@ val PageTopInset = 12.dp
  * 于是同一个「最后一项离底边多远」在五个 Tab 里有两种结果。
  */
 val PageBottomInset = 16.dp
+
+/**
+ * 页面列表的统一内边距：左右 [PagePadding]，上下由页面给。
+ *
+ * 这条 `PaddingValues` 原来在十来个页面里各写一遍，只有 `top` / `bottom` 不同——
+ * 谁要是把某个页面的 `end` 少写一次，那一页的行就会比别页宽出 16dp，还没人看得出来。
+ * 收成一处之后，「页面左右留白是多少」只有一个答案。
+ */
+fun pageContentPadding(top: Dp, bottom: Dp): PaddingValues =
+    PaddingValues(start = PagePadding, top = top, end = PagePadding, bottom = bottom)
+
+/**
+ * 页头（搜索框、分类胶囊这类不进列表的区块）的内边距。
+ *
+ * 和 [pageContentPadding] 共用左右留白与顶部避让，底部固定留一个 [SpacingXs] 与列表隔开；
+ * 以前这三行在规则页、云规则页各抄一遍，云规则页那份还比列表多了 4dp 的空。
+ */
+fun Modifier.pageHeaderPadding(top: Dp): Modifier =
+    padding(start = PagePadding, top = top, end = PagePadding, bottom = SpacingXs)
+
 /**
  * 通用间距刻度。
  *

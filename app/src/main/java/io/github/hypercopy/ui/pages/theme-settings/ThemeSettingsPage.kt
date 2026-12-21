@@ -2,7 +2,6 @@ package io.github.hypercopy.ui.pages.themesettings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -10,11 +9,11 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
-import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppColorMode
-import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.pageContentPadding
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -34,12 +33,7 @@ fun ThemeSettingsPage(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = PagePadding,
-            top = topContentPadding,
-            end = PagePadding,
-            bottom = bottomContentPadding,
-        ),
+        contentPadding = pageContentPadding(top = topContentPadding, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         item {

@@ -15,7 +15,7 @@ import io.github.hypercopy.ui.components.RuleSelectionBar
 import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingXxs
-import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.pageHeaderPadding
 
 /**
  * 列表上方那两层：排序/批量浮动条，以及分类胶囊。
@@ -53,14 +53,14 @@ internal fun RulesPageTopBars(
     val context = LocalContext.current
     when {
         sortMode && selectedCategory != RulePageCategory.System -> RuleEditBar(
-            modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = SpacingXs),
+            modifier = Modifier.pageHeaderPadding(topContentPadding),
             onCloseClick = { onSortModeChange(false) },
         )
 
         batchMode && selectedCategory != RulePageCategory.System -> RuleSelectionBar(
             selectedCount = selectedRuleIds.size,
             allSelected = visibleRuleIds.isNotEmpty() && selectedRuleIds.containsAll(visibleRuleIds),
-            modifier = Modifier.padding(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = SpacingXs),
+            modifier = Modifier.pageHeaderPadding(topContentPadding),
             onCloseClick = {
                 onSelectedRuleIdsChange(emptySet())
                 if (editMode) onEditModeChange(false)

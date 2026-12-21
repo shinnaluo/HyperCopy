@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -49,17 +48,18 @@ import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
-import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppTimeText
-import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.ClipboardMonitorMode
-import io.github.hypercopy.ui.framework.isBatteryUnrestricted
-import io.github.hypercopy.ui.framework.isPermissionGranted
-import io.github.hypercopy.ui.framework.openBatterySettings
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
+import io.github.hypercopy.ui.framework.areNotificationsEnabled
+import io.github.hypercopy.ui.framework.isBatteryUnrestricted
+import io.github.hypercopy.ui.framework.isPermissionGranted
+import io.github.hypercopy.ui.framework.openBatterySettings
+import io.github.hypercopy.ui.framework.pageContentPadding
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import io.github.libxposed.service.XposedService
@@ -188,7 +188,7 @@ fun HomePage(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = bottomContentPadding),
+        contentPadding = pageContentPadding(top = topContentPadding, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         item {

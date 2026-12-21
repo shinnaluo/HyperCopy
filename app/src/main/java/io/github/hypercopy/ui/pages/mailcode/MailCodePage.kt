@@ -2,7 +2,6 @@ package io.github.hypercopy.ui.pages.mailcode
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -30,10 +29,11 @@ import io.github.hypercopy.mail.MailPackages
 import io.github.hypercopy.mail.MailPollPolicy
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
-import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.AppTimeText
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.pageContentPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -117,12 +117,7 @@ fun MailCodePage(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = PagePadding,
-            top = topContentPadding,
-            end = PagePadding,
-            bottom = bottomContentPadding,
-        ),
+        contentPadding = pageContentPadding(top = topContentPadding, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
         // 总开关放在最前面：这一页其余各行讲的都是「配置齐不齐」，开关关着时全都

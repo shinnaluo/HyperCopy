@@ -29,20 +29,20 @@ import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.LoadingPage
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.PackageIcon
-import io.github.hypercopy.ui.framework.PageBottomInset
+import io.github.hypercopy.ui.framework.AppIconSize
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
-import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.framework.SpacingXxs
+import io.github.hypercopy.ui.framework.pageContentPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.hypercopy.ui.framework.AppIconSize
 import androidx.compose.ui.unit.Dp
 
 @Composable
@@ -79,7 +79,7 @@ fun AppListPage(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = PagePadding, top = topContentPadding, end = PagePadding, bottom = bottomContentPadding),
+            contentPadding = pageContentPadding(top = topContentPadding, bottom = bottomContentPadding),
             verticalArrangement = Arrangement.spacedBy(SpacingMd),
         ) {
             item {

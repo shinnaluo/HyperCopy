@@ -1,7 +1,6 @@
 package io.github.hypercopy.ui.pages.rules
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,9 +19,9 @@ import io.github.hypercopy.data.rules.CloudRule
 import io.github.hypercopy.ui.components.HyperSearchBar
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.titleRes
-import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingXs
+import io.github.hypercopy.ui.framework.pageContentPadding
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -60,12 +59,7 @@ internal fun CloudRulesListBody(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = PagePadding,
-            top = SpacingXs,
-            end = PagePadding,
-            bottom = bottomContentPadding,
-        ),
+        contentPadding = pageContentPadding(top = SpacingXs, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(SpacingSm),
     ) {
         item {

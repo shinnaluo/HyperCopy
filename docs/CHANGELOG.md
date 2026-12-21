@@ -1,3 +1,19 @@
+## v1.351 — 布局逻辑复杂：页面内边距的手写四元组收成两个函数
+
+11 个页面各写一遍 `PaddingValues(start = PagePadding, top = …, end = PagePadding, bottom = …)`，
+3 处页头各写一遍 `Modifier.padding(start = PagePadding, …)`。左右两边永远是同一个值，
+却每次都靠人记得写全——这正是「新加一个页面时容易只写一边」的地方。
+
+| 找到的问题 | 为什么算问题 | 怎么修 |
+|---|---|---|
+| 左右内边距 `PagePadding` 在 14 处逐个手写，其中页头那 3 处还各自叠 `SpacingXs`、`SpacingXxs` | 同一个「页面左右固定留白」的规则抄了 14 遍，改一次要动 14 个文件；漏写一边不会报错，只会让那一页的内容顶到屏幕边缘 | `AppDimens` 新增 `pageContentPadding(top, bottom)`（左右固定 `PagePadding`）与 `Modifier.pageHeaderPadding(top)`（左右 `PagePadding` + 底 `SpacingXs`），11 处内容区 + 3 处页头全部改用它；新增 `PagePaddingSourceTest` 3 条钉住「除 `AppDimens` 外不许再出现手写四元组」「至少 10 个文件在用 helper」「helper 本体左右必须来自 `PagePadding`」 |
+| 收口时留下了 12 处已经用不到的 import（各页的 `PaddingValues`、`CloudRulesList` 的 `PagePadding`、`RulesPageTopBars` 的 `SpacingXs`） | 编译不报错，但会让「这个文件到底还用不用 PaddingValues」这种问题每次都得重新看一遍 | 一并删掉；`UnusedImportTest` 原本就会抓这类残留，这次是它先红才发现的 |
+
+核过没问题：`RulesPageTopBars` 里那条胶囊行的内边距带条件（排序/批量态用 8.dp、平时用 `topContentPadding`，底部是 `SpacingXxs`），
+规则与页面内容区不同，**没有**塞进 helper，保持原样；`Modifier.pageHeaderPadding` 只承担「左右 + 底 SpacingXs」这一种形态。
+
+单测 863 → **866**（新增 `PagePaddingSourceTest` 3 条）
+
 ## v1.350 — 邮件验证码：邮件到了却一声不响（通知催查被冷却挡掉 + 退避超过新鲜窗口）
 
 真机反馈：10:31 收到 QQ 邮箱的 Microsoft 登录码邮件，模块什么都没做。日志（`hypercopy-log-20261221-1031.txt`）
