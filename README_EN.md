@@ -299,7 +299,8 @@ To use it, drop the whole `skills/hypercopy` directory into your agent's skills 
 This project is a fork of [1812z/HyperCopy](https://github.com/1812z/HyperCopy).
 
 - Original author: **1812z** (original design and implementation)
-- Current maintainer: **shinnaluo** (rule set, rule import/export, "cloud fetch → official app → browser" fallback chain, background overhead optimizations)
+- Current maintainer: **shinnaluo** (rule set, rule import/export, "cloud fetch → official app → browser" fallback chain, background overhead optimizations; porting and acceptance of the SMS code / interception / records capabilities)
+- Where ported capabilities come from: [xinyi-relay](https://gitlab.com/magisk3171/xinyi-relay) (信驿 Relay, GPL-3.0) and its rule submodule `magisk-smscode-rules`. The SMS code rule set, SMS interception and masking, delete-after-extract and notification records/statistics were rebuilt from that project onto this project's settings and UI; rule data also borrowed from its `cn.general.default`, ICBC and China Mobile presets.
 
 Upstream has been inactive for a long time, so this repository is maintained independently. Rules are published from [HyperCopy_Rules](https://github.com/shinnaluo/HyperCopy_Rules), and releases are published in this repository.
 
@@ -345,7 +346,7 @@ Recent releases (full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)):
 
 ## License
 
-The license file is not available yet. Issues and PRs are welcome.
+[GPL-3.0](LICENSE). Because the SMS code and interception capabilities above are ported from xinyi-relay (GPL-3.0), this repository as a whole is released under GPL-3.0: distributing binaries or modified versions requires making the source available. Issues and PRs are welcome.
 
 <div align="center">
 

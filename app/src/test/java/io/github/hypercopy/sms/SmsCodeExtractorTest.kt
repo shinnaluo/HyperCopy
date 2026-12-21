@@ -15,6 +15,15 @@ class SmsCodeExtractorTest {
     }
 
     @Test
+    fun picksNumberAfterVerificationPasswordKeyword() {
+        // 工行与移动把验证码写成「验证密码」，关键词表里没有这条就整条短信都认不出
+        assertEquals(
+            "123456",
+            SmsCodeExtractor.extract("短信验证密码：123456，（短信编号：1001），请勿泄露验证码。【工商银行】"),
+        )
+    }
+
+    @Test
     fun picksNumberAfterEnglishKeyword() {
         assertEquals("8888", SmsCodeExtractor.extract("Your code is 8888. Do not share it."))
     }

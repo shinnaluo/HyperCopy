@@ -128,6 +128,21 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 </tr>
 
 <tr>
+<td width="50%">
+
+### 🛡 短信拦截与脱敏
+黑名单号码整号拦截，关键词白名单优先放行、黑名单命中即拦；拦下的短信不弹岛、可按设置脱敏后再记。可选「取到验证码后删掉这条短信」和「拦截时连短信通知一起静音」。
+
+</td>
+<td width="50%">
+
+### 🗃 记录与统计
+验证码、短信、通知、通话、拦截五类记录收在同一页，按天统计命中与拦截条数，可按「未识别」筛出没取到码的那些。
+
+</td>
+</tr>
+
+<tr>
 <td colspan="2">
 
 ### 🔍 规则诊断
@@ -320,7 +335,8 @@ CI 在 `.github/workflows/android-build.yml`，只能手动 dispatch（先 `test
 本项目 fork 自 [1812z/HyperCopy](https://github.com/1812z/HyperCopy)。
 
 - 原作者：**1812z**（原始设计与实现）
-- 当前维护：**shinnaluo**（规则体系、规则导入导出、云取三级退让、后台开销优化）
+- 当前维护：**shinnaluo**（规则体系、规则导入导出、云取三级退让、后台开销优化；验证码/拦截/记录三条线的能力移植与验收）
+- 能力移植来源：[xinyi-relay](https://gitlab.com/magisk3171/xinyi-relay)（信驿 Relay，GPL-3.0）及其规则子模块 `magisk-smscode-rules`。验证码规则库、短信拦截与脱敏、取码后删短信、通知记录与统计这几块，结构取自该项目并按本项目的设置项与界面重写；规则数据另对齐了它的 `cn.general.default`、工行、中国移动等预设。
 
 上游长期未更新，本仓库独立维护：规则文件由 [HyperCopy_Rules](https://github.com/shinnaluo/HyperCopy_Rules) 提供，版本发布在本仓库 Releases。
 
@@ -371,7 +387,7 @@ CI 在 `.github/workflows/android-build.yml`，只能手动 dispatch（先 `test
 
 ## 许可证
 
-许可证文件待补充。欢迎 Issue 与 PR。
+[GPL-3.0](LICENSE)。因为上述验证码与拦截能力移植自信驿 Relay（GPL-3.0），本仓库整体按 GPL-3.0 发布：分发二进制或修改版时需要一并提供源码。欢迎 Issue 与 PR。
 
 <div align="center">
 

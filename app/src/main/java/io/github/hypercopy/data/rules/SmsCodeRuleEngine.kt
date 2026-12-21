@@ -47,28 +47,47 @@ object SmsCodeRuleEngine {
     /** 一条规则在给定文本里挑码：先看关键词后面那一小段，找不到再看全篇。 */
     private fun matchByKeywords(text: String, rule: SmsCodeRule): String? {
         val window = keywordWindow(text, rule.keywords) ?: return null
-        return firstCodeIn(window, rule) ?: firstCodeIn(text, rule)
+        return firstCodeIn(window.text, rule, window.keepOut) ?: firstCodeIn(text, rule)
     }
 
-    /** 取最早出现的那个关键词后面 [WINDOW] 个字；关键词为空时返回整段（跟着上面那条规则走全篇找）。 */
-    private fun keywordWindow(text: String, keywords: List<String>): String? {
-        if (keywords.isEmpty()) return text
+    /**
+     * 取最早出现的那个关键词后面 [WINDOW] 个字，并记下窗口里每一处关键词的位置。
+     *
+     * 关键词本身就是数字（12306、10086、95588）时，挑码那一步要把这些位置跳过去，否则号段会被当成验证码。
+     * 关键词为空时返回整段（跟着上面那条规则走全篇找），没有要跳过的地方。
+     */
+    private fun keywordWindow(text: String, keywords: List<String>): KeywordWindow? {
+        val usable = keywords.filter { it.isNotBlank() }
+        if (usable.isEmpty()) return KeywordWindow(text, emptyList())
         var bestIndex = -1
-        keywords.forEach { keyword ->
-            if (keyword.isBlank()) return@forEach
+        usable.forEach { keyword ->
             val index = text.indexOf(keyword, ignoreCase = true)
             if (index >= 0 && (bestIndex < 0 || index < bestIndex)) bestIndex = index
         }
         if (bestIndex < 0) return null
         val end = (bestIndex + WINDOW).coerceAtMost(text.length)
-        return text.substring(bestIndex, end)
+        val window = text.substring(bestIndex, end)
+        val keepOut = usable.flatMap { keyword ->
+            generateSequence(window.indexOf(keyword, ignoreCase = true)) { prev ->
+                window.indexOf(keyword, prev + 1, ignoreCase = true).takeIf { it >= 0 }
+            }.map { start -> start until (start + keyword.length) }.toList()
+        }
+        return KeywordWindow(window, keepOut)
     }
 
-    private fun firstCodeIn(text: String, rule: SmsCodeRule): String? {
+    private class KeywordWindow(val text: String, val keepOut: List<IntRange>)
+
+    private fun firstCodeIn(
+        text: String,
+        rule: SmsCodeRule,
+        keepOut: List<IntRange> = emptyList()
+    ): String? {
         // 形状按「最宽松的并集」一次扫完，再逐个按长度和实际形态筛：
         // 分开扫的话，同一条规则里 Digits 和 Alnum 的先后会影响结果
         val candidates = patternFor(rule.shapes).findAll(text)
         for (candidate in candidates) {
+            val range = candidate.range
+            if (keepOut.any { range.first <= it.last && range.last >= it.first }) continue
             val value = candidate.value
             if (accepts(value, rule)) return value
         }

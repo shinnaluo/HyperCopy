@@ -50,6 +50,53 @@ class SmsCodeRuleEngineTest {
     }
 
     @Test
+    fun `工行与移动的验证密码写法也能认出码`() {
+        val bank = match("您的手机号验证业务短信验证密码：123456，（短信编号：1001），请勿泄露短信验证码。【工商银行】")
+        assertEquals("123456", bank?.code)
+        assertEquals("银行", bank?.rule?.name)
+
+        val carrier = match("【中国移动客户端】验证密码：037481。您正在中国移动线上渠道办理业务。")
+        assertEquals("037481", carrier?.code)
+        assertEquals("运营商", carrier?.rule?.name)
+    }
+
+    @Test
+    fun `证券基金保险短信由专项规则认出来`() {
+        val result = match("【华泰证券】您正在登录涨乐财富通，验证码 612038，请勿泄露。")
+        assertEquals("612038", result?.code)
+        assertEquals("证券基金保险", result?.rule?.name)
+    }
+
+    @Test
+    fun `出行与航旅短信由专项规则认出来`() {
+        val result = match("【铁路12306】您的验证码为 726451，请勿告知他人。")
+        assertEquals("726451", result?.code)
+        assertEquals("出行与航旅", result?.rule?.name)
+    }
+
+    @Test
+    fun `企业办公短信由专项规则认出来`() {
+        val result = match("【钉钉】验证码 583920，用于登录钉钉账号。")
+        assertEquals("583920", result?.code)
+        assertEquals("企业办公", result?.rule?.name)
+    }
+
+    @Test
+    fun `游戏与教育短信各归各的规则`() {
+        val game = match("【米哈游】您的验证码为 481902，5 分钟内有效。")
+        assertEquals("游戏", game?.rule?.name)
+        val edu = match("【学信网】您的验证码是 630517，请勿泄露。")
+        assertEquals("教育", edu?.rule?.name)
+    }
+
+    @Test
+    fun `海外服务短信由专项规则认出来`() {
+        val result = match("Your PayPal verification code is 731284.")
+        assertEquals("731284", result?.code)
+        assertEquals("海外服务", result?.rule?.name)
+    }
+
+    @Test
     fun `关掉规则后它不再参与匹配`() {
         val disabled = rules.map { if (it.id == "sms.general.cn") it.copy(enabled = false) else it }
         assertNull(SmsCodeRuleEngine.match("您的验证码是 4821，请勿告诉他人。", disabled))
@@ -113,6 +160,16 @@ class SmsCodeRuleEngineTest {
         val result = match("【中国移动】您本次登录的动态密码为 604218，如非本人操作请忽略本短信。")
         assertEquals("604218", result?.code)
         assertEquals("运营商", result?.rule?.name)
+    }
+
+    @Test
+    fun `关键词本身是号段时不当成验证码`() {
+        // 10086 / 12306 这类关键词本身就是数字，窗口从关键词起算时不能把它当成码
+        val carrier = match("【10086】您的短信验证码为 884213，请勿转发。")
+        assertEquals("884213", carrier?.code)
+
+        val travel = match("【12306】您的验证码为 726451，5 分钟内有效。")
+        assertEquals("726451", travel?.code)
     }
 
     @Test
