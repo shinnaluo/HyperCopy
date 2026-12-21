@@ -22,4 +22,20 @@ object MailRecency {
         if (sentAt > now) return true
         return now - sentAt <= windowMinutes * 60_000L
     }
+
+    /**
+     * 这一轮允许的最大邮件年龄。
+     *
+     * 基础窗口就是「码还可能有用」的那 30 分钟。但轮询会退避：白天最多 1 小时、夜间也是 1 小时
+     * （见 [MailPollPolicy]）。一封邮件完全可能正好落在上一轮之后、下一轮才被看到，那时它已经
+     * 五十几分钟了，按 30 分钟判就必然被当成过期丢掉——用户那边看到的就是「邮件收到了，
+     * 模块一声不响」。
+     *
+     * 所以窗口补上本轮实际间隔，并且最多翻一倍：退避到 1 小时就是 60 分钟，再久仍然算旧邮件，
+     * 「把几天前的旧码写进剪贴板」这条底线没破。
+     */
+    fun windowMinutes(baseMinutes: Long, intervalMinutes: Long): Long {
+        if (baseMinutes <= 0L) return baseMinutes
+        return (baseMinutes + intervalMinutes.coerceAtLeast(0L)).coerceAtMost(baseMinutes * 2)
+    }
 }

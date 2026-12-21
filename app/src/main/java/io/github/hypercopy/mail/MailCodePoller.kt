@@ -129,15 +129,27 @@ object MailCodePoller {
      * 界面上点「立即检查」不走这里，直接调 [pollNow]：那条路要能拿到去向（
      * [MailPollResult]），也要能绕开这两道闸。
      */
-    fun requestPoll(context: Context) {
+    fun requestPoll(context: Context, urgent: Boolean = false) {
         val app = context.applicationContext
         val settings = SettingsRepository(app)
         if (!settings.readMailCodeEnabled() || !settings.hasMailImapAccount()) return
         if (!isInteractive(app)) return
-        val cooldown = MailPollPolicy.opportunisticCooldownMillis(settings.readMailEmptyStreak())
+        // 「刚弹了一条新邮件通知」不走亮屏的 2–15 分钟冷却：邮件已经躺在服务器上了，
+        // 让用户盯着一个正常的码干等一小时闹钟，是这个功能最难受的失败方式。
+        // urgent 只留 30 秒防抖，挡的是同一条通知连弹几次。
+        val cooldown = if (urgent) {
+            MailPollPolicy.URGENT_DEBOUNCE_MILLIS
+        } else {
+            MailPollPolicy.opportunisticCooldownMillis(settings.readMailEmptyStreak())
+        }
         // 时间往回改过的话差值是负数，不能当成「刚查过」——否则时钟错了多久就多久不补查
         val sinceLast = System.currentTimeMillis() - settings.readMailLastPollAt()
-        if (sinceLast in 0 until cooldown) return
+        if (sinceLast in 0 until cooldown) {
+            // 以前这里静默返回：日志里一行都不留，事后完全分不清「没收到通知」
+            // 和「收到了但被冷却挡回去」——这一轮就是这么瞎掉的
+            HyperLog.d(TAG, "mail poll skipped, ${(cooldown - sinceLast) / 1000}s of cooldown left")
+            return
+        }
         pollExecutor().execute {
             runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }
         }
@@ -166,6 +178,12 @@ object MailCodePoller {
             }
             val previous = settings.readMailStatus()
             val streakBefore = settings.readMailEmptyStreak()
+            // 这一轮是在什么间隔上跑的要记下来：邮件可能是上一轮之后才到的，
+            // 用固定的 30 分钟窗口判就会把它当过期（见 MailRecency.windowMinutes）
+            val intervalMinutes = MailPollPolicy.timerIntervalMillis(
+                hour = java.time.LocalTime.now().hour,
+                emptyStreak = streakBefore,
+            ) / 60_000L
             settings.persistMailLastPollAt(System.currentTimeMillis())
             // 先把下一轮排上再连网：系统随时可能在收信途中把进程收掉，只靠 finally 里排的话，
             // 被收掉的那一次之后整条兜底通道就没有下一次闹钟了，而且用户看不到任何异常。
@@ -193,7 +211,7 @@ object MailCodePoller {
                     settings.persistMailStatus(Config.MAIL_STATUS_NETWORK)
                 }
 
-                is ImapClient.Outcome.Messages -> handleMessages(app, settings, outcome)
+                is ImapClient.Outcome.Messages -> handleMessages(app, settings, outcome, intervalMinutes)
             }
             // 空查连击只在这里更新：取到新邮件就清零，否则累加，下一轮的间隔由它决定
             val hadMessages = outcome is ImapClient.Outcome.Messages && outcome.list.isNotEmpty()
@@ -217,6 +235,7 @@ object MailCodePoller {
         app: Context,
         settings: SettingsRepository,
         outcome: ImapClient.Outcome.Messages,
+        intervalMinutes: Long,
     ) {
         val list = outcome.list
         // UIDVALIDITY 变了说明服务器把 UID 从头重新数过，本地游标已经没有意义：
@@ -232,11 +251,12 @@ object MailCodePoller {
         var dispatched = 0
         var skippedStale = 0
         var staleOldest = 0L
+        val window = MailRecency.windowMinutes(Config.MAIL_FRESH_MINUTES, intervalMinutes)
         if (!warmStart) {
             val now = System.currentTimeMillis()
             list.forEach { message ->
                 if (message.uid > maxUid) maxUid = message.uid
-                if (!MailRecency.isFresh(message.sentAt, now, Config.MAIL_FRESH_MINUTES)) {
+                if (!MailRecency.isFresh(message.sentAt, now, window)) {
                     skippedStale++
                     // 记下最久的那封有多旧：用户要知道的是「我错过了多久」，不是精确到秒
                     if (message.sentAt > 0) {
@@ -278,7 +298,7 @@ object MailCodePoller {
         HyperLog.d(
             TAG,
             "mail poll fetched ${list.size}, dispatched=$dispatched, stale=$skippedStale, " +
-                "warmStart=$warmStart, cursor=$maxUid",
+                "window=${window}m, warmStart=$warmStart, cursor=$maxUid",
         )
     }
 

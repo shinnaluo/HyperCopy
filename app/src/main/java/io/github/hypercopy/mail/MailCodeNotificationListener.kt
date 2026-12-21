@@ -101,13 +101,14 @@ class MailCodeNotificationListener : NotificationListenerService() {
         // 通知只写了「请查看邮件」。后两种才值得动 OCR 和一次收信；促销、账单、发货通知
         // 同样「没有数字」，但一天十几封，全拉去跑 ML Kit 纯属白耗电，先用意图词过一道。
         if (body.isEmpty() || body.none { it.isDigit() }) {
-            if (!MailIntent.hasCodeIntent(body) && !MailIntent.hasCodeIntent(senderHint)) {
-                HyperLog.d(TAG, "mail notification without code intent, skipped")
-                return
-            }
-            if (!tryImageThenPoll(posted, label, senderHint)) {
-                MailCodePoller.requestPoll(this)
-            }
+            // 正文没有数字只说明「码不在通知里」，不代表这封不是发码邮件：QQ 邮箱的通知常常
+            // 只写发件人和标题。白名单邮箱 App 弹了新邮件本身就是最强的信号——刚有东西进了
+            // 收件箱，先催一次强查（绕开亮屏冷却），再看要不要动 OCR。
+            // 意图词只用来决定 OCR：促销、账单、发货通知同样没有数字，但没必要跑 ML Kit。
+            val looksLikeCode = MailIntent.hasCodeIntent(body) || MailIntent.hasCodeIntent(senderHint)
+            if (looksLikeCode && tryImageThenPoll(posted, label, senderHint)) return
+            HyperLog.d(TAG, "mail notification from $label without digits, ask urgent poll")
+            MailCodePoller.requestPoll(this, urgent = true)
             return
         }
 
@@ -143,7 +144,7 @@ class MailCodeNotificationListener : NotificationListenerService() {
             } else {
                 // 通知里确实有图却没认出码：记一条再催轮询，别让用户以为邮件根本没到
                 runCatching { SmsCodeDispatcher.recordImageMiss(this, label, senderHint) }
-                runCatching { MailCodePoller.requestPoll(this) }
+                runCatching { MailCodePoller.requestPoll(this, urgent = true) }
             }
         }
         return true

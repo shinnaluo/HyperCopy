@@ -33,7 +33,7 @@ class MailPollStructureTest {
         assertTrue("开跑前排完要记下来", body.contains("armed = true"))
         assertTrue("finally 里只在没排过时补排", body.contains("if (!armed) schedule(app)"))
         assertEquals("pollNow 里排闹钟只能有两处：开跑前一处 + finally 的兜底一处", 2, body.split("schedule(app)").size - 1)
-        assertTrue("这一批的处理应当整体交给 handleMessages", body.contains("handleMessages(app, settings, outcome)"))
+        assertTrue("这一批的处理应当整体交给 handleMessages", body.contains("handleMessages(app, settings, outcome"))
     }
 
     @Test

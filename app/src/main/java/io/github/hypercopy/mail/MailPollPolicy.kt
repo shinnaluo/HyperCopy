@@ -35,6 +35,15 @@ internal object MailPollPolicy {
     /** 亮屏补查的基础冷却：2 分钟。比原来那 1 分钟松一档，用户感觉不到差别。 */
     const val OPPORTUNISTIC_BASE_MILLIS = 2 * 60_000L
 
+    /**
+     * 邮箱 App 刚弹了一条新邮件通知时的防抖。
+     *
+     * 这条信号比「亮屏」强得多：屏幕上真的多了一封邮件，用户的码很可能就在里面，所以它不走
+     * 2–15 分钟的亮屏冷却，只留 30 秒防抖——同一条通知连弹几次（或一次进来五封营销邮件）时
+     * 不至于把 IMAP 连打十几遍。
+     */
+    const val URGENT_DEBOUNCE_MILLIS = 30_000L
+
     /** 亮屏补查退避后的上限：15 分钟，正好等于白天的定时间隔，再长就纯属靠闹钟了。 */
     const val OPPORTUNISTIC_MAX_MILLIS = 15 * 60_000L
 

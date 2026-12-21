@@ -85,4 +85,13 @@ class MailPollPolicyTest {
     fun nextPollIsUnknownBeforeTheFirstRun() {
         assertNull(MailPollPolicy.nextPollAtMillis(0L, hour = 10, emptyStreak = 0))
     }
+
+    @Test
+    fun urgentPollingOnlyDebouncesForHalfAMinute() {
+        // 邮箱 App 弹了新邮件要立刻查：防抖必须明显短于亮屏冷却的起点，否则等于又加了一道冷却
+        assertTrue(MailPollPolicy.URGENT_DEBOUNCE_MILLIS < MailPollPolicy.OPPORTUNISTIC_BASE_MILLIS)
+        assertEquals(30_000L, MailPollPolicy.URGENT_DEBOUNCE_MILLIS)
+        // 同一条通知连弹几次也不会把 IMAP 连打十几遍
+        assertTrue(MailPollPolicy.URGENT_DEBOUNCE_MILLIS >= 15_000L)
+    }
 }
