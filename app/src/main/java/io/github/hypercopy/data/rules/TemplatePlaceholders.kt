@@ -21,7 +21,7 @@ internal enum class TemplateIssueReason {
 internal data class TemplateIssue(val key: String, val reason: TemplateIssueReason)
 
 /** 内置变量：引擎一定会塞进参数表，与提取正则无关。 */
-private val BUILTIN_TEMPLATE_KEYS = setOf("input", "redirectUrl", "code")
+private val BUILTIN_TEMPLATE_KEYS = setOf("input", "redirectUrl", "code") + URL_PART_KEYS
 
 private val TEMPLATE_PLACEHOLDER = Regex("""\$\{(raw:|urlenc:|url:)?([^}]+)\}""")
 private val SEQUENCE_KEY = Regex("""^r(\d+)$""")
@@ -38,7 +38,8 @@ internal fun templateIssues(template: String, extractionRegexes: List<String>): 
     val groupCounts = extractionRegexes.map(::captureGroupCountOrNull)
     val totalGroups = groupCounts.sumOf { it ?: 0 }
     TEMPLATE_PLACEHOLDER.findAll(template).forEach { match ->
-        val key = match.groupValues[2].trim()
+        // 变量名后面可能挂着变换后缀（`${r1_b64_dec}`），体检只看变量名本身
+        val key = splitTransforms(match.groupValues[2]).first
         if (key.isEmpty() || key in BUILTIN_TEMPLATE_KEYS) return@forEach
         val issue = when {
             SEQUENCE_KEY.matches(key) -> {

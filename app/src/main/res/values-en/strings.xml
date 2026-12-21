@@ -262,6 +262,8 @@
     <string name="editor_placeholder_help_regex_group"><![CDATA[${r1_2}: Second capture group of extraction regex 1.]]></string>
     <string name="editor_placeholder_help_raw"><![CDATA[${raw:r1}: Insert the parameter as-is without URL encoding, useful for intent:// templates.]]></string>
     <string name="editor_placeholder_help_urlenc"><![CDATA[${urlenc:input}: Extracts the first URL then URL-encodes it, for nesting a link inside another link query parameter, so the ampersand will not cut it off.]]></string>
+    <string name="editor_placeholder_help_transform"><![CDATA[${r1_url_dec_b64_dec}: Append _url_dec / _url_enc / _b64_dec / _b64_enc to a variable name to transform it, left to right, chainable. QQ group shares and some short links wrap the real link twice.]]></string>
+    <string name="editor_placeholder_help_url_part"><![CDATA[${host}, ${scheme}, ${path}, ${query}: Parts of the first link, for schemes that need a single component; ${url} is the whole link.]]></string>
     <string name="editor_placeholder_help_code"><![CDATA[${code}: Auto-detects an access code from "code: ab12", "?pwd=ab12" or the 4 chars after # in a 115 link.]]></string>
     <string name="editor_placeholder_copied">Copied: %1$s</string>
     <string name="editor_default_address_name">Address rule</string>

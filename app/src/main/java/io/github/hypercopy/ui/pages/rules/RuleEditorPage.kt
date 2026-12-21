@@ -529,6 +529,8 @@ private fun PlaceholderHelpCard() {
         PlaceholderHelp("${'$'}{input}", stringResource(R.string.editor_placeholder_help_input)),
         PlaceholderHelp("${'$'}{url:input}", stringResource(R.string.editor_placeholder_help_url_input)),
         PlaceholderHelp("${'$'}{urlenc:input}", stringResource(R.string.editor_placeholder_help_urlenc)),
+        PlaceholderHelp("${'$'}{r1_url_dec_b64_dec}", stringResource(R.string.editor_placeholder_help_transform)),
+        PlaceholderHelp("${'$'}{host}", stringResource(R.string.editor_placeholder_help_url_part)),
         PlaceholderHelp("${'$'}{redirectUrl}", stringResource(R.string.editor_placeholder_help_redirect)),
         PlaceholderHelp("${'$'}{r1}", stringResource(R.string.editor_placeholder_help_regex)),
         PlaceholderHelp("${'$'}{r1_2}", stringResource(R.string.editor_placeholder_help_regex_group)),

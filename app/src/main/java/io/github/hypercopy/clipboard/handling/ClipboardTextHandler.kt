@@ -23,6 +23,7 @@ import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
 import io.github.hypercopy.data.rules.firstMissingTargetMatch
+import io.github.hypercopy.data.rules.redispatchRule
 import io.github.hypercopy.data.rules.resolveRuleCandidates
 import io.github.hypercopy.data.AppIoScope
 import kotlinx.coroutines.launch
@@ -161,6 +162,7 @@ object ClipboardTextHandler {
                     input,
                     settings,
                     source,
+                    rules = rules,
                     alternatives = buildAlternatives(
                         appContext,
                         input,
@@ -251,6 +253,7 @@ object ClipboardTextHandler {
         input: String,
         settings: SettingsRepository.ClipboardSettings,
         source: String,
+        rules: List<RuleConfig>,
         alternatives: List<PendingJump>,
     ) {
         val stripTracking = settings.stripTrackingParams
@@ -267,7 +270,19 @@ object ClipboardTextHandler {
             AppIoScope.launch {
                 val redirectedUrl = OneRedirectResolver.resolve(resolveUrl)
                 HyperLog.d(TAG, "redirect parse url: $redirectedUrl")
-                val intent = rule.parseIntent(
+                // 松开短链之后，真地址常常归另一条规则管（短链 → 淘宝/夸克分享页）。
+                // 这里换规则重拼一次意图，换不到就还用入口这条。
+                val effective = redispatchRule(
+                    resolvedUrl = redirectedUrl,
+                    currentRuleId = rule.id,
+                    rules = rules,
+                    packageManager = context.packageManager,
+                    isGenericBrowser = { packageName -> SystemLinkHandler.isGenericWebPackage(context, packageName) },
+                )
+                if (effective != null) HyperLog.d(TAG, "redispatch ${rule.name} -> ${effective.name}")
+                // 换到哪条规则，后面的模板、目标包、清空开关就都跟那条走
+                val activeRule = effective ?: rule
+                val intent = activeRule.parseIntent(
                     redirectedUrl,
                     requireMatch = false,
                     extraParameters = mapOf("input" to input, "redirectUrl" to redirectedUrl),
@@ -279,21 +294,21 @@ object ClipboardTextHandler {
                         context,
                         EventKind.Timeout,
                         R.string.event_detail_parse_failed,
-                        rule.name,
+                        activeRule.name,
                     )
                     fallbackToSystemLink(context, redirectedUrl, settings, source)
                     return@launch
                 }
-                val targetPackageName = jumpPackageName(context, rule.target.packageName, intent)
+                val targetPackageName = jumpPackageName(context, activeRule.target.packageName, intent)
                 submitJump(
                     context,
                     PendingJump.IntentJump(
-                        title = rule.name,
+                        title = activeRule.name,
                         intent = intent,
                         packageName = targetPackageName,
-                        ruleId = rule.id,
+                        ruleId = activeRule.id,
                     ),
-                    rule.clearClipboardAfterJump,
+                    activeRule.clearClipboardAfterJump,
                     alternatives = alternatives,
                     sourceText = input,
                 )

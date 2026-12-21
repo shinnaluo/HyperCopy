@@ -165,6 +165,29 @@ fun resolveRuleCandidates(
 }
 
 /**
+ * 二次分发：短链解析出来的真实地址，往往落在**另一条**规则的射程里。
+ *
+ * 典型链路是「t.cn 短链 → 淘宝商品」「dwz 短链 → 夸克网盘分享」：入口那条规则只负责把短链解开，
+ * 真地址该由另一条规则的模板去拼深链。老逻辑解开之后还用入口规则自己拼参数，抽不到就报「解析失败」。
+ *
+ * 这里直接复用 [resolveRuleCandidates]，所以优先级、分组、同包去重、浏览器兜底的口径一个字都没改；
+ * 唯一的过滤是「跳回自己没意义」，所以命中的还是当前这条规则时就当没发生。
+ */
+fun redispatchRule(
+    resolvedUrl: String,
+    currentRuleId: String,
+    rules: List<RuleConfig>,
+    packageManager: PackageManager? = null,
+    isGenericBrowser: (String) -> Boolean = { false },
+): RuleConfig? = resolveRuleCandidates(
+    text = resolvedUrl,
+    rules = rules,
+    packageManager = packageManager,
+    limit = 1,
+    isGenericBrowser = isGenericBrowser,
+).firstOrNull()?.rule?.takeIf { it.id != currentRuleId }
+
+/**
  * 目标包是否已安装：结果缓存 60 秒。
  * 以前每次命中断言都要跨进程问 PackageManager，一轮复制会问好几次；
  * 装上/卸掉 App 后最多一分钟自动失效，不影响「云取 → 官方 → 浏览器」的退让判断。
@@ -337,18 +360,116 @@ internal fun RuleTarget.resolveTemplate(
     encode: (String) -> String = Uri::encode,
 ): String = PLACEHOLDER_REGEX.replace(template) { match ->
     val prefix = match.groupValues[1]
-    val key = match.groupValues[2]
-    val value = parameters[key]
+    // 变量名后面可以挂变换后缀：`${r1_url_dec_b64_dec}`。先剥掉后缀再查值，
+    // 查到值之后按书写顺序（从左到右）依次变换
+    val (key, transforms) = splitTransforms(match.groupValues[2])
+    val base = parameters[key] ?: urlPartValue(key, parameters)
     when {
         // 认不出的占位符（含变量名写错）一律清成空串，和旧的兜底行为一致
-        value == null -> ""
-        prefix == "raw:" -> value
-        prefix == "url:" -> extractFirstInputUrl(value) ?: value
-        prefix == "urlenc:" -> encode(extractFirstInputUrl(value) ?: value)
-        key == "input" || key == "redirectUrl" -> value
-        else -> encode(value)
+        base == null -> ""
+        transforms.isNotEmpty() -> {
+            val value = applyTransforms(base, transforms)
+            if (prefix == "raw:") value else encode(value)
+        }
+        prefix == "raw:" -> base
+        prefix == "url:" -> extractFirstInputUrl(base) ?: base
+        prefix == "urlenc:" -> encode(extractFirstInputUrl(base) ?: base)
+        key == "input" || key == "redirectUrl" || key in URL_PART_KEYS -> base
+        else -> encode(base)
     }
 }
+
+/**
+ * 模板里的变换后缀。
+ *
+ * 抄的是一墨工具的写法（`{1_url_dec_b64_dec}`）：分享链接常常被「URL 编码一层、Base64 再套一层」，
+ * 例如 QQ 群分享的 `busi_data=`，不解码就永远拼不出能给目标 App 的地址。
+ * 后缀可以叠，按从左到右的顺序作用，`url_dec_b64_dec` 的意思是「先 URL 解码，再 Base64 解码」。
+ *
+ * 之所以做成后缀而不是再加 `${b64dec:...}` 这样的前缀：前缀位已经被 `raw:` / `url:` / `urlenc:` 占了，
+ * 而这两类是正交的（先解码，再决定编不编码），挤在同一个位置会没法表达「解码后再原样拼」。
+ */
+internal val TRANSFORM_TOKENS = listOf("url_enc", "url_dec", "b64_enc", "b64_dec")
+
+/** 把 `r1_url_dec_b64_dec` 拆成 `r1` 与 `[url_dec, b64_dec]`；没有后缀时原样返回、变换表为空。 */
+internal fun splitTransforms(key: String): Pair<String, List<String>> {
+    var base = key.trim()
+    val transforms = ArrayList<String>(2)
+    while (true) {
+        val token = TRANSFORM_TOKENS.firstOrNull { base.endsWith("_$it") } ?: break
+        transforms.add(0, token)
+        base = base.dropLast(token.length + 1)
+    }
+    return base to transforms
+}
+
+/** 依次执行变换；任何一步失败都退回上一步的值——宁可拼出原文，也不要拼出半个地址。 */
+internal fun applyTransforms(value: String, transforms: List<String>): String {
+    var current = value
+    transforms.forEach { token ->
+        current = when (token) {
+            "url_dec" -> urlDecode(current) ?: current
+            "url_enc" -> urlEncode(current) ?: current
+            "b64_dec" -> base64Decode(current) ?: current
+            "b64_enc" -> base64Encode(current) ?: current
+            else -> current
+        }
+    }
+    return current
+}
+
+/** `+` 在表单编码里代表空格，先换成 %2B 再解，否则 Base64 里的 `+` 会被吃掉。 */
+private fun urlDecode(value: String): String? =
+    runCatching { java.net.URLDecoder.decode(value.replace("+", "%2B"), "UTF-8") }.getOrNull()
+
+private fun urlEncode(value: String): String? =
+    runCatching { java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20") }.getOrNull()
+
+/**
+ * Base64 解码：分享参数里标准表和 URL 安全表都见过（`+`/`/` 与 `-`/`_`），
+ * 补齐 padding 后两种都试一遍。解出来不是合法 UTF-8 时判失败，避免把二进制垃圾当链接拼进去。
+ */
+private fun base64Decode(value: String): String? {
+    val compact = value.trim().replace("\r", "").replace("\n", "")
+    if (compact.isEmpty()) return null
+    val padded = compact + "=".repeat((4 - compact.length % 4) % 4)
+    for (decoder in listOf<java.util.Base64.Decoder>(java.util.Base64.getDecoder(), java.util.Base64.getUrlDecoder())) {
+        val bytes = runCatching { decoder.decode(padded) }.getOrNull() ?: continue
+        val text = runCatching { java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString() }
+            .getOrNull() ?: continue
+        if (text.isNotEmpty()) return text
+    }
+    return null
+}
+
+private fun base64Encode(value: String): String? =
+    runCatching { java.util.Base64.getEncoder().encodeToString(value.toByteArray(Charsets.UTF_8)) }.getOrNull()
+
+/**
+ * 链接部件占位符：`${url}` `${scheme}` `${host}` `${path}` `${query}`。
+ *
+ * 深链模板里经常要把原链接拆开重拼（`bdnetdisk://...&surl=${path}` 这类），
+ * 以前只能整条塞 `${input}`，写不出「只要域名」「只要路径」。
+ * 取值来源和 `${url:...}` 前缀一致：先拿跳转后地址，再拿剪贴板原文，从里面取第一个链接。
+ */
+private fun urlPartValue(key: String, parameters: Map<String, String>): String? {
+    if (key !in URL_PART_KEYS) return null
+    val source = parameters["redirectUrl"]?.takeIf { it.isNotBlank() }
+        ?: parameters["input"]?.takeIf { it.isNotBlank() }
+        ?: return ""
+    val url = extractFirstInputUrl(source) ?: return ""
+    if (key == "url") return url
+    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return ""
+    return when (key) {
+        "scheme" -> uri.scheme.orEmpty()
+        "host" -> uri.host ?: uri.authority.orEmpty()
+        "path" -> uri.path.orEmpty()
+        "query" -> uri.query.orEmpty()
+        else -> ""
+    }
+}
+
+internal val URL_PART_KEYS = setOf("url", "scheme", "host", "path", "query")
 
 /**
  * 占位符单遍替换。
