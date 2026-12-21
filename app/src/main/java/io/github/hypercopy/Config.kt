@@ -277,6 +277,7 @@ object Config {
 
     /** 连续多少轮没收到新邮件；间隔按这个数自适应退避，见 [io.github.hypercopy.mail.MailPollPolicy]。 */
     const val KEY_MAIL_EMPTY_STREAK = "mail_empty_streak"
+    const val KEY_MAIL_URGENT_PENDING = "mail_urgent_pending"
 
     /** 首次拉取的窗口：最近 7 天、最多 10 封，避免把整个收件箱拉下来。 */
     const val MAIL_RECENT_DAYS = 7

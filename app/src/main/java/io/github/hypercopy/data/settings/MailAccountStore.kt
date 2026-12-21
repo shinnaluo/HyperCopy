@@ -88,6 +88,20 @@ class MailAccountStore(private val context: Context) {
         preferences().edit { putInt(Config.KEY_MAIL_EMPTY_STREAK, value.coerceAtLeast(0)) }
     }
 
+    /**
+     * 息屏期间收到过新邮件通知，还没查。
+     *
+     * 息屏不跑轮询（省电、也不在后台连 TLS），但「这时候刚好到了封邮件」恰恰是最该看一眼的：
+     * 用户马上就会解锁拿码。所以这里只记一个标记，等下一次亮屏的第一下补一次强查。
+     */
+    fun readMailUrgentPending(): Boolean {
+        return preferences().getBoolean(Config.KEY_MAIL_URGENT_PENDING, false)
+    }
+
+    fun persistMailUrgentPending(value: Boolean) {
+        preferences().edit { putBoolean(Config.KEY_MAIL_URGENT_PENDING, value) }
+    }
+
     /** 结论和结论时间一起写：分开写会出现「状态新、时间旧」的错位。 */
     fun persistMailStatus(status: String, at: Long = System.currentTimeMillis()) {
         preferences().edit {

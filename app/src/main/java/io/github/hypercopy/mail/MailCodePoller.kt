@@ -135,6 +135,9 @@ object MailCodePoller {
      * 这是「顺手查一下」，不是用户点的那一下：先看两件事——息屏时不查；距上次检查还没到
      * 本轮冷却就不查。冷却时间随「连续空查轮数」增长（2 分钟 → 15 分钟），见 [MailPollPolicy]。
      *
+     * 息屏时不查，但 [urgent] 的那一下不会白丢：记一笔待查，等下一次亮屏的首个请求按强查补上。
+     * 否则「锁屏时到了封验证码邮件」这条最常走的路，要等 2–15 分钟冷却才动，码早过期了。
+     *
      * 界面上点「立即检查」不走这里，直接调 [pollNow]：那条路要能拿到去向（
      * [MailPollResult]），也要能绕开这两道闸。
      */
@@ -142,11 +145,23 @@ object MailCodePoller {
         val app = context.applicationContext
         val settings = SettingsRepository(app)
         if (!settings.readMailCodeEnabled() || !settings.hasMailImapAccount()) return
-        if (!isInteractive(app)) return
+        // 息屏时不跑：轮询要连 TLS，锁屏里跑纯属耗电。但「息屏时刚弹了新邮件通知」不能就此丢掉——
+        // 用户下一秒就要解锁拿码，等到亮屏却只按 2–15 分钟冷却补查一次，码早过期了。
+        // 所以息屏时只记一笔，等下一次亮屏的第一下当强查补上（见 registerScreenReceiver）。
+        if (!isInteractive(app)) {
+            if (urgent && !settings.readMailUrgentPending()) {
+                settings.persistMailUrgentPending(true)
+                HyperLog.d(TAG, "mail poll deferred, screen off; will check on next screen on")
+            }
+            return
+        }
+        // 亮屏这一路本来是「顺手查一下」，但息屏期间攒下的那笔待查属于补漏，必须按强查走。
+        val pending = settings.readMailUrgentPending()
+        val strong = urgent || pending
         // 「刚弹了一条新邮件通知」不走亮屏的 2–15 分钟冷却：邮件已经躺在服务器上了，
         // 让用户盯着一个正常的码干等一小时闹钟，是这个功能最难受的失败方式。
         // urgent 只留 30 秒防抖，挡的是同一条通知连弹几次。
-        val cooldown = if (urgent) {
+        val cooldown = if (strong) {
             MailPollPolicy.URGENT_DEBOUNCE_MILLIS
         } else {
             MailPollPolicy.opportunisticCooldownMillis(settings.readMailEmptyStreak())
@@ -159,10 +174,13 @@ object MailCodePoller {
             HyperLog.d(TAG, "mail poll skipped, ${(cooldown - sinceLast) / 1000}s of cooldown left")
             return
         }
+        // 决定要跑了，待查标记先清掉：清在这里而不是跑完之后，是为了「跑完又失败」时
+        // 不至于把一笔已经兑过的待查留到下次亮屏再强查一遍。
+        if (pending) settings.persistMailUrgentPending(false)
         pollExecutor().execute {
             runCatching { pollNow(app) }.onFailure { HyperLog.d(TAG, "mail poll failed", it) }
             // 强信号这一趟不能「查一下就走」：邮件可能还差一秒才落进 IMAP
-            if (urgent) runCatching { burst(app) }.onFailure { HyperLog.d(TAG, "mail burst failed", it) }
+            if (strong) runCatching { burst(app) }.onFailure { HyperLog.d(TAG, "mail burst failed", it) }
         }
     }
 

@@ -359,6 +359,8 @@ class SettingsRepository(private val context: Context) {
     fun readMailStatusAt(): Long = mailAccounts.readMailStatusAt()
     fun readMailEmptyStreak(): Int = mailAccounts.readMailEmptyStreak()
     fun persistMailEmptyStreak(value: Int) = mailAccounts.persistMailEmptyStreak(value)
+    fun readMailUrgentPending(): Boolean = mailAccounts.readMailUrgentPending()
+    fun persistMailUrgentPending(value: Boolean) = mailAccounts.persistMailUrgentPending(value)
     fun hasMailImapAccount(): Boolean = mailAccounts.hasMailImapAccount()
     fun readMailExtraPackages(): String = mailAccounts.readMailExtraPackages()
     fun persistMailExtraPackages(value: String) = mailAccounts.persistMailExtraPackages(value)

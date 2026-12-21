@@ -39,8 +39,8 @@ class MailCodePollerBurstTest {
     @Test
     fun 只有强信号才连查() {
         assertTrue(
-            "urgent 之外不该连查，否则亮屏补查会把电池盯穿",
-            source.contains("if (urgent) runCatching { burst(app) }"),
+            "只有强信号（urgent 或息屏攒下的待查）才连查，普通亮屏补查不该盯电池",
+            source.contains("if (strong) runCatching { burst(app) }"),
         )
     }
 
