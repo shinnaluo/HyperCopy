@@ -20,11 +20,18 @@ import io.github.hypercopy.data.settings.SettingsRepository
 object SmsDeleter {
 
     /**
-     * @param timestampMillis 这条短信的入库时间，来自 `SmsMessage.getTimestampMillis()`
+     * @param timestampMillis 这条短信的时间，来自 `SmsMessage.getTimestampMillis()`
+     * @param body 短信正文。短信库里的 `date` 是「入库时间」，和 PDU 里的时间戳常常差几秒，
+     *        只靠号码+时间戳定位会一条都删不掉；正文是同一份 PDU 拼出来的，用来做首选判据。
      * @return 是否真的删掉了一行。hook 没装、没重启、或者系统拒绝时都会是 false——
      *         调用方只用来记日志，不该在界面上弹失败提示：删不掉不代表验证码没收到。
      */
-    fun requestDelete(context: Context, address: String, timestampMillis: Long): Boolean {
+    fun requestDelete(
+        context: Context,
+        address: String,
+        timestampMillis: Long,
+        body: String = "",
+    ): Boolean {
         if (address.isBlank() || timestampMillis <= 0L) return false
         if (!SettingsRepository(context).readSmsDeleteAfterCode()) return false
 
@@ -41,6 +48,7 @@ object SmsDeleter {
                     .setPackage("android")
                     .putExtra(Config.EXTRA_SMS_ADDRESS, address)
                     .putExtra(Config.EXTRA_SMS_DATE, timestampMillis)
+                    .putExtra(Config.EXTRA_SMS_BODY, body)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 null,
                 resultReceiver,

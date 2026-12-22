@@ -590,7 +590,7 @@
     <string name="settings_sms_delete_after_code">提取后删除短信</string>
     <string name="settings_sms_delete_after_code_summary">验证码已经进剪贴板或输入框，就把这条短信删掉（删了找不回）</string>
     <string name="settings_sms_suppress_notification">拦掉短信应用通知</string>
-    <string name="settings_sms_suppress_notification_summary">提取成功时撤掉短信应用自己弹的那条，只留我们的</string>
+    <string name="settings_sms_suppress_notification_summary">提取到验证码、或短信命中拦截规则时，撤掉短信应用自己弹的那条（需要通知使用权）</string>
     <string name="settings_sms_code_clipboard">写入剪贴板</string>
     <string name="settings_sms_code_clipboard_summary">提取到验证码后直接复制，随时可粘</string>
     <string name="settings_sms_code_island">验证码用超级岛提醒</string>

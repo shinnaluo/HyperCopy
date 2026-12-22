@@ -14,6 +14,8 @@ import io.github.hypercopy.notice.NoticeRecorder
 import io.github.hypercopy.sms.SmsCodeDispatcher
 import io.github.hypercopy.sms.SmsCodeEcho
 import io.github.hypercopy.sms.SmsNotificationGuard
+import io.github.hypercopy.sms.SmsNotificationSuppressor
+import io.github.hypercopy.sms.SmsNotificationText
 
 /**
  * 从邮箱 App 的通知里捡验证码。
@@ -62,6 +64,8 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        // 拦截短信应用通知要主动扫当前挂着的通知，那条路得能拿到这个服务实例
+        SmsNotificationSuppressor.attach(this)
         // 开机后系统会把这个服务绑起来，闹钟跟着重排；用户关掉通知使用权就只剩 App 自己启动时再排
         MailCodePoller.schedule(this)
         registerScreenReceiver()
@@ -69,10 +73,12 @@ class MailCodeNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        SmsNotificationSuppressor.detach(this)
         unregisterScreenReceiver()
     }
 
     override fun onDestroy() {
+        SmsNotificationSuppressor.detach(this)
         unregisterScreenReceiver()
         runCatching { ocrExecutor.shutdownNow() }
         super.onDestroy()
@@ -157,15 +163,15 @@ class MailCodeNotificationListener : NotificationListenerService() {
         val enabled = settings.readSmsSuppressNotification()
         if (!enabled) return false
         val defaultSms = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()
-        // 包名粗筛：不是默认短信应用就不必去翻 extras 了
-        if (defaultSms == null || posted.packageName != defaultSms) return false
         val notification = posted.notification ?: return false
-        val text = notificationText(notification) ?: return false
+        // 会话式通知（MessagingStyle）正文在 EXTRA_MESSAGES 里，EXTRA_TEXT 是空的——
+        // 只读 EXTRA_TEXT 的话，这类短信应用的通知永远判成「没文字」而放过
+        val text = SmsNotificationText.of(notification) ?: return false
         val suppress = SmsNotificationGuard.shouldSuppress(
             enabled = enabled,
             defaultSmsPackage = defaultSms,
             packageName = posted.packageName,
-            hasRecentCode = SmsCodeEcho.matches(text),
+            matchesMessage = SmsCodeEcho.matches(text),
         )
         if (!suppress) return false
         val cancelled = runCatching { cancelNotification(posted.key) }.isSuccess

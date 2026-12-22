@@ -4,11 +4,14 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
+import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ClipboardManager;
 import android.app.Activity;
+import android.database.Cursor;
 import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -42,6 +45,15 @@ public class HookEntry extends XposedModule {
     private static final long INSTALL_RETRY_DELAY_MILLIS = 1000L;
     private static final int CLEAR_RECEIVER_RETRY_LIMIT = 30;
     private static final long CLEAR_RECEIVER_RETRY_DELAY_MILLIS = 1000L;
+    /** 删短信时 SQL 先圈的时间半径：短信库的 date 和 PDU 时间戳可能差几秒，圈一天足够宽松。 */
+    private static final long DELETE_SQL_WINDOW_MILLIS = 24L * 60 * 60 * 1000;
+    /** 正文对得上时允许的时间差。 */
+    private static final long DELETE_BODY_WINDOW_MILLIS = 10L * 60 * 1000;
+    /** 正文对不上时只认「刚到的这条」：2.5 分钟以内最近的一行。 */
+    private static final long DELETE_TIME_ONLY_WINDOW_MILLIS = 150L * 1000;
+    /** 短信应用可能还没入库，最多再试 6 次、每次隔 300ms。 */
+    private static final int DELETE_RETRY_LIMIT = 6;
+    private static final long DELETE_RETRY_DELAY_MILLIS = 300L;
 
     /**
      * 常见短信应用包名。系统默认短信应用优先（`Telephony.Sms.getDefaultSmsPackage`），
@@ -460,8 +472,13 @@ public class HookEntry extends XposedModule {
      * 让 system_server 代删一条短信。
      *
      * 提取到验证码以后想把这条短信抹掉，普通应用没有写短信库的权限（WRITE_SMS 只给默认短信应用），
-     * 只能借系统身份。定位用「号码 + 入库时间戳」：时间戳直接取自 PDU，比正文比对靠谱得多，
-     * 同号码同正文的两条短信也不会误删——它们的时间戳一定不同。
+     * 只能借系统身份。
+     *
+     * 定位不能只用「号码 + `getTimestampMillis()`」：短信库里的 `date` 是**这条短信入库的时间**，
+     * 而 `getTimestampMillis()` 是 PDU 里的短信中心时间（对应 `date_sent`），两者常差几秒，
+     * `date = ?` 一条都命中不了——这正是「提取后删除短信」一直不生效的原因。
+     * 现在改成：按号码和正文在时间窗内挑最像的那一行，先认正文，正文对不上再退回时间最近，
+     * 命中后按 `_id` 精确删**一行**。另外短信应用可能还没把它写进库，删不到就隔 300ms 再试。
      */
     private void registerDeleteSmsReceiver(Context context) {
         if (deleteSmsRegistered) return;
@@ -473,19 +490,19 @@ public class HookEntry extends XposedModule {
                     if (!Config.ACTION_DELETE_SMS.equals(intent.getAction())) return;
                     String address = intent.getStringExtra(Config.EXTRA_SMS_ADDRESS);
                     long date = intent.getLongExtra(Config.EXTRA_SMS_DATE, 0L);
-                    if (address == null || address.isEmpty() || date <= 0L) return;
-                    try {
-                        android.content.ContentResolver resolver = ctx.getContentResolver();
-                        int deleted = resolver.delete(
-                            android.provider.Telephony.Sms.CONTENT_URI,
-                            "address = ? AND date = ?",
-                            new String[]{address, String.valueOf(date)}
-                        );
-                        setResultCode(deleted > 0 ? android.app.Activity.RESULT_OK : android.app.Activity.RESULT_CANCELED);
-                        logDebug("delete sms rows=" + deleted);
-                    } catch (Throwable throwable) {
-                        logWarn("delete sms failed", throwable);
+                    String body = intent.getStringExtra(Config.EXTRA_SMS_BODY);
+                    if (address == null || address.isEmpty() || date <= 0L) {
+                        setResultCode(Activity.RESULT_CANCELED);
+                        return;
                     }
+                    int rows = deleteSmsOnce(ctx.getContentResolver(), address, date, body);
+                    if (rows > 0) {
+                        setResultCode(Activity.RESULT_OK);
+                        logDebug("delete sms rows=" + rows);
+                        return;
+                    }
+                    setResultCode(Activity.RESULT_CANCELED);
+                    retryDeleteSms(ctx.getContentResolver(), address, date, body, 1);
                 }
             }, filter, Config.PERMISSION_DELETE_SMS, null, Context.RECEIVER_EXPORTED);
             deleteSmsRegistered = true;
@@ -493,6 +510,141 @@ public class HookEntry extends XposedModule {
         } catch (Throwable throwable) {
             logWarn("register delete sms receiver failed", throwable);
         }
+    }
+
+    /** 短信应用晚一步才把它写进库，隔一会儿再看一次；几次都删不到就放弃，不无限重试。 */
+    private void retryDeleteSms(
+        ContentResolver resolver,
+        String address,
+        long date,
+        String body,
+        int attempt
+    ) {
+        if (attempt > DELETE_RETRY_LIMIT) {
+            logDebug("delete sms gave up after retries, address=" + maskAddress(address));
+            return;
+        }
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            int rows = deleteSmsOnce(resolver, address, date, body);
+            if (rows > 0) {
+                logDebug("delete sms rows=" + rows + ", attempt=" + attempt);
+                return;
+            }
+            retryDeleteSms(resolver, address, date, body, attempt + 1);
+        }, DELETE_RETRY_DELAY_MILLIS);
+    }
+
+    /**
+     * 找一行最像的短信并删除，返回删掉的行数（0 或 1）。
+     *
+     * 判据优先级：号码对得上 + 正文对得上 > 号码对得上 + 时间最近。
+     * 正文相同是硬证据；正文对不上时只接受「时间差在 2.5 分钟内」的最新一行，
+     * 避免把同一发送方早先的短信误删。
+     */
+    private int deleteSmsOnce(
+        ContentResolver resolver,
+        String address,
+        long timestamp,
+        String body
+    ) {
+        Cursor cursor = null;
+        try {
+            // 先在 SQL 上按时间圈一天，避免整表扫；号码格式各 ROM 写法不一，放到 Java 里归一后比
+            cursor = resolver.query(
+                Telephony.Sms.CONTENT_URI,
+                new String[]{"_id", "address", "date", "date_sent", "body"},
+                "date >= ? AND date <= ?",
+                new String[]{
+                    String.valueOf(timestamp - DELETE_SQL_WINDOW_MILLIS),
+                    String.valueOf(timestamp + DELETE_SQL_WINDOW_MILLIS)
+                },
+                "date DESC"
+            );
+            if (cursor == null) return 0;
+            int idIndex = cursor.getColumnIndex("_id");
+            int addressIndex = cursor.getColumnIndex("address");
+            int dateIndex = cursor.getColumnIndex("date");
+            int dateSentIndex = cursor.getColumnIndex("date_sent");
+            int bodyIndex = cursor.getColumnIndex("body");
+            if (idIndex < 0 || addressIndex < 0 || dateIndex < 0) return 0;
+
+            long bestId = -1L;
+            long bestScore = Long.MAX_VALUE;
+            while (cursor.moveToNext()) {
+                String rowAddress = cursor.getString(addressIndex);
+                if (!sameNumber(rowAddress, address)) continue;
+                long rowDate = cursor.getLong(dateIndex);
+                long rowDateSent = dateSentIndex >= 0 && !cursor.isNull(dateSentIndex)
+                    ? cursor.getLong(dateSentIndex) : 0L;
+                long distance = Math.abs(rowDate - timestamp);
+                if (rowDateSent > 0) distance = Math.min(distance, Math.abs(rowDateSent - timestamp));
+                String rowBody = bodyIndex >= 0 && !cursor.isNull(bodyIndex)
+                    ? cursor.getString(bodyIndex) : null;
+                boolean sameBody = body != null && !body.isEmpty() && sameText(rowBody, body);
+                long window = sameBody ? DELETE_BODY_WINDOW_MILLIS : DELETE_TIME_ONLY_WINDOW_MILLIS;
+                if (distance > window) continue;
+                // 正文对得上的一律优先：给它加上「正文窗口」的惩罚分，保证排在纯时间匹配前面
+                long score = sameBody ? distance : distance + DELETE_BODY_WINDOW_MILLIS;
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestId = cursor.getLong(idIndex);
+                }
+            }
+            if (bestId < 0) return 0;
+            return resolver.delete(
+                ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, bestId), null, null);
+        } catch (Throwable throwable) {
+            logWarn("delete sms failed", throwable);
+            return 0;
+        } finally {
+            if (cursor != null) {
+                try {
+                    cursor.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    /** 号码只比数字，并容忍一侧多带了 86 前缀；太短的（少于 6 位）不走后缀放宽，免得误配。 */
+    private static boolean sameNumber(String left, String right) {
+        String a = digitsOf(left);
+        String b = digitsOf(right);
+        if (a.isEmpty() || b.isEmpty()) return false;
+        if (a.equals(b)) return true;
+        if (a.length() < 6 || b.length() < 6) return false;
+        return a.endsWith(b) || b.endsWith(a);
+    }
+
+    private static String digitsOf(String value) {
+        if (value == null) return "";
+        StringBuilder digits = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c >= '0' && c <= '9') digits.append(c);
+        }
+        return digits.toString();
+    }
+
+    /** 正文只比可见内容：长短信拼接、不可见字符、换行都不该影响「是不是同一条」。 */
+    private static boolean sameText(String left, String right) {
+        return squash(left).equals(squash(right));
+    }
+
+    private static String squash(String value) {
+        if (value == null) return "";
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (Character.isWhitespace(c) || Character.isSpaceChar(c)) continue;
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    private static String maskAddress(String address) {
+        if (address == null || address.length() <= 4) return "****";
+        return "****" + address.substring(address.length() - 4);
     }
 
     /** 让 system_server 代写剪贴板：后台写剪贴板在 Android 10+ 被系统拦，系统身份不受限。 */

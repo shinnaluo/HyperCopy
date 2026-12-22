@@ -79,8 +79,13 @@ object SmsIntake {
                 // 被拦的正文照样留摘要：用户要判断「拦得对不对」，只能靠这条内容
                 body = text,
             )
-            // 「不处理」这条规则意味着后面整条链都停了，验证码也不提取
-            if (hit.action == BlockAction.Skip) return false
+            // 「不处理」这条规则意味着后面整条链都停了，验证码也不提取。
+            // 短信应用的通知不归我们管，会照旧弹出来——顺手把它撤掉，否则「拦截」只拦了半截：
+            // 记录页里写着已拦截，通知栏里那条短信还在
+            if (hit.action == BlockAction.Skip) {
+                runCatching { SmsNotificationSuppressor.sweepBlocked(context, text) }
+                return false
+            }
             return codeEnabled
         }
 

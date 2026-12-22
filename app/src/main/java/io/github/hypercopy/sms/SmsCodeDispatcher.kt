@@ -89,6 +89,9 @@ object SmsCodeDispatcher {
 
         // 记下这个码，通知监听那边据此撤掉短信应用自己弹的那条（设置里开了才生效）
         SmsCodeEcho.remember(code)
+        // 短信应用的通知几乎总是比我们提取得更早：等 onNotificationPosted 回调已经来不及了，
+        // 这里主动扫一遍当前挂着的通知，把带着这个码的那条撤掉
+        if (!fromMail) runCatching { SmsNotificationSuppressor.sweep(context, code) }
         val company = SmsCodeExtractor.parseCompany(body)
         val writeClipboard = settings.readSmsCodeClipboard()
         val autoFill = settings.readSmsCodeAutoFill()
@@ -153,7 +156,7 @@ object SmsCodeDispatcher {
         }
         // 删短信放在这里：码已经进了剪贴板 / 输入框 / 通知，删掉原件不再影响用户拿到码。
         // 邮箱来源没有「短信」可删，直接从源头排除
-        if (!fromMail) SmsDeleter.requestDelete(context, sender, timestampMillis)
+        if (!fromMail) SmsDeleter.requestDelete(context, sender, timestampMillis, body)
     }
 
     /**

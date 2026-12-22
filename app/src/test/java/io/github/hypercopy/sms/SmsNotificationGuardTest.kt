@@ -14,7 +14,7 @@ class SmsNotificationGuardTest {
                 enabled = true,
                 defaultSmsPackage = "com.android.mms",
                 packageName = "com.android.mms",
-                hasRecentCode = true,
+                matchesMessage = true,
             ),
         )
     }
@@ -26,7 +26,7 @@ class SmsNotificationGuardTest {
                 enabled = false,
                 defaultSmsPackage = "com.android.mms",
                 packageName = "com.android.mms",
-                hasRecentCode = true,
+                matchesMessage = true,
             ),
         )
     }
@@ -38,27 +38,54 @@ class SmsNotificationGuardTest {
                 enabled = true,
                 defaultSmsPackage = "com.android.mms",
                 packageName = "com.tencent.mm",
-                hasRecentCode = true,
+                matchesMessage = true,
             ),
         )
     }
 
     @Test
-    fun `unknown default sms package suppresses nothing`() {
-        assertFalse(
+    fun `known sms package is suppressed when system cannot name the default`() {
+        // 部分定制 ROM 的 getDefaultSmsPackage 返回 null：此时按已知短信应用包名兜底，
+        // 否则这个开关在那些机器上永远不生效
+        assertTrue(
             SmsNotificationGuard.shouldSuppress(
                 enabled = true,
                 defaultSmsPackage = null,
                 packageName = "com.android.mms",
-                hasRecentCode = true,
+                matchesMessage = true,
             ),
         )
-        assertFalse(
+        assertTrue(
             SmsNotificationGuard.shouldSuppress(
                 enabled = true,
                 defaultSmsPackage = "",
+                packageName = "com.miui.smsextra",
+                matchesMessage = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `unknown package stays when system cannot name the default`() {
+        assertFalse(
+            SmsNotificationGuard.shouldSuppress(
+                enabled = true,
+                defaultSmsPackage = null,
+                packageName = "com.tencent.mm",
+                matchesMessage = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `explicit default sms package wins over the known list`() {
+        // 系统答得出默认短信应用时，以它为准：装了两个短信应用也不会把非默认那个的通知撤掉
+        assertFalse(
+            SmsNotificationGuard.shouldSuppress(
+                enabled = true,
+                defaultSmsPackage = "com.google.android.apps.messaging",
                 packageName = "com.android.mms",
-                hasRecentCode = true,
+                matchesMessage = true,
             ),
         )
     }
@@ -70,7 +97,7 @@ class SmsNotificationGuardTest {
                 enabled = true,
                 defaultSmsPackage = "com.android.mms",
                 packageName = "com.android.mms",
-                hasRecentCode = false,
+                matchesMessage = false,
             ),
         )
     }
