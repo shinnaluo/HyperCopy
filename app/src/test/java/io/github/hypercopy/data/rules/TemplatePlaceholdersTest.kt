@@ -44,4 +44,16 @@ class TemplatePlaceholdersTest {
         val issues = templateIssues("\${bad}/a/\${bad}", emptyList())
         assertEquals(listOf(TemplateIssue("bad", TemplateIssueReason.UnknownKey)), issues)
     }
+
+    @Test
+    fun `序号位数多到溢出时按越界报而不是崩`() {
+        // `${r99999999999}` 手输模板就能打出来，toInt 会抛 NumberFormatException——
+        // 编辑器里输一行字就闪退，比报个「越界」难受得多
+        val issues = templateIssues(
+            "https://x.com/\${r99999999999}/\${r99999999999_1}/\${p99999999999}",
+            listOf("""(a)"""),
+        )
+        assertEquals(3, issues.size)
+        assertTrue(issues.all { it.reason == TemplateIssueReason.OutOfRange })
+    }
 }

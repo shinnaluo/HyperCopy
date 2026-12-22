@@ -43,8 +43,8 @@ internal fun templateIssues(template: String, extractionRegexes: List<String>): 
         if (key.isEmpty() || key in BUILTIN_TEMPLATE_KEYS) return@forEach
         val issue = when {
             SEQUENCE_KEY.matches(key) -> {
-                val index = SEQUENCE_KEY.matchEntire(key)!!.groupValues[1].toInt()
-                if (index < 1 || index > extractionRegexes.size) {
+                val index = SEQUENCE_KEY.matchEntire(key)!!.groupValues[1].toIntOrNull()
+                if (index == null || index < 1 || index > extractionRegexes.size) {
                     TemplateIssue(key, TemplateIssueReason.OutOfRange)
                 } else {
                     null
@@ -53,24 +53,33 @@ internal fun templateIssues(template: String, extractionRegexes: List<String>): 
 
             GROUP_KEY.matches(key) -> {
                 val groups = GROUP_KEY.matchEntire(key)!!.groupValues
-                val patternIndex = groups[1].toInt()
-                val groupIndex = groups[2].toInt()
-                val count = groupCounts.getOrNull(patternIndex - 1)
-                when {
-                    patternIndex < 1 || patternIndex > extractionRegexes.size ->
-                        TemplateIssue(key, TemplateIssueReason.OutOfRange)
-
+                val patternIndex = groups[1].toIntOrNull()
+                val groupIndex = groups[2].toIntOrNull()
+                if (patternIndex == null || groupIndex == null ||
+                    patternIndex < 1 || patternIndex > extractionRegexes.size
+                ) {
+                    // `r99999999999_1` 这种位数多到溢出的写法也要报越界，不能抛
+                    TemplateIssue(key, TemplateIssueReason.OutOfRange)
+                } else {
                     // null = 那条正则编译不过，组数不知道，不报
-                    count == null -> null
-                    groupIndex < 1 || groupIndex > count -> TemplateIssue(key, TemplateIssueReason.OutOfRange)
-                    else -> null
+                    val count = groupCounts.getOrNull(patternIndex - 1)
+                    when {
+                        count == null -> null
+                        groupIndex < 1 || groupIndex > count ->
+                            TemplateIssue(key, TemplateIssueReason.OutOfRange)
+                        else -> null
+                    }
                 }
             }
 
             LEGACY_KEY.matches(key) -> {
-                val index = LEGACY_KEY.matchEntire(key)!!.groupValues[1].toInt()
+                val index = LEGACY_KEY.matchEntire(key)!!.groupValues[1].toIntOrNull()
                 // 老键按全部提取正则的组数累加编号
-                if (index < 1 || index > totalGroups) TemplateIssue(key, TemplateIssueReason.OutOfRange) else null
+                if (index == null || index < 1 || index > totalGroups) {
+                    TemplateIssue(key, TemplateIssueReason.OutOfRange)
+                } else {
+                    null
+                }
             }
 
             else -> TemplateIssue(key, TemplateIssueReason.UnknownKey)

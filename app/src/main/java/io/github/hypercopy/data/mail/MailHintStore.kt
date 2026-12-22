@@ -20,15 +20,21 @@ class MailHintStore(context: Context) {
     private val appContext = context.applicationContext
     private val file = File(appContext.filesDir, FILE_NAME)
 
-    @Volatile
-    private var cache: MailHintRules? = null
-
-    /** 当前生效的词表。第一次读或改过之后走缓存，通知回调里每条都要用，不能每次读盘。 */
+    /**
+     * 当前生效的词表。第一次读或改过之后走缓存，通知回调里每条都要用，不能每次读盘。
+     *
+     * 缓存挂在伴生对象上而不是实例上：这个类在进程里不止一个实例——通知监听服务常驻
+     * 一个、规则页「邮箱提取」一档一个、整包备份再各 new 一个。实例级缓存意味着规则页
+     * 改完词、监听那边照旧用自己那份，得等进程重启才生效，跟「下一条通知就用新词」正好相反。
+     */
     fun current(): MailHintRules {
-        cache?.let { return it }
-        val loaded = readFromDisk() ?: MailHintRules.Default
-        cache = loaded
-        return loaded
+        CACHE?.let { return it }
+        synchronized(CACHE_LOCK) {
+            CACHE?.let { return it }
+            val loaded = readFromDisk() ?: MailHintRules.Default
+            CACHE = loaded
+            return loaded
+        }
     }
 
     /** 整份替换（云端包下发、恢复内置都走这里）。 */
@@ -36,7 +42,7 @@ class MailHintStore(context: Context) {
     fun save(rules: MailHintRules): Boolean {
         val next = if (rules.isEmpty) MailHintRules.Default else rules
         val ok = AtomicWrite.write(file, next.toJson().toString(2))
-        if (ok) cache = next
+        if (ok) CACHE = next
         return ok
     }
 
@@ -75,5 +81,11 @@ class MailHintStore(context: Context) {
     companion object {
         const val FILE_NAME = "mail_hints.json"
         private const val TAG = "HyperCopy-MailHints"
+
+        /** 进程内共享的一份：词表只有一个文件，多实例各存一份只会让改动生效不了。 */
+        @Volatile
+        private var CACHE: MailHintRules? = null
+
+        private val CACHE_LOCK = Any()
     }
 }

@@ -47,6 +47,17 @@
 | `sms/SmsCodeExtractor.kt` | 提取核心：关键词 → 分级候选 → 紧邻规则 → 长 token 兜底 |
 | `sms/SmsCodeDispatcher.kt` | 派发链：写剪贴板 / 注入 / 通知 / 记活动记录；`recordImageMiss`、`recordStaleMail` |
 | `sms/SmsCodeDeduplicator.kt` | 同码去重（短信 + 邮件跨通道 60 秒）、未识别限流 |
+| `sms/SmsIntake.kt` | 短信入口：PDU 解析、拼接、交给派发链 |
+| `sms/SmsDeleter.kt` | 提取成功后请求 system_server 删掉这条短信（`ACTION_DELETE_SMS`） |
+| `sms/SmsCodeEcho.kt` / `SmsNotificationGuard.kt` | 「这条通知里的码就是刚认出的那个」判定、短信应用通知抑制 |
+| `sms/SmsCodeFillReceiver.kt` / `SmsCodeReceiver.kt` | 通知按钮「填入」、广播入口 |
+| `mail/MailCodeRules.kt` | 「这段文字里有没有码」的唯一口径：判断与派发共用同一份关键词/正则 |
+| `mail/MailCodeSwitch.kt` | 邮箱总开关的唯一写入点（写盘 + 排/撤闹钟） |
+| `mail/MailCodeAccess.kt` / `MailPackages.kt` | 通知监听授权、可捡验证码的邮件客户端白名单 |
+| `mail/MailCodePollReceiver.kt` | 闹钟到点入口（`goAsync` + IO 池） |
+| `data/mail/MailHintRules.kt` | 邮箱标题三组词（强 / 弱 / 负向）+ 内置打底 |
+| `data/mail/MailHintStore.kt` | 词表持久化，进程内共享一份缓存（多实例各存一份会让改动不生效） |
+| `data/mail/MailHintRemote.kt` | 从规则仓库拉 `mail/hints.json`（加速源失败自动换 raw） |
 | `sms/SmsCodeNotifier.kt` | 普通通知（带「填入」按钮） |
 | `sms/SmsCodeIslandNotification.kt` | 超级岛形态（右侧按钮复制） |
 | `mail/ImapClient.kt` | 最小 IMAP：`SEARCH` / `FETCH`、日期与 `From` 解码、HTML 去标签 |
@@ -65,7 +76,13 @@
 | `data/history/JumpHistoryRepository.kt` | 跳转明细（成功/失败/原因） |
 | `data/settings/SettingsRepository.kt` | 所有开关与状态持久化 |
 | `data/settings/FullBackup.kt` | 整机备份 / 恢复 |
-| `data/rules/RuleTransfer.kt` | 规则包导入（增量合并）、导出（全量） |
+| `data/rules/RuleTransfer.kt` | 规则包导入（增量合并、含 `groups` 段）、导出（全量 + 用到的分组）；纯逻辑 `groupsFor` / `pendingGroups` / `countImport` 可单测 |
+| `data/rules/SmsCodeRule.kt` | 验证码规则库的数据模型与内置规则（银行 / 运营商 / 电商 / 开发者平台…） |
+| `data/rules/SmsCodeRuleEngine.kt` | 验证码规则匹配：优先级 → 关键词窗口 → 形状 → 守卫；`accepts` 是最后一道闸 |
+| `data/rules/SmsCodeGuards.kt` | 认码前的否决条件（过期、日期、促销语境、git 短哈希） |
+| `data/rules/SmsCodeRuleRepository.kt` | 内置 + 自定义验证码规则、启停状态合并 |
+| `data/rules/GroupDetach.kt` / `RuleOrdering.kt` / `RuleDuplicates.kt` | 删组后的 key 清理、排序、判重口径 |
+| `data/rules/TemplatePlaceholders.kt` | 模板变量体检（越界 / 拼错），序号溢出按越界报 |
 
 ## 界面
 
@@ -73,7 +90,11 @@
 | --- | --- |
 | `ui/pages/home/HomePage.kt` | 首页：状态卡、权限提醒、最近验证码、错过计数 |
 | `ui/pages/history/JumpHistoryPage.kt` | 活动记录：全部 / 未识别筛选、跳转明细 |
-| `ui/pages/rules/RulesPage.kt` | 规则列表与分组（最大） |
+| `ui/pages/rules/RulesPage.kt` | 规则页外壳：四档（复制跳转 / 验证码提取 / 短信拦截 / 邮箱提取）+ 跳转规则列表 |
+| `ui/pages/rules/RuleViewKind.kt` | 四档枚举与文案 |
+| `ui/pages/rules/RuleImportFlow.kt` | 导入流程：解析 → 预判 → 确认 → 落盘（`applyRulePlan` 先补分组再合并规则） |
+| `ui/pages/rules/MailExtractSection.kt` | 邮箱提取档：三组词逐条增删、云端更新、恢复内置 |
+| `ui/pages/rules/SmsCodeRulesSection.kt` / `SmsBlockSection.kt` | 验证码提取 / 短信拦截两档（设置页已不再重复入口） |
 | `ui/pages/rules/RuleEditorPage.kt` | 规则编辑 |
 | `ui/pages/rules/CloudRulesPage.kt` | 云规则 |
 | `ui/pages/mailcode/MailCodePage.kt` | 邮箱验证码详情（进度、授权码、通知权限） |
@@ -85,4 +106,7 @@
 
 `SmsCodeExtractorTest`（提取形态）、`SmsCodeDeduplicatorTest`、`ImapClientTest`、`MailRecencyTest`、
 `MailImageContrastTest`（对比度纯函数）、`MailStaleAgeTest`（时长文案）、
-`CodeMissSummaryTest`（错过判据）、`EventRetentionTest`、`RuleEngineTest`、`RuleDiagnosticsTest`。
+`CodeMissSummaryTest`（错过判据）、`EventRetentionTest`、`RuleEngineTest`、`RuleDiagnosticsTest`、
+`RuleTransferCountTest` / `RulePackGroupsTest`（导入预判、分组携带）、
+`SmsCodeRuleEngineTest`（规则库与短哈希守卫）、`MailIntentTest` / `MailHintRulesTest`（邮箱词表）、
+`BackupCompletenessSourceTest`（备份段完整性）、`StringsParityTest`（中英文案对齐）。
