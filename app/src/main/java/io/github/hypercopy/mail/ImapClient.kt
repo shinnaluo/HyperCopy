@@ -471,13 +471,30 @@ object ImapClient {
         return regex.find(contentType)?.groupValues?.getOrNull(1)?.trim()
     }
 
+    /**
+     * 按声明的 charset 译码；没声明（或声明成不认识的编码）时先严格试 UTF-8，再退 gb18030。
+     *
+     * 兜底顺序不能靠 `String(bytes, UTF_8)` 来判断：它对非法字节只是塞个替换字符，永远不抛异常，
+     * 于是排在后面的 gb18030 一辈子轮不到。国产通知类邮件常有的那种「正文是 GBK、Content-Type 里
+     * 不写 charset」就被整段译成乱码——数字是 ASCII 侥幸还在，可「验证码」这类关键词全糊了，
+     * 提取器认不出来，这封邮件等于白收。所以先让解码器在非法字节上报错，抓到了才换 gb18030。
+     */
     private fun decodeCharset(bytes: ByteArray, charset: String?): String {
-        val candidates = listOfNotNull(charset?.lowercase(), "utf-8", "gb18030").distinct()
-        candidates.forEach { name ->
-            val result = runCatching { String(bytes, java.nio.charset.Charset.forName(name)) }.getOrNull()
-            if (result != null) return result
+        val declared = charset?.trim()?.takeIf { it.isNotEmpty() }?.let { name ->
+            runCatching { java.nio.charset.Charset.forName(name) }.getOrNull()
         }
-        return String(bytes, Charsets.UTF_8)
+        if (declared != null) return String(bytes, declared)
+        val strictUtf8 = runCatching {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        }
+        return strictUtf8.getOrElse {
+            runCatching { String(bytes, java.nio.charset.Charset.forName("gb18030")) }
+                .getOrElse { String(bytes, Charsets.UTF_8) }
+        }
     }
 
     /** `=XX` 与软换行 `=\r\n`；顺手把裸 CRLF 归一成空格，否则提取器会被断行挡住。 */

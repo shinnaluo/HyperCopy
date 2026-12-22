@@ -73,6 +73,39 @@ class ImapClientTest {
         assertEquals("您的验证码是 551203 — 5 分钟内有效", ImapClient.parse(raw, 10L)?.body)
     }
 
+    /**
+     * 国产通知邮件里常见的一种：正文是 GBK，`Content-Type` 里干脆不写 charset。
+     *
+     * 这种必须靠 gb18030 兜底，否则「验证码」三个字变成乱码，关键词认不出来、码也提不到
+     * （数字是 ASCII，乱码里照样在，所以取到的会是半截信息或干脆跳过这封）。
+     */
+    @Test
+    fun fallsBackToGb18030WhenCharsetMissing() {
+        val text = "您的验证码是 615204，5 分钟内有效"
+        val body = java.util.Base64.getMimeEncoder()
+            .encodeToString(text.toByteArray(java.nio.charset.Charset.forName("gb18030")))
+        val raw = "Subject: test\r\n" +
+            "Content-Type: text/plain\r\n" +
+            "Content-Transfer-Encoding: base64\r\n" +
+            "\r\n" +
+            body
+        assertEquals(text, ImapClient.parse(raw, 11L)?.body)
+    }
+
+    /** 同一段分支的另一侧：没写 charset 但正文确实是 UTF-8 时不能被 gb18030 抢走。 */
+    @Test
+    fun keepsUtf8WhenCharsetMissing() {
+        val text = "您的验证码是 615204"
+        val body = java.util.Base64.getMimeEncoder()
+            .encodeToString(text.toByteArray(Charsets.UTF_8))
+        val raw = "Subject: test\r\n" +
+            "Content-Type: text/plain\r\n" +
+            "Content-Transfer-Encoding: base64\r\n" +
+            "\r\n" +
+            body
+        assertEquals(text, ImapClient.parse(raw, 12L)?.body)
+    }
+
     private fun htmlMailQuotedPrintable(html: String): String {
         val body = html.toByteArray(Charsets.UTF_8).joinToString("") { byte ->
             val value = byte.toInt() and 0xFF
