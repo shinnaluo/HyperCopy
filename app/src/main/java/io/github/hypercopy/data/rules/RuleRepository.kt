@@ -99,7 +99,9 @@ class RuleRepository(private val context: Context) {
         val rules = if (index >= 0) {
             // 云端下发同样只更新内容，不把用户手动关掉的规则重新打开
             val next = RuleTransfer.keepLocalEnabled(normalized, current[index])
-            if (current[index] == next) return false
+            // 比内容时要把刚刷新的 updatedAt 排掉：不排掉这一档永远走不到，
+            // 云端重复下载一条已装过的规则会一直报「已添加」
+            if (RuleTransfer.sameContent(next, current[index])) return false
             current[index] = next
             current
         } else {

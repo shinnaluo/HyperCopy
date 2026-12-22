@@ -195,6 +195,17 @@ object RuleTransfer {
         if (existing.enabled == incoming.enabled) incoming else incoming.copy(enabled = existing.enabled)
 
     /**
+     * 两条规则的内容是否完全一致，只放过 [RuleConfig.updatedAt] 这一个字段。
+     *
+     * 调用方（[RuleRepository.mergeRule]）在比较前一定会把 incoming 的 updatedAt 刷成当前时间，
+     * 直接比 data class 就永远不相等：「本地已经一模一样」这一档从来没被走到，云端重复下载
+     * 一条已装过的规则每次都报「已添加」，用户以为列表里会多出一条。id 不参与比较——同一条规则
+     * 从不同来源来，id 本来就可能是「真实 id」和「cloud_xxx」两种。
+     */
+    internal fun sameContent(incoming: RuleConfig, existing: RuleConfig): Boolean =
+        incoming.copy(id = existing.id, updatedAt = existing.updatedAt) == existing
+
+    /**
      * 规则名的比对主干：包名 + 去掉「（云取）」「(云下载)」这类括号备注的名字。
      *
      * 云端规则叫「115分享链接」，从规则包导入的同一条常带括号备注，全名必然对不上。
