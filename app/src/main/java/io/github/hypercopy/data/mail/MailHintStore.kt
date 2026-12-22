@@ -46,6 +46,22 @@ class MailHintStore(context: Context) {
 
     fun resetToBuiltIn(): Boolean = save(MailHintRules.Default)
 
+    /** 整份导出：整包备份用，词表也是配置的一部分，换机不该回退成内置那份。 */
+    fun toJson(): JSONObject = current().toJson()
+
+    /**
+     * 用备份里的词表整份替换，返回总词数。
+     *
+     * 备份里三组词全空时不动本地：那是「导出时还没改过、也没下载过云端」的状态，
+     * 真正的词表在代码里，不能拿一份空表把判据清掉。
+     */
+    fun restore(root: JSONObject): Int {
+        val rules = MailHintRules.fromJson(root)
+        if (rules.isEmpty) return 0
+        val ok = save(rules)
+        return if (ok) rules.strong.size + rules.weak.size + rules.negative.size else 0
+    }
+
     private fun readFromDisk(): MailHintRules? {
         if (!file.exists()) return null
         return runCatching {

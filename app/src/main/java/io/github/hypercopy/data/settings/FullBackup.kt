@@ -6,6 +6,7 @@ import io.github.hypercopy.data.FileStamp
 import io.github.hypercopy.data.block.SmsBlockRepository
 import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryRepository
+import io.github.hypercopy.data.mail.MailHintStore
 import io.github.hypercopy.data.rules.CloudIgnoreStore
 import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
@@ -32,15 +33,18 @@ import org.json.JSONObject
  * 关键词规则）、`events`（记录页的全部历史）、`history`（跳转历史）。前三段都在各自的
  * filesDir 文件里，前两版备份都没带——换机之后拦截是空的、记录页和统计也是空的。
  *
+ * format 6 再补一段 `mailHints`（邮箱标题判据的三组词）。它同样是 filesDir 里的独立文件，
+ * 而且是用户能逐条删改的配置：不进备份的话，换机后回到内置词表，用户自己攒的词全丢。
+ *
  * 格式：
  * ```
- * { "app": ..., "format": 5, "exportedAt": ..., "prefs": {...}, "rules": [...],
+ * { "app": ..., "format": 6, "exportedAt": ..., "prefs": {...}, "rules": [...],
  *   "groups": {...}, "ignored": {...}, "smsPacks": {...},
- *   "block": {...}, "events": [...], "history": [...] }
+ *   "block": {...}, "events": [...], "history": [...], "mailHints": {...} }
  * ```
  */
 object FullBackup {
-    const val FORMAT_VERSION = 5
+    const val FORMAT_VERSION = 6
     const val MIME_TYPE = "application/json"
 
     /** 内层 prefs 文档自己的格式号，和整包格式分开走，两者版本不联动。 */
@@ -99,6 +103,8 @@ object FullBackup {
         val eventsRestored: Int = 0,
         /** 恢复进本地的跳转历史条数；备份没这一段时是 0。 */
         val historyRestored: Int = 0,
+        /** 恢复进本地的邮箱词表词数；备份没这一段时是 0。 */
+        val mailHintsRestored: Int = 0,
     ) {
         val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesWritten
     }
@@ -139,6 +145,8 @@ object FullBackup {
         val eventsInBackup: Int = -1,
         /** 备份里的跳转历史条数；-1 表示缺失。 */
         val historyInBackup: Int = -1,
+        /** 备份里的邮箱词表词条数；-1 表示缺失（format 5 及更早）。 */
+        val mailHintsInBackup: Int = -1,
     )
 
     fun preview(context: Context, text: String): Preview? {
@@ -172,6 +180,9 @@ object FullBackup {
             blockInBackup = root.optJSONObject("block")?.length() ?: -1,
             eventsInBackup = root.optJSONArray("events")?.length() ?: -1,
             historyInBackup = root.optJSONArray("history")?.length() ?: -1,
+            mailHintsInBackup = root.optJSONObject("mailHints")?.let { hints ->
+                listOf("strong", "weak", "negative").sumOf { key -> hints.optJSONArray(key)?.length() ?: 0 }
+            } ?: -1,
         )
     }
 
@@ -187,7 +198,7 @@ object FullBackup {
         if (format > FORMAT_VERSION) return Verdict.TOO_NEW
         val hasSection = root.has("prefs") || root.has("rules") || root.has("groups") ||
             root.has("ignored") || root.has("smsPacks") ||
-            root.has("block") || root.has("events") || root.has("history")
+            root.has("block") || root.has("events") || root.has("history") || root.has("mailHints")
         return if (hasSection) Verdict.OK else Verdict.NOT_BACKUP
     }
 
@@ -207,6 +218,7 @@ object FullBackup {
         val block = runCatching { SmsBlockRepository(context).exportJson() }.getOrNull()
         val events = runCatching { EventLogRepository.exportJson(context) }.getOrNull()
         val history = runCatching { JumpHistoryRepository(context).exportJson() }.getOrNull()
+        val mailHints = runCatching { MailHintStore(context).toJson() }.getOrNull()
         return JSONObject()
             .put("app", Config.APPLICATION_ID)
             .put("format", FORMAT_VERSION)
@@ -220,6 +232,7 @@ object FullBackup {
             .put("block", block ?: JSONObject())
             .put("events", events ?: JSONArray())
             .put("history", history ?: JSONArray())
+            .put("mailHints", mailHints ?: JSONObject())
             .toString(2)
     }
 
@@ -313,6 +326,10 @@ object FullBackup {
         val historyRestored = root.optJSONArray("history")?.let {
             runCatching { JumpHistoryRepository(context).restoreJson(it) }.getOrDefault(0)
         } ?: 0
+        // 邮箱词表同理：format 5 及更早的备份没这一段，缺了就不动本地
+        val mailHintsRestored = root.optJSONObject("mailHints")?.let {
+            runCatching { MailHintStore(context).restore(it) }.getOrDefault(0)
+        } ?: 0
 
         return ImportResult(
             prefsApplied = applied,
@@ -325,6 +342,7 @@ object FullBackup {
             blockRestored = blockRestored,
             eventsRestored = eventsRestored,
             historyRestored = historyRestored,
+            mailHintsRestored = mailHintsRestored,
         )
     }
 }

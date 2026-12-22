@@ -242,7 +242,7 @@ internal fun SettingsPage(
                 preview.rulesRemoved,
                 preview.groupsInBackup,
                 preview.prefsCount,
-            ) + importExtraLine(preview) + importExtrasLine(preview) + BackupStampLine(preview.exportedAt)
+            ) + importExtraLine(preview) + importExtrasLine(preview) + importMailLine(preview) + BackupStampLine(preview.exportedAt)
         },
         show = backup.showImportConfirm,
         onDismissRequest = {
@@ -449,6 +449,23 @@ private fun importExtrasLine(preview: FullBackup.Preview): String =
     } else {
         ""
     }
+/**
+ * format 6 起的第四段：邮箱标题判据的词表。
+ *
+ * 同样是「备份里真有东西才提一句」：format 5 及更早没有这一段（计数 -1），
+ * 说「另含 0 条」会让人以为导入会把本地词表清空。
+ */
+@Composable
+private fun importMailLine(preview: FullBackup.Preview): String =
+    if (preview.mailHintsInBackup > 0) {
+        "\n" + stringResource(
+            R.string.settings_backup_import_confirm_mail,
+            preview.mailHintsInBackup,
+        )
+    } else {
+        ""
+    }
+
 /**
  * 设置页要显示的三十来个开关值。
  *

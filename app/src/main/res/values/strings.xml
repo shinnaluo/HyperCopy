@@ -765,6 +765,7 @@
     <string name="settings_backup_import_confirm_action">开始导入</string>
     <string name="settings_backup_import_confirm_extra">另含 %1$d 条「删过的云规则」记录、%2$d 份已加入的短信关键词包，会一并恢复。</string>
     <string name="settings_backup_import_confirm_extras">另含拦截配置（%1$d 条规则）、%2$d 条记录、%3$d 条跳转历史，会一并恢复。</string>
+    <string name="settings_backup_import_confirm_mail">另含邮箱词表 %1$d 条（强意图 / 弱意图 / 负向合计），会一并恢复。</string>
 
     <!-- 超级岛 -->
 

@@ -30,8 +30,23 @@ class BackupCompletenessSourceTest {
     private val smsStore = source("src/main/java/io/github/hypercopy/data/rules/SmsPackStore.kt")
 
     @Test
-    fun `整包格式到五`() {
-        assertTrue(backup.contains("const val FORMAT_VERSION = 5"))
+    fun `整包格式到六`() {
+        assertTrue(backup.contains("const val FORMAT_VERSION = 6"))
+    }
+
+    @Test
+    fun `导出要带上邮箱标题判据词表`() {
+        val code = codeLines(backup).joinToString("\n")
+        // 词表是用户能逐条删改的配置，只存在 filesDir 里：不带上，换机后自己攒的词全丢
+        assertTrue(code.contains("MailHintStore(context).toJson()"))
+        assertTrue(code.contains("put(\"mailHints\""))
+    }
+
+    @Test
+    fun `导入要恢复邮箱词表且段缺失时不动本地`() {
+        val code = codeLines(backup).joinToString("\n")
+        assertTrue(code.contains("MailHintStore(context).restore(it)"))
+        assertTrue(code.contains("""val mailHintsRestored = root.optJSONObject("mailHints")?.let"""))
     }
 
     @Test

@@ -737,6 +737,7 @@
     <string name="settings_backup_import_confirm_action">Import</string>
     <string name="settings_backup_import_confirm_extra">It also carries %1$d deleted cloud rule records and %2$d added SMS keyword packs, both restored.</string>
     <string name="settings_backup_import_confirm_extras">It also carries %1$d block rules, %2$d records and %3$d jump entries, all restored.</string>
+    <string name="settings_backup_import_confirm_mail">Also %1$d email hint words (strong / weak / negative combined) will be restored.</string>
 
     <!-- Super island -->
 
