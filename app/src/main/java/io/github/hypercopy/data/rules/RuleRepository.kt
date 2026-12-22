@@ -456,10 +456,20 @@ class RuleRepository(private val context: Context) {
         ioExecutor.execute {
             try {
                 val file = rulesFile()
-                AtomicWrite.write(file, json)
-                cachedRules = RulesCache(file.lastModified(), file.length(), snapshot)
-                statCache = StatCache(System.currentTimeMillis(), snapshot)
+                if (AtomicWrite.write(file, json)) {
+                    cachedRules = RulesCache(file.lastModified(), file.length(), snapshot)
+                    statCache = StatCache(System.currentTimeMillis(), snapshot)
+                } else {
+                    // 写不进去就别装作存好了：缓存放空，下次读盘如实反映磁盘上的旧内容。
+                    // 以前这里不看 write 的返回值，缓存被钉在「新快照 + 旧 mtime」上，界面上一直
+                    // 显示改成功，直到进程重启才变回原样——比当场失败更让人摸不着头脑。
+                    cachedRules = null
+                    statCache = null
+                    HyperLog.d("RuleRepository", "write rules failed: AtomicWrite returned false")
+                }
             } catch (throwable: Throwable) {
+                cachedRules = null
+                statCache = null
                 HyperLog.d("RuleRepository", "write rules failed", throwable)
             } finally {
                 pendingWrites.decrementAndGet()
