@@ -367,7 +367,12 @@ object ImapClient {
             if (line.isEmpty()) return@forEach
             val continuationOf = currentKey
             if ((line.startsWith(' ') || line.startsWith('\t')) && continuationOf != null) {
-                result[continuationOf] = result[continuationOf].orEmpty() + line.trim()
+                // 折行按 RFC 5322 展开：去掉 CRLF、把折行处那段空白算作一个空格。
+                // 直接首尾相接会把两个词粘成一个——「Your verification」+「 code is 123456」
+                // 变成「verificationcode is 123456」，主题里的关键词整段认不出来。
+                val base = result[continuationOf].orEmpty()
+                val next = line.trim()
+                result[continuationOf] = if (base.isEmpty()) next else "$base $next"
                 return@forEach
             }
             val colon = line.indexOf(':')
@@ -596,6 +601,9 @@ object ImapClient {
     /** 主题里的 `=?UTF-8?B?...?=` 编码词。 */
     private val ENCODED_WORD = Regex("(?i)=\\?([^?]+)\\?([BbQq])\\?([^?]*)\\?=")
 
+    /** 两个相邻编码词之间的空白：`?=` + 空白 + `=?`，按 RFC 2047 要当不存在。 */
+    private val ENCODED_WORD_GAP = Regex("(\\?=)\\s+(=\\?)")
+
     private fun stripHtml(html: String): String {
         return html
             .replace(SCRIPT_STYLE_TAG, " ")
@@ -627,7 +635,13 @@ object ImapClient {
     /** 主题里的 `=?UTF-8?B?...?=` 编码词，不解码的话中文主题会是一串乱码。 */
     private fun decodeHeader(value: String): String {
         if (!value.contains("=?")) return value
-        return ENCODED_WORD.replace(value) { match ->
+        // 相邻两个编码词之间的空白要吞掉：一个长中文主题常常被拆成好几段编码词，
+        // 中间那处折行按 RFC 2047 不算字符。刚把折行改成补空格之后，这里必须配套，
+        // 否则「=?…?= =?…?=」解出来会平白多出空格，把连着的数字或词隔开。
+        val joined = ENCODED_WORD_GAP.replace(value) { match ->
+            match.groupValues[1] + match.groupValues[2]
+        }
+        return ENCODED_WORD.replace(joined) { match ->
             val charset = match.groupValues[1]
             val encoding = match.groupValues[2].uppercase()
             val data = match.groupValues[3]

@@ -92,6 +92,35 @@ class ImapClientTest {
         assertEquals(text, ImapClient.parse(raw, 11L)?.body)
     }
 
+    /**
+     * 折行的主题要按 RFC 5322 展开：去掉 CRLF、把折行处那段空白留成一个空格。
+     *
+     * 以前是首尾直接相接，「Your verification」接上「 code is」就成了「verificationcode」，
+     * 主题里的关键词整段认不出来——而主题是要拼进提码文本的。
+     */
+    @Test
+    fun unfoldsFoldedSubjectWithSpace() {
+        val raw = "Subject: Your verification\r\n code is 615204\r\n" +
+            "Content-Type: text/plain; charset=utf-8\r\n" +
+            "Content-Transfer-Encoding: 8bit\r\n" +
+            "\r\n" +
+            "body 1"
+        assertEquals("Your verification code is 615204", ImapClient.parse(raw, 13L)?.subject)
+    }
+
+    /** 配套的另一半：相邻两个编码词之间的空白按 RFC 2047 不算字符，不能平白多出空格。 */
+    @Test
+    fun joinsAdjacentEncodedWordsWithoutSpace() {
+        val first = java.util.Base64.getEncoder().encodeToString("您的验证码是".toByteArray(Charsets.UTF_8))
+        val second = java.util.Base64.getEncoder().encodeToString("615204".toByteArray(Charsets.UTF_8))
+        val raw = "Subject: =?UTF-8?B?$first?=\r\n =?UTF-8?B?$second?=\r\n" +
+            "Content-Type: text/plain; charset=utf-8\r\n" +
+            "Content-Transfer-Encoding: 8bit\r\n" +
+            "\r\n" +
+            "body 1"
+        assertEquals("您的验证码是615204", ImapClient.parse(raw, 14L)?.subject)
+    }
+
     /** 同一段分支的另一侧：没写 charset 但正文确实是 UTF-8 时不能被 gb18030 抢走。 */
     @Test
     fun keepsUtf8WhenCharsetMissing() {
