@@ -49,6 +49,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.ui.pages.home.HomePage
+import io.github.hypercopy.ui.pages.rules.RuleViewKind
 import io.github.hypercopy.ui.pages.rules.RulesPage
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
@@ -254,10 +255,16 @@ fun AppScreen(
                         var cloudSource by remember { mutableStateOf(settingsRepository.readCloudSource()) }
                         var cloudRefreshTrigger by remember { mutableIntStateOf(0) }
                         var cloudDownloadInstalledTrigger by remember { mutableIntStateOf(0) }
+                        // 规则页顶层的三个分区。状态放这里是因为顶栏那排动作只对跳转规则有意义，
+                        // 切到验证码/拦截分区时要把它们收起来（否则点了改的是看不见的规则）
+                        var ruleView by remember { mutableStateOf(RuleViewKind.Jump) }
                         AppTabScaffold(
                             titleRes = R.string.tab_rules,
                             actions = {
-                                if (cloudActive) {
+                                if (ruleView != RuleViewKind.Jump) {
+                                    // 验证码 / 拦截分区没有顶栏动作：新建、排序、导入、云规则都只作用于跳转规则，
+                                    // 在这一页给它们留个空位比留一排点了会改错东西的按钮好
+                                } else if (cloudActive) {
                                     // 云端分区只有刷新 + 一个来源/筛选菜单，不再套一层规则菜单
                                     IconButton(onClick = { cloudRefreshTrigger++ }) {
                                         Icon(
@@ -466,7 +473,7 @@ fun AppScreen(
                                     }
                                 }
                                 // 导出统一收到设置页的「导出」里，这里只留导入：系统页要靠导入建规则
-                                if (!ruleActionsAvailable && !cloudActive) {
+                                if (!ruleActionsAvailable && !cloudActive && ruleView == RuleViewKind.Jump) {
                                     IconButton(onClick = { showImportDialog = true }) {
                                         Icon(
                                             imageVector = MiuixIcons.Import,
@@ -478,6 +485,8 @@ fun AppScreen(
                         ) { pagePadding, scrollModifier ->
                             RulesPage(
                                 modifier = scrollModifier,
+                                view = ruleView,
+                                onViewChange = { ruleView = it },
                                 showImportDialog = showImportDialog,
                                 onDismissImportDialog = {
                                     showImportDialog = false

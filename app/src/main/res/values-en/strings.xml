@@ -5,6 +5,9 @@
     <string name="tab_home">Home</string>
     <string name="tab_cloud_rules">Cloud Rules</string>
     <string name="tab_rules">Rules</string>
+    <string name="rule_view_jump">Jump</string>
+    <string name="rule_view_sms_code">Codes</string>
+    <string name="rule_view_block">Block</string>
     <string name="tab_settings">Settings</string>
 
     <string name="status_working">Working</string>

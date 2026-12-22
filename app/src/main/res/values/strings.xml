@@ -6,6 +6,9 @@
     <string name="tab_home">主页</string>
     <string name="tab_cloud_rules">云规则</string>
     <string name="tab_rules">规则</string>
+    <string name="rule_view_jump">跳转</string>
+    <string name="rule_view_sms_code">验证码</string>
+    <string name="rule_view_block">拦截</string>
     <string name="tab_settings">设置</string>
 
     <!-- 首页状态 -->

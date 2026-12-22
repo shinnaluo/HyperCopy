@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,12 +55,17 @@ import io.github.hypercopy.ui.components.SystemLinkHandlingCard
 import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
+import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.pageContentPadding
+import io.github.hypercopy.ui.framework.pageHeaderPadding
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.pages.smsblock.SmsBlockSection
+import io.github.hypercopy.ui.pages.smscode.SmsCodeRulesSection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.ui.unit.Dp
 
@@ -68,7 +74,7 @@ private const val RulesLogTag = "RulesPage"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RulesPage(
+private fun JumpRulesPage(
     modifier: Modifier = Modifier,
     showImportDialog: Boolean = false,
     onDismissImportDialog: () -> Unit = {},
@@ -810,4 +816,110 @@ fun RulesPage(
             mutator = ruleMutator,
         )
     }
+}
+
+/**
+ * 规则页：三类规则共用一页。
+ *
+ * 跳转规则原来是这一页的唯一内容，验证码规则库和短信拦截规则各自藏在设置里。
+ * 三件事都是「模块碰到这段内容该怎么办」，分成三个入口只是历史原因；
+ * 现在顶部一条分档条把它们并到一处，改哪一类都在同一个位置找。
+ *
+ * 分区状态放在上层（[view] / [onViewChange]）：顶栏那排「新建 / 排序 / 导入」
+ * 只对跳转规则有意义，切到别的分区时得靠上层把它们收起来。
+ */
+@Composable
+fun RulesPage(
+    modifier: Modifier = Modifier,
+    view: RuleViewKind = RuleViewKind.Jump,
+    onViewChange: (RuleViewKind) -> Unit = {},
+    showImportDialog: Boolean = false,
+    onDismissImportDialog: () -> Unit = {},
+    initialImportText: String = "",
+    sortMode: Boolean = false,
+    onSortModeChange: (Boolean) -> Unit = {},
+    editMode: Boolean = false,
+    onEditModeChange: (Boolean) -> Unit = {},
+    onRuleActionsAvailableChange: (Boolean) -> Unit = {},
+    topContentPadding: Dp = PagePadding,
+    bottomContentPadding: Dp = PageBottomInset,
+    systemLinkUserId: Int = 0,
+    refreshKey: Int = 0,
+    addRuleRequest: Int = 0,
+    clearAllRulesRequest: Int = 0,
+    clearDisabledRulesRequest: Int = 0,
+    restoreClearedRulesRequest: Int = 0,
+    onClearSnapshotAvailableChange: (Boolean) -> Unit = {},
+    cloudSource: String = Config.CLOUD_SOURCE_ACCELERATED,
+    cloudRefreshTrigger: Int = 0,
+    cloudDownloadInstalledTrigger: Int = 0,
+    cloudShowInstalledOnly: Boolean = false,
+    onCloudActiveChange: (Boolean) -> Unit = {},
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        RuleViewTabs(
+            selected = view,
+            onSelect = onViewChange,
+            topPadding = topContentPadding,
+        )
+        when (view) {
+            RuleViewKind.Jump -> JumpRulesPage(
+                // 顶栏那层留白已经被分档条占掉了，这里只留常规间距
+                modifier = Modifier.weight(1f),
+                topContentPadding = SpacingXs,
+                showImportDialog = showImportDialog,
+                onDismissImportDialog = onDismissImportDialog,
+                initialImportText = initialImportText,
+                sortMode = sortMode,
+                onSortModeChange = onSortModeChange,
+                editMode = editMode,
+                onEditModeChange = onEditModeChange,
+                onRuleActionsAvailableChange = onRuleActionsAvailableChange,
+                bottomContentPadding = bottomContentPadding,
+                systemLinkUserId = systemLinkUserId,
+                refreshKey = refreshKey,
+                addRuleRequest = addRuleRequest,
+                clearAllRulesRequest = clearAllRulesRequest,
+                clearDisabledRulesRequest = clearDisabledRulesRequest,
+                restoreClearedRulesRequest = restoreClearedRulesRequest,
+                onClearSnapshotAvailableChange = onClearSnapshotAvailableChange,
+                cloudSource = cloudSource,
+                cloudRefreshTrigger = cloudRefreshTrigger,
+                cloudDownloadInstalledTrigger = cloudDownloadInstalledTrigger,
+                cloudShowInstalledOnly = cloudShowInstalledOnly,
+                onCloudActiveChange = onCloudActiveChange,
+            )
+
+            RuleViewKind.SmsCode -> SmsCodeRulesSection(
+                modifier = Modifier.weight(1f),
+                topContentPadding = SpacingSm,
+                bottomContentPadding = bottomContentPadding,
+            )
+
+            RuleViewKind.Block -> SmsBlockSection(
+                modifier = Modifier.weight(1f),
+                topContentPadding = SpacingSm,
+                bottomContentPadding = bottomContentPadding,
+            )
+        }
+    }
+}
+
+/** 顶部分档条：三选一，样式和规则编辑页里的分段控件一致。 */
+@Composable
+private fun RuleViewTabs(
+    selected: RuleViewKind,
+    onSelect: (RuleViewKind) -> Unit,
+    topPadding: Dp,
+) {
+    val tabs = RuleViewKinds.map { stringResource(it.labelRes) }
+    TabRowWithContour(
+        tabs = tabs,
+        selectedTabIndex = RuleViewKinds.indexOf(selected).coerceAtLeast(0),
+        onTabSelected = { index -> RuleViewKinds.getOrNull(index)?.let(onSelect) },
+        // 左右留白走框架里那一套，别在这里另拼一次
+        modifier = Modifier
+            .fillMaxWidth()
+            .pageHeaderPadding(topPadding),
+    )
 }
