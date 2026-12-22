@@ -341,6 +341,7 @@ object SmsCodeExtractor {
                 val gap = text.substring(end, match.range.first)
                 if (!isGap(gap)) continue
                 if (matchLevel(match.value) < 0) continue
+                if (SmsCodeGuards.looksLikeShortHash(match.value)) continue
                 if (gap.length >= bestGap) continue
                 val joined = joinSplitCode(text, match.value, match.range.last + 1)
                 // 9 位以上的长串才看语境：手机号、订单号都长这样，
@@ -510,6 +511,8 @@ object SmsCodeExtractor {
         var bestAfter = false
         for ((code, index) in pool) {
             if (digitsOnly && !code.all { it.isDigit() }) continue
+            // 提交号不是验证码：GitHub 的 CI 邮件里全是 7 位短哈希
+            if (SmsCodeGuards.looksLikeShortHash(code)) continue
             // 作废的旧码不当候选：邮件里「上一次的验证码 xxx 已过期」和新码常一起出现
             if (looksExpired(text, index + code.length)) continue
             // 9 位以上的串落在订单/电话/金额语境里就当它不是验证码：

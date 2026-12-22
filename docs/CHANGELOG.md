@@ -1,3 +1,29 @@
+## 1.377 — 提交短哈希不再被当成验证码
+
+GitHub Actions 的失败邮件被当成发码邮件了：主题是
+`[shinnaluo/Mishka] Run failed: Build - ci/fork-pipeline (03716b4)`，
+结尾那个 `03716b4` 是 commit 短哈希，形状刚好是「7 位字母数字混合」，撞进规则库
+「开发者平台」那条（认 GitHub 关键词、允许 6-8 位字母数字）的兜里，于是被复制进
+剪贴板、还写进活动记录。
+
+两层各拦一头，任何一层单独都能挡住这次误判，但都留着：
+
+- **形状层** `SmsCodeGuards.looksLikeShortHash`：7～8 位、只由 `0-9a-f` 组成、
+  且数字字母都有的串，判为短哈希。接在规则引擎的 `accepts()`（认码前的最后一道闸）
+  和提取器的两处候选筛选里，所以无论走规则库还是走通用提取都挡得住；
+- **语境层** `MailIntent.isWorkNotice`：邮件正文出现「run failed / workflow run /
+  all jobs have failed / pull request # / issue # / checks failed / github actions」
+  这类只有 CI、工单通知才会写的措辞，直接判定不是发码邮件，在
+  `SmsCodeDispatcher` 的邮箱分支早退，一条活动记录都不留。
+
+词表刻意没放 `build`、`commit`、`deploy` 这种普通单词——正经验证码邮件里也会出现
+「用此码完成 build 配置」，误杀比漏放更难受。
+
+短哈希判据卡得比较死：真实验证码极少长成小写十六进制（6～8 位且字母全落在 a-f），
+所以纯数字码、大写字母码不受影响。
+
+单测 961 条全绿（新增 3 条：短哈希形状、CI 邮件整封不认码、`isWorkNotice` 的正反例）。
+
 ## 1.376 — 设置页去掉两个和规则页重复的入口
 
 规则页从 1.373 起就有「验证码提取」「短信拦截」两档，设置页里还留着「验证码规则」

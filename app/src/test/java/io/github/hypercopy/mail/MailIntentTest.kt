@@ -124,4 +124,18 @@ class MailIntentTest {
             MailIntent.hintOf("验证码已发送（本次含优惠券）", "某银行"),
         )
     }
+
+    @Test
+    fun `构建失败通知不算发码邮件`() {
+        // 真机记录：GitHub Actions 的失败邮件被当成验证码邮件，提交号进了剪贴板
+        assertTrue(
+            MailIntent.isWorkNotice(
+                "[shinnaluo/Mishka] Run failed: Build - ci/fork-pipeline (03716b4)\n" +
+                    "Build / Build APK Failed in 26 minutes and 30 seconds",
+            ),
+        )
+        assertFalse(MailIntent.isWorkNotice("您的 GitHub 验证码是 493817，10 分钟内有效"))
+        // 「build」「commit」这种普通词不能当判据：正经验证码邮件里也会出现
+        assertFalse(MailIntent.isWorkNotice("Use this code to finish your build setup: 493817"))
+    }
 }

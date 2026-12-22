@@ -139,6 +139,8 @@ object SmsCodeRuleEngine {
             else -> CodeShape.Letters in rule.shapes
         }
         if (!shapeMatches) return false
+        // git 短哈希（03716b4）形状和 7 位字母数字码一模一样，靠这条挡住 CI 邮件里的提交号
+        if (SmsCodeGuards.looksLikeShortHash(value)) return false
         return !looksLikeDate(value)
     }
 

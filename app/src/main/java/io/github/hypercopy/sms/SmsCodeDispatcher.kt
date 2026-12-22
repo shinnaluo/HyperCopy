@@ -11,6 +11,7 @@ import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.rules.SmsCodeRuleEngine
 import io.github.hypercopy.data.rules.SmsCodeRuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.mail.MailIntent
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.notify.shouldFallbackToClipboard
 
@@ -46,6 +47,13 @@ object SmsCodeDispatcher {
         val settings = SettingsRepository(context)
         if (fromMail) {
             if (!settings.readMailCodeEnabled()) return
+            // 代码托管 / CI 的通知不是验证码邮件：主题里那个 commit 短哈希
+            // （`Run failed: Build - ci/xxx (03716b4)`）形状刚好落在 6-8 位字母数字里，
+            // 不在这里拦一道，它就会被当成码复制、还记进活动记录
+            if (MailIntent.isWorkNotice(body)) {
+                HyperLog.d(TAG, "mail skipped: build/CI notice, not a code mail")
+                return
+            }
         } else if (!settings.readSmsCodeEnabled()) {
             return
         }

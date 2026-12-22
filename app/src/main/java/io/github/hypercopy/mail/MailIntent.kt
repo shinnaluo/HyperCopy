@@ -74,6 +74,35 @@ internal object MailIntent {
         return weak.any { lower.contains(it) }
     }
 
+    /**
+     * 这封是不是「代码托管 / 持续集成的通知」（构建失败、PR、Issue 之类）。
+     *
+     * CI 邮件的主题里几乎都带一个 commit 短哈希，形状和 7 位字母数字验证码一模一样：
+     * `[owner/repo] Run failed: Build - ci/xxx (03716b4)`。规则库里「开发者平台」那条
+     * 认 GitHub 关键词、允许 6-8 位字母数字，于是提交号被当成码复制、还进了活动记录。
+     *
+     * [SmsCodeGuards.looksLikeShortHash] 挡的是「形状」，这里挡的是「语境」：
+     * 一封明写着构建失败的邮件，本来就不该被当成发码邮件处理。两层各管一头，
+     * 少一层都可能从别的路径漏过去（规则库命中时形状那层会被用户的规则绕开）。
+     */
+    fun isWorkNotice(text: CharSequence?): Boolean {
+        if (text.isNullOrBlank()) return false
+        val lower = text.toString().lowercase()
+        return WORK_NOTICE_HINTS.any { lower.contains(it) }
+    }
+
+    /**
+     * 只收「只有这种通知才会出现的措辞」。
+     *
+     * 没有放「build」「deploy」「commit」这种单词：它们会出现在正经的验证码邮件里
+     * （「用此验证码登录后在 Build 页面确认」），误杀代价比漏放一条大。
+     */
+    private val WORK_NOTICE_HINTS = listOf(
+        "run failed", "run started", "workflow run", "all jobs have failed",
+        "pull request #", "merged pull request", "review requested",
+        "issue #", "checks failed", "github actions",
+    )
+
     /** 这段文本像不像营销 / 账单 / 物流：用来否决弱词。 */
     fun isNoise(text: CharSequence?, rules: MailHintRules = MailHintRules.Default): Boolean {
         if (text.isNullOrBlank()) return false

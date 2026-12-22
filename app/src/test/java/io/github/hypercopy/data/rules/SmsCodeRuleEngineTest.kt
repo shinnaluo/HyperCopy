@@ -1,7 +1,9 @@
 package io.github.hypercopy.data.rules
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -218,5 +220,26 @@ class SmsCodeRuleEngineTest {
             "958127",
             match("【京东】您的订单 582014 已发货，如需修改收货信息请用验证码 958127 登录。")?.code,
         )
+    }
+
+    @Test
+    fun `GitHub 构建失败邮件里的提交号不算验证码`() {
+        // 真机记录里的原文：规则「开发者平台」认 GitHub 关键词、允许 6-8 位字母数字，
+        // 于是结尾的 commit 短哈希被当成码
+        val text = "[shinnaluo/Mishka] Run failed: Build - ci/fork-pipeline (03716b4)\n" +
+            "GitHub Actions workflow run failed. View workflow run"
+        assertNull(match(text))
+    }
+
+    @Test
+    fun `短哈希形状的候选一律不算码`() {
+        assertTrue(SmsCodeGuards.looksLikeShortHash("03716b4"))
+        assertTrue(SmsCodeGuards.looksLikeShortHash("c0ffee11"))
+        // 纯十六进制字母没有数字，形状上更不像码，也不算
+        assertFalse(SmsCodeGuards.looksLikeShortHash("cafebabe"))
+        // 纯数字码、大写字母码、超长一律不受影响
+        assertFalse(SmsCodeGuards.looksLikeShortHash("493817"))
+        assertFalse(SmsCodeGuards.looksLikeShortHash("4938AB"))
+        assertFalse(SmsCodeGuards.looksLikeShortHash("03716b4ff"))
     }
 }

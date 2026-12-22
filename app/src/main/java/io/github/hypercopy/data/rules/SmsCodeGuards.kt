@@ -33,6 +33,23 @@ internal object SmsCodeGuards {
     }
 
     /**
+     * 7～8 位、全小写的十六进制串当成 git 短哈希，不是验证码。
+     *
+     * 起因是一条 GitHub Actions 的失败邮件：主题 `[owner/repo] Run failed: Build - ci/xxx (03716b4)`，
+     * 末尾那个 `03716b4` 是 commit 短哈希，形状却是「6～8 位字母数字混合」——规则库里
+     * 「开发者平台」那条（关键词含 GitHub、允许 Alnum 6-8 位）正好吃下它，于是提交号被
+     * 复制进剪贴板、还进了活动记录。
+     *
+     * 判据卡得比较死：长度 7～8、只由 `0-9a-f` 组成、数字和字母都得有。真正的验证码
+     * 极少长成小写十六进制（要 6～8 位、字母还全落在 a-f 之间），而 commit 短哈希全是这样。
+     */
+    fun looksLikeShortHash(value: String): Boolean {
+        if (value.length !in 7..8) return false
+        if (!value.all { it in '0'..'9' || it in 'a'..'f' }) return false
+        return value.any { it.isDigit() } && value.any { it in 'a'..'f' }
+    }
+
+    /**
      * 紧跟在候选后面这几个字里出现「已过期」这类字样，说明这串是**作废的旧码**。
      *
      * 通知邮件经常把上一次的码和新码一起写：「您上一次的验证码 309417 已过期，新的验证码为 771234」。
