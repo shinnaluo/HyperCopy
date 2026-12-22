@@ -140,6 +140,26 @@ class SmsBlockRepository(private val context: Context) {
         put("whitelist", JSONArray().apply { config.whitelist.forEach { put(it) } })
     }
 
+    /**
+     * 整份拦截配置导出成 JSON，给整包备份用。
+     *
+     * 它存在 filesDir 里、不在 prefs 里，所以整包备份不带这一段的话，
+     * 换机之后黑名单、白名单、关键词规则会一起消失——用户还得凭记忆重配一遍。
+     */
+    fun exportJson(): JSONObject = runCatching {
+        JSONObject(context.filesDir.resolve(FILE_NAME).readText())
+    }.getOrElse { toJson(read()) }
+
+    /**
+     * 用备份里那一段覆盖本地。解析不出来就原样返回 false，不动本地文件——
+     * 宁可这次恢复跳过这一段，也不能把用户现存的拦截规则写成空。
+     */
+    fun importJson(root: JSONObject): Boolean = runCatching {
+        val config = parse(root)
+        AtomicWrite.write(context.filesDir.resolve(FILE_NAME), toJson(config).toString(2))
+    }.onFailure { HyperLog.w(TAG, "import block config failed: ${it.message}") }
+        .getOrDefault(false)
+
     private companion object {
         const val FILE_NAME = "hypercopy_sms_block.json"
         const val TAG = HyperLog.TAG

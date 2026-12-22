@@ -315,22 +315,7 @@ object EventLogRepository {
 
     private fun load(context: Context): MutableList<EventEntry> {
         cache?.let { return it }
-        val list = mutableListOf<EventEntry>()
-        JsonListStore.readItems(context, FILE_NAME, TAG).forEach { item ->
-            list.add(
-                EventEntry(
-                    at = item.optLong("at", 0L),
-                    kind = EventKind.fromName(item.optString("kind")),
-                    detail = item.optString("detail"),
-                    code = item.optString("code").takeIf { it.isNotEmpty() },
-                    ruleId = item.optString("rule").takeIf { it.isNotEmpty() },
-                    imageMiss = item.optBoolean("img", false),
-                    source = item.optString("src").takeIf { it.isNotEmpty() },
-                    body = item.optString("txt").takeIf { it.isNotEmpty() },
-                    ruleName = item.optString("ruleName").takeIf { it.isNotEmpty() },
-                ),
-            )
-        }
+        val list = JsonListStore.readItems(context, FILE_NAME, TAG).mapTo(mutableListOf()) { entryOf(it) }
         val kept = retainWithinWindow(list, System.currentTimeMillis())
         // 老条目过期、或文件里本来就有超量的记录（旧版本写的 / 从备份恢复的），读到就一起收口。
         // 只用标记 dirty，落盘交给后台线程：这里可能正跑在主线程上
@@ -341,7 +326,44 @@ object EventLogRepository {
         return result
     }
 
-    private fun write(context: Context, list: List<EventEntry>): Boolean {
+    private fun write(context: Context, list: List<EventEntry>): Boolean =
+        JsonListStore.write(context, FILE_NAME, toArray(list), TAG)
+
+    /**
+     * 整份记录导出，给整包备份用。
+     *
+     * 记录是用户唯一能看到的历史（验证码、短信、通知、拦截都在这一份里），
+     * 只备份配置不备份记录，换机之后「记录」和「统计」两页就是空的。
+     */
+    fun exportJson(context: Context): JSONArray = toArray(read(context))
+
+    /**
+     * 用备份里的记录覆盖本地，返回写进去的条数。
+     *
+     * 不和 [load] 一样按保留期再滤一遍：备份是那一刻的快照，跨时区换机时
+     * 本地时钟可能还没校准，先滤就把刚备份下来的记录全判成过期了。只按上限裁。
+     */
+    @Synchronized
+    fun restore(context: Context, array: JSONArray): Int {
+        val appContext = context.applicationContext
+        val entries = buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                add(entryOf(item))
+            }
+        }
+        val trimmed = trimToLimits(entries, MAX_ENTRIES, MAX_SMS_CODES)
+        val written = JsonListStore.write(appContext, FILE_NAME, toArray(trimmed), TAG)
+        if (written) {
+            synchronized(lock) {
+                cache = trimmed.toMutableList()
+                dirty = false
+            }
+        }
+        return if (written) trimmed.size else 0
+    }
+
+    private fun toArray(list: List<EventEntry>): JSONArray {
         val array = JSONArray()
         list.forEach { entry ->
             array.put(
@@ -358,8 +380,20 @@ object EventLogRepository {
                 },
             )
         }
-        return JsonListStore.write(context, FILE_NAME, array, TAG)
+        return array
     }
+
+    private fun entryOf(item: JSONObject): EventEntry = EventEntry(
+        at = item.optLong("at", 0L),
+        kind = EventKind.fromName(item.optString("kind")),
+        detail = item.optString("detail"),
+        code = item.optString("code").takeIf { it.isNotEmpty() },
+        ruleId = item.optString("rule").takeIf { it.isNotEmpty() },
+        imageMiss = item.optBoolean("img", false),
+        source = item.optString("src").takeIf { it.isNotEmpty() },
+        body = item.optString("txt").takeIf { it.isNotEmpty() },
+        ruleName = item.optString("ruleName").takeIf { it.isNotEmpty() },
+    )
 }
 
 /**

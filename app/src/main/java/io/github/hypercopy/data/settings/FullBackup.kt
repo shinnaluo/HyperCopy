@@ -3,6 +3,9 @@ package io.github.hypercopy.data.settings
 import android.content.Context
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.FileStamp
+import io.github.hypercopy.data.block.SmsBlockRepository
+import io.github.hypercopy.data.events.EventLogRepository
+import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.rules.CloudIgnoreStore
 import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
@@ -25,14 +28,19 @@ import org.json.JSONObject
  * `smsPacks`（哪些云端短信关键词包已经加过）。缺了前者的后果最明显——换机恢复后
  * 点一次「下载全部」，用户亲手删掉的云规则会全部自己长回来。
  *
+ * format 5 补上最后三份「也不在 prefs 里」的数据：`block`（短信拦截的黑名单 / 白名单 /
+ * 关键词规则）、`events`（记录页的全部历史）、`history`（跳转历史）。前三段都在各自的
+ * filesDir 文件里，前两版备份都没带——换机之后拦截是空的、记录页和统计也是空的。
+ *
  * 格式：
  * ```
- * { "app": ..., "format": 4, "exportedAt": ..., "prefs": {...}, "rules": [...],
- *   "groups": {...}, "ignored": {...}, "smsPacks": {...} }
+ * { "app": ..., "format": 5, "exportedAt": ..., "prefs": {...}, "rules": [...],
+ *   "groups": {...}, "ignored": {...}, "smsPacks": {...},
+ *   "block": {...}, "events": [...], "history": [...] }
  * ```
  */
 object FullBackup {
-    const val FORMAT_VERSION = 4
+    const val FORMAT_VERSION = 5
     const val MIME_TYPE = "application/json"
 
     /** 内层 prefs 文档自己的格式号，和整包格式分开走，两者版本不联动。 */
@@ -85,6 +93,12 @@ object FullBackup {
         val snapshotSaved: Boolean = false,
         val ignoredRestored: Int = 0,
         val smsPacksRestored: Int = 0,
+        /** 拦截配置有没有恢复成功；备份里没这一段时是 false。 */
+        val blockRestored: Boolean = false,
+        /** 恢复进本地的记录条数；备份没这一段时是 0。 */
+        val eventsRestored: Int = 0,
+        /** 恢复进本地的跳转历史条数；备份没这一段时是 0。 */
+        val historyRestored: Int = 0,
     ) {
         val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesWritten
     }
@@ -119,6 +133,12 @@ object FullBackup {
         val ignoredInBackup: Int = -1,
         /** 备份里的「已加入的短信关键词包」份数；-1 表示这一段缺失。 */
         val smsPacksInBackup: Int = -1,
+        /** 备份里有没有拦截配置这一段；-1 表示缺失（format 4 及更早）。 */
+        val blockInBackup: Int = -1,
+        /** 备份里的记录条数；-1 表示缺失。 */
+        val eventsInBackup: Int = -1,
+        /** 备份里的跳转历史条数；-1 表示缺失。 */
+        val historyInBackup: Int = -1,
     )
 
     fun preview(context: Context, text: String): Preview? {
@@ -149,6 +169,9 @@ object FullBackup {
             verdict = verdictOf(root),
             ignoredInBackup = root.optJSONObject("ignored")?.length() ?: -1,
             smsPacksInBackup = root.optJSONObject("smsPacks")?.length() ?: -1,
+            blockInBackup = root.optJSONObject("block")?.length() ?: -1,
+            eventsInBackup = root.optJSONArray("events")?.length() ?: -1,
+            historyInBackup = root.optJSONArray("history")?.length() ?: -1,
         )
     }
 
@@ -163,7 +186,8 @@ object FullBackup {
         if (format <= 0) return Verdict.NOT_BACKUP
         if (format > FORMAT_VERSION) return Verdict.TOO_NEW
         val hasSection = root.has("prefs") || root.has("rules") || root.has("groups") ||
-            root.has("ignored") || root.has("smsPacks")
+            root.has("ignored") || root.has("smsPacks") ||
+            root.has("block") || root.has("events") || root.has("history")
         return if (hasSection) Verdict.OK else Verdict.NOT_BACKUP
     }
 
@@ -180,6 +204,9 @@ object FullBackup {
         val groups = runCatching { JSONObject(RuleGroupRepository(context).exportText()) }.getOrNull()
         val ignored = runCatching { CloudIgnoreStore(context).toJson() }.getOrNull()
         val smsPacks = runCatching { SmsPackStore(context).toJson() }.getOrNull()
+        val block = runCatching { SmsBlockRepository(context).exportJson() }.getOrNull()
+        val events = runCatching { EventLogRepository.exportJson(context) }.getOrNull()
+        val history = runCatching { JumpHistoryRepository(context).exportJson() }.getOrNull()
         return JSONObject()
             .put("app", Config.APPLICATION_ID)
             .put("format", FORMAT_VERSION)
@@ -190,6 +217,9 @@ object FullBackup {
             .put("groups", groups ?: JSONObject())
             .put("ignored", ignored ?: JSONObject())
             .put("smsPacks", smsPacks ?: JSONObject())
+            .put("block", block ?: JSONObject())
+            .put("events", events ?: JSONArray())
+            .put("history", history ?: JSONArray())
             .toString(2)
     }
 
@@ -272,6 +302,18 @@ object FullBackup {
             runCatching { SmsPackStore(context).restore(it) }.getOrDefault(0)
         } ?: 0
 
+        // 拦截配置、记录、跳转历史同理：段缺失（format 4 及更早）就一点都不动，
+        // 老备份没这个信息，不代表本地这几份要清空
+        val blockRestored = root.optJSONObject("block")?.let {
+            runCatching { SmsBlockRepository(context).importJson(it) }.getOrDefault(false)
+        } ?: false
+        val eventsRestored = root.optJSONArray("events")?.let {
+            runCatching { EventLogRepository.restore(context, it) }.getOrDefault(0)
+        } ?: 0
+        val historyRestored = root.optJSONArray("history")?.let {
+            runCatching { JumpHistoryRepository(context).restoreJson(it) }.getOrDefault(0)
+        } ?: 0
+
         return ImportResult(
             prefsApplied = applied,
             rulesWritten = written,
@@ -280,6 +322,9 @@ object FullBackup {
             snapshotSaved = snapshotSaved,
             ignoredRestored = ignoredRestored,
             smsPacksRestored = smsPacksRestored,
+            blockRestored = blockRestored,
+            eventsRestored = eventsRestored,
+            historyRestored = historyRestored,
         )
     }
 }

@@ -30,8 +30,31 @@ class BackupCompletenessSourceTest {
     private val smsStore = source("src/main/java/io/github/hypercopy/data/rules/SmsPackStore.kt")
 
     @Test
-    fun `整包格式到四`() {
-        assertTrue(backup.contains("const val FORMAT_VERSION = 4"))
+    fun `整包格式到五`() {
+        assertTrue(backup.contains("const val FORMAT_VERSION = 5"))
+    }
+
+    @Test
+    fun `导出要带上拦截配置、记录与跳转历史`() {
+        val code = codeLines(backup).joinToString("\n")
+        // 这三份都在各自的 filesDir 文件里，不在 prefs：不显式带上，换机后拦截是空的、记录页也是空的
+        assertTrue(code.contains("SmsBlockRepository(context).exportJson()"))
+        assertTrue(code.contains("EventLogRepository.exportJson(context)"))
+        assertTrue(code.contains("JumpHistoryRepository(context).exportJson()"))
+        assertTrue(code.contains("put(\"block\""))
+        assertTrue(code.contains("put(\"events\""))
+        assertTrue(code.contains("put(\"history\""))
+    }
+
+    @Test
+    fun `导入要恢复这三份且段缺失时不动本地`() {
+        val code = codeLines(backup).joinToString("\n")
+        assertTrue(code.contains("SmsBlockRepository(context).importJson(it)"))
+        assertTrue(code.contains("EventLogRepository.restore(context, it)"))
+        assertTrue(code.contains("JumpHistoryRepository(context).restoreJson(it)"))
+        assertTrue(code.contains("""val blockRestored = root.optJSONObject("block")?.let"""))
+        assertTrue(code.contains("""val eventsRestored = root.optJSONArray("events")?.let"""))
+        assertTrue(code.contains("""val historyRestored = root.optJSONArray("history")?.let"""))
     }
 
     @Test

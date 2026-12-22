@@ -88,7 +88,24 @@ class JumpHistoryRepository(private val context: Context) {
         persist(next)
     }
 
-    private fun persist(entries: List<JumpHistoryEntry>) {
+    /** 整份历史导出，给整包备份用；过期条目照旧先滤掉。 */
+    @Synchronized
+    fun exportJson(): JSONArray = toArray(read())
+
+    /**
+     * 用备份里的历史覆盖本地，返回写进去的条数。
+     *
+     * 恢复时不按时间窗再滤一次：备份是「那一刻的快照」，跨时区换机、系统时间不齐时会
+     * 把刚备份下来的记录全判成过期。这里只做条数上限。
+     */
+    @Synchronized
+    fun restoreJson(array: JSONArray): Int {
+        val entries = parseEntries(array).take(MAX_ENTRIES)
+        persist(entries)
+        return entries.size
+    }
+
+    private fun toArray(entries: List<JumpHistoryEntry>): JSONArray {
         val array = JSONArray()
         entries.forEach { entry ->
             array.put(
@@ -102,7 +119,28 @@ class JumpHistoryRepository(private val context: Context) {
                     .put("reason", entry.reason),
             )
         }
-        JsonListStore.write(context, FILE_NAME, array, TAG)
+        return array
+    }
+
+    private fun parseEntries(array: JSONArray): List<JumpHistoryEntry> = buildList {
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            add(
+                JumpHistoryEntry(
+                    at = item.optLong("at", 0L),
+                    ruleName = item.optString("ruleName"),
+                    appLabel = item.optString("appLabel"),
+                    packageName = item.optString("packageName"),
+                    link = item.optString("link"),
+                    result = item.optString("result"),
+                    reason = item.optString("reason"),
+                ),
+            )
+        }
+    }
+
+    private fun persist(entries: List<JumpHistoryEntry>) {
+        JsonListStore.write(context, FILE_NAME, toArray(entries), TAG)
     }
 
     companion object {

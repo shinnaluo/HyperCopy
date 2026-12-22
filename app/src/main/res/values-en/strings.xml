@@ -706,6 +706,7 @@
     <string name="settings_backup_import_confirm_summary">The backup holds %1$d rules, %4$d groups and %5$d settings. Local rules will be replaced by these %1$d (currently %2$d); %3$d not in the backup will be deleted. A snapshot of the current rules is saved first, so a wrong import can be undone via More → Restore last clear.</string>
     <string name="settings_backup_import_confirm_action">Import</string>
     <string name="settings_backup_import_confirm_extra">It also carries %1$d deleted cloud rule records and %2$d added SMS keyword packs, both restored.</string>
+    <string name="settings_backup_import_confirm_extras">It also carries %1$d block rules, %2$d records and %3$d jump entries, all restored.</string>
 
     <!-- Super island -->
 

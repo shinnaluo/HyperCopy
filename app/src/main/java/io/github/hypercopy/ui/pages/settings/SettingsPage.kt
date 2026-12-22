@@ -242,7 +242,7 @@ internal fun SettingsPage(
                 preview.rulesRemoved,
                 preview.groupsInBackup,
                 preview.prefsCount,
-            ) + importExtraLine(preview) + BackupStampLine(preview.exportedAt)
+            ) + importExtraLine(preview) + importExtrasLine(preview) + BackupStampLine(preview.exportedAt)
         },
         show = backup.showImportConfirm,
         onDismissRequest = {
@@ -426,6 +426,25 @@ private fun importExtraLine(preview: FullBackup.Preview): String =
             R.string.settings_backup_import_confirm_extra,
             preview.ignoredInBackup.coerceAtLeast(0),
             preview.smsPacksInBackup.coerceAtLeast(0),
+        )
+    } else {
+        ""
+    }
+
+/**
+ * format 5 起补进来的三段：拦截配置、记录、跳转历史。
+ *
+ * 同样是「备份里真有东西才提一句」：format 4 及更早的备份这三段是缺失的（计数 -1），
+ * 那时候说「另含 0 条」等于暗示导入会清空它们。
+ */
+@Composable
+private fun importExtrasLine(preview: FullBackup.Preview): String =
+    if (preview.blockInBackup > 0 || preview.eventsInBackup > 0 || preview.historyInBackup > 0) {
+        "\n" + stringResource(
+            R.string.settings_backup_import_confirm_extras,
+            preview.blockInBackup.coerceAtLeast(0),
+            preview.eventsInBackup.coerceAtLeast(0),
+            preview.historyInBackup.coerceAtLeast(0),
         )
     } else {
         ""
