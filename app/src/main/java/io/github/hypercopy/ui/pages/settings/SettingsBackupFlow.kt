@@ -9,6 +9,7 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.data.FileStamp
 import io.github.hypercopy.data.settings.FullBackup
+import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.rules.RuleImportPlan
@@ -56,13 +57,24 @@ internal class SettingsBackupFlow(
         }
     }
 
-    /** 只导规则包：给别的设备增量合并用，比整机备份小得多。 */
+    /**
+     * 只导规则包：给别的设备增量合并用，比整机备份小得多。
+     *
+     * 规则一起带上它们所在的分组：规则里只有 `groupKey` 这个 id，分组名、大类、组间顺序
+     * 都在 `rule_groups.json` 里，不带过去对方就只剩一堆「未分组」。
+     * 一条规则都没有时干脆不写文件——导出一个空包，对方导入还得先被「没有可导入的规则」劝退。
+     */
     fun exportRules(uri: Uri) {
         scope.launch {
+            val rules = withContext(Dispatchers.IO) { RuleRepository(context).readRules() }
+            if (rules.isEmpty()) {
+                context.toast(R.string.rule_export_empty)
+                return@launch
+            }
             val exported = withContext(Dispatchers.IO) {
                 runCatching {
-                    val rules = RuleRepository(context).readRules()
-                    val text = RuleTransfer.exportBundle(rules)
+                    val groups = RuleTransfer.groupsFor(rules, RuleGroupRepository(context).read().groups)
+                    val text = RuleTransfer.exportBundle(rules, groups = groups)
                     val ok = context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
                     if (ok) rules.size else -1
                 }.getOrDefault(-1)
@@ -120,7 +132,11 @@ internal class SettingsBackupFlow(
                     val packed = withContext(Dispatchers.IO) {
                         runCatching {
                             val plan = RuleTransfer.planImport(text, context)
-                            plan to RuleTransfer.countImport(plan, RuleRepository(context.applicationContext).readRules())
+                            plan to RuleTransfer.countImport(
+                                plan = plan,
+                                existing = RuleRepository(context.applicationContext).readRules(),
+                                existingGroups = RuleGroupRepository(context.applicationContext).read().groups,
+                            )
                         }.getOrNull()
                     }
                     val plan = packed?.first
@@ -130,7 +146,7 @@ internal class SettingsBackupFlow(
                             context.toast(R.string.rule_import_empty)
 
                         // 一条都不用改就不再弹确认，省一次点击
-                        counts != null && counts.added == 0 && counts.updated == 0 ->
+                        counts != null && counts.added == 0 && counts.updated == 0 && counts.groupsAdded == 0 ->
                             context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
 
                         counts == null -> context.toast(R.string.settings_backup_not_ours)

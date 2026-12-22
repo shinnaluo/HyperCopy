@@ -274,6 +274,34 @@ class RuleGroupRepository(private val context: Context) {
         true
     }.getOrDefault(false)
 
+    /**
+     * 合并规则包里带的分组：只补本地没有的（同 id 或同名都算有），已有的名字和顺序一概不动。
+     *
+     * 跟 [importText] 的整份覆盖不一样：规则包是「增量合并」语义，对方设备上的分组表
+     * 不该被一份分享包整体顶掉。新组接在本大类末尾（sort 取当前最大值 +10，留出插空余量），
+     * 大类认不出来就落到「其他」，总比挂着一个不存在的大类强。
+     *
+     * @return 真正新建的组数
+     */
+    fun merge(newGroups: List<RuleGroupDef>): Int {
+        if (newGroups.isEmpty()) return 0
+        val config = read()
+        val pending = RuleTransfer.pendingGroups(newGroups, config.groups)
+        if (pending.isEmpty()) return 0
+        val knownCategories = config.categories.map { it.id }.toSet()
+        val nextSort = config.groups.groupBy { it.categoryId }
+            .mapValues { (_, groups) -> groups.maxOf { it.sort } }
+            .toMutableMap()
+        val added = pending.map { group ->
+            val categoryId = if (group.categoryId in knownCategories) group.categoryId else DefaultRuleGroups.UNGROUPED
+            val sort = (nextSort[categoryId] ?: 0) + 10
+            nextSort[categoryId] = sort
+            group.copy(categoryId = categoryId, sort = sort)
+        }
+        persist(config.copy(groups = config.groups + added))
+        return added.size
+    }
+
     fun persist(config: RuleGroupConfig) {
         AtomicWrite.write(context.filesDir.resolve(FILE_NAME), toJson(config).toString(2))
     }

@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.data.packageLabelOrNull
 import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleConfig
+import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -124,10 +125,14 @@ internal fun appLabel(context: android.content.Context, rule: RuleConfig): Strin
  *
  * 走 ACTION_SEND 的纯文本而不是文件：微信、笔记、聊天窗口都能直接接住，
  * 对方把这串 JSON 粘回「导入」框就完成一次增量合并，比传文件少两步。
+ *
+ * 抽出去的规则要把分组一起带上：只发规则的话，对方那边这些条目全落「未分组」，
+ * 「一键更换该平台跳转应用」这类按组操作也就跟着失效了。只带这些规则实际用到的组。
  */
 internal fun shareRules(context: android.content.Context, rules: List<RuleConfig>) {
     if (rules.isEmpty()) return
-    val text = RuleTransfer.exportBundle(rules)
+    val groups = RuleTransfer.groupsFor(rules, RuleGroupRepository(context.applicationContext).read().groups)
+    val text = RuleTransfer.exportBundle(rules, groups = groups)
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(android.content.Intent.EXTRA_SUBJECT, context.getString(R.string.rule_share_subject, rules.size))

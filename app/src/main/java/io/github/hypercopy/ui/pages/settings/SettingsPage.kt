@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.Config
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.R
-import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.FullBackup
 import io.github.hypercopy.data.settings.SettingsRepository
@@ -43,6 +42,9 @@ import io.github.hypercopy.ui.framework.pageContentPadding
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import io.github.hypercopy.data.settings.JumpNotificationMode
+import io.github.hypercopy.ui.pages.rules.RuleImportGroupsLine
+import io.github.hypercopy.ui.pages.rules.applyRulePlan
+import io.github.hypercopy.ui.pages.rules.ruleImportSummary
 import io.github.hypercopy.ui.pages.rules.RuleImportSkippedBlock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -296,6 +298,7 @@ internal fun SettingsPage(
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+                RuleImportGroupsLine(rulePack.second.groupsAdded)
                 RuleImportSkippedBlock(rulePack.first.skipped)
                 Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
                     TextButton(
@@ -311,31 +314,12 @@ internal fun SettingsPage(
                             backup.pendingRulePack = null
                             coroutineScope.launch {
                                 val result = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        RuleRepository(context.applicationContext).importRules(plan.rules)
-                                    }.getOrNull()
+                                    runCatching { applyRulePlan(context.applicationContext, plan) }.getOrNull()
                                 }
                                 if (result == null) {
                                     context.toast(R.string.settings_backup_failed)
                                 } else {
-                                    context.toastLong(
-                                        if (skipped == 0) {
-                                            context.getString(
-                                                R.string.rule_toast_import_summary,
-                                                result.added,
-                                                result.updated,
-                                                result.unchanged,
-                                            )
-                                        } else {
-                                            context.getString(
-                                                R.string.rule_toast_import_summary_skipped,
-                                                result.added,
-                                                result.updated,
-                                                result.unchanged,
-                                                skipped,
-                                            )
-                                        },
-                                    )
+                                    context.toastLong(ruleImportSummary(context, result, skipped))
                                 }
                             }
                         },

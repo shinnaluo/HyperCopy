@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
+import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.ui.framework.toast
@@ -27,6 +28,52 @@ import kotlinx.coroutines.withContext
 internal interface RuleMutator {
     fun mutate(block: () -> Unit)
     fun <T> mutateFor(block: () -> T, onError: (Throwable) -> Unit = {}, after: (T) -> Unit)
+}
+
+/**
+ * 真正落盘：先补分组，再合并规则。
+ *
+ * 顺序不能反。规则导入时会给自己没分组的条目按名称/包名推断一个新组，
+ * 先把包里带的分组建好，这些 rule 的 `groupKey` 就已经能落到名字正确的组上；
+ * 反过来则会先造出一批推断组，再跟包里那份分成两组。
+ */
+internal fun applyRulePlan(context: Context, plan: RuleImportPlan): RuleImportResult {
+    val groupsAdded = RuleGroupRepository(context.applicationContext).merge(plan.groups)
+    return RuleRepository(context.applicationContext).importRules(plan.rules).copy(groupsAdded = groupsAdded)
+}
+
+/**
+ * 导入结果的结论文案。两个入口共用，免得一边报「新建分组」、另一边漏报。
+ */
+internal fun ruleImportSummary(context: Context, result: RuleImportResult, skipped: Int): String = when {
+    result.groupsAdded > 0 && skipped > 0 -> context.getString(
+        R.string.rule_toast_import_groups_skipped,
+        result.added,
+        result.updated,
+        result.unchanged,
+        result.groupsAdded,
+        skipped,
+    )
+    result.groupsAdded > 0 -> context.getString(
+        R.string.rule_toast_import_groups,
+        result.added,
+        result.updated,
+        result.unchanged,
+        result.groupsAdded,
+    )
+    skipped > 0 -> context.getString(
+        R.string.rule_toast_import_summary_skipped,
+        result.added,
+        result.updated,
+        result.unchanged,
+        skipped,
+    )
+    else -> context.getString(
+        R.string.rule_toast_import_summary,
+        result.added,
+        result.updated,
+        result.unchanged,
+    )
 }
 
 /**
@@ -87,11 +134,15 @@ internal class RuleImportFlow(
                 runCatching {
                     val plan = RuleTransfer.planImport(text, context)
                     if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
-                    plan to RuleTransfer.countImport(plan, repository.readRules())
+                    plan to RuleTransfer.countImport(
+                        plan = plan,
+                        existing = repository.readRules(),
+                        existingGroups = RuleGroupRepository(context.applicationContext).read().groups,
+                    )
                 }
             }
             outcome.onSuccess { (plan, counts) ->
-                if (counts.added == 0 && counts.updated == 0) {
+                if (counts.added == 0 && counts.updated == 0 && counts.groupsAdded == 0) {
                     context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
                 } else {
                     pendingPlan = plan
@@ -113,7 +164,7 @@ internal class RuleImportFlow(
     fun confirm() {
         val plan = pendingPlan ?: return
         mutator.mutateFor(
-            block = { repository.importRules(plan.rules) },
+            block = { applyRulePlan(context, plan) },
             onError = { throwable ->
                 pendingPlan = null
                 pendingCounts = null
@@ -123,23 +174,7 @@ internal class RuleImportFlow(
             importText = ""
             pendingPlan = null
             pendingCounts = null
-            val message = if (plan.skipped.isEmpty()) {
-                context.getString(
-                    R.string.rule_toast_import_summary,
-                    result.added,
-                    result.updated,
-                    result.unchanged,
-                )
-            } else {
-                context.getString(
-                    R.string.rule_toast_import_summary_skipped,
-                    result.added,
-                    result.updated,
-                    result.unchanged,
-                    plan.skipped.size,
-                )
-            }
-            context.toastLong(message)
+            context.toastLong(ruleImportSummary(context, result, plan.skipped.size))
         }
     }
 }

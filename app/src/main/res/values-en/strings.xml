@@ -224,6 +224,10 @@
     <string name="rule_import_skipped_title">%1$d entries will be skipped and not imported:</string>
 <string name="rule_import_skipped_rest">…and %1$d more, also skipped</string>
 <string name="rule_import_confirm_note">Import merges incrementally: only rules that actually changed in the file are rewritten. Other local rules are untouched and nothing gets deleted.</string>
+    <string name="rule_import_confirm_groups">Also carries %1$d group(s) missing here; they will be created on import.</string>
+    <string name="rule_toast_import_groups">Import done: %1$d added, %2$d overwritten, %3$d unchanged, %4$d groups created</string>
+    <string name="rule_toast_import_groups_skipped">Import done: %1$d added, %2$d overwritten, %3$d unchanged, %4$d groups created, %5$d skipped</string>
+    <string name="rule_export_empty">No rules to export yet</string>
     <string name="rule_import_confirm_action">Import</string>
     <string name="rule_import_all_same">All %1$d rules already exist unchanged, nothing to import</string>
     <string name="rule_hit_count">%1$d hits so far</string>

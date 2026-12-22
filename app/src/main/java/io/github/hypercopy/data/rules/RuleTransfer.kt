@@ -3,12 +3,19 @@ package io.github.hypercopy.data.rules
 import android.content.Context
 import io.github.hypercopy.R
 import io.github.hypercopy.data.FileStamp
+import org.json.JSONArray
 import org.json.JSONObject
 
-/** 导入计划：解析并清洗后的规则，以及被跳过的规则说明。 */
+/**
+ * 导入计划：解析并清洗后的规则、被跳过的规则说明，以及包里带的分组定义。
+ *
+ * [groups] 是后加的：早先导出的规则包只有 `rules`，一条规则都不带所属分组，
+ * 换台设备导进去全落成「未分组」。1.378 起导出会带上用到的分组，老包解析出来是空表。
+ */
 data class RuleImportPlan(
     val rules: List<RuleConfig>,
     val skipped: List<String>,
+    val groups: List<RuleGroupDef> = emptyList(),
 )
 
 /**
@@ -20,6 +27,8 @@ data class RuleImportResult(
     val added: Int,
     val updated: Int,
     val unchanged: Int = 0,
+    /** 包里带着、本地还没有的分组数：导入时会一并建好。 */
+    val groupsAdded: Int = 0,
 )
 
 /**
@@ -51,13 +60,57 @@ object RuleTransfer {
     fun defaultFileName(now: Long = System.currentTimeMillis()): String =
         FileStamp.fileName("hypercopy-rules", "json", now)
 
-    /** 导出全部规则，附带导出时间便于排查版本。rulesFromJson 会忽略额外字段。 */
-    fun exportBundle(rules: List<RuleConfig>, now: Long = System.currentTimeMillis()): String {
-        return JSONObject(rulesToJson(rules))
+    /**
+     * 导出全部规则，附带导出时间便于排查版本。rulesFromJson 会忽略额外字段。
+     *
+     * [groups] 非空时一并写进 `groups` 段：规则本身只记 `groupKey` 字符串，分组名、大类、
+     * 组间顺序都在另一份 `rule_groups.json` 里。不带分组的话，对方设备上这些规则
+     * 只能按名称/包名重新推断，自定义分组名和顺序全丢。
+     */
+    fun exportBundle(
+        rules: List<RuleConfig>,
+        now: Long = System.currentTimeMillis(),
+        groups: List<RuleGroupDef> = emptyList(),
+    ): String {
+        val root = JSONObject(rulesToJson(rules))
             .put("exportedAt", now)
             .put("exportedBy", "HyperCopy")
-            .toString(2)
+        if (groups.isNotEmpty()) {
+            root.put("groups", JSONArray().also { array ->
+                groups.forEach { group ->
+                    array.put(
+                        JSONObject()
+                            .put("id", group.id)
+                            .put("name", group.name)
+                            .put("categoryId", group.categoryId)
+                            .put("sort", group.sort),
+                    )
+                }
+            })
+        }
+        return root.toString(2)
     }
+
+    /**
+     * 这些规则实际用到的分组。导出只带用得到的：整张分组表（内置三十多个组）塞进
+     * 分享一条规则的文本里太重，对方也不需要自己没规则的那些组。
+     */
+    fun groupsFor(rules: List<RuleConfig>, all: List<RuleGroupDef>): List<RuleGroupDef> {
+        val keys = rules.mapNotNull { it.groupKey?.takeIf(String::isNotBlank) }.toSet()
+        if (keys.isEmpty()) return emptyList()
+        return all.filter { it.id in keys }
+    }
+
+    /**
+     * 包里哪些分组是本地没有的。同 id 或同名的都算「已经有了」：
+     * 两台设备各自建过同名组（id 不同）时不该再冒出第二个同名组。
+     */
+    fun pendingGroups(imported: List<RuleGroupDef>, existing: List<RuleGroupDef>): List<RuleGroupDef> =
+        imported.filter { incoming ->
+            incoming.id.isNotBlank() && existing.none {
+                it.id == incoming.id || it.name.equals(incoming.name, ignoreCase = true)
+            }
+        }
 
     /**
      * 解析导入内容并做一次基础清洗：
@@ -66,6 +119,7 @@ object RuleTransfer {
      */
     fun planImport(text: String, context: Context): RuleImportPlan {
         val parsed = rulesFromJson(text)
+        val groups = ruleGroupsFromPack(text)
         val accepted = mutableListOf<RuleConfig>()
         val skipped = mutableListOf<String>()
         val seenIds = mutableSetOf<String>()
@@ -84,7 +138,7 @@ object RuleTransfer {
             }
             accepted.add(rule)
         }
-        return RuleImportPlan(accepted, skipped)
+        return RuleImportPlan(accepted, skipped, groups)
     }
 
     /**
@@ -93,7 +147,11 @@ object RuleTransfer {
      * 判定顺序和 [RuleRepository.importRules] 完全一致（同 id 优先，其次「名称 + 目标包名 + 匹配正则」），
      * 所以确认框里给出的数字就是点下去之后真实发生的结果。
      */
-    fun countImport(plan: RuleImportPlan, existing: List<RuleConfig>): RuleImportResult {
+    fun countImport(
+        plan: RuleImportPlan,
+        existing: List<RuleConfig>,
+        existingGroups: List<RuleGroupDef> = emptyList(),
+    ): RuleImportResult {
         val pool = existing.toMutableList()
         var added = 0
         var updated = 0
@@ -118,7 +176,12 @@ object RuleTransfer {
                 }
             }
         }
-        return RuleImportResult(added = added, updated = updated, unchanged = unchanged)
+        return RuleImportResult(
+            added = added,
+            updated = updated,
+            unchanged = unchanged,
+            groupsAdded = pendingGroups(plan.groups, existingGroups).size,
+        )
     }
 
     /**
@@ -177,5 +240,34 @@ object RuleTransfer {
             }
         }
         return null
+    }
+}
+
+/**
+ * 从规则包里读分组段。老包没有这一段，返回空表——调用方据此跳过合并。
+ *
+ * 只挑 id 和名字都有的：分组是拿来给 groupKey 指路的，缺一个都没法用。
+ * 大类认不出来时不在这里丢，落到「其他」由 [RuleGroupRepository.merge] 兜。
+ */
+internal fun ruleGroupsFromPack(text: String): List<RuleGroupDef> {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty() || trimmed.startsWith("[")) return emptyList()
+    val array = runCatching { JSONObject(trimmed).optJSONArray("groups") }.getOrNull() ?: return emptyList()
+    val seen = mutableSetOf<String>()
+    return buildList {
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val id = item.optString("id").trim()
+            val name = item.optString("name").trim()
+            if (id.isEmpty() || name.isEmpty() || !seen.add(id)) continue
+            add(
+                RuleGroupDef(
+                    id = id,
+                    name = name,
+                    categoryId = item.optString("categoryId").trim(),
+                    sort = item.optInt("sort", index),
+                ),
+            )
+        }
     }
 }

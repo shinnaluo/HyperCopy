@@ -251,6 +251,22 @@ internal fun RuleImportSkippedBlock(skipped: List<String>) {
     }
 }
 
+/**
+ * 包里带了本地没有的分组时多说一句。
+ *
+ * 分组是规则「按组换目标」的前提，用户得知道这次导入不只是加几条规则，
+ * 还会在自己的分组表里建几个新组——不写清楚，导入后凭空多出几个组会显得很莫名。
+ */
+@Composable
+internal fun RuleImportGroupsLine(count: Int) {
+    if (count <= 0) return
+    Text(
+        text = stringResource(R.string.rule_import_confirm_groups, count),
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    )
+}
+
 /** 增量导入的确认框：把「覆盖 / 新增 / 不动」三个数字先摆出来，再让用户决定。 */
 @Composable
 internal fun RuleImportConfirmDialog(
@@ -276,6 +292,7 @@ internal fun RuleImportConfirmDialog(
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
+            RuleImportGroupsLine(counts.groupsAdded)
             RuleImportSkippedBlock(plan.skipped)
             Row(horizontalArrangement = Arrangement.spacedBy(SpacingSm), modifier = Modifier.fillMaxWidth()) {
                 TextButton(
