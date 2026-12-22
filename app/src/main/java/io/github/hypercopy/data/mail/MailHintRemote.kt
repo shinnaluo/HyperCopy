@@ -53,12 +53,14 @@ object MailHintRemote {
     }
 
     private fun fetchFrom(url: String): MailHintRules? {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        // jsDelivr 的 @main 会按 URL 缓存，最长能挂十几个小时；光发 Cache-Control 拦不住它。
+        // 加个时间戳查询参数把 URL 换个样子，才能真的拿到新词表（raw.githubusercontent 忽略该参数）。
+        val stamped = if (url.contains('?')) "$url&hc=${System.currentTimeMillis()}" else "$url?hc=${System.currentTimeMillis()}"
+        val connection = (URL(stamped).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
             setRequestProperty("User-Agent", "HyperCopy")
-            // jsDelivr 的 @main 有缓存，加个时间戳参数免得一直拿到旧词表
             setRequestProperty("Cache-Control", "no-cache")
         }
         try {
