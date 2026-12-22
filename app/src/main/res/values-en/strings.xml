@@ -239,6 +239,8 @@
     <string name="rule_dialog_clear_summary">This deletes all %1$d rules, including disabled ones. Group settings are kept. A snapshot is saved first, so you can restore it from More.</string>
     <string name="rule_clear_done_undoable">Cleared %1$d rules — restorable from More</string>
     <string name="rule_delete_done_undoable">Deleted %1$d rules — restorable from More</string>
+    <string name="rule_clear_done">Cleared %1$d rules</string>
+    <string name="rule_delete_done">Deleted %1$d rules</string>
     <string name="rule_restore_done">Restored %1$d rules</string>
     <string name="rule_restore_none">Nothing to restore</string>
     <string name="action_restore_cleared_rules">Restore last clear</string>

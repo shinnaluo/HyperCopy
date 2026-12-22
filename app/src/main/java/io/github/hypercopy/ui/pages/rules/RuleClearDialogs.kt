@@ -68,7 +68,7 @@ internal fun RuleClearDialogsHost(
                 repository.clearSnapshotSize() > 0
             }) { canRestore ->
                 onClearSnapshotAvailableChange(canRestore)
-                context.toast(context.getString(R.string.rule_delete_done_undoable, deleted))
+                context.toast(context.getString(ruleDeleteDoneRes(canRestore), deleted))
             }
         },
     )
@@ -89,7 +89,7 @@ internal fun RuleClearDialogsHost(
                 repository.clearSnapshotSize() > 0
             }) { canRestore ->
                 onClearSnapshotAvailableChange(canRestore)
-                context.toast(context.getString(R.string.rule_clear_done_undoable, cleared))
+                context.toast(context.getString(ruleClearDoneRes(canRestore), cleared))
             }
         },
     )
@@ -119,6 +119,18 @@ internal fun RuleClearDialogsHost(
         confirmRes = R.string.action_clear,
     )
 }
+
+/**
+ * 删除 / 清空完成后的文案：只有真留下快照才提「可以恢复」。
+ *
+ * 快照写盘失败时 `snapshotBeforeClear()` 返回 0，`canRestore` 就是 false，「更多」里也不会出现
+ * 恢复入口。原来三支提示写死带「可恢复」的那一条，等于在最需要说清楚的那次给了一句做不到的承诺。
+ */
+internal fun ruleDeleteDoneRes(canRestore: Boolean): Int =
+    if (canRestore) R.string.rule_delete_done_undoable else R.string.rule_delete_done
+
+internal fun ruleClearDoneRes(canRestore: Boolean): Int =
+    if (canRestore) R.string.rule_clear_done_undoable else R.string.rule_clear_done
 
 /** 分组管理：改名、上下移、删除。改完统一回调一次，页面据此重读分组配置。 */
 @Composable
