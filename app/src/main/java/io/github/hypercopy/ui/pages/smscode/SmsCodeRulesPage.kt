@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
@@ -110,7 +109,8 @@ private fun ruleSummary(rule: SmsCodeRule): String {
         stringResource(R.string.sms_rule_len_range, rule.minLength, rule.maxLength)
     }
     val base = stringResource(R.string.sms_rule_summary, shapes, range, rule.priority)
-    return if (rule.example.isBlank()) base else "$base\n${rule.example}"
+    val snippet = smsRuleExampleSnippet(rule.example)
+    return if (snippet.isEmpty()) base else "$base\n$snippet"
 }
 
 private val CodeShape.labelRes: Int
@@ -120,14 +120,22 @@ private val CodeShape.labelRes: Int
         CodeShape.Alnum -> R.string.sms_rule_shape_alnum
     }
 
-/** 长示例在这里截断，别让一行铺成三行把列表撑散。 */
-@Composable
-private fun ExampleText(example: String) {
-    Text(
-        text = example,
-        style = MiuixTheme.textStyles.body2,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+/** 示例最多显示这么多字，超了打省略号。 */
+internal const val SMS_RULE_EXAMPLE_MAX_CHARS = 48
+
+/**
+ * 把示例压成一行有上限的摘要。
+ *
+ * [SettingsRow] 的 summary 只是普通 `Text`，没有行数上限：示例里带换行或者特别长时，
+ * 一条规则会撑成四五行的卡片，把整张列表的节奏打散。所以先把空白压成单个空格，
+ * 再按字数截断——注释里写的「超长省略」以前只存在于一个没人调用的 composable 里。
+ */
+internal fun smsRuleExampleSnippet(
+    example: String,
+    maxChars: Int = SMS_RULE_EXAMPLE_MAX_CHARS,
+): String {
+    val flat = example.replace(Regex("\\s+"), " ").trim()
+    if (flat.isEmpty() || maxChars <= 0) return ""
+    if (flat.length <= maxChars) return flat
+    return flat.take(maxChars).trimEnd() + "…"
 }
