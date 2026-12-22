@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 /**
  * 带状态的验证码规则库：自己读盘、自己落盘，页面本身只管画。
  *
- * 原来这套读写逻辑写死在 `SmsCodeRulesActivity` 里，规则页想复用就得把 Activity
+ * 原来这套读写逻辑写死在一个独立 Activity 里，规则页想复用就得把 Activity
  * 抄一份；现在独立成一个 `@Composable`，独立页面和规则页的「验证码」分区共用同一份。
  */
 @Composable

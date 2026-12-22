@@ -514,9 +514,6 @@
     <string name="records_stat_sms_today">今日短信</string>
     <string name="records_stat_sms_week">近 7 天短信</string>
     <string name="records_unit_count">%1$d 条</string>
-    <string name="settings_sms_code_rules">验证码规则</string>
-    <string name="settings_sms_code_rules_summary">按机构识别验证码，命中哪条会写进记录</string>
-    <string name="sms_rules_title">验证码规则</string>
     <string name="sms_rules_intro">每条规则有自己的关键字、码的形状和长度，按优先级从高到低依次尝试，第一条认出来的就是这条短信的规则。</string>
     <string name="sms_rules_priority_hint">关掉某条规则后它不再参与匹配；全部关掉就只剩「关键词 + 内置正则」这条老路。</string>
     <string name="sms_rules_section_specific">专项规则</string>
@@ -576,9 +573,6 @@
 
     <string name="settings_sms_code">短信验证码</string>
     <string name="settings_sms_code_summary">收到短信自动提取验证码并复制</string>
-    <string name="settings_sms_block">短信拦截</string>
-    <string name="settings_sms_block_summary">按号码、号段、正则拦营销短信；白名单里的号码一律放行</string>
-    <string name="sms_block_title">短信拦截</string>
     <string name="sms_block_enabled">短信拦截</string>
     <string name="sms_block_enabled_summary">命中黑名单的短信按规则处理；关着时规则只留着、不生效</string>
     <string name="sms_block_priority_hint">白名单优先：号码或号段在白名单里就一律放行，哪怕同时命中黑名单。误拦一个验证码的代价，比多看一眼营销短信大得多。</string>

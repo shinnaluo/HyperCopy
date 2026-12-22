@@ -168,10 +168,6 @@ internal val SmsCardText = intArrayOf(
     R.string.settings_sms_code_notify_permission_summary,
     R.string.settings_sms_code_pattern,
     R.string.settings_sms_code_pattern_summary,
-    R.string.settings_sms_code_rules,
-    R.string.settings_sms_code_rules_summary,
-    R.string.settings_sms_block,
-    R.string.settings_sms_block_summary,
     R.string.settings_sms_code_summary,
     R.string.settings_sms_delete_after_code,
     R.string.settings_sms_delete_after_code_summary,
@@ -212,8 +208,6 @@ internal fun SmsSettingsCard(
     onOpenKeywordsDialog: () -> Unit,
     onOpenPatternDialog: () -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
-    onOpenSmsCodeRules: () -> Unit,
-    onOpenSmsBlock: () -> Unit,
 ) {
     Card {
         SwitchAction(
@@ -340,18 +334,9 @@ internal fun SmsSettingsCard(
             summary = stringResource(R.string.settings_sms_code_guard_summary),
             onClick = onOpenSmsCodeGuard,
         )
-        SettingsActionWithArrow(
-            icon = MiuixIcons.Tune,
-            title = stringResource(R.string.settings_sms_code_rules),
-            summary = stringResource(R.string.settings_sms_code_rules_summary),
-            onClick = onOpenSmsCodeRules,
-        )
-        SettingsActionWithArrow(
-            icon = MiuixIcons.Blocklist,
-            title = stringResource(R.string.settings_sms_block),
-            summary = stringResource(R.string.settings_sms_block_summary),
-            onClick = onOpenSmsBlock,
-        )
+        // 验证码规则和短信拦截规则不在这里再开一条：它们已经并入「规则」页的
+        // 验证码提取 / 短信拦截两档，同一样东西在两个地方各有一个入口，
+        // 改完还得自己猜哪边生效。设置页只留开关，规则去规则页改。
     }
 }
 

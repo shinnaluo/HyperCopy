@@ -461,9 +461,6 @@
     <string name="records_stat_sms_today">SMS today</string>
     <string name="records_stat_sms_week">SMS in 7 days</string>
     <string name="records_unit_count">%1$d</string>
-    <string name="settings_sms_code_rules">Code rules</string>
-    <string name="settings_sms_code_rules_summary">Recognise codes per service; the matched rule is written to records</string>
-    <string name="sms_rules_title">Code rules</string>
     <string name="sms_rules_intro">Each rule has its own keywords, code shape and length. Rules are tried from the highest priority down, and the first one that finds a code wins.</string>
     <string name="sms_rules_priority_hint">Turning a rule off removes it from matching; with all of them off only the legacy keyword + regex path remains.</string>
     <string name="sms_rules_section_specific">Specific rules</string>
@@ -522,9 +519,6 @@
 
     <string name="settings_sms_code">SMS codes</string>
     <string name="settings_sms_code_summary">Extract the code from a new SMS and copy it</string>
-    <string name="settings_sms_block">SMS blocking</string>
-    <string name="settings_sms_block_summary">Block marketing SMS by number, prefix or regex; whitelisted numbers always pass</string>
-    <string name="sms_block_title">SMS blocking</string>
     <string name="sms_block_enabled">SMS blocking</string>
     <string name="sms_block_enabled_summary">Matching SMS follow their rule; turn off to keep rules without applying them</string>
     <string name="sms_block_priority_hint">Whitelist wins: a matching number or prefix always gets through, even if it also matches a block rule. Missing one verification code costs far more than seeing one extra marketing SMS.</string>

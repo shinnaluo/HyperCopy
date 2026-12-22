@@ -29,8 +29,8 @@ import kotlinx.coroutines.withContext
 /**
  * 带状态的拦截规则：读配置、改配置、写盘失败回滚，页面只负责画。
  *
- * 和 [SmsCodeRulesSection] 一样，是从 `SmsBlockActivity` 里抽出来的：独立页面和
- * 规则页的「拦截」分区共用这一份，别在两处各写一套「先改内存再落盘」的逻辑。
+ * 和 [SmsCodeRulesSection] 一样，是从原来的独立页面里抽出来的：现在只有规则页的
+ * 「短信拦截」分区在用，页面的增删改都走这一份「先改内存再落盘」的逻辑。
  */
 @Composable
 fun SmsBlockSection(
