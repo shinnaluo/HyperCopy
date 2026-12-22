@@ -1,6 +1,7 @@
 package io.github.hypercopy.data.rules
 
 import io.github.hypercopy.data.AtomicWrite
+import io.github.hypercopy.data.writeOk
 
 import android.content.Context
 import io.github.hypercopy.HyperLog
@@ -162,7 +163,7 @@ class RuleRepository(private val context: Context) {
         if (current.isEmpty()) return 0
         val written = runCatching {
             AtomicWrite.write(snapshotFile(), rulesToJson(current))
-        }.isSuccess
+        }.writeOk()
         if (!written) {
             HyperLog.d("RuleRepository", "write clear snapshot failed")
             return 0

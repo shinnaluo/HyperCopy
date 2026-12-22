@@ -78,3 +78,12 @@ internal object AtomicWrite {
         return listOfNotNull(file.takeIf { it.exists() }, bak.takeIf { it.exists() })
     }
 }
+
+/**
+ * 判断一次 [AtomicWrite.write] 到底成不成，唯一依据是它返回的那个 Boolean。
+ *
+ * [AtomicWrite.write] 内部已经把异常全吞成 `false`，所以 `runCatching { write(...) }.isSuccess`
+ * 只说明「你没抛异常」，永远是 `true`——磁盘满、改名失败、退化成覆盖写也失败，全都被当成写成功。
+ * 之前快照与活动记录两处就是这么写的：写失败照样报「已保存」。
+ */
+internal fun Result<Boolean>.writeOk(): Boolean = getOrDefault(false)

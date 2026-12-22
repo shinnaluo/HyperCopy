@@ -35,5 +35,5 @@ internal object JsonListStore {
     fun write(context: Context, fileName: String, array: JSONArray, tag: String): Boolean =
         runCatching { AtomicWrite.write(context.filesDir.resolve(fileName), array.toString()) }
             .onFailure { HyperLog.w(tag, "write $fileName failed: ${it.message}") }
-            .isSuccess
+            .writeOk()
 }

@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -87,5 +88,27 @@ class AtomicWriteTest {
     fun unreadableBothSidesReturnNull() {
         AtomicWrite.write(file, "not json")
         assertNull(read())
+    }
+
+    /** 写不进去（父目录不存在）时必须返回 false，而不是靠抛异常让调用方去猜。 */
+    @Test
+    fun writeReturnsFalseWhenTargetIsNotWritable() {
+        val unwritable = File(dir, "missing-dir/child.json")
+        assertFalse(AtomicWrite.write(unwritable, """{"v":1}"""))
+        assertFalse(unwritable.exists())
+    }
+
+    /**
+     * 落盘成功与否只能看 write 的 Boolean。
+     *
+     * 这里钉住的是旧写法的错处：`runCatching { write(...) }.isSuccess` 把「没抛异常」当成写成功，
+     * 而 write 自己已经把异常吞成 false，于是这个表达式恒为 true——快照与活动记录写失败照样报成功。
+     */
+    @Test
+    fun writeOkReadsTheReturnedBooleanNotTheException() {
+        val unwritable = File(dir, "missing-dir/child.json")
+        assertFalse(runCatching { AtomicWrite.write(unwritable, "{}") }.writeOk())
+        assertTrue(runCatching { AtomicWrite.write(file, "{}") }.writeOk())
+        assertFalse(runCatching<Boolean> { throw java.io.IOException("boom") }.writeOk())
     }
 }
