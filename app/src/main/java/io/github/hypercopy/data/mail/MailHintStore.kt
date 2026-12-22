@@ -1,0 +1,63 @@
+package io.github.hypercopy.data.mail
+
+import android.content.Context
+import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.AtomicWrite
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * 邮箱标题判据的存取。
+ *
+ * 词表以前是 `MailIntent` 里的三个 `private val`，改一个词要发版；现在落在
+ * `filesDir/mail_hints.json`，可以用云端包覆盖、也可以在规则页里逐条删改。
+ *
+ * 读失败、文件不存在、三组词全空，一律退回 [MailHintRules.Default]：
+ * 判据这套东西一旦空掉，邮箱验证码就直接哑了，宁可回到内置那份也不能返回空表。
+ */
+class MailHintStore(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val file = File(appContext.filesDir, FILE_NAME)
+
+    @Volatile
+    private var cache: MailHintRules? = null
+
+    /** 当前生效的词表。第一次读或改过之后走缓存，通知回调里每条都要用，不能每次读盘。 */
+    fun current(): MailHintRules {
+        cache?.let { return it }
+        val loaded = readFromDisk() ?: MailHintRules.Default
+        cache = loaded
+        return loaded
+    }
+
+    /** 整份替换（云端包下发、恢复内置都走这里）。 */
+    @Synchronized
+    fun save(rules: MailHintRules): Boolean {
+        val next = if (rules.isEmpty) MailHintRules.Default else rules
+        val ok = AtomicWrite.write(file, next.toJson().toString(2))
+        if (ok) cache = next
+        return ok
+    }
+
+    /** 只改一组词：删一个词、加一个词都走这条，避免调用点各自拼整份对象。 */
+    @Synchronized
+    fun update(transform: (MailHintRules) -> MailHintRules): Boolean = save(transform(current()).asEdited())
+
+    fun resetToBuiltIn(): Boolean = save(MailHintRules.Default)
+
+    private fun readFromDisk(): MailHintRules? {
+        if (!file.exists()) return null
+        return runCatching {
+            val root = JSONObject(file.readText())
+            MailHintRules.fromJson(root).takeIf { !it.isEmpty }
+        }.onFailure {
+            HyperLog.w(TAG, "read mail hints failed", it)
+        }.getOrNull()
+    }
+
+    companion object {
+        const val FILE_NAME = "mail_hints.json"
+        private const val TAG = "HyperCopy-MailHints"
+    }
+}

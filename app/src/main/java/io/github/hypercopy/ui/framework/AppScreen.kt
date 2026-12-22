@@ -257,11 +257,11 @@ fun AppScreen(
                         var cloudDownloadInstalledTrigger by remember { mutableIntStateOf(0) }
                         // 规则页顶层的三个分区。状态放这里是因为顶栏那排动作只对跳转规则有意义，
                         // 切到验证码/拦截分区时要把它们收起来（否则点了改的是看不见的规则）
-                        var ruleView by remember { mutableStateOf(RuleViewKind.Jump) }
+                        var ruleView by remember { mutableStateOf(RuleViewKind.CopyJump) }
                         AppTabScaffold(
                             titleRes = R.string.tab_rules,
                             actions = {
-                                if (ruleView != RuleViewKind.Jump) {
+                                if (ruleView != RuleViewKind.CopyJump) {
                                     // 验证码 / 拦截分区没有顶栏动作：新建、排序、导入、云规则都只作用于跳转规则，
                                     // 在这一页给它们留个空位比留一排点了会改错东西的按钮好
                                 } else if (cloudActive) {
@@ -473,7 +473,7 @@ fun AppScreen(
                                     }
                                 }
                                 // 导出统一收到设置页的「导出」里，这里只留导入：系统页要靠导入建规则
-                                if (!ruleActionsAvailable && !cloudActive && ruleView == RuleViewKind.Jump) {
+                                if (!ruleActionsAvailable && !cloudActive && ruleView == RuleViewKind.CopyJump) {
                                     IconButton(onClick = { showImportDialog = true }) {
                                         Icon(
                                             imageVector = MiuixIcons.Import,

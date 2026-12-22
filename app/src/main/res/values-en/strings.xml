@@ -5,9 +5,36 @@
     <string name="tab_home">Home</string>
     <string name="tab_cloud_rules">Cloud Rules</string>
     <string name="tab_rules">Rules</string>
-    <string name="rule_view_jump">Jump</string>
-    <string name="rule_view_sms_code">Codes</string>
-    <string name="rule_view_block">Block</string>
+    <string name="rule_view_jump">Copy &amp; Jump</string>
+    <string name="rule_view_sms_code">Code extract</string>
+    <string name="rule_view_block">SMS block</string>
+    <string name="rule_view_mail">Mail extract</string>
+
+    <!-- Mail extraction: subject hint word lists -->
+    <string name="mail_rules_download">Update from cloud</string>
+    <string name="mail_rules_downloading">Downloading…</string>
+    <string name="mail_rules_download_summary">Fetch mail/hints.json from the rules repo and replace the local lists</string>
+    <string name="mail_rules_download_ok">Updated to cloud list v%1$d</string>
+    <string name="mail_rules_download_failed">Download failed, local lists unchanged</string>
+    <string name="mail_rules_reset">Restore built-in lists</string>
+    <string name="mail_rules_reset_summary">Go back to the lists shipped with this build, dropping local edits</string>
+    <string name="mail_rules_reset_done">Built-in lists restored</string>
+    <string name="mail_rules_save_failed">Save failed</string>
+    <string name="mail_rules_source">Source: %1$s</string>
+    <string name="mail_rules_source_builtin">built-in (shipped with this build)</string>
+    <string name="mail_rules_source_cloud">cloud v%1$d</string>
+    <string name="mail_rules_source_edited">built-in + local edits</string>
+    <string name="mail_rules_group_strong">Strong hints (%1$d)</string>
+    <string name="mail_rules_group_weak">Weak hints (%1$d)</string>
+    <string name="mail_rules_group_negative">Negative hints (%1$d)</string>
+    <string name="mail_rules_group_empty">This group is empty</string>
+    <string name="mail_rules_add">Add a word</string>
+    <string name="mail_rules_add_row_summary">Add a phrase to the end of this group</string>
+    <string name="mail_rules_add_title">Add to %s</string>
+    <string name="mail_rules_add_summary">Case and surrounding spaces are trimmed, duplicates are dropped</string>
+    <string name="mail_rules_add_placeholder">e.g. identity confirmation</string>
+    <string name="mail_rules_add_empty">The word cannot be empty</string>
+    <string name="mail_rules_footer">A strong hint triggers an immediate fetch; a weak hint still has to survive the negative list; negative words only veto weak hints.</string>
     <string name="tab_settings">Settings</string>
 
     <string name="status_working">Working</string>

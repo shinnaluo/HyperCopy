@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.data.mail.MailHintStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.notice.NoticeRecorder
 import io.github.hypercopy.sms.SmsCodeDispatcher
@@ -32,6 +33,14 @@ import io.github.hypercopy.sms.SmsNotificationText
  */
 class MailCodeNotificationListener : NotificationListenerService() {
     private var screenReceiver: BroadcastReceiver? = null
+
+    /**
+     * 邮箱标题判据的词表。
+     *
+     * 懒加载：监听服务是常驻进程里第一个起来的组件，别在 onCreate 就读盘；
+     * 真到有邮件通知进来时才读一次，之后走 store 自己的内存缓存。
+     */
+    private val hintStore by lazy { MailHintStore(this) }
 
     /** 通知图片的 OCR 专用线程：识别要几百毫秒以上，不能占着通知回调的主线程。 */
     private val ocrExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
@@ -115,7 +124,8 @@ class MailCodeNotificationListener : NotificationListenerService() {
         if (body.isEmpty() || body.none { it.isDigit() }) {
             // 正文没有数字只说明「码不在通知里」，不代表这封不是发码邮件：QQ 邮箱的通知常常
             // 只写发件人和主题，所以先按主题判一档，再决定要不要立刻收一次信。
-            when (MailIntent.hintOf(subjectHint.ifBlank { body }, senderHint)) {
+            // 词表从 store 现取：云端包换过之后，这里下一条通知就用新词，不用重启监听
+            when (MailIntent.hintOf(subjectHint.ifBlank { body }, senderHint, hintStore.current())) {
                 MailIntent.MailHint.Strong -> {
                     // 主题明写着验证码：先试通知里的图（有些邮箱把码画在图里），认不到就立刻收信
                     if (tryImageThenPoll(posted, label, senderHint)) return

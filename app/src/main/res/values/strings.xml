@@ -6,9 +6,36 @@
     <string name="tab_home">主页</string>
     <string name="tab_cloud_rules">云规则</string>
     <string name="tab_rules">规则</string>
-    <string name="rule_view_jump">跳转</string>
-    <string name="rule_view_sms_code">验证码</string>
-    <string name="rule_view_block">拦截</string>
+    <string name="rule_view_jump">复制跳转</string>
+    <string name="rule_view_sms_code">验证码提取</string>
+    <string name="rule_view_block">短信拦截</string>
+    <string name="rule_view_mail">邮箱提取</string>
+
+    <!-- 邮箱提取：标题判据词表 -->
+    <string name="mail_rules_download">从云端更新词表</string>
+    <string name="mail_rules_downloading">正在下载…</string>
+    <string name="mail_rules_download_summary">拉取规则仓库的 mail/hints.json，整份覆盖本地词表</string>
+    <string name="mail_rules_download_ok">已更新到云端词表 v%1$d</string>
+    <string name="mail_rules_download_failed">下载失败，本地词表没有改动</string>
+    <string name="mail_rules_reset">恢复内置词表</string>
+    <string name="mail_rules_reset_summary">回到随版本发布的那份打底词，清掉自己删改的内容</string>
+    <string name="mail_rules_reset_done">已恢复内置词表</string>
+    <string name="mail_rules_save_failed">保存失败</string>
+    <string name="mail_rules_source">当前来源：%1$s</string>
+    <string name="mail_rules_source_builtin">内置（随版本发布）</string>
+    <string name="mail_rules_source_cloud">云端 v%1$d</string>
+    <string name="mail_rules_source_edited">内置 + 本地改动</string>
+    <string name="mail_rules_group_strong">强意图词（%1$d 条）</string>
+    <string name="mail_rules_group_weak">弱意图词（%1$d 条）</string>
+    <string name="mail_rules_group_negative">负向词（%1$d 条）</string>
+    <string name="mail_rules_group_empty">这组是空的</string>
+    <string name="mail_rules_add">添加词条</string>
+    <string name="mail_rules_add_row_summary">手动补一个说法，加在这组末尾</string>
+    <string name="mail_rules_add_title">添加到%s</string>
+    <string name="mail_rules_add_summary">大小写和首尾空格会自动清掉，重复的词只留一条</string>
+    <string name="mail_rules_add_placeholder">例如：身份确认</string>
+    <string name="mail_rules_add_empty">词条不能为空</string>
+    <string name="mail_rules_footer">强意图词命中就立刻收信；弱意图词命中后还要过一遍负向词，没被否决才收信；负向词只否决弱意图，不影响强意图。</string>
     <string name="tab_settings">设置</string>
 
     <!-- 首页状态 -->

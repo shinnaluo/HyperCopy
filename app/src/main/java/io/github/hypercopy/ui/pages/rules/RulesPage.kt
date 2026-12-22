@@ -831,7 +831,7 @@ private fun JumpRulesPage(
 @Composable
 fun RulesPage(
     modifier: Modifier = Modifier,
-    view: RuleViewKind = RuleViewKind.Jump,
+    view: RuleViewKind = RuleViewKind.CopyJump,
     onViewChange: (RuleViewKind) -> Unit = {},
     showImportDialog: Boolean = false,
     onDismissImportDialog: () -> Unit = {},
@@ -863,7 +863,7 @@ fun RulesPage(
             topPadding = topContentPadding,
         )
         when (view) {
-            RuleViewKind.Jump -> JumpRulesPage(
+            RuleViewKind.CopyJump -> JumpRulesPage(
                 // 顶栏那层留白已经被分档条占掉了，这里只留常规间距
                 modifier = Modifier.weight(1f),
                 topContentPadding = SpacingXs,
@@ -890,13 +890,19 @@ fun RulesPage(
                 onCloudActiveChange = onCloudActiveChange,
             )
 
-            RuleViewKind.SmsCode -> SmsCodeRulesSection(
+            RuleViewKind.CodeExtract -> SmsCodeRulesSection(
                 modifier = Modifier.weight(1f),
                 topContentPadding = SpacingSm,
                 bottomContentPadding = bottomContentPadding,
             )
 
-            RuleViewKind.Block -> SmsBlockSection(
+            RuleViewKind.SmsBlock -> SmsBlockSection(
+                modifier = Modifier.weight(1f),
+                topContentPadding = SpacingSm,
+                bottomContentPadding = bottomContentPadding,
+            )
+
+            RuleViewKind.MailExtract -> MailExtractSection(
                 modifier = Modifier.weight(1f),
                 topContentPadding = SpacingSm,
                 bottomContentPadding = bottomContentPadding,
@@ -905,7 +911,7 @@ fun RulesPage(
     }
 }
 
-/** 顶部分档条：三选一，样式和规则编辑页里的分段控件一致。 */
+/** 顶部分档条：四选一，样式和规则编辑页里的分段控件一致。 */
 @Composable
 private fun RuleViewTabs(
     selected: RuleViewKind,
