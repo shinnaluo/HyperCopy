@@ -111,4 +111,17 @@ class SmsBlockMatcherTest {
         assertFalse(SmsBlockMatcher.isWhitelisted(SmsBlockConfig(whitelist = listOf("")), ""))
         assertTrue(SmsBlockMatcher.isWhitelisted(SmsBlockConfig(whitelist = listOf("95588")), "95588"))
     }
+
+    @Test
+    fun shortCodeWithCountryCodeIsNormalized() {
+        // +86 短号：以前只在「去非数字后长于 11 位」时才去 86，短号带着国码就匹配不上规则
+        assertEquals("10690000", SmsBlockMatcher.normalizeSender("+8610690000"))
+        assertEquals("13800001111", SmsBlockMatcher.normalizeSender("+8613800001111"))
+        assertEquals("10690000", SmsBlockMatcher.normalizeSender("1069 0000"))
+        // 本来就以 86 开头但去完不足 5 位的，保持原样
+        assertEquals("8612", SmsBlockMatcher.normalizeSender("8612"))
+
+        val config = SmsBlockConfig(enabled = true, rules = listOf(rule(BlockTarget.Segment, "1069")))
+        assertEquals(BlockAction.Skip, SmsBlockMatcher.match(config, "+8610690000", "营销短信")?.action)
+    }
 }

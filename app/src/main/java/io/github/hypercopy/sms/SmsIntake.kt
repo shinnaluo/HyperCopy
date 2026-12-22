@@ -34,16 +34,30 @@ object SmsIntake {
     private var lastAt: Long = 0L
 
     /**
+     * 两个功能都关着时，广播入口连 PDU 都不用解析。
+     *
+     * 入口不能只看验证码开关：拦截有自己的总开关，只想拦垃圾短信、不想提验证码是合法用法。
+     */
+    fun wanted(context: Context): Boolean =
+        SettingsRepository(context).readSmsCodeEnabled() || SmsBlockRepository(context).read().enabled
+
+    /**
      * 处理一条进来的短信，返回是否需要继续走验证码派发。
      *
-     * 返回 false 只有一种情况：命中黑名单且规则动作是「不处理」。其余一律 true——
-     * 包括拦截总开关关着、白名单放行、规则写错。
+     * 返回 false 有三种情况：命中黑名单且规则动作是「不处理」、验证码总开关关着、两个功能都关着。
+     * 其余一律 true——包括拦截总开关关着、白名单放行、规则写错。
+     *
+     * 拦截和验证码各有自己的总开关：以前这里开头就 `if (!readSmsCodeEnabled()) return false`，
+     * 结果是「只想拦垃圾短信、不想动验证码」做不到——黑名单、拦截记录、短信记录会一起停。
      */
     @Synchronized
     fun handle(context: Context, body: String, sender: String): Boolean {
         val text = body.trim()
         if (text.isEmpty()) return false
-        if (!SettingsRepository(context).readSmsCodeEnabled()) return false
+        val config = SmsBlockRepository(context).read()
+        val codeEnabled = SettingsRepository(context).readSmsCodeEnabled()
+        // 两个功能都关着才什么都不做；只要有一个开着，记录就得留下来
+        if (!codeEnabled && !config.enabled) return false
 
         val key = sender + '\u0000' + text
         val now = SystemClock.elapsedRealtime()
@@ -51,7 +65,6 @@ object SmsIntake {
         lastKey = key
         lastAt = now
 
-        val config = SmsBlockRepository(context).read()
         val hit = SmsBlockMatcher.match(config, sender, text)
         if (hit != null) {
             EventLogRepository.record(
@@ -66,7 +79,9 @@ object SmsIntake {
                 // 被拦的正文照样留摘要：用户要判断「拦得对不对」，只能靠这条内容
                 body = text,
             )
-            return hit.action != BlockAction.Skip
+            // 「不处理」这条规则意味着后面整条链都停了，验证码也不提取
+            if (hit.action == BlockAction.Skip) return false
+            return codeEnabled
         }
 
         EventLogRepository.record(
@@ -77,7 +92,8 @@ object SmsIntake {
             source = senderLabel(context, sender),
             body = text,
         )
-        return true
+        // 记录照留，但验证码开关关着就不再往下提取
+        return codeEnabled
     }
 
     private fun targetLabel(context: Context, target: BlockTarget): String = context.getString(

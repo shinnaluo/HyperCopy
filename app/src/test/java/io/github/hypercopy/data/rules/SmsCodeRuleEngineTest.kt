@@ -177,4 +177,46 @@ class SmsCodeRuleEngineTest {
         val ids = BuiltinSmsCodeRules.rules.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
     }
+
+    // ---- v1.370：规则库补上老提取器早有的四道闸。以下每一条都是「规则库自己原来的错码」 ----
+
+    @Test
+    fun `码在关键词窗口之外时不会把号段当验证码`() {
+        // 60 字窗口里没有码，退回全篇扫描；全篇这一遍原来不跳过关键词本身，于是取到了 12306
+        val result = match(
+            "【铁路12306】您正在办理改签业务，本次操作需要身份核验。为保障账户安全，请勿向任何人透露您的验证码。您的验证码为 726451。",
+        )
+        assertEquals("726451", result?.code)
+    }
+
+    @Test
+    fun `打码手机号的尾号不是验证码`() {
+        assertNull(match("【携程】验证码已发送至 138****8888，请查收。"))
+    }
+
+    @Test
+    fun `已作废的旧码不取`() {
+        val result = match("【携程】您上一次的验证码 309417 已过期，新的验证码为 771234。")
+        assertEquals("771234", result?.code)
+    }
+
+    @Test
+    fun `前面贴着订单积分航班这类标签的数字不取`() {
+        assertNull(match("【淘宝】您的订单 582014 已发货，请注意查收。"))
+        assertNull(match("【中国移动】您可用积分 604218 兑换好礼，回复 TD 退订。"))
+        assertNull(match("【携程】您预订的航班号 1234 已值机，祝您旅途愉快。"))
+        assertNull(match("【浙江政务服务】您有一笔社保缴费记录 726451，请登录查看。"))
+    }
+
+    @Test
+    fun `加了闸之后正常验证码照旧能认出来`() {
+        assertEquals("831904", match("【招商银行】您正在进行手机银行登录，验证码 831904，5分钟内有效。")?.code)
+        assertEquals("4821", match("您的验证码是 4821，请勿告诉他人。")?.code)
+        assertEquals("493817", match("Your GitHub verification code is 493817.")?.code)
+        // 正文别处提过「订单」不影响紧跟关键词的码：标签只往前看 14 个字
+        assertEquals(
+            "958127",
+            match("【京东】您的订单 582014 已发货，如需修改收货信息请用验证码 958127 登录。")?.code,
+        )
+    }
 }

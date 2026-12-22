@@ -7,7 +7,6 @@ import android.telephony.SmsMessage
 import android.provider.Telephony
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
-import io.github.hypercopy.data.settings.SettingsRepository
 
 /**
  * 两条入口都汇到这里，正文解析完交给 [SmsCodeDispatcher]。
@@ -19,7 +18,8 @@ import io.github.hypercopy.data.settings.SettingsRepository
 class SmsCodeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        if (!SettingsRepository(context).readSmsCodeEnabled()) return
+        // 拦截和验证码各有自己的总开关，两个都关着才值得直接退出
+        if (!SmsIntake.wanted(context)) return
         val pending = goAsync()
         Thread {
             try {

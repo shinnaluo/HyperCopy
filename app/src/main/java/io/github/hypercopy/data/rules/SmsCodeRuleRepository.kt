@@ -15,23 +15,28 @@ import org.json.JSONObject
  */
 class SmsCodeRuleRepository(private val context: Context) {
 
-    /** 生效中的规则：内置（去掉被关的）+ 自定义。顺序是「自定义在前、内置在后」，同优先级时先试自定义。 */
-    fun rules(): List<SmsCodeRule> {
-        val settings = SettingsRepository(context)
-        val disabled = settings.readSmsCodeRuleDisabled()
-        val custom = readCustom()
-        return custom + BuiltinSmsCodeRules.rules.filterNot { it.id in disabled }
-    }
+    /**
+     * 全部规则：内置（带着启停状态）+ 自定义，顺序是「自定义在前、内置在后」。
+     *
+     * 以前这里是 `filterNot { it.id in disabled }`，被关掉的规则直接从列表里消失——
+     * 规则页读的也是这个方法，于是用户在界面上误关一条就再也找不回来，
+     * 只能清数据。现在停用的规则留在列表里、`enabled = false`，
+     * 真正参与匹配的过滤由 [SmsCodeRuleEngine] 按 `enabled` 做。
+     */
+    fun rules(): List<SmsCodeRule> =
+        mergeRuleStates(readCustom(), BuiltinSmsCodeRules.rules, SettingsRepository(context).readSmsCodeRuleDisabled())
 
     fun setEnabled(ruleId: String, enabled: Boolean) {
         val settings = SettingsRepository(context)
         val current = settings.readSmsCodeRuleDisabled().toMutableSet()
         if (enabled) current.remove(ruleId) else current.add(ruleId)
         settings.persistSmsCodeRuleDisabled(current)
+        // 自定义规则的开关状态跟规则本身一起存：它没有「内置 id 停用表」这条路可走
+        val custom = readCustom()
+        if (custom.any { it.id == ruleId }) {
+            saveCustom(custom.map { if (it.id == ruleId) it.copy(enabled = enabled) else it })
+        }
     }
-
-    fun isEnabled(rule: SmsCodeRule): Boolean =
-        rule.enabled && rule.id !in SettingsRepository(context).readSmsCodeRuleDisabled()
 
     fun saveCustom(rules: List<SmsCodeRule>): Boolean {
         val array = JSONArray()
@@ -47,6 +52,7 @@ class SmsCodeRuleRepository(private val context: Context) {
                     rule.regex?.let { put("regex", it) }
                     put("priority", rule.priority)
                     put("example", rule.example)
+                    put("enabled", rule.enabled)
                 },
             )
         }
@@ -76,6 +82,7 @@ class SmsCodeRuleRepository(private val context: Context) {
                             regex = item.optString("regex").takeIf { it.isNotEmpty() },
                             priority = item.optInt("priority", 30),
                             builtin = false,
+                            enabled = item.optBoolean("enabled", true),
                             example = item.optString("example"),
                         ),
                     )
@@ -95,4 +102,18 @@ class SmsCodeRuleRepository(private val context: Context) {
             }
         }
     }
+}
+
+/**
+ * 把「自定义规则 / 内置规则 / 停用的内置 id」合成一份带启停状态的完整列表。
+ *
+ * 抽成纯函数是为了能单测：仓库本身要 Context，跑不起来，而这段「谁在前、谁被关掉」
+ * 恰恰是最容易改错、改错了又最难在界面上看出来的地方。
+ */
+internal fun mergeRuleStates(
+    custom: List<SmsCodeRule>,
+    builtin: List<SmsCodeRule>,
+    disabledBuiltinIds: Set<String>,
+): List<SmsCodeRule> = custom + builtin.map { rule ->
+    rule.copy(enabled = rule.id !in disabledBuiltinIds)
 }

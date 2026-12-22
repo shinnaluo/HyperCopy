@@ -273,6 +273,9 @@ fun RuleConfig.matchesInput(text: String): Boolean {
  * 首尾的 `.*` 只会让引擎多做一轮回溯。这里去掉等价的首尾通配，命中结果不变、开销变小。
  * 带 `^`/`$` 锚的正则保持原样，避免改变语义。
  *
+ * 惰性量词 `.*?` 必须原样留着：把 `.*?taobao` 裁成 `?taobao` 就不再是合法正则，
+ * 编译失败后这条规则会静默地永不命中，界面上看起来完全正常。
+ *
  * 全项目只有这一份实现：system_server 里的 hook 先拿这同一批（已裁剪的）正则粗筛，
  * 只有粗筛命中才唤醒 App。两边只要有一处改法不同，就会出现「App 里手动测试能命中、
  * 实际复制却什么也不跳」——裁剪规则一变必须连 [io.github.hypercopy.hook.HookEntry] 一起改。
@@ -280,7 +283,9 @@ fun RuleConfig.matchesInput(text: String): Boolean {
 internal fun trimTriggerWildcards(pattern: String): String {
     if (pattern.isEmpty() || pattern.contains('^') || pattern.contains('$')) return pattern
     var trimmed = pattern
-    if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2)
+    if (trimmed.startsWith(".*") && !trimmed.startsWith(".*?") && !trimmed.startsWith(".*+")) {
+        trimmed = trimmed.substring(2)
+    }
     if (trimmed.endsWith(".*")) trimmed = trimmed.dropLast(2)
     return trimmed.ifEmpty { pattern }
 }

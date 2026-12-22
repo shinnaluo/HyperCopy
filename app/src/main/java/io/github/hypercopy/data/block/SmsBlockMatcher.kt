@@ -16,13 +16,14 @@ object SmsBlockMatcher {
      *
      * 同一条短信，广播里可能给 `+8610690000`，短信库里存的是 `10690000`，
      * 用户在规则里手填的又是 `1069 0000`。不归一，同一条规则在三个地方表现都不一样。
+     *
+     * 以前只在「去掉非数字后仍长于 11 位」时才去 `86`，于是 11 位手机号正常、
+     * 带国码的短号（`+8610690000` → `8610690000`）反而归一不了，规则里写 `10690000` 匹配不上。
+     * 国内发送号里不存在「86 开头」的合法号码，只要去掉 86 还剩 5 位以上，就按国码处理。
      */
     fun normalizeSender(raw: String): String {
         val digits = raw.filter { it.isDigit() }
-        return when {
-            digits.length > 11 && digits.startsWith("86") -> digits.removePrefix("86")
-            else -> digits
-        }
+        return if (digits.length > 6 && digits.startsWith("86")) digits.removePrefix("86") else digits
     }
 
     /** 白名单里任意一条等于这个号码、或者是它的前缀，就算放行。 */

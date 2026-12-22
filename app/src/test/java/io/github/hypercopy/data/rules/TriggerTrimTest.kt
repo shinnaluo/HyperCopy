@@ -41,4 +41,15 @@ class TriggerTrimTest {
         assertEquals(".*", trimTriggerWildcards(".*"))
         assertEquals(".*.*", trimTriggerWildcards(".*.*"))
     }
+
+    @Test
+    fun keepsLazyQuantifierIntact() {
+        // 惰性量词 `.*?` 不能裁成 `?`：那样正则直接编译失败，规则会静默地永不命中
+        assertEquals(".*?taobao", trimTriggerWildcards(".*?taobao"))
+        assertEquals("abc.*?", trimTriggerWildcards("abc.*?"))
+        // 尾部的 `.*` 依然可以裁（`.*?foo.*` 与 `.*?foo` 等价），只保住前缀那个惰性量词
+        assertEquals(".*?foo", trimTriggerWildcards(".*?foo.*"))
+        // 裁完必须还能编译成合法正则
+        java.util.regex.Pattern.compile(trimTriggerWildcards(".*?taobao"))
+    }
 }

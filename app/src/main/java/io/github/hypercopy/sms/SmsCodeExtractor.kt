@@ -1,5 +1,7 @@
 package io.github.hypercopy.sms
 
+import io.github.hypercopy.data.rules.SmsCodeGuards
+
 /**
  * 从一条短信正文里挑出验证码。
  *
@@ -94,36 +96,18 @@ object SmsCodeExtractor {
      * 通知邮件经常把上一次的码和新码一起写：「您上一次的验证码 309417 已过期，新的验证码为 771234」。
      * 旧码形状完全合法、还比新码更靠近第一个关键词，不挡就会被复制过去——用户填进去永远提示失效。
      *
-     * 只认「已经作废」的表述（已过期 / 已失效 / 已作废 / expired），不认「有效」「expire in 15 minutes」
-     * 这种还没过期的时间说明，否则会把唯一的码也否掉。
+     * 判据在 [SmsCodeGuards] 里，和验证码规则库共用一份：两边口径一旦不同，
+     * 规则库先命中就会把老提取器挡掉的旧码/尾号放出去。
      */
-    private val EXPIRED_PATTERN = Regex("""(?i)(已过期|已失效|已作废|已经过期|\bexpired\b|no longer valid)""")
-
-    /** [from] 之后一小段里有没有「已作废」的说法。 */
-    private fun looksExpired(text: String, from: Int): Boolean {
-        val end = minOf(text.length, from + 24)
-        if (from >= end) return false
-        return EXPIRED_PATTERN.containsMatchIn(text.substring(from, end))
-    }
-
-    /** 打码用的符号：`138****8888`、`138＊＊8888`、`138××××8888`。 */
-    private val MASK_MARKS = charArrayOf('*', '＊', '×')
+    private fun looksExpired(text: String, from: Int): Boolean = SmsCodeGuards.looksExpired(text, from)
 
     /**
      * 这个候选是不是「打码手机号的尾号」。
      *
      * 「验证码已发送至 138****8888，请查收」这类通知里，`8888` 的形状完全符合 4 位验证码，
-     * 原来会被当成码复制/填入，用户粘进去永远是错的。判据看前面：紧挨着一串打码符号、
-     * 打码符号之前又是数字，就是手机号尾号。
-     *
-     * 只认「数字 + 掩码 + 候选」这一种结构，`**123456**`（加粗残留）不会被误伤。
+     * 原来会被当成码复制/填入，用户粘进去永远是错的。判据见 [SmsCodeGuards.isMaskedTail]。
      */
-    private fun isMaskedTail(text: String, index: Int): Boolean {
-        var i = index - 1
-        if (i < 0 || text[i] !in MASK_MARKS) return false
-        while (i >= 0 && text[i] in MASK_MARKS) i--
-        return i >= 0 && text[i].isDigit()
-    }
+    private fun isMaskedTail(text: String, index: Int): Boolean = SmsCodeGuards.isMaskedTail(text, index)
 
     /**
      * 判断「关键词和码之间」时可以先忽略的纯分隔符。
@@ -168,11 +152,10 @@ object SmsCodeExtractor {
      *
      * 只用来否掉 [pickLongToken] 的候选——常规形状的 4–8 位数字不受影响，
      * 否则「本次验证码 123456，订单号 903412」这类正文会整条失效。
+     * 词表在 [SmsCodeGuards] 里，与验证码规则库共用。
      */
-    private val STOP_PATTERN = Regex(
-        """(?i)(订单|单号|运单|快递|物流|流水|交易号|发票|退款|金额|实付|价格|客服|电话|手机|联系|""" +
-            """\border\b|\bref\b|reference|invoice|tracking|receipt|amount|total|phone|\btel\b|support|price)""",
-    )
+    private fun inStopContext(text: String, index: Int): Boolean =
+        SmsCodeGuards.inStopContext(text, index, PROMO_WINDOW)
 
     private const val LEVEL_DATE = -1
     private const val LEVEL_SKIP = -2
@@ -587,12 +570,6 @@ object SmsCodeExtractor {
     }
 
     /** 长串附近出现这些词，说明它更可能是订单号 / 手机号 / 金额，不是验证码。 */
-    private fun inStopContext(text: String, index: Int): Boolean {
-        val start = (index - PROMO_WINDOW).coerceAtLeast(0)
-        val end = (index + PROMO_WINDOW).coerceAtMost(text.length)
-        return STOP_PATTERN.containsMatchIn(text.substring(start, end))
-    }
-
     private fun allIndices(text: String, keyword: String): List<Int> {
         if (keyword.isEmpty()) return emptyList()
         val indices = mutableListOf<Int>()

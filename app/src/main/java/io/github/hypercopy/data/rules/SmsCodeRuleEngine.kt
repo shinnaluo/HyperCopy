@@ -44,52 +44,72 @@ object SmsCodeRuleEngine {
         return null
     }
 
-    /** 一条规则在给定文本里挑码：先看关键词后面那一小段，找不到再看全篇。 */
+    /**
+     * 一条规则在给定文本里挑码：先看关键词后面那一小段，找不到再看全篇。
+     *
+     * 全篇这一遍同样要跳过关键词本身——窗口取不到码的短信（码在第 60 字之后）退回全篇扫描时，
+     * 原来没有任何排除，「【铁路12306】…您的验证码为 726451」会把 `12306` 当成码。
+     */
     private fun matchByKeywords(text: String, rule: SmsCodeRule): String? {
-        val window = keywordWindow(text, rule.keywords) ?: return null
-        return firstCodeIn(window.text, rule, window.keepOut) ?: firstCodeIn(text, rule)
+        val keywords = rule.keywords.filter { it.isNotBlank() }
+        if (keywords.isEmpty()) return firstCodeIn(text, rule, emptyList())
+        val window = keywordWindow(text, keywords) ?: return null
+        return firstCodeIn(window, rule, keywords) ?: firstCodeIn(text, rule, keywords)
     }
 
     /**
-     * 取最早出现的那个关键词后面 [WINDOW] 个字，并记下窗口里每一处关键词的位置。
+     * 取最早出现的那个关键词后面 [WINDOW] 个字。
      *
-     * 关键词本身就是数字（12306、10086、95588）时，挑码那一步要把这些位置跳过去，否则号段会被当成验证码。
-     * 关键词为空时返回整段（跟着上面那条规则走全篇找），没有要跳过的地方。
+     * 关键词本身就是数字（12306、10086、95588）时，挑码那一步要把这些位置跳过去，否则号段会被当成验证码，
+     * 所以这里只负责切窗口，跳过关键词的区间交给 [keywordRanges] 一并算——窗口和全篇两遍都要用同一份。
      */
-    private fun keywordWindow(text: String, keywords: List<String>): KeywordWindow? {
-        val usable = keywords.filter { it.isNotBlank() }
-        if (usable.isEmpty()) return KeywordWindow(text, emptyList())
+    private fun keywordWindow(text: String, keywords: List<String>): String? {
         var bestIndex = -1
-        usable.forEach { keyword ->
+        keywords.forEach { keyword ->
             val index = text.indexOf(keyword, ignoreCase = true)
             if (index >= 0 && (bestIndex < 0 || index < bestIndex)) bestIndex = index
         }
         if (bestIndex < 0) return null
         val end = (bestIndex + WINDOW).coerceAtMost(text.length)
-        val window = text.substring(bestIndex, end)
-        val keepOut = usable.flatMap { keyword ->
-            generateSequence(window.indexOf(keyword, ignoreCase = true)) { prev ->
-                window.indexOf(keyword, prev + 1, ignoreCase = true).takeIf { it >= 0 }
-            }.map { start -> start until (start + keyword.length) }.toList()
-        }
-        return KeywordWindow(window, keepOut)
+        return text.substring(bestIndex, end)
     }
 
-    private class KeywordWindow(val text: String, val keepOut: List<IntRange>)
+    /** 每一处关键词的字符区间：候选和它有任何重叠就说明取到的是关键词本身，不能当码。 */
+    private fun keywordRanges(text: String, keywords: List<String>): List<IntRange> = buildList {
+        keywords.forEach { keyword ->
+            if (keyword.isEmpty()) return@forEach
+            var index = text.indexOf(keyword, 0, ignoreCase = true)
+            while (index >= 0) {
+                add(index until (index + keyword.length))
+                index = text.indexOf(keyword, index + keyword.length, ignoreCase = true)
+            }
+        }
+    }
 
+    /**
+     * 在给定文本里挑第一个算数的候选。
+     *
+     * 形状、长度通过之后还要过 [SmsCodeGuards] 的四道闸：打码手机号尾号、已过期旧码、
+     * 前面贴着「订单 / 积分 / 航班」这类非码标签、9 位以上落在订单电话语境里。
+     * 这几道闸原本只在老提取器里有，规则库排在前面就绕过去了，同一批语料两边给出的码不一样。
+     */
     private fun firstCodeIn(
         text: String,
         rule: SmsCodeRule,
-        keepOut: List<IntRange> = emptyList()
+        keywords: List<String> = emptyList(),
     ): String? {
-        // 形状按「最宽松的并集」一次扫完，再逐个按长度和实际形态筛：
-        // 分开扫的话，同一条规则里 Digits 和 Alnum 的先后会影响结果
+        val keepOut = if (keywords.isEmpty()) emptyList() else keywordRanges(text, keywords)
         val candidates = patternFor(rule.shapes).findAll(text)
         for (candidate in candidates) {
             val range = candidate.range
             if (keepOut.any { range.first <= it.last && range.last >= it.first }) continue
             val value = candidate.value
-            if (accepts(value, rule)) return value
+            if (!accepts(value, rule)) continue
+            if (SmsCodeGuards.isMaskedTail(text, range.first)) continue
+            if (SmsCodeGuards.looksExpired(text, range.last + 1)) continue
+            if (SmsCodeGuards.looksLikeNonCodeLabel(text, range.first)) continue
+            if (value.length >= 9 && SmsCodeGuards.inStopContext(text, range.first, WINDOW)) continue
+            return value
         }
         return null
     }
