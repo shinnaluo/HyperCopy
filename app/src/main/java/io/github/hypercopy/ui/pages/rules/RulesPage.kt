@@ -348,9 +348,11 @@ private fun JumpRulesPage(
     // 多选态保留当前分区，只叠加勾选框，避免一勾选就整页跳回平铺布局
     val groupMenuMode = selectedCategory == RulePageCategory.Detail &&
         !sortMode && searchText.isBlank()
-    // 分类胶囊行（含「系统」首项）：系统页也要显示，否则切进去就切不回来。
-    // 分组被删空时同样保留，靠这一行才能从系统页退回详情页
-    val categoryMenuMode = !sortMode &&
+    // 分类选择器（含「系统」首项）：系统页也要显示，否则切进去就切不回来。
+    // 分组被删空时同样保留，靠这一行才能从系统页退回详情页。
+    // 云规则里不摆：进云规则之后「分类：云规则」只是把当前位置再念一遍，
+    // 那一层由云规则页自己的「类型」选择器接管，返回靠返回手势（已有 BackHandler）
+    val categoryMenuMode = !showCloud && !sortMode &&
         (sortedGroupCategories.isNotEmpty() || selectedCategory == RulePageCategory.System)
     val activeGroupCategory = sortedGroupCategories.firstOrNull { it.id == selectedGroupCategoryId }
         ?: sortedGroupCategories.firstOrNull { category ->
@@ -626,7 +628,6 @@ private fun JumpRulesPage(
                 categories = sortedGroupCategories,
                 activeCategoryId = activeGroupCategory?.id,
                 groupCounts = groupCounts,
-                showCloud = showCloud,
                 onSelectSystem = {
                     showCloud = false
                     selectedCategory = RulePageCategory.System
@@ -664,7 +665,8 @@ private fun JumpRulesPage(
                 // 云规则并进来当同层分区：顶栏、底栏、返回手势都不用换一套
                 CloudRulesPage(
                     modifier = Modifier.weight(1f),
-                    topContentPadding = SpacingXs,
+                    // 云规则里那条分类选择器已经不在了，顶部间距得由它自己吃
+                    topContentPadding = topContentPadding,
                     bottomContentPadding = bottomContentPadding,
                     showInstalledOnly = cloudShowInstalledOnly,
                     cloudSource = cloudSource,

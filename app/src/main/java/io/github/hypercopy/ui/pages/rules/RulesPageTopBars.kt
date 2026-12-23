@@ -51,7 +51,6 @@ internal fun RulesPageTopBars(
     categories: List<RuleCategoryDef>,
     activeCategoryId: String?,
     groupCounts: Map<String, Int>,
-    showCloud: Boolean,
     onSelectSystem: () -> Unit,
     onSelectCloud: () -> Unit,
     onSelectCategory: (String) -> Unit,
@@ -100,10 +99,10 @@ internal fun RulesPageTopBars(
         // 现在各收成一个「分类：xxx ▾」选择器，点开就在这一行下展开一张卡片列全部选项。
         // 系统 / 云规则仍然是从这里切，位置和原来一致，切过去的分支逻辑一个字没动
         var expandedPanel by remember { mutableStateOf(RuleFilterPanel.None) }
-        val systemSelected = selectedCategory == RulePageCategory.System && !showCloud
+        val systemSelected = selectedCategory == RulePageCategory.System
         // 系统分区列的是应用清单，云规则是商店列表，两处都没有「启用状态」这一层，
         // 快筛摆在那里点了也不生效，索性不显示
-        val showStatus = !showCloud && selectedCategory != RulePageCategory.System
+        val showStatus = selectedCategory != RulePageCategory.System
         val categoryOptions = buildList {
             add(
                 RuleFilterOption(
@@ -113,10 +112,10 @@ internal fun RulesPageTopBars(
                 ),
             )
             add(
+                // 站在这里就说明不在云规则里：进了云规则这一整条选择器不摆（见 categoryMenuMode）
                 RuleFilterOption(
                     key = CategoryOptionCloud,
                     label = stringResource(R.string.tab_cloud_rules),
-                    selected = showCloud,
                 ),
             )
             categories.forEach { def ->
@@ -125,8 +124,7 @@ internal fun RulesPageTopBars(
                         key = def.id,
                         label = categoryDisplayName(context, def),
                         count = groupCounts[def.id] ?: 0,
-                        selected = !showCloud &&
-                            selectedCategory == RulePageCategory.Detail &&
+                        selected = selectedCategory == RulePageCategory.Detail &&
                             def.id == activeCategoryId,
                     ),
                 )
