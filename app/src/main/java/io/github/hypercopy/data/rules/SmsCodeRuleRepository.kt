@@ -26,16 +26,22 @@ class SmsCodeRuleRepository(private val context: Context) {
     fun rules(): List<SmsCodeRule> =
         mergeRuleStates(readCustom(), BuiltinSmsCodeRules.rules, SettingsRepository(context).readSmsCodeRuleDisabled())
 
-    fun setEnabled(ruleId: String, enabled: Boolean) {
+    /**
+     * 开关一条规则，返回是否真的写进去了。
+     *
+     * 以前把两次落盘的结果都丢掉、返回 `Unit`，界面那边只能靠 `runCatching{…}.isSuccess` 判成功——
+     * 而这两条路（`persistSmsCodeRuleDisabled` 用 apply、`saveCustom` 把 commit 的结果吞掉）
+     * 都不会抛异常，于是「落盘失败就把开关拨回去」那段成了永远不会走到的死代码。
+     */
+    fun setEnabled(ruleId: String, enabled: Boolean): Boolean {
         val settings = SettingsRepository(context)
-        val current = settings.readSmsCodeRuleDisabled().toMutableSet()
-        if (enabled) current.remove(ruleId) else current.add(ruleId)
-        settings.persistSmsCodeRuleDisabled(current)
+        val current = settings.readSmsCodeRuleDisabled()
+        val disabledSaved = settings.persistSmsCodeRuleDisabled(updatedDisabledIds(current, ruleId, enabled))
         // 自定义规则的开关状态跟规则本身一起存：它没有「内置 id 停用表」这条路可走
         val custom = readCustom()
-        if (custom.any { it.id == ruleId }) {
-            saveCustom(custom.map { if (it.id == ruleId) it.copy(enabled = enabled) else it })
-        }
+        if (custom.none { it.id == ruleId }) return disabledSaved
+        val customSaved = saveCustom(custom.map { if (it.id == ruleId) it.copy(enabled = enabled) else it })
+        return disabledSaved && customSaved
     }
 
     fun saveCustom(rules: List<SmsCodeRule>): Boolean {
@@ -117,3 +123,11 @@ internal fun mergeRuleStates(
 ): List<SmsCodeRule> = custom + builtin.map { rule ->
     rule.copy(enabled = rule.id !in disabledBuiltinIds)
 }
+
+/**
+ * 开关一条规则之后，「停用的内置 id」这张表该长什么样。
+ *
+ * 抽出来单测：这是开关动作里唯一有分支的一步，其余两行都是落盘。
+ */
+internal fun updatedDisabledIds(current: Set<String>, ruleId: String, enabled: Boolean): Set<String> =
+    if (enabled) current - ruleId else current + ruleId

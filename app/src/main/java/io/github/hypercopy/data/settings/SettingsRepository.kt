@@ -304,9 +304,15 @@ class SettingsRepository(private val context: Context) {
         return preferences().getStringSet(Config.KEY_SMS_CODE_RULES_DISABLED, emptySet()).orEmpty()
     }
 
-    fun persistSmsCodeRuleDisabled(value: Set<String>) {
-        preferences().edit { putStringSet(Config.KEY_SMS_CODE_RULES_DISABLED, value) }
-    }
+    /**
+     * 返回是否真的写进去了。
+     *
+     * 这里以前用 `apply`，落盘结果拿不到、调用方只能当成功：关掉一条规则、界面上开关
+     * 已经拨过去，重启后却还是开的，中间没有任何提示。写这个键的只有验证码规则页，
+     * 一次几百字节的 commit 不成问题。
+     */
+    fun persistSmsCodeRuleDisabled(value: Set<String>): Boolean =
+        preferences().edit().putStringSet(Config.KEY_SMS_CODE_RULES_DISABLED, value).commit()
 
     /** 自定义验证码规则的 JSON 数组原文，空串表示一条都没有。 */
     fun readSmsCodeRuleCustom(): String {

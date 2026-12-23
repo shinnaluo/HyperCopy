@@ -59,8 +59,9 @@ fun SmsCodeRulesSection(
             val previous = rules.orEmpty()
             rules = previous.map { if (it.id == rule.id) it.copy(enabled = enabled) else it }
             scope.launch {
+                // 落盘结果要真的看：这两条写路径都不抛异常，「没抛异常」不等于写进去了
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { repository.setEnabled(rule.id, enabled) }.isSuccess
+                    runCatching { repository.setEnabled(rule.id, enabled) }.getOrDefault(false)
                 }
                 if (!ok) {
                     rules = previous
