@@ -2,10 +2,14 @@ package io.github.hypercopy.ui.pages.rules
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +53,9 @@ internal enum class RuleFilterPanel { None, Category, Status }
 /** 分类选择器里两个固定项：系统分区与云规则商店，其余选项都是用户分组。 */
 internal const val CategoryOptionSystem = "system"
 internal const val CategoryOptionCloud = "cloud"
+
+/** 展开卡片的最高高度：再高就把下面的规则列表整块顶出屏幕了。 */
+private val RuleFilterPanelMaxHeight = 320.dp
 
 /** 展开卡片里的一行：分类或快筛，带条数和选中标记。 */
 internal data class RuleFilterOption(
@@ -161,24 +168,32 @@ internal fun RuleFilterPanelCard(
     modifier: Modifier = Modifier,
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
-        options.forEach { option ->
-            SettingsRow(
-                title = if (option.count == null) option.label else "${option.label} · ${option.count}",
-                summary = "",
-                onClick = { onSelect(option) },
-                trailing = if (option.selected) {
-                    {
-                        Icon(
-                            imageVector = MiuixIcons.Basic.Check,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(IconSizeSm),
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
+        // 分类攒到十几个时，一张不设上限的卡片会把下面的规则列表整块顶出屏幕；
+        // 这张卡又不在 LazyColumn 里、自己不会跟着滚，所以这里限高并让卡片内部滚动
+        Column(
+            modifier = Modifier
+                .heightIn(max = RuleFilterPanelMaxHeight)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            options.forEach { option ->
+                SettingsRow(
+                    title = if (option.count == null) option.label else "${option.label} · ${option.count}",
+                    summary = "",
+                    onClick = { onSelect(option) },
+                    trailing = if (option.selected) {
+                        {
+                            Icon(
+                                imageVector = MiuixIcons.Basic.Check,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.size(IconSizeSm),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
     }
 }

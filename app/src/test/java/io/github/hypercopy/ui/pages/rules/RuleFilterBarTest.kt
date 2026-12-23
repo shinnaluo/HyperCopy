@@ -39,6 +39,13 @@ class RuleFilterBarTest {
     }
 
     @Test
+    fun `分类多时展开卡片限高并内部滚动`() {
+        val text = source("ui/pages/rules/RuleFilterBar.kt")
+        assertTrue("卡片要有高度上限，否则会把规则列表整块顶出屏幕", text.contains("heightIn(max = RuleFilterPanelMaxHeight)"))
+        assertTrue("超出的选项要能在卡片里滚", text.contains("verticalScroll(rememberScrollState())"))
+    }
+
+    @Test
     fun `选择器的值跟着当前分类和快筛走`() {
         val text = source("ui/pages/rules/RulesPageTopBars.kt")
         assertTrue("分类选择器读的是当前选中的分类名", text.contains("categoryOptions.firstOrNull { it.selected }"))
