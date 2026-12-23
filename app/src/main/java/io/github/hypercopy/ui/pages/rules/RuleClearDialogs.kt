@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +25,9 @@ import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.window.WindowDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 删除 / 清空 / 清理停用 / 分组管理这几个「做了就回不去」的弹窗。
@@ -145,6 +149,8 @@ internal fun RuleGroupManageDialogHost(
     onGroupsChanged: () -> Unit,
 ) {
     val context = LocalContext.current
+    // 分组配置的落盘要整份原子重写，改名/挪位/删组都走一次：不能在点击回调（主线程）里做
+    val scope = rememberCoroutineScope()
     // 删除是不可逆的一步：先弹一句确认，并且告诉用户组里那些规则去哪了
     var pendingDeleteAll by remember { mutableStateOf<Pair<String, String>?>(null) }
     val pendingDelete = pendingDeleteAll
@@ -153,14 +159,20 @@ internal fun RuleGroupManageDialogHost(
         groups = groups,
         onDismiss = onDismiss,
         onRename = { groupId, name ->
-            if (groupRepository.rename(groupId, name)) {
-                onGroupsChanged()
-            } else {
-                context.toast(R.string.rule_group_manage_rename_failed)
+            scope.launch {
+                val renamed = withContext(Dispatchers.IO) { groupRepository.rename(groupId, name) }
+                if (renamed) {
+                    onGroupsChanged()
+                } else {
+                    context.toast(R.string.rule_group_manage_rename_failed)
+                }
             }
         },
         onMove = { groupId, delta ->
-            if (groupRepository.move(groupId, delta)) onGroupsChanged()
+            scope.launch {
+                val moved = withContext(Dispatchers.IO) { groupRepository.move(groupId, delta) }
+                if (moved) onGroupsChanged()
+            }
         },
         onDelete = { groupId ->
             groups.firstOrNull { it.id == groupId }?.let { group ->
@@ -188,12 +200,15 @@ internal fun RuleGroupManageDialogHost(
                     text = stringResource(R.string.action_delete),
                     onClick = {
                         pendingDeleteAll = null
-                        if (groupRepository.delete(groupId)) {
-                            onDetachGroupRules(groupId)
-                            onGroupsChanged()
-                            context.toast(
-                                context.getString(R.string.rule_group_manage_deleted, groupName, affected),
-                            )
+                        scope.launch {
+                            val deleted = withContext(Dispatchers.IO) { groupRepository.delete(groupId) }
+                            if (deleted) {
+                                onDetachGroupRules(groupId)
+                                onGroupsChanged()
+                                context.toast(
+                                    context.getString(R.string.rule_group_manage_deleted, groupName, affected),
+                                )
+                            }
                         }
                     },
                     modifier = Modifier.weight(1f),

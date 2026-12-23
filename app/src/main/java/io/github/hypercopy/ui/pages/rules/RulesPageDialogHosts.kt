@@ -145,11 +145,14 @@ internal fun RulesPageDialogHosts(wiring: RulesPageDialogWiring, mutator: RuleMu
                     sort = maxSort + 1,
                 ),
             )
-            wiring.groupRepository.persist(updated)
             wiring.onGroupConfigChange(updated)
             // 新建分组并移动原来一声不响：列表只是换了个分组标题，用户不知道成没成
             mutator.mutateFor(
-                block = { wiring.repository.assignGroup(ids, groupId) },
+                block = {
+                    // 分组表也是整份原子重写：跟着规则一起放到 IO 上做，别占着点击回调的主线程
+                    wiring.groupRepository.persist(updated)
+                    wiring.repository.assignGroup(ids, groupId)
+                },
                 onError = {
                     wiring.context.toast(wiring.context.getString(R.string.rule_toast_save_failed))
                 },
