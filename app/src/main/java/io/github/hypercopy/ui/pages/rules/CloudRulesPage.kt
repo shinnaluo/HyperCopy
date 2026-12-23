@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,6 +37,7 @@ import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.SmsPackStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.LoadingPageWithDefaultLabel
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.folderName
@@ -336,24 +338,41 @@ private fun CloudRulesHeader(
     selectedCategory: RulePageCategory,
     onSelected: (RulePageCategory) -> Unit,
 ) {
-    // 云规则是规则页的一个分区，分类切换必须和上一层的选择器同一种写法。
+    // 云规则是规则页的一个分区，类型切换必须和上一层的选择器同一种写法。
     // 这里原来和上面那排分类胶囊一样，是三个等分大按钮：进云规则后同一页上下两套导航语言，
-    // 首屏又被三个按钮吃掉一行。现在收成一条「类型：链接 ▾」，点开就在这一行下面展开一张卡片，
-    // 选完自动收起，和「分类」那个选择器完全一致。
+    // 首屏又被三个按钮吃掉一行。三个分类里总有一个是当前项，剩下两个直接摆出来点一下就切，
+    // 比让用户每次展开卡片再选少一步：左边是当前类型的选择器，右边是另外两个。
     var expanded by remember { mutableStateOf(false) }
     val categories = listOf(RulePageCategory.Link, RulePageCategory.Text, RulePageCategory.Sms)
+    val others = categories.filter { it != selectedCategory }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .pageHeaderPadding(topContentPadding),
     ) {
-        FilterSelectChip(
-            label = stringResource(R.string.cloud_type_filter_label),
-            value = stringResource(selectedCategory.titleRes()),
-            expanded = expanded,
-            onClick = { expanded = !expanded },
+        Row(
             modifier = Modifier.fillMaxWidth(),
-        )
+            horizontalArrangement = Arrangement.spacedBy(SpacingSm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterSelectChip(
+                label = stringResource(R.string.cloud_type_filter_label),
+                value = stringResource(selectedCategory.titleRes()),
+                expanded = expanded,
+                onClick = { expanded = !expanded },
+                modifier = Modifier.weight(1f),
+            )
+            others.forEach { category ->
+                CategoryChip(
+                    text = stringResource(category.titleRes()),
+                    selected = false,
+                    onClick = {
+                        expanded = false
+                        onSelected(category)
+                    },
+                )
+            }
+        }
         if (expanded) {
             RuleFilterPanelCard(
                 options = categories.map { category ->

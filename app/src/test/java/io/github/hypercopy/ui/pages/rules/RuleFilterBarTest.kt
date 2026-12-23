@@ -68,10 +68,11 @@ class RuleFilterBarTest {
     }
 
     @Test
-    fun `云规则的类型切换也用同一套选择器`() {
+    fun `云规则的类型是左边选择器加右边两个直达按钮`() {
         val text = source("ui/pages/rules/CloudRulesPage.kt")
-        assertTrue("云规则的类型也要收成选择器", text.contains("FilterSelectChip("))
+        assertTrue("当前类型走选择器", text.contains("FilterSelectChip("))
         assertTrue("点开在下方展开同一张卡片", text.contains("RuleFilterPanelCard("))
-        assertFalse("链接/文本/短信不再并排成三个胶囊", text.contains("CategoryChip("))
+        assertTrue("另外两个类型直接摆成按钮，点一下即切", text.contains("val others = categories.filter { it != selectedCategory }"))
+        assertTrue(text.contains("CategoryChip("))
     }
 }
