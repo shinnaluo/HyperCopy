@@ -2,12 +2,8 @@ package io.github.hypercopy.ui.pages.rules
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -17,12 +13,10 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleConfig
 import io.github.hypercopy.data.rules.triggerPatterns
 import io.github.hypercopy.ui.activities.RuleEditorActivity
-import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.RuleTocRow
-import io.github.hypercopy.ui.framework.SpacingSm
 
 /**
- * 规则页里那些不依赖页面状态的零件：分组单元行、快速筛选行、选中集合的加减、规则编辑入口。
+ * 规则页里那些不依赖页面状态的零件：分组单元行、快筛档位、选中集合的加减、规则编辑入口。
  *
  * 它们原来挂在 1500 行的 RulesPage.kt 末尾，改一处要翻到底，这里单独放一份。
  */
@@ -147,31 +141,6 @@ internal enum class RuleQuickFilter(val labelRes: Int) {
     Duplicated(R.string.rule_conflict_badge),
 }
 
-/**
- * 搜索框下面那排快筛胶囊。
- *
- * 直接复用 [CategoryChip]：这里以前另写了一套「主色底 + 百分比圆角」的胶囊，
- * 和正上方的分组胶囊一对比，高度差 2dp、配色也是两套语言。
- */
-@Composable
-internal fun QuickFilterRow(
-    selected: RuleQuickFilter,
-    onSelect: (RuleQuickFilter) -> Unit,
-    filters: List<RuleQuickFilter> = RuleQuickFilter.entries,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingSm),
-    ) {
-        filters.forEach { filter ->
-            CategoryChip(
-                text = stringResource(filter.labelRes),
-                selected = filter == selected,
-                onClick = { onSelect(filter) },
-            )
-        }
-    }
-}
 /**
  * 规则是否命中搜索词。
  *

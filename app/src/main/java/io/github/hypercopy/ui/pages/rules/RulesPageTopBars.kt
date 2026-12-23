@@ -1,19 +1,26 @@
 package io.github.hypercopy.ui.pages.rules
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleCategoryDef
-import io.github.hypercopy.ui.components.GroupCategoryMenuBar
 import io.github.hypercopy.ui.components.RuleEditBar
 import io.github.hypercopy.ui.components.RulePageCategory
 import io.github.hypercopy.ui.components.RuleSelectionBar
 import io.github.hypercopy.ui.components.categoryDisplayName
 import io.github.hypercopy.ui.framework.PagePadding
+import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.pageHeaderPadding
 
@@ -49,6 +56,9 @@ internal fun RulesPageTopBars(
     onSelectCloud: () -> Unit,
     onSelectCategory: (String) -> Unit,
     onManageGroups: (() -> Unit)?,
+    quickFilter: RuleQuickFilter,
+    quickFilters: List<RuleQuickFilter>,
+    onQuickFilterChange: (RuleQuickFilter) -> Unit,
 ) {
     val context = LocalContext.current
     when {
@@ -86,18 +96,45 @@ internal fun RulesPageTopBars(
         // 现在「系统」并进分类胶囊行做首项，这里不再占位。
     }
     if (categoryMenuMode) {
-        GroupCategoryMenuBar(
-            categories = categories.map { it.id to categoryDisplayName(context, it) },
-            selectedId = activeCategoryId,
-            counts = groupCounts,
-            systemSelected = selectedCategory == RulePageCategory.System && !showCloud,
-            onSelectSystem = onSelectSystem,
-            cloudSelected = showCloud,
-            onSelectCloud = onSelectCloud,
-            onSelect = onSelectCategory,
-            onManage = onManageGroups,
-            // 顶栏下方的浮动条（排序 / 批量）已经占掉了「避开折叠顶栏」的那段留白，
-            // 分类胶囊再叠一次 topContentPadding 会空出七八十 dp，这里只留常规间距
+        // 分类和快筛原来是两排横向滚动的胶囊，光顶栏就占三十多 dp，分类一多还得左右划。
+        // 现在各收成一个「分类：xxx ▾」选择器，点开就在这一行下展开一张卡片列全部选项。
+        // 系统 / 云规则仍然是从这里切，位置和原来一致，切过去的分支逻辑一个字没动
+        var expandedPanel by remember { mutableStateOf(RuleFilterPanel.None) }
+        val systemSelected = selectedCategory == RulePageCategory.System && !showCloud
+        // 系统分区列的是应用清单，云规则是商店列表，两处都没有「启用状态」这一层，
+        // 快筛摆在那里点了也不生效，索性不显示
+        val showStatus = !showCloud && selectedCategory != RulePageCategory.System
+        val categoryOptions = buildList {
+            add(
+                RuleFilterOption(
+                    key = CategoryOptionSystem,
+                    label = stringResource(R.string.category_system),
+                    selected = systemSelected,
+                ),
+            )
+            add(
+                RuleFilterOption(
+                    key = CategoryOptionCloud,
+                    label = stringResource(R.string.tab_cloud_rules),
+                    selected = showCloud,
+                ),
+            )
+            categories.forEach { def ->
+                add(
+                    RuleFilterOption(
+                        key = def.id,
+                        label = categoryDisplayName(context, def),
+                        count = groupCounts[def.id] ?: 0,
+                        selected = !showCloud &&
+                            selectedCategory == RulePageCategory.Detail &&
+                            def.id == activeCategoryId,
+                    ),
+                )
+            }
+        }
+        val selectedCategoryName = categoryOptions.firstOrNull { it.selected }?.label
+            ?: stringResource(R.string.rule_filter_category_all)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
@@ -106,6 +143,47 @@ internal fun RulesPageTopBars(
                     end = PagePadding,
                     bottom = SpacingXxs,
                 ),
-        )
+        ) {
+            RuleFilterBar(
+                categoryValue = selectedCategoryName,
+                statusValue = stringResource(quickFilter.labelRes),
+                showStatus = showStatus,
+                expandedPanel = expandedPanel,
+                onTogglePanel = { panel ->
+                    expandedPanel = if (expandedPanel == panel) RuleFilterPanel.None else panel
+                },
+                onManageGroups = onManageGroups,
+            )
+            if (expandedPanel == RuleFilterPanel.Category) {
+                RuleFilterPanelCard(
+                    options = categoryOptions,
+                    onSelect = { option ->
+                        expandedPanel = RuleFilterPanel.None
+                        when (option.key) {
+                            CategoryOptionSystem -> onSelectSystem()
+                            CategoryOptionCloud -> onSelectCloud()
+                            else -> onSelectCategory(option.key)
+                        }
+                    },
+                    modifier = Modifier.padding(top = SpacingXs),
+                )
+            }
+            if (expandedPanel == RuleFilterPanel.Status) {
+                RuleFilterPanelCard(
+                    options = quickFilters.map { filter ->
+                        RuleFilterOption(
+                            key = filter.name,
+                            label = stringResource(filter.labelRes),
+                            selected = filter == quickFilter,
+                        )
+                    },
+                    onSelect = { option ->
+                        expandedPanel = RuleFilterPanel.None
+                        quickFilters.firstOrNull { it.name == option.key }?.let(onQuickFilterChange)
+                    },
+                    modifier = Modifier.padding(top = SpacingXs),
+                )
+            }
+        }
     }
 }

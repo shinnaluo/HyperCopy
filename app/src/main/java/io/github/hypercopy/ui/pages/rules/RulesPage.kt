@@ -651,6 +651,14 @@ private fun JumpRulesPage(
                 } else {
                     { showGroupManage = true }
                 },
+                quickFilter = quickFilter,
+                // 启停两档在多选态不生效（刚停用的规则会当场消失），所以干脆不摆出来
+                quickFilters = if (batchMode) {
+                    listOf(RuleQuickFilter.All, RuleQuickFilter.Duplicated)
+                } else {
+                    RuleQuickFilter.entries
+                },
+                onQuickFilterChange = { quickFilter = it },
             )
             if (showCloud) {
                 // 云规则并进来当同层分区：顶栏、底栏、返回手势都不用换一套
@@ -695,13 +703,6 @@ private fun JumpRulesPage(
                         duplicateGroupCount = conflictRuleIds.size,
                         duplicateExtraCount = duplicateExtras.size,
                         onSearchChange = { searchText = it },
-                        onQuickFilterChange = { quickFilter = it },
-                        // 启停两档在多选态不生效（刚停用的规则会当场消失），所以干脆不摆出来
-                        quickFilters = if (batchMode) {
-                            listOf(RuleQuickFilter.All, RuleQuickFilter.Duplicated)
-                        } else {
-                            RuleQuickFilter.entries
-                        },
                         // 重复项的处理只在诊断页有一处出口，这里直接带过去
                         onOpenAudit = {
                             context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))

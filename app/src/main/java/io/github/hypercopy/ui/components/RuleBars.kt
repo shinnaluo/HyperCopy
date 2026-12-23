@@ -7,8 +7,6 @@ package io.github.hypercopy.ui.components
  */
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,7 +43,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Forward
 import top.yukonga.miuix.kmp.icon.extended.SelectAll
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -190,66 +186,6 @@ internal fun RuleEditBar(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 2,
                 modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-
-@Composable
-internal fun GroupCategoryMenuBar(
-    categories: List<Pair<String, String>>,
-    selectedId: String?,
-    counts: Map<String, Int>,
-    modifier: Modifier = Modifier,
-    systemSelected: Boolean = false,
-    onSelectSystem: (() -> Unit)? = null,
-    cloudSelected: Boolean = false,
-    onSelectCloud: (() -> Unit)? = null,
-    onSelect: (String) -> Unit,
-    onManage: (() -> Unit)? = null,
-) {
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingSm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // 「系统」原本独占一整行 TabRow，和下面的分类胶囊是同一层的导航，重复了一层。
-        // 并到这一行里做首个胶囊，页面就少一条横条
-        if (onSelectSystem != null) {
-            CategoryChip(
-                text = stringResource(R.string.category_system),
-                selected = systemSelected,
-                onClick = onSelectSystem,
-            )
-        }
-        // 云规则原本是底部 Dock 外面一个进不去的独立 Tab，并进来当同层分区后
-        // 它在哪、怎么回去都不用再猜
-        if (onSelectCloud != null) {
-            CategoryChip(
-                text = stringResource(R.string.tab_cloud_rules),
-                selected = cloudSelected,
-                onClick = onSelectCloud,
-            )
-        }
-        categories.forEach { (id, name) ->
-            val count = counts[id] ?: 0
-            CategoryChip(
-                text = buildString {
-                    append(name)
-                    if (count > 0) append(" · ").append(count)
-                },
-                selected = id == selectedId && !systemSelected && !cloudSelected,
-                onClick = { onSelect(id) },
-            )
-        }
-        // 分组名和顺序以前只能跟着规则自动生成，改不了；这里补一个入口
-        if (onManage != null) {
-            SmallIconButton(
-                icon = MiuixIcons.Edit,
-                contentDescription = stringResource(R.string.rule_group_manage_title),
-                onClick = onManage,
             )
         }
     }
