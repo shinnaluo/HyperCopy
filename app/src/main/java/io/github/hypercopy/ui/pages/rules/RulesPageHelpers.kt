@@ -107,6 +107,22 @@ internal fun buildAppCells(
 }
 
 /**
+ * 「整组换成同一个 App」到底改哪些规则。
+ *
+ * 入口在分组标题的首选应用弹窗里，文案是「整组换成同一个 App」，改的自然该是这个分组的全部规则；
+ * 以前直接把批量勾选集传下去，而这条路径一般不在多选态，勾选集是空的，确认之后只提示
+ * 「已更新 0 条规则的目标应用」。没有分组上下文时才退回勾选集。
+ */
+internal fun replaceTargetIds(
+    rules: List<RuleConfig>,
+    groupId: String?,
+    selectedIds: Set<String>,
+): Set<String> {
+    if (groupId == null) return selectedIds
+    return rules.filter { it.groupKey == groupId }.map { it.id }.toSet()
+}
+
+/**
  * App 显示名：装了就用系统标签，没装先查内置包名表，最后才退回规则名里的别名（「百度网盘（云取）」→「云取」）。
  *
  * 系统标签走 [packageLabelOrNull] 的进程内缓存，组合期反复调用不再每次都查 PackageManager。

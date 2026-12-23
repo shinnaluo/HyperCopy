@@ -35,6 +35,15 @@ internal class RuleListDialogState {
      */
     var addingVariantForGroupId by mutableStateOf<String?>(null)
         private set
+
+    /**
+     * 非空表示这次选包名是为了「整组换成同一个 App」，值是要换的那个分组。
+     *
+     * 和上面的「补候选」共用一个包名选择弹窗：选完之后一个往组里加一条，一个把整组的规则改目标，
+     * 光看 `addingVariantForGroupId` 为空分不出来，得单独记。
+     */
+    var replacingGroupId by mutableStateOf<String?>(null)
+        private set
     var showPackagePicker by mutableStateOf(false)
         private set
 
@@ -52,15 +61,20 @@ internal class RuleListDialogState {
         showPriority = false
     }
 
-    /** [group] 非空表示「给这个分组补一个候选应用」，为空表示「把选中的规则换成这个包名」。 */
-    fun openPackagePicker(group: String? = null) {
+    /**
+     * [group] 非空表示「给这个分组补一个候选应用」；[replaceGroup] 非空表示「把这个分组的规则
+     * 整组换成同一个包名」。两者互斥，都不传时退回「把选中的规则换成这个包名」。
+     */
+    fun openPackagePicker(group: String? = null, replaceGroup: String? = null) {
         addingVariantForGroupId = group
+        replacingGroupId = replaceGroup
         showPackagePicker = true
     }
 
     fun dismissPackagePicker() {
         showPackagePicker = false
         addingVariantForGroupId = null
+        replacingGroupId = null
     }
 
     fun openMoveGroup() {
@@ -123,7 +137,8 @@ internal fun RuleListDialogsHost(
             state.dismissPriority()
         },
         onReplaceAll = {
-            state.openPackagePicker(null)
+            // 「整组换成同一个 App」换的是当前分组的全部规则，不能依赖批量勾选集
+            state.openPackagePicker(replaceGroup = priorityGroupId)
             state.dismissPriority()
         },
     )
@@ -134,11 +149,12 @@ internal fun RuleListDialogsHost(
         onDismissRequest = state::dismissPackagePicker,
         onPick = { pickedPackage ->
             val variantGroupId = state.addingVariantForGroupId
+            val replaceGroupId = state.replacingGroupId
             state.dismissPackagePicker()
             if (variantGroupId != null) {
                 onVariantPicked(variantGroupId, pickedPackage)
             } else {
-                onPackageReplaced(selectedRuleIds, pickedPackage)
+                onPackageReplaced(replaceTargetIds(rules, replaceGroupId, selectedRuleIds), pickedPackage)
             }
         },
     )
