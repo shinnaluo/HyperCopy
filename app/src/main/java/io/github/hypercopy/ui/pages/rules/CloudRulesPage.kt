@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ import io.github.hypercopy.data.rules.SmsPackStore
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.LoadingPageWithDefaultLabel
-import io.github.hypercopy.ui.components.CategoryChip
 import io.github.hypercopy.ui.components.EmptyTextBlock
 import io.github.hypercopy.ui.components.folderName
 import io.github.hypercopy.ui.components.PackageIcon
@@ -338,21 +336,38 @@ private fun CloudRulesHeader(
     selectedCategory: RulePageCategory,
     onSelected: (RulePageCategory) -> Unit,
 ) {
-    // 云规则是规则页的一个分区，分类切换必须和上一层的胶囊行同一种写法。
-    // 以前这里用 TabRow，进云规则后同一页上下两套导航语言。
-    // 只有三个分类时按内容宽度排会留下一条空白，这里改成等分铺满。
-    Row(
+    // 云规则是规则页的一个分区，分类切换必须和上一层的选择器同一种写法。
+    // 这里原来和上面那排分类胶囊一样，是三个等分大按钮：进云规则后同一页上下两套导航语言，
+    // 首屏又被三个按钮吃掉一行。现在收成一条「类型：链接 ▾」，点开就在这一行下面展开一张卡片，
+    // 选完自动收起，和「分类」那个选择器完全一致。
+    var expanded by remember { mutableStateOf(false) }
+    val categories = listOf(RulePageCategory.Link, RulePageCategory.Text, RulePageCategory.Sms)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .pageHeaderPadding(topContentPadding),
-        horizontalArrangement = Arrangement.spacedBy(SpacingSm),
     ) {
-        listOf(RulePageCategory.Link, RulePageCategory.Text, RulePageCategory.Sms).forEach { category ->
-            CategoryChip(
-                text = stringResource(category.titleRes()),
-                selected = selectedCategory == category,
-                onClick = { onSelected(category) },
-                modifier = Modifier.weight(1f),
+        FilterSelectChip(
+            label = stringResource(R.string.cloud_type_filter_label),
+            value = stringResource(selectedCategory.titleRes()),
+            expanded = expanded,
+            onClick = { expanded = !expanded },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (expanded) {
+            RuleFilterPanelCard(
+                options = categories.map { category ->
+                    RuleFilterOption(
+                        key = category.name,
+                        label = stringResource(category.titleRes()),
+                        selected = category == selectedCategory,
+                    )
+                },
+                onSelect = { option ->
+                    expanded = false
+                    categories.firstOrNull { it.name == option.key }?.let(onSelected)
+                },
+                modifier = Modifier.padding(top = SpacingXs),
             )
         }
     }

@@ -319,6 +319,7 @@
     <string name="browser_label_web_page">Web page</string>
 
     <string name="cloud_rules_count">%1$d %2$s rules</string>
+    <string name="cloud_type_filter_label">Type</string>
     <string name="cloud_loading">Loading cloud rules...</string>
     <string name="cloud_load_failed">Load failed</string>
     <string name="cloud_error_network">No network. Check your connection and try again.</string>

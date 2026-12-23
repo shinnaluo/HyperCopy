@@ -109,7 +109,7 @@ internal fun RuleFilterBar(
 
 /** 「分类：网盘类 ▾」这样的选择器。展开时箭头朝上，颜色也跟着变深，和选中胶囊同一套语言。 */
 @Composable
-private fun FilterSelectChip(
+internal fun FilterSelectChip(
     label: String,
     value: String,
     expanded: Boolean,

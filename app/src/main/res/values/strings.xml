@@ -341,6 +341,7 @@
 
     <!-- 云规则 -->
     <string name="cloud_rules_count">%1$d 条%2$s规则</string>
+    <string name="cloud_type_filter_label">类型</string>
     <string name="cloud_loading">正在加载云端规则…</string>
     <string name="cloud_load_failed">加载失败</string>
     <string name="cloud_error_network">网络没通，检查连接后再试</string>
