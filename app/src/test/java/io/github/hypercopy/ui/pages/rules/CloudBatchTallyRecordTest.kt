@@ -29,4 +29,21 @@ class CloudBatchTallyRecordTest {
         assertEquals(7, tally.keywords)
         assertEquals(1, tally.changed)
     }
+
+    @Test
+    fun `带词数的结果把词数一起记进账`() {
+        var tally = CloudBatchTally()
+        tally = tally.record(CloudInstallResult(CloudInstallOutcome.Changed, keywords = 3))
+        tally = tally.record(CloudInstallResult(CloudInstallOutcome.Changed, keywords = 2))
+        assertEquals(2, tally.changed)
+        assertEquals(5, tally.keywords)
+    }
+
+    @Test
+    fun `失败那条的词数不进账`() {
+        // 装失败时 installOne 只报 Failed、不带词数；真失败却记上词数会让「新增 N 个词」虚高
+        val tally = CloudBatchTally().record(CloudInstallResult(CloudInstallOutcome.Failed))
+        assertEquals(1, tally.failed)
+        assertEquals(0, tally.keywords)
+    }
 }

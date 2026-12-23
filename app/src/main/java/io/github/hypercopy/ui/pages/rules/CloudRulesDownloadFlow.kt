@@ -29,6 +29,7 @@ internal data class CloudBatchTally(
     val failed: Int = 0,
     /** 短信批里真正装上（写入或原本已存在）的包数。 */
     val packs: Int = 0,
+    /** 这批短信包真正新塞进去的词数（`mergeSmsKeywords` 返回值之和）。 */
     val keywords: Int = 0,
     /** 用户自己删过、这次故意没装的条数。 */
     val ignored: Int = 0,
@@ -50,7 +51,9 @@ internal fun CloudBatchTally.record(outcome: CloudInstallOutcome): CloudBatchTal
     CloudInstallOutcome.Failed -> copy(failed = failed + 1)
 }
 
-internal fun CloudBatchTally.record(result: CloudInstallResult): CloudBatchTally = record(result.outcome)
+/** 一条的下场连同它塞进去的词数一起记账；以前这里只记下场，词数另开一个局部变量数，两处对不上。 */
+internal fun CloudBatchTally.record(result: CloudInstallResult): CloudBatchTally =
+    record(result.outcome).copy(keywords = keywords + result.keywords)
 
 /** 批量安装结束后该说哪一句。抽成枚举，文案映射留在界面层。 */
 internal enum class CloudBatchMessage {
@@ -181,7 +184,6 @@ internal class CloudRulesDownloadFlow(
             }
             return
         }
-        var keywordCount = 0
         var tally = CloudBatchTally(ignored = ignoredCount)
         rules.forEach { rule ->
             downloadingIds[rule.fileName] = true
@@ -192,7 +194,6 @@ internal class CloudRulesDownloadFlow(
             if (rule.isSmsPack() && result.outcome != CloudInstallOutcome.Failed) {
                 tally = tally.copy(packs = tally.packs + 1)
             }
-            keywordCount += result.keywords
             downloadingIds[rule.fileName] = false
         }
         refresh()
@@ -202,8 +203,8 @@ internal class CloudRulesDownloadFlow(
             CloudBatchMessage.AllChanged -> context.getString(R.string.cloud_toast_batch_added, tally.changed)
             CloudBatchMessage.AllLatest -> context.getString(R.string.cloud_toast_batch_latest, tally.unchanged)
             CloudBatchMessage.Partial -> context.getString(R.string.cloud_toast_batch_partial, tally.changed, tally.failed)
-            CloudBatchMessage.SmsDone -> context.getString(R.string.cloud_toast_sms_batch_added, tally.packs, keywordCount)
-            CloudBatchMessage.SmsPartial -> context.getString(R.string.cloud_toast_sms_batch_partial, tally.packs, keywordCount, tally.failed)
+            CloudBatchMessage.SmsDone -> context.getString(R.string.cloud_toast_sms_batch_added, tally.packs, tally.keywords)
+            CloudBatchMessage.SmsPartial -> context.getString(R.string.cloud_toast_sms_batch_partial, tally.packs, tally.keywords, tally.failed)
             CloudBatchMessage.AllIgnored -> context.getString(R.string.cloud_toast_batch_ignored_only, tally.ignored)
         }
         // 混着装的批次也要交代一句「还有几条没装」，否则用户会以为下载全部装漏了；
