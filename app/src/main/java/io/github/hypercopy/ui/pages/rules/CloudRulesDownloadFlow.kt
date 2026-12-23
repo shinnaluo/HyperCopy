@@ -127,7 +127,9 @@ internal class CloudRulesDownloadFlow(
         downloadingIds[rule.fileName] = true
         try {
             if (rule.folder == RulePageCategory.Sms.folderName()) {
-                downloadSmsPack(rule)
+                // 装完得把本地账本重读一遍：这张卡片是根据 smsPacks 画的，不刷新就一直停在
+                // 「下载」上，要退出云规则页再进来才翻成「已加入」
+                if (downloadSmsPack(rule)) refresh()
                 return
             }
             runCatching { cloudRepository.downloadRule(rule) }
@@ -248,7 +250,9 @@ internal class CloudRulesDownloadFlow(
         return removed
     }
 
-    private suspend fun downloadSmsPack(rule: CloudRule) {
+    /** 装一个短信包，返回是否装上（`downloadSmsPack` 的上层据此决定要不要重读本地账本）。 */
+    private suspend fun downloadSmsPack(rule: CloudRule): Boolean {
+        var installed = false
         runCatching { cloudRepository.downloadSmsKeywords(rule) }
             .onSuccess { keywords ->
                 // 和普通规则那条路一样，落盘不能在主线程：包账本是读整份 JSON 再原子重写，
@@ -259,6 +263,7 @@ internal class CloudRulesDownloadFlow(
                     packStore.save(rule.stableId(), rule.name, keywords)
                     count
                 }
+                installed = true
                 context.toast(
                     if (added > 0) {
                         context.getString(R.string.cloud_toast_sms_added, rule.name, added)
@@ -268,6 +273,7 @@ internal class CloudRulesDownloadFlow(
                 )
             }
             .onFailure { context.toast(downloadFailedText(it)) }
+        return installed
     }
 
     private fun downloadFailedText(error: Throwable): String = context.getString(
