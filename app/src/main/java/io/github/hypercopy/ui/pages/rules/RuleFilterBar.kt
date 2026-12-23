@@ -133,7 +133,8 @@ private fun FilterSelectChip(
         horizontalArrangement = Arrangement.spacedBy(SpacingXxs),
     ) {
         Text(
-            text = "$label：$value",
+            // 冒号跟着语言走：英文界面以前是这个样子硬拼中文全角冒号「Category：All」
+            text = stringResource(R.string.rule_filter_chip_value, label, value),
             fontSize = ChipLabelSize,
             fontWeight = if (expanded) FontWeight.Medium else FontWeight.Normal,
             color = if (expanded) {

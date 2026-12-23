@@ -187,6 +187,7 @@
     <string name="rule_system_clear_clipboard_title">Clear clipboard after jump</string>
     <string name="rule_system_clear_clipboard_summary">Automatically clear the current clipboard after confirming a system link jump</string>
     <string name="rule_search_hint">Search name or package name</string>
+    <string name="rule_filter_chip_value">%1$s: %2$s</string>
     <string name="rule_filter_category">Category</string>
     <string name="rule_filter_status">Status</string>
     <string name="rule_filter_category_all">All categories</string>

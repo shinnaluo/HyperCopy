@@ -46,6 +46,16 @@ class RuleFilterBarTest {
     }
 
     @Test
+    fun `选择器的冒号跟着语言走`() {
+        val text = source("ui/pages/rules/RuleFilterBar.kt")
+        assertTrue(
+            "「分类：网盘类」要拼成文案资源，英文界面才不会出现中文全角冒号",
+            text.contains("R.string.rule_filter_chip_value"),
+        )
+        assertFalse("别再把冒号写死在拼接里", text.contains("\$label：\$value"))
+    }
+
+    @Test
     fun `选择器的值跟着当前分类和快筛走`() {
         val text = source("ui/pages/rules/RulesPageTopBars.kt")
         assertTrue("分类选择器读的是当前选中的分类名", text.contains("categoryOptions.firstOrNull { it.selected }"))

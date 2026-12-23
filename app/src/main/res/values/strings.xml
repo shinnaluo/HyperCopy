@@ -203,6 +203,7 @@
     <string name="rule_system_clear_clipboard_title">跳转后清空剪贴板</string>
     <string name="rule_system_clear_clipboard_summary">系统链接确认跳转后自动清空当前剪贴板</string>
     <string name="rule_search_hint">搜索名称或包名</string>
+    <string name="rule_filter_chip_value">%1$s：%2$s</string>
     <string name="rule_filter_category">分类</string>
     <string name="rule_filter_status">状态</string>
     <string name="rule_filter_category_all">全部分类</string>
