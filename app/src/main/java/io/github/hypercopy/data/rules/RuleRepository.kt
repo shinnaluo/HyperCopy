@@ -28,12 +28,13 @@ class RuleRepository(private val context: Context) {
         val cached = cachedRules
         if (cached != null && pendingWrites.get() > 0) return cached.rules
         val now = System.currentTimeMillis()
+        val generation = cacheGeneration.get()
         statCache?.let { hit ->
-            if (now - hit.at < STAT_CACHE_TTL_MILLIS) return hit.rules
+            if (statCacheReusable(hit.at, hit.generation, generation, now)) return hit.rules
         }
         val file = rulesFile()
         if (!file.exists()) {
-            statCache = StatCache(now, emptyList())
+            statCache = StatCache(now, emptyList(), generation)
             return emptyList()
         }
         val modified = file.lastModified()
@@ -41,7 +42,7 @@ class RuleRepository(private val context: Context) {
         // 进程内缓存：同一份文件反复读取（一次复制会读 2~3 次）不再重复压盘+解析
         cached?.let { snapshot ->
             if (snapshot.modified == modified && snapshot.length == length) {
-                statCache = StatCache(now, snapshot.rules)
+                statCache = StatCache(now, snapshot.rules, generation)
                 return snapshot.rules
             }
         }
@@ -49,7 +50,7 @@ class RuleRepository(private val context: Context) {
         val rules = AtomicWrite.read(file) { text -> runCatching { rulesFromJson(text) }.getOrNull() }
             .orEmpty()
         cachedRules = RulesCache(modified, length, rules)
-        statCache = StatCache(now, rules)
+        statCache = StatCache(now, rules, generation)
         return rules
     }
 
@@ -452,26 +453,35 @@ class RuleRepository(private val context: Context) {
     fun persistRules(rules: List<RuleConfig>) {
         val snapshot = rules.toList()
         val json = rulesToJson(snapshot)
+        // 换代：别的实例手里的 statCache 立刻作废，否则它 500ms 内的读还会拿到改之前的规则
+        val generation = cacheGeneration.incrementAndGet()
         pendingWrites.incrementAndGet()
         cachedRules = RulesCache(-1L, -1L, snapshot)
-        statCache = StatCache(System.currentTimeMillis(), snapshot)
+        statCache = StatCache(System.currentTimeMillis(), snapshot, generation)
         ioExecutor.execute {
             try {
                 val file = rulesFile()
                 if (AtomicWrite.write(file, json)) {
-                    cachedRules = RulesCache(file.lastModified(), file.length(), snapshot)
-                    statCache = StatCache(System.currentTimeMillis(), snapshot)
+                    // 期间又排了一笔更新的写入时，内存以更新的那份为准，别拿这一笔的旧快照盖回去
+                    if (generation == cacheGeneration.get()) {
+                        cachedRules = RulesCache(file.lastModified(), file.length(), snapshot)
+                        statCache = StatCache(System.currentTimeMillis(), snapshot, generation)
+                    }
                 } else {
                     // 写不进去就别装作存好了：缓存放空，下次读盘如实反映磁盘上的旧内容。
                     // 以前这里不看 write 的返回值，缓存被钉在「新快照 + 旧 mtime」上，界面上一直
                     // 显示改成功，直到进程重启才变回原样——比当场失败更让人摸不着头脑。
-                    cachedRules = null
-                    statCache = null
+                    if (generation == cacheGeneration.get()) {
+                        cachedRules = null
+                        statCache = null
+                    }
                     HyperLog.d("RuleRepository", "write rules failed: AtomicWrite returned false")
                 }
             } catch (throwable: Throwable) {
-                cachedRules = null
-                statCache = null
+                if (generation == cacheGeneration.get()) {
+                    cachedRules = null
+                    statCache = null
+                }
                 HyperLog.d("RuleRepository", "write rules failed", throwable)
             } finally {
                 pendingWrites.decrementAndGet()
@@ -493,10 +503,11 @@ class RuleRepository(private val context: Context) {
         val rules: List<RuleConfig>,
     )
 
-    /** 上一次 stat 的结果 + 时间戳，用来在同一个事件里复用读取结果。 */
+    /** 上一次 stat 的结果 + 时间戳 + 当时的写盘代，用来在同一个事件里复用读取结果。 */
     private data class StatCache(
         val at: Long,
         val rules: List<RuleConfig>,
+        val generation: Int,
     )
 
     companion object {
@@ -511,8 +522,17 @@ class RuleRepository(private val context: Context) {
         /** 还在排队/执行中的写盘任务数，>0 时内存缓存就是权威值 */
         private val pendingWrites = AtomicInteger(0)
 
+        /**
+         * 写盘代：每次 [persistRules] 自增一次。
+         *
+         * `statCache` 是实例字段（一次复制会连着读 2~3 次，500ms 内复用结果），但写盘可能发生在
+         * 另一个实例上——剪贴板那边常驻一个仓库，设置页又是另一个。没有这道代次的话，别的实例
+         * 刚改完规则，本实例 500ms 内的读还会命中旧 stat 结果：用户刚关掉的规则还能跳一次。
+         */
+        private val cacheGeneration = AtomicInteger(0)
+
         /** 同一事件里重复读规则的复用窗口：够短，用户改完规则立刻能读到新值。 */
-        private const val STAT_CACHE_TTL_MILLIS = 500L
+        internal const val STAT_CACHE_TTL_MILLIS = 500L
 
         @Volatile
         private var cachedRules: RulesCache? = null
@@ -523,3 +543,17 @@ class RuleRepository(private val context: Context) {
         const val CLEAR_SNAPSHOT_FILE_NAME = "rules_before_clear.json"
     }
 }
+
+/**
+ * 这份 stat 结果还能不能复用。
+ *
+ * 两道闸：还在复用窗口内（同一事件里连着读几次），且期间没有别的实例落过盘（写盘代没变）。
+ * 只看时间的话，A 实例写完、B 实例 500ms 内读，B 会拿到 A 写之前的规则。
+ */
+internal fun statCacheReusable(
+    cachedAt: Long,
+    cachedGeneration: Int,
+    currentGeneration: Int,
+    now: Long,
+    ttlMillis: Long = RuleRepository.STAT_CACHE_TTL_MILLIS,
+): Boolean = cachedGeneration == currentGeneration && now - cachedAt < ttlMillis
