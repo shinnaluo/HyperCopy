@@ -246,6 +246,8 @@ fun AppScreen(
                         // 清空/清理前会留一份快照，有快照时才在「更多」里露出「恢复上次清空」
                         var restoreClearedRulesRequest by remember { mutableIntStateOf(0) }
                         var clearSnapshotAvailable by remember { mutableStateOf(false) }
+                        // 「撤回上一次修改」只发信号；有没有可撤的内容由规则页读盘判断（没有就提示一句）
+                        var undoRulesRequest by remember { mutableIntStateOf(0) }
                         var systemLinkUserId by remember { mutableStateOf(settingsRepository.readSystemLinkUserId()) }
                         // 云规则已经是规则页里的一个分区：状态留在这里，只给顶栏菜单用
                         var cloudActive by remember { mutableStateOf(false) }
@@ -418,6 +420,15 @@ fun AppScreen(
                                                                 restoreClearedRulesRequest++
                                                             },
                                                         ) else null,
+                                                        // 改错了能退一步：比「恢复上次清空」覆盖面大得多，所以排在它前面
+                                                        DropdownItem(
+                                                            text = stringResource(R.string.action_undo_last_change),
+                                                            selected = false,
+                                                            onClick = {
+                                                                showRulesMenu = false
+                                                                undoRulesRequest++
+                                                            },
+                                                        ),
                                                         // 诊断页原来只挂在设置里，用户排查「为什么不跳」时在规则页翻规则，
                                                         // 顺手从这里直接进去，比退出去找设置少两步
                                                         DropdownItem(
@@ -504,6 +515,7 @@ fun AppScreen(
                                 clearDisabledRulesRequest = clearDisabledRulesRequest,
                                 restoreClearedRulesRequest = restoreClearedRulesRequest,
                                 onClearSnapshotAvailableChange = { clearSnapshotAvailable = it },
+                                undoLastChangeRequest = undoRulesRequest,
                                 topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                                 bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
                                 systemLinkUserId = systemLinkUserId,

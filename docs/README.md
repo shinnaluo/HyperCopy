@@ -25,4 +25,6 @@
 
 ## 发布
 
-出包走 GitHub Actions 的 `android-build.yml`（手动 dispatch）。版本号在 `app/build.gradle.kts`，同时在 [变更记录](CHANGELOG.md) 顶部加一段。LSPosed 模块库条目文案在 [`module-repo/`](module-repo/)，那一边的仓库属于 `Xposed-Modules-Repo` 组织，需要用有写权限的账号推送。
+出包走 GitHub Actions 的 `android-build.yml`（手动 dispatch）。版本号在 `app/build.gradle.kts`，同时在 [变更记录](CHANGELOG.md) 顶部加一段。
+
+LSPosed 模块库条目（`Xposed-Modules-Repo/io.github.hypercopy`）**已放弃维护**：那个仓库属于 `Xposed-Modules-Repo` 组织，本仓库的 token 没有写权限，条目停在 2026-08-05。以本仓库的 Release 为准。

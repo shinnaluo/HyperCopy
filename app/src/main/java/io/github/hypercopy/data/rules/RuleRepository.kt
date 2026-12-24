@@ -1,5 +1,6 @@
 package io.github.hypercopy.data.rules
 
+import io.github.hypercopy.R
 import io.github.hypercopy.data.AtomicWrite
 import io.github.hypercopy.data.writeOk
 
@@ -54,7 +55,13 @@ class RuleRepository(private val context: Context) {
         return rules
     }
 
-    fun saveRule(rule: RuleConfig) {
+    fun saveRule(rule: RuleConfig) = mutating(
+        label = { context.getString(R.string.undo_label_save, rule.name) },
+    ) {
+        saveRuleInternal(rule)
+    }
+
+    private fun saveRuleInternal(rule: RuleConfig) {
         // 新规则没有分组时按名称/包名自动归组，省得手动拖
         val grouped = if (rule.groupKey.isNullOrBlank()) {
             rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
@@ -74,7 +81,13 @@ class RuleRepository(private val context: Context) {
         persistRules(compactPriorities(rules, rules.mapNotNull { it.groupKey }.distinct()))
     }
 
-    fun setRuleEnabled(ruleId: String, enabled: Boolean) {
+    fun setRuleEnabled(ruleId: String, enabled: Boolean) = mutating(
+        label = { context.getString(R.string.undo_label_toggle) },
+    ) {
+        setRuleEnabledInternal(ruleId, enabled)
+    }
+
+    private fun setRuleEnabledInternal(ruleId: String, enabled: Boolean) {
         val rules = readRules().map { rule ->
             if (rule.id == ruleId) rule.copy(enabled = enabled) else rule
         }
@@ -88,7 +101,13 @@ class RuleRepository(private val context: Context) {
      * 规则包导入的（真实 id），再下载一次就会在列表里多出一份一模一样的。这里补一次内容判定，
      * 命中就原地覆盖。返回 true 表示本地规则确实变了，false 表示内容相同、什么都没写。
      */
-    fun mergeRule(rule: RuleConfig): Boolean {
+    fun mergeRule(rule: RuleConfig): Boolean = mutating(
+        label = { context.getString(R.string.undo_label_merge, rule.name) },
+    ) {
+        mergeRuleInternal(rule)
+    }
+
+    private fun mergeRuleInternal(rule: RuleConfig): Boolean {
         val grouped = if (rule.groupKey.isNullOrBlank()) {
             rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
         } else {
@@ -114,7 +133,13 @@ class RuleRepository(private val context: Context) {
     }
 
     /** 整包备份恢复用：用备份里的规则整体替换本地规则，语义是「回到备份那一刻」。 */
-    fun replaceAll(rules: List<RuleConfig>): Int {
+    fun replaceAll(rules: List<RuleConfig>): Int = mutating(
+        label = { context.getString(R.string.undo_label_restore_backup) },
+    ) {
+        replaceAllInternal(rules)
+    }
+
+    private fun replaceAllInternal(rules: List<RuleConfig>): Int {
         val removed = (readRules().map { it.id }.toSet() - rules.map { it.id }.toSet()).size
         persistRules(rules)
         autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
@@ -128,7 +153,13 @@ class RuleRepository(private val context: Context) {
      *
      * @return 实际改动的条数，全是同一个状态时返回 0，调用方也没什么可提示的。
      */
-    fun setRulesEnabled(ruleIds: Set<String>, enabled: Boolean): Int {
+    fun setRulesEnabled(ruleIds: Set<String>, enabled: Boolean): Int = mutating(
+        label = { context.getString(R.string.undo_label_batch) },
+    ) {
+        setRulesEnabledInternal(ruleIds, enabled)
+    }
+
+    private fun setRulesEnabledInternal(ruleIds: Set<String>, enabled: Boolean): Int {
         if (ruleIds.isEmpty()) return 0
         var changed = 0
         val rules = readRules().map { rule ->
@@ -143,7 +174,13 @@ class RuleRepository(private val context: Context) {
         return changed
     }
 
-    fun deleteRules(ruleIds: Set<String>) {
+    fun deleteRules(ruleIds: Set<String>) = mutating(
+        label = { context.getString(R.string.undo_label_delete) },
+    ) {
+        deleteRulesInternal(ruleIds)
+    }
+
+    private fun deleteRulesInternal(ruleIds: Set<String>) {
         if (ruleIds.isEmpty()) return
         // 删完顺手压实层号：删掉第一层的那个 App 之后，剩下的应该顺位回到第一优先级
         val remaining = readRules().filterNot { it.id in ruleIds }
@@ -205,7 +242,13 @@ class RuleRepository(private val context: Context) {
      * 批量导入：增量合并。同一条规则（同 id，或「名称 + 目标包名 + 匹配正则」）有变化就覆盖，
      * 本地已有且完全一样的原样留着（计入 unchanged），其余追加。本地其它规则一律不动，也不删。
      */
-    fun importRules(imported: List<RuleConfig>): RuleImportResult {
+    fun importRules(imported: List<RuleConfig>): RuleImportResult = mutating(
+        label = { context.getString(R.string.undo_label_import) },
+    ) {
+        importRulesInternal(imported)
+    }
+
+    private fun importRulesInternal(imported: List<RuleConfig>): RuleImportResult {
         if (imported.isEmpty()) return RuleImportResult(added = 0, updated = 0)
         val merged = readRules().toMutableList()
         var added = 0
@@ -254,7 +297,13 @@ class RuleRepository(private val context: Context) {
      * 不清理的话这些规则仍挂着指向已删分组的 key，分组一旦被重建（恢复备份/重新导入分组表），
      * 它们会自己跳回去。返回被清掉的条数。
      */
-    fun detachGroup(groupId: String): Int {
+    fun detachGroup(groupId: String): Int = mutating(
+        label = { context.getString(R.string.undo_label_detach_group) },
+    ) {
+        detachGroupInternal(groupId)
+    }
+
+    private fun detachGroupInternal(groupId: String): Int {
         if (groupId.isBlank()) return 0
         val rules = readRules()
         val detached = detachGroupKey(rules, groupId)
@@ -284,7 +333,13 @@ class RuleRepository(private val context: Context) {
      * 批量替换目标应用：把选中规则的 packageName 一次换掉，模板与正则原样保留。
      * 换 B 站/网盘这类有多条规则的平台时不用逐条改。
      */
-    fun replaceTargetPackage(ruleIds: Set<String>, packageName: String): Int {
+    fun replaceTargetPackage(ruleIds: Set<String>, packageName: String): Int = mutating(
+        label = { context.getString(R.string.undo_label_target) },
+    ) {
+        replaceTargetPackageInternal(ruleIds, packageName)
+    }
+
+    private fun replaceTargetPackageInternal(ruleIds: Set<String>, packageName: String): Int {
         if (ruleIds.isEmpty()) return 0
         var changed = 0
         val rules = readRules().map { rule ->
@@ -317,7 +372,13 @@ class RuleRepository(private val context: Context) {
 
     /** 把选中的规则移动到指定分组（组内顺序为规则表顺序）。 */
     /** 把规则挪到某个分组，返回真正改到的条数（已经在该组的不算）。 */
-    fun assignGroup(ruleIds: Set<String>, groupKey: String): Int {
+    fun assignGroup(ruleIds: Set<String>, groupKey: String): Int = mutating(
+        label = { context.getString(R.string.undo_label_group) },
+    ) {
+        assignGroupInternal(ruleIds, groupKey)
+    }
+
+    private fun assignGroupInternal(ruleIds: Set<String>, groupKey: String): Int {
         if (ruleIds.isEmpty()) return 0
         var changed = 0
         val rules = readRules().map { rule ->
@@ -332,7 +393,13 @@ class RuleRepository(private val context: Context) {
         return changed
     }
 
-    fun reorderRules(categories: Set<RuleCategory>, orderedRuleIds: List<String>) {
+    fun reorderRules(categories: Set<RuleCategory>, orderedRuleIds: List<String>) = mutating(
+        label = { context.getString(R.string.undo_label_order) },
+    ) {
+        reorderRulesInternal(categories, orderedRuleIds)
+    }
+
+    private fun reorderRulesInternal(categories: Set<RuleCategory>, orderedRuleIds: List<String>) {
         if (categories.isEmpty() || orderedRuleIds.isEmpty()) return
         val currentRules = readRules()
         val rules = applyCategoryOrder(currentRules, categories, orderedRuleIds)
@@ -450,6 +517,46 @@ class RuleRepository(private val context: Context) {
      * 写完再用真实 mtime/长度复位缓存，这样「读一次刚保存的规则」永远是新的，也不会重复解析。
      * IO 线程是非 daemon 的，进程退出前会把队列里的写盘做完，不会丢最后几笔改动。
      */
+    /**
+     * 记一次撤销点。
+     *
+     * 只在「真的改了东西」时记录：拿改动前后的整库比一次，没变就什么都不留。这样调用方
+     * 不必自己判断「这次点下去到底写没写盘」（比如启用一条本来就启用的规则），也不会出现
+     * 「点了撤回却发现规则没变」。
+     *
+     * 放在 [readRules] 前后各读一次，是因为 [persistRules] 用内存快照顶替磁盘：写完之后
+     * 立刻 readRules 拿到的是新内容，比较才有意义。
+     */
+    private inline fun <T> mutating(label: () -> String, block: () -> T): T {
+        val before = readRules()
+        val result = block()
+        if (readRules() != before) {
+            runCatching { undoStore.record(before, label()) }
+                .onFailure { HyperLog.d("RuleRepository", "record undo failed", it) }
+        }
+        return result
+    }
+
+    /** 有没有可撤回的改动；返回说明文字（如「删除 3 条规则」），没有就 null。要读文件，别在主线程调。 */
+    fun undoAvailable(): String? = undoStore.peek()?.label?.takeIf { it.isNotBlank() }
+
+    /**
+     * 撤回上一次修改：把整库写回改动前的快照，撤销点随即删除（只留一层，不连环撤）。
+     *
+     * 不用「反过来做一遍」是有原因的：删除、批量改目标、拖顺序、导入各有各的反向逻辑，
+     * 写十份不如存一份整库。代价是撤回会覆盖这期间别处加进来的规则——但撤回本身就是
+     * 「回到那之前」，这与用户的预期一致。
+     *
+     * @return 撤回后的规则条数，0 表示没有撤销点。
+     */
+    fun undoLastChange(): Int {
+        val snapshot = undoStore.take() ?: return 0
+        persistRules(snapshot.rules)
+        // 撤回来的规则不该还挂在「已删除」名册里，否则云端会继续显示成「你删过这条」
+        RuleUsageStore.retainOnly(context, snapshot.rules.map { it.id }.toSet())
+        return snapshot.rules.size
+    }
+
     fun persistRules(rules: List<RuleConfig>) {
         val snapshot = rules.toList()
         val json = rulesToJson(snapshot)
@@ -490,6 +597,10 @@ class RuleRepository(private val context: Context) {
             TriggerIndexSync.sync(context)
             ruleChanges.tryEmit(Unit)
         }
+    }
+
+    private val undoStore by lazy {
+        RuleUndoStore(context.filesDir.resolve(RuleUndoStore.FILE_NAME))
     }
 
     private fun rulesFile() = context.filesDir.resolve(RULES_FILE_NAME)

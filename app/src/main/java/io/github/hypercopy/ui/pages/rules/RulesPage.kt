@@ -100,6 +100,8 @@ private fun JumpRulesPage(
     restoreClearedRulesRequest: Int = 0,
     /** 清空/清理/恢复之后告诉上层「现在还有没有可恢复的快照」，顶栏据此决定要不要显示恢复入口。 */
     onClearSnapshotAvailableChange: (Boolean) -> Unit = {},
+    /** 顶栏「更多 → 撤回上一次修改」加一，这里把规则库写回上一次改动之前。 */
+    undoLastChangeRequest: Int = 0,
     /** 云规则分区的数据源、刷新与批量下载开关，都由上层顶栏菜单驱动。 */
     cloudSource: String = Config.CLOUD_SOURCE_ACCELERATED,
     cloudRefreshTrigger: Int = 0,
@@ -193,6 +195,23 @@ private fun JumpRulesPage(
                 if (restored > 0) R.string.rule_restore_done else R.string.rule_restore_none,
                 restored,
             ),
+        )
+    }
+
+    // 撤回上一次修改：整库写回改动前的快照，撤销点随即删除（只留一层）
+    LaunchedEffect(undoLastChangeRequest) {
+        if (undoLastChangeRequest == 0) return@LaunchedEffect
+        val label = withContext(Dispatchers.IO) { repository.undoAvailable() }
+        val restored = withContext(Dispatchers.IO) { repository.undoLastChange() }
+        rules = withContext(Dispatchers.IO) { repository.readRules() }
+        // 退回来的云规则不该还挂在「删过」名册里，否则云端仍会显示成「你删过这条」
+        cloudIgnoreStore.forgetAll(rules.map { it.id })
+        context.toast(
+            if (restored > 0) {
+                context.getString(R.string.undo_done, label.orEmpty())
+            } else {
+                context.getString(R.string.undo_none)
+            },
         )
     }
 
@@ -853,6 +872,7 @@ fun RulesPage(
     clearDisabledRulesRequest: Int = 0,
     restoreClearedRulesRequest: Int = 0,
     onClearSnapshotAvailableChange: (Boolean) -> Unit = {},
+    undoLastChangeRequest: Int = 0,
     cloudSource: String = Config.CLOUD_SOURCE_ACCELERATED,
     cloudRefreshTrigger: Int = 0,
     cloudDownloadInstalledTrigger: Int = 0,
@@ -886,6 +906,7 @@ fun RulesPage(
                 clearDisabledRulesRequest = clearDisabledRulesRequest,
                 restoreClearedRulesRequest = restoreClearedRulesRequest,
                 onClearSnapshotAvailableChange = onClearSnapshotAvailableChange,
+                undoLastChangeRequest = undoLastChangeRequest,
                 cloudSource = cloudSource,
                 cloudRefreshTrigger = cloudRefreshTrigger,
                 cloudDownloadInstalledTrigger = cloudDownloadInstalledTrigger,
