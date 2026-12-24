@@ -647,6 +647,14 @@ class SettingsRepository(private val context: Context) {
                 preferences().edit { remove(LEGACY_KEY_APP_LANGUAGE) }
             }
         }
+        // 1.3.0 去掉了 Shizuku 监听，「工作模式」这个键再没有任何代码读它。老装机升级上来会留着
+        // 一条 `clipboard_monitor_mode=shizuku`，还会跟着备份导出到别的机器——配置里多一条查不到
+        // 出处的键，下次改设置的人只会以为漏读了。和 app_language 一样，读到就清掉。
+        runCatching {
+            if (preferences().contains(LEGACY_KEY_CLIPBOARD_MONITOR_MODE)) {
+                preferences().edit { remove(LEGACY_KEY_CLIPBOARD_MONITOR_MODE) }
+            }
+        }
         runCatching { applyDesktopIconComponent(readDesktopIconHidden()) }
         HyperLog.invalidateLevel()
         runCatching { syncLogLevelToLsposed(App.xposedService, readLogLevel()) }
@@ -676,6 +684,9 @@ class SettingsRepository(private val context: Context) {
 
         /** 早就没人读的键：v1.24 之前的应用语言（切换入口已撤掉）。 */
         const val LEGACY_KEY_APP_LANGUAGE = "app_language"
+
+        /** 1.3.0 之前的「剪贴板监听方式」（LSPosed / Shizuku），随 Shizuku 支持一起退役。 */
+        const val LEGACY_KEY_CLIPBOARD_MONITOR_MODE = "clipboard_monitor_mode"
     }
 }
 

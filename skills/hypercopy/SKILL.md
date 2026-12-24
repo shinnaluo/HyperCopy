@@ -9,7 +9,7 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 
 - 仓库：`shinnaluo/HyperCopy`（fork 自 `1812z/HyperCopy`，独立维护）
 - 包名：`io.github.hypercopy`；`minSdk 33` / `targetSdk 36` / `compileSdk 37`；Kotlin + Compose（miuix 组件）
-- 当前版本：v1.3.0（`versionCode 393`），JVM 单测 1061 条
+- 当前版本：v1.3.1（`versionCode 394`），JVM 单测 1063 条
 
 ## 什么时候读哪份
 

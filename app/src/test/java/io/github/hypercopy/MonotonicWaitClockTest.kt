@@ -22,14 +22,6 @@ class MonotonicWaitClockTest {
     }
 
     @Test
-    fun `监控稳定窗口用单调时钟`() {
-        val source = read("src/main/java/io/github/hypercopy/clipboard/monitor/ShizukuClipboardMonitor.kt")
-        if (source.isEmpty()) return
-        assertTrue("稳定窗口不该再用墙钟", !source.contains("currentTimeMillis"))
-        assertTrue("应改用 elapsedRealtime", source.contains("elapsedRealtime()"))
-    }
-
-    @Test
     fun `系统链接缓存用单调时钟`() {
         val source = read("src/main/java/io/github/hypercopy/clipboard/handling/SystemLinkHandler.kt")
         if (source.isEmpty()) return

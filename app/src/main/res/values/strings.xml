@@ -422,9 +422,6 @@
     <string name="notification_jump_text">点击"跳转"以进入应用</string>
     <!-- 规则名后面的补充：岛上一共两个按钮，被「主用户/分身」占满时靠这句话告诉用户还能换目标 -->
     <string name="notification_jump_more"> · 共 %1$d 个目标</string>
-    <string name="notification_foreground_service_title">HyperCopy 剪贴板监听</string>
-    <string name="notification_foreground_service_stopped">剪贴板监听已停止</string>
-    <string name="notification_foreground_service_paused">息屏已暂停监听，亮屏后自动恢复</string>
 
     <string name="rule_action_change_package">更换目标应用</string>
     <string name="rule_package_picker_title">选择跳转应用</string>

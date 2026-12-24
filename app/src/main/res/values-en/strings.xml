@@ -397,9 +397,6 @@
     <string name="notification_channel_jump_miui_island_description">Confirm jumps through Xiaomi Super Island after copied content matches a rule</string>
     <string name="notification_jump_title">Waiting for jump confirmation</string>
     <string name="notification_jump_text">Tap \"Jump\" to enter the app</string>
-    <string name="notification_foreground_service_title">HyperCopy clipboard monitor</string>
-    <string name="notification_foreground_service_stopped">Clipboard monitoring has stopped</string>
-    <string name="notification_foreground_service_paused">Paused while the screen is off, resumes on unlock</string>
 
     <string name="rule_action_change_package">Change target app</string>
     <string name="rule_package_picker_title">Choose target app</string>

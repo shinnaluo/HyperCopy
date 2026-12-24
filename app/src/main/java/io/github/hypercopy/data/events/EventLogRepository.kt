@@ -65,6 +65,16 @@ enum class EventKind {
 
     companion object {
         fun fromName(name: String): EventKind = EventKind.entries.firstOrNull { it.name == name } ?: NoMatch
+
+        /**
+         * 这一版已经删掉、但可能还留在记录文件里的类型。
+         *
+         * 1.3.0 去掉了 Shizuku 监听，`MonitorRestarted` / `MonitorStopped` 随之删除。
+         * 读的时候如果只是回落到 [NoMatch]，这些「监听重启过」的记录会在记录页显示成
+         * 「未命中」，还会在下一次落盘时被永久改写成 NoMatch——等于拿假记录覆盖真历史。
+         * 这两类单独认出来，读到就丢掉。
+         */
+        fun retired(name: String): Boolean = name == "MonitorRestarted" || name == "MonitorStopped"
     }
 }
 
@@ -318,7 +328,7 @@ object EventLogRepository {
 
     private fun load(context: Context): MutableList<EventEntry> {
         cache?.let { return it }
-        val list = JsonListStore.readItems(context, FILE_NAME, TAG).mapTo(mutableListOf()) { entryOf(it) }
+        val list = JsonListStore.readItems(context, FILE_NAME, TAG).mapNotNullTo(mutableListOf()) { entryOf(it) }
         val kept = retainWithinWindow(list, System.currentTimeMillis())
         // 老条目过期、或文件里本来就有超量的记录（旧版本写的 / 从备份恢复的），读到就一起收口。
         // 只用标记 dirty，落盘交给后台线程：这里可能正跑在主线程上
@@ -352,7 +362,7 @@ object EventLogRepository {
         val entries = buildList {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: continue
-                add(entryOf(item))
+                entryOf(item)?.let { add(it) }
             }
         }
         val trimmed = trimToLimits(entries, MAX_ENTRIES, MAX_SMS_CODES)
@@ -387,19 +397,24 @@ object EventLogRepository {
         return array
     }
 
-    private fun entryOf(item: JSONObject): EventEntry = EventEntry(
-        at = item.optLong("at", 0L),
-        kind = EventKind.fromName(item.optString("kind")),
-        detail = item.optString("detail"),
-        code = item.optString("code").takeIf { it.isNotEmpty() },
-        ruleId = item.optString("rule").takeIf { it.isNotEmpty() },
-        imageMiss = item.optBoolean("img", false),
-        source = item.optString("src").takeIf { it.isNotEmpty() },
-        body = item.optString("txt").takeIf { it.isNotEmpty() },
-        ruleName = item.optString("ruleName").takeIf { it.isNotEmpty() },
-        // 老记录没这个字段：optInt 的缺省 -1 正好当成「不知道」，不用给它写迁移
-        simSlot = item.optInt("slot", -1).takeIf { it >= 0 },
-    )
+    private fun entryOf(item: JSONObject): EventEntry? {
+        val kindName = item.optString("kind")
+        // 这一版已经删掉的事件类型（旧的监听重启/停止）：丢掉，不做降级映射
+        if (EventKind.retired(kindName)) return null
+        return EventEntry(
+            at = item.optLong("at", 0L),
+            kind = EventKind.fromName(kindName),
+            detail = item.optString("detail"),
+            code = item.optString("code").takeIf { it.isNotEmpty() },
+            ruleId = item.optString("rule").takeIf { it.isNotEmpty() },
+            imageMiss = item.optBoolean("img", false),
+            source = item.optString("src").takeIf { it.isNotEmpty() },
+            body = item.optString("txt").takeIf { it.isNotEmpty() },
+            ruleName = item.optString("ruleName").takeIf { it.isNotEmpty() },
+            // 老记录没这个字段：optInt 的缺省 -1 正好当成「不知道」，不用给它写迁移
+            simSlot = item.optInt("slot", -1).takeIf { it >= 0 },
+        )
+    }
 }
 
 /**
