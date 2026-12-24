@@ -654,6 +654,9 @@ class SettingsRepository(private val context: Context) {
         // schedule 会自己撤闹钟。导入的备份里如果开着轮询，不在这里补排一次，闹钟根本不存在，
         // 要等到下次冷启动（App.onCreate）才会开始查——备份里配好的账号看着是好的，实际一直不工作。
         runCatching { MailCodePoller.schedule(context.applicationContext) }
+        // 点链接拦截的开关和名单存在 hook 的内存里：导入备份只写了 prefs，不重推一遍的话
+        // 界面显示已经开着，system_server 里那份还是旧的（要等下次冷启动才对上）
+        runCatching { io.github.hypercopy.link.LinkInterceptSync.sync(context.applicationContext) }
     }
 
     private fun desktopIconComponent() = ComponentName(context.packageName, DESKTOP_ICON_ALIAS)

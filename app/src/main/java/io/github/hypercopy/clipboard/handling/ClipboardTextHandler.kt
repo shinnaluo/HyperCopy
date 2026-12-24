@@ -96,7 +96,10 @@ object ClipboardTextHandler {
         // 单调时钟：用户手动改系统时间时 currentTimeMillis 会跳，往回跳一秒就等于
         // 让「重复内容」的判定一直成立，同一条链接再复制也不会被处理
         val now = SystemClock.elapsedRealtime()
-        if (input == lastText && now - lastHandledAt < DUPLICATE_WINDOW_MILLIS) return
+        // 去重只服务于被动监听：剪贴板会把同一条内容重复上报，1.5 秒内再收到一次应当丢掉。
+        // 主动入口（系统菜单、点链接拦截）是用户明确点了这一次——尤其是点链接拦截，
+        // 用户从候选页回来再点同一个链接想换个 App 打开，被去重吞掉就成了「点了没反应」。
+        if (!userInitiated && input == lastText && now - lastHandledAt < DUPLICATE_WINDOW_MILLIS) return
         lastText = input
         lastHandledAt = now
 

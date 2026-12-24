@@ -125,12 +125,14 @@
             android:exported="false" />
 
         <!-- 点链接拦截的落点：hook 把第三方 App 的 ACTION_VIEW 改道到这里。
-             不由系统或别的应用直接拉起，所以 exported=false；透明 + noHistory，
-             用户看到的是「点了链接，目标 App 起来了」。 -->
+             必须 exported=true：改道是在 ATMS 的 startActivity 参数层换掉 Intent，uid 仍然是
+             发起方 App，系统按「发起方有没有权限启动这个组件」来校验，不导出就会 SecurityException
+             （和 QuickEntryActivity 同一个道理）。所以这里也只认 http/https，别的文本一律丢弃，
+             被外部顺手拉起最多触发一次规则处理，不承担任何写操作。 -->
         <activity
             android:name=".clipboard.handling.LinkInterceptActivity"
             android:excludeFromRecents="true"
-            android:exported="false"
+            android:exported="true"
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@style/ClipboardFloatingTheme" />

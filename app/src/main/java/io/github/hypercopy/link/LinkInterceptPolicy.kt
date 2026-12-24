@@ -14,7 +14,9 @@ package io.github.hypercopy.link
  * 3. 不是我们自己发起的（否则接住链接后自己再 startActivity 会被反复接住）；
  * 4. 是 `ACTION_VIEW` 且 scheme 是 http/https——只碰网页链接，`tbopen://`、
  *    `weixin://` 这类专属 scheme 一律放行，那本来就是它该去的地方；
- * 5. 目标不是我们自己的界面；
+ * 5. 目标不是我们自己的界面，也不是发起方自己——发起方显式跳向自己的 Activity，
+ *    说明这条链接它自己就能处理（微信点自己的文章、微博点自己的微博页），接管过去只会变成
+ *    「点了一下，什么也没发生」；
  * 6. 这条链接**命中现有规则的触发条件**。没命中就原样放行——用户点了个我们根本不认识的
  *    链接，凭什么把它接走？这一条也让「点链接拦截」天然复用已有规则的优先级，
  *    不需要另起一套「用哪个 App 打开」的判断。
@@ -43,6 +45,8 @@ object LinkInterceptPolicy {
         if (action != ACTION_VIEW) return false
         if (!isWebScheme(scheme)) return false
         if (targetPackage != null && targetPackage == selfPackage) return false
+        // 显式跳向发起方自己（App 内的 WebView 容器）：本来就该在它内部打开，接管是纯粹的误伤
+        if (targetPackage != null && targetPackage == callerPackage) return false
         if (url.isNullOrBlank()) return false
         return triggerMatched
     }

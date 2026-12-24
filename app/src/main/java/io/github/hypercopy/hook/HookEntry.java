@@ -420,6 +420,11 @@ public class HookEntry extends XposedModule {
             }
             linkHookInstalled = true;
             logDebug("ATMS link interceptor installed: " + hookedCount + ", source=" + source);
+            // 配置接收器不挂在剪贴板链上：剪贴板那边装不上时，这条功能仍然要能被开关打开/关掉，
+            // 否则用户看到的是「开关生效了但其实永远不拦」（hook 里那份配置还是空）
+            Context systemContext = findSystemContext();
+            if (systemContext != null) registerLinkInterceptReceiver(systemContext);
+            else logDebug("system context unavailable, link intercept config receiver deferred");
             return true;
         } catch (ClassNotFoundException throwable) {
             logDebug("ActivityTaskManagerService not ready, source=" + source);

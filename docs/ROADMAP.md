@@ -179,6 +179,10 @@ v1.104 之后的路子改成「八类轮转自审」：功能欠缺 → 前后�
 - 判定本身是不碰 Android 的纯函数 `LinkInterceptPolicy`，13 条单测钉住「什么情况下不能拦」，
   hook 侧只负责取值和构造 Intent，出错一律 `catch` 掉、退回原生行为。
 
+**已知边界**：`PendingIntent.send()` 触发的跳转（分享卡片、通知点开）调用方是 system_server，
+`callingPackage` 是 `android` 而不是那个 App，这一路不覆盖；微信文章这类在自家 WebView 里
+用 `shouldOverrideUrlLoading` 吃掉的点击根本不发 `startActivity`，同样不覆盖。
+
 **仍未验证的部分（必须有真机才能定）**：`ActivityTaskManagerService` 各 `startActivity*` 重载
 在不同 ROM 上的签名差异、改道后 task 归属是否如预期、微信/QQ 这类 WebView 内点链接会不会
 先被自家 `shouldOverrideUrlLoading` 吃掉。装上新包后在「设置 → 点链接拦截」里挑一个应用试，

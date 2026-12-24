@@ -73,6 +73,13 @@ class LinkInterceptPolicyTest {
     }
 
     @Test
+    fun ignoresLinksTheCallerHandlesItself() {
+        // 微信点自己的文章、微博点自己的微博页：Intent 显式指向发起方自己的 WebView，
+        // 接管过去会变成「点了一下什么都没发生」，所以放行
+        assertFalse(shouldIntercept(caller = "com.tencent.mm", target = "com.tencent.mm"))
+    }
+
+    @Test
     fun onlyHandlesViewAction() {
         assertFalse(shouldIntercept(action = "android.intent.action.SEND"))
         assertFalse(shouldIntercept(action = null))

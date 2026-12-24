@@ -3,6 +3,7 @@ package io.github.hypercopy.clipboard.handling
 import android.app.Activity
 import android.os.Bundle
 import io.github.hypercopy.Config
+import io.github.hypercopy.link.LinkInterceptPolicy
 
 /**
  * 应用内点链接拦截的落点：hook 在 system_server 里把第三方 App 的 `ACTION_VIEW` 改道到这里，
@@ -21,6 +22,10 @@ import io.github.hypercopy.Config
  *    所以传 `userInitiated = true`，不再被「App 名单」二次筛掉——名单管的是被动监听，
  *    在这里再拦一次只会变成「我点了它，它装没看见」；
  * 3. **来源是真实来源**：caller 包名照原样传下去，记录里能看出是哪条链接、从哪儿点的。
+ *
+ * 这个 Activity 是导出的（改道是换掉别人 startActivity 的 Intent，uid 仍是发起方，
+ * 不导出会被系统按「调用方能否启动该组件」拒掉），所以入口处自己再卡一道：
+ * 非 http/https、空串、超长的内容一律丢弃，不给外部留下「借它触发一次跳转」的口子。
  */
 class LinkInterceptActivity : Activity() {
 
@@ -29,10 +34,17 @@ class LinkInterceptActivity : Activity() {
         val url = intent?.getStringExtra(Config.EXTRA_LINK_INTERCEPT_URL).orEmpty().trim()
         val caller = intent?.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER).orEmpty()
         finish()
-        if (url.isEmpty()) return
+        if (!isAcceptable(url)) return
         // 0 延迟也要排队：规则匹配要读文件、编译正则、问 PackageManager，不能落在主线程上
         ClipboardTextReceiver.postDelayed(0L) {
             ClipboardTextHandler.handle(applicationContext, url, caller, userInitiated = true)
         }
+    }
+
+    /** 和 hook 侧同一套口径：只处理 http/https、长度不超过剪贴板上限的链接。 */
+    private fun isAcceptable(url: String): Boolean {
+        if (url.isEmpty() || url.length > Config.CLIPBOARD_TEXT_MAX_LENGTH) return false
+        val scheme = runCatching { android.net.Uri.parse(url).scheme }.getOrNull()
+        return LinkInterceptPolicy.isWebScheme(scheme)
     }
 }

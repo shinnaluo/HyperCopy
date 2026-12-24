@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 对外可见的组件只许是这七个。
+ * 对外可见的组件只许是这份名单里的这几个。
  *
  * 这个模块带着 Shizuku / root 能力，还常驻在 system_server 里：
  * 任何一个 Activity / Receiver 被标成 `exported="true"`，都等于给全机应用开了一个新入口。
@@ -42,6 +42,11 @@ class ManifestExportSurfaceTest {
      * `QuickEntryActivity` 是后加的一个：系统菜单（文本选择 / 分享面板）只能唤起导出的组件，
      * 不导出这个菜单项根本不会出现。它只读 `EXTRA_PROCESS_TEXT` / `EXTRA_TEXT` 两段文字，
      * 不做别的动作，也没有对外的返回数据。
+     *
+     * `LinkInterceptActivity` 是点链接拦截的落点：hook 换掉的是发起方 App 那次 `startActivity`
+     * 的 Intent，uid 仍是发起方，系统按「调用方能不能启动这个组件」校验，不导出会被直接拒掉
+     * （表现为点了链接什么都不发生，日志里一条 SecurityException）。它只从 extra 里读一个
+     * http/https 链接，别的输入一律丢弃。
      */
     private val expectedExported = setOf(
         "rikka.shizuku.ShizukuProvider",
@@ -49,6 +54,7 @@ class ManifestExportSurfaceTest {
         ".ui.framework.MainActivityAlias",
         ".clipboard.handling.ClipboardFloatingActivity",
         ".clipboard.handling.QuickEntryActivity",
+        ".clipboard.handling.LinkInterceptActivity",
         ".clipboard.handling.ClipboardTextReceiver",
         ".sms.SmsCodeReceiver",
         ".startup.BootReceiver",
