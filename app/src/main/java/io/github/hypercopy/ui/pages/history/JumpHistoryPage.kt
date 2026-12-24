@@ -328,6 +328,9 @@ private fun EventRow(
             lines = listOfNotNull(
                 event.detail.takeIf { it.isNotBlank() },
                 event.ruleName?.let { stringResource(R.string.records_rule_hit, it) },
+                // 只在这条记录确实知道卡槽时才显示：单卡机和问不到卡槽的入口都留空，
+                // 与其写一个「卡 ?」，不如不写
+                event.simSlot?.let { stringResource(R.string.records_sim_slot, it + 1) },
             ),
             onClick = copyOrNothing,
             onLongClick = copyOrNothing,

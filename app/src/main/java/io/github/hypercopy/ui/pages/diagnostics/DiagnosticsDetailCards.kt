@@ -110,6 +110,10 @@ internal fun ResultCard(
                     val linkOn = runCatching { settings.readLinkInterceptEnabled() }.getOrDefault(false)
                     val linkApps = runCatching { settings.readLinkInterceptPackages().size }.getOrDefault(0)
                     val linkLast = io.github.hypercopy.link.LinkInterceptProbe.read(context)?.at ?: 0L
+                    val fillOn = runCatching { settings.readSmsCodeAutoFill() }.getOrDefault(false)
+                    val fillSubmit = runCatching { settings.readSmsCodeAutoSubmit() }.getOrDefault(false)
+                    val fillAt = io.github.hypercopy.sms.SmsCodeFillProbe.lastAt(context)
+                    val fillReason = io.github.hypercopy.sms.SmsCodeFillProbe.lastReason(context)
                     buildReportText(
                         context = context,
                         report = report,
@@ -118,6 +122,10 @@ internal fun ResultCard(
                         linkInterceptEnabled = linkOn,
                         linkInterceptApps = linkApps,
                         linkInterceptLastAt = linkLast,
+                        fillEnabled = fillOn,
+                        fillSubmit = fillSubmit,
+                        fillAt = fillAt,
+                        fillReason = fillReason,
                     )
                 }
                 TextButton(

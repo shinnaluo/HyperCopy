@@ -80,6 +80,7 @@ internal fun SettingsPage(
     val jumpNotificationModeOptions = jumpNotificationModeOptions(miuiIslandSupported)
     val clonedAppUserOptions = clonedAppUserOptions(values.clonedAppUsers)
     val fillDelayOptions = smsFillDelayOptions()
+    val charDelayOptions = smsCharDelayOptions()
     val notifyMinutesOptions = smsNotifyMinutesOptions()
     val monitorModeOptions = clipboardMonitorModeOptions()
     var showKeywordsDialog by remember { mutableStateOf(false) }
@@ -159,6 +160,7 @@ internal fun SettingsPage(
                 callbacks = callbacks,
                 miuiIslandSupported = miuiIslandSupported,
                 fillDelayOptions = fillDelayOptions,
+                charDelayOptions = charDelayOptions,
                 notifyMinutesOptions = notifyMinutesOptions,
                 onOpenBlockedPicker = { showBlockedPicker = true },
                 onOpenKeywordsDialog = { showKeywordsDialog = true },
@@ -493,6 +495,8 @@ internal data class SettingsValues(
     val smsCodeClipboard: Boolean,
     val smsCodeIsland: Boolean,
     val smsCodeFillDelay: Int,
+    val smsCodeCharDelay: Int,
+    val smsCodeAutoSubmit: Boolean,
     val smsCodeKeywords: String,
     val smsCodePattern: String,
     val smsCodeBlockedApps: Set<String>,
@@ -532,6 +536,8 @@ internal data class SettingsCallbacks(
     val onSmsSuppressNotificationChange: (Boolean) -> Unit,
     val onNoticeRecordChange: (Boolean) -> Unit,
     val onSmsCodeFillDelayChange: (Int) -> Unit,
+    val onSmsCodeCharDelayChange: (Int) -> Unit,
+    val onSmsCodeAutoSubmitChange: (Boolean) -> Unit,
     val onSmsCodeKeywordsChange: (String) -> Unit,
     val onSmsCodePatternChange: (String) -> Unit,
     val onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,

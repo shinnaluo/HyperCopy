@@ -27,6 +27,14 @@ internal fun smsFillDelayOptions() = listOf(
 )
 
 @Composable
+internal fun smsCharDelayOptions() = listOf(
+    FillDelayOption(stringResource(R.string.sms_char_delay_0), 0),
+    FillDelayOption(stringResource(R.string.sms_char_delay_50), 50),
+    FillDelayOption(stringResource(R.string.sms_char_delay_100), 100),
+    FillDelayOption(stringResource(R.string.sms_char_delay_150), 150),
+)
+
+@Composable
 internal fun smsNotifyMinutesOptions() = listOf(
     NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_0), 0),
     NotifyMinutesOption(stringResource(R.string.sms_notify_minutes_1), 1),

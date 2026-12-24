@@ -335,6 +335,24 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putInt(Config.KEY_SMS_CODE_FILL_DELAY, value) }
     }
 
+    /** 逐字符之间的间隔毫秒数，默认 0（连着打完）。 */
+    fun readSmsCodeCharDelay(): Int {
+        return preferences().getInt(Config.KEY_SMS_CODE_CHAR_DELAY, Config.DEFAULT_SMS_CODE_CHAR_DELAY)
+    }
+
+    fun persistSmsCodeCharDelay(value: Int) {
+        preferences().edit { putInt(Config.KEY_SMS_CODE_CHAR_DELAY, value) }
+    }
+
+    /** 填完是否替用户按回车提交，默认关。 */
+    fun readSmsCodeAutoSubmit(): Boolean {
+        return preferences().getBoolean(Config.KEY_SMS_CODE_AUTO_SUBMIT, Config.DEFAULT_SMS_CODE_AUTO_SUBMIT)
+    }
+
+    fun persistSmsCodeAutoSubmit(value: Boolean) {
+        preferences().edit { putBoolean(Config.KEY_SMS_CODE_AUTO_SUBMIT, value) }
+    }
+
     /** 不自动填入的应用；这些应用在前台时只复制、不键入。 */
     fun readSmsCodeBlockedApps(): Set<String> {
         val raw = preferences().getString(Config.KEY_SMS_CODE_BLOCKED_APPS, "").orEmpty()

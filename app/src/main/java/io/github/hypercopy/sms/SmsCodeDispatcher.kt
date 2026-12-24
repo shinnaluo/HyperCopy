@@ -30,8 +30,13 @@ import io.github.hypercopy.notify.shouldFallbackToClipboard
  */
 object SmsCodeDispatcher {
 
-    fun dispatch(context: Context, body: String, sender: String, timestampMillis: Long = 0L) =
-        handle(context, body, sender, fromMail = false, timestampMillis = timestampMillis)
+    fun dispatch(
+        context: Context,
+        body: String,
+        sender: String,
+        timestampMillis: Long = 0L,
+        simSlot: Int = -1,
+    ) = handle(context, body, sender, fromMail = false, timestampMillis = timestampMillis, simSlot = simSlot)
 
     /** 邮箱来源：走邮箱总开关，通知走独立渠道，活动记录里显示「QQ邮箱」这类来源名。 */
     fun dispatchMail(context: Context, body: String, sender: String) = handle(context, body, sender, fromMail = true)
@@ -42,6 +47,7 @@ object SmsCodeDispatcher {
         sender: String,
         fromMail: Boolean,
         timestampMillis: Long = 0L,
+        simSlot: Int = -1,
     ) {
         if (body.isBlank()) return
         val settings = SettingsRepository(context)
@@ -114,15 +120,23 @@ object SmsCodeDispatcher {
             codeSource(context, company, sender, fromMail),
             code,
             ruleName = ruleMatch?.rule?.name?.takeIf { it.isNotBlank() },
+            // 双卡机器上记下是哪张卡收的：-1（不知道）存成 null，记录里就不显示卡号
+            simSlot = simSlot.takeIf { it >= 0 },
         )
         // 先注入：注入走一次有序广播，正常几十毫秒就回来了，拿到结果才知道该不该弹通知
         val filled = if (autoFill) {
-            PrivilegedClipboard.requestInject(
+            val outcome = PrivilegedClipboard.requestInject(
                 context,
                 code,
                 settings.readSmsCodeFillDelay(),
                 settings.readSmsCodeBlockedApps(),
+                charDelay = settings.readSmsCodeCharDelay(),
+                submit = settings.readSmsCodeAutoSubmit(),
             )
+            // 成没成、为什么没成，都记一笔：诊断页要能回答「这次为什么没填进去」，
+            // 只说「失败」等于什么都没说
+            SmsCodeFillProbe.record(context, outcome.reason)
+            outcome.accepted
         } else {
             false
         }

@@ -52,12 +52,16 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
                 }
                 val settings = SettingsRepository(context)
                 if (settings.readSmsCodeClipboard()) PrivilegedClipboard.write(context, code)
-                val injected = PrivilegedClipboard.requestInject(
+                val outcome = PrivilegedClipboard.requestInject(
                     context,
                     code,
                     manual = true,
+                    // 手动触发也照用用户调好的间隔与提交设置：他调的就是「我想要的样子」
+                    charDelay = settings.readSmsCodeCharDelay(),
+                    submit = settings.readSmsCodeAutoSubmit(),
                 )
-                if (injected) {
+                SmsCodeFillProbe.record(context, outcome.reason)
+                if (outcome.accepted) {
                     SmsCodeNotifier.cancelAfterFill(context, code)
                 } else {
                     // 注入没交出去（当时没有可打的输入框 / system_server 没回话）：

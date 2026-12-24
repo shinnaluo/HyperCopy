@@ -199,6 +199,7 @@ fun DiagnosticsPage(
 
             // 点链接拦截跑在 system_server 里，界面上只有结果；这张卡把「hook 在不在跑」摊开
             item { LinkInterceptCard() }
+            item { SmsFillCard() }
     
 
             // 规则库体检：重复项以前只能在规则页筛出来再点清理，这里直接给结论和出口
@@ -352,6 +353,10 @@ internal fun buildReportText(
     linkInterceptEnabled: Boolean = false,
     linkInterceptApps: Int = 0,
     linkInterceptLastAt: Long = 0L,
+    fillEnabled: Boolean = false,
+    fillSubmit: Boolean = false,
+    fillAt: Long = 0L,
+    fillReason: String = "",
 ): String {
     val sb = StringBuilder()
     // 版本号走 PackageManager 读，工程没开 buildConfig，拿不到 BuildConfig.VERSION_NAME
@@ -378,6 +383,20 @@ internal fun buildReportText(
                 AppTimeText.stampSeconds(linkInterceptLastAt),
             )
             else -> context.getString(R.string.diagnostics_report_link_never, linkInterceptApps)
+        },
+    )
+    // 验证码填入是另一条链路（走输入法服务），同样带一行：没填进去时，
+    // 对方能立刻分清是「没开」「没有可填的框」还是「被排除名单挡了」
+    sb.appendLine(
+        when {
+            !fillEnabled -> context.getString(R.string.diagnostics_report_fill_off)
+            fillAt > 0L -> context.getString(
+                R.string.diagnostics_report_fill_on,
+                if (fillSubmit) context.getString(R.string.diagnostics_report_fill_submit_suffix) else "",
+                AppTimeText.stampSeconds(fillAt),
+                context.getString(fillReasonRes(fillReason)),
+            )
+            else -> context.getString(R.string.diagnostics_report_fill_never)
         },
     )
     val chosen = report.chosen

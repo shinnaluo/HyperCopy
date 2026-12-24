@@ -31,6 +31,15 @@ object PrivilegedClipboard {
     private const val MAX_INJECT_DELAY_MILLIS = 5_000
 
     /**
+     * 一次键入的结果。
+     *
+     * [reason] 是 hook 侧写回来的原因码（`ok` / `no_focus` / `sms_foreground` 这些），
+     * 拿不到就是空串。带回来是为了让诊断页能回答「为什么这次没填进去」——
+     * 只说「失败」等于什么都没说。
+     */
+    data class InjectOutcome(val accepted: Boolean, val reason: String = "")
+
+    /**
      * @return 是否真的写进剪贴板。App 那次写失败时由 system_server 补写。
      *
      * 先自己写、自己读回来比对：对上了就直接返回，省掉一次跨进程广播往返（约 1.2s）。
@@ -53,7 +62,9 @@ object PrivilegedClipboard {
      * @param delayMillis 注入前等多久，给刚打开、输入框还没出现的页面留时间。
      * @param blockedApps 这些应用在前台时不注入，只保留复制；手动触发时传空集合。
      * @param manual 用户主动点了「填入」。true 时 hook 侧跳过短信前台与排除名单两道判断。
-     * @return 是否把按键注入请求交给了 system_server。实际能不能落进输入框要看当时焦点。
+     * @param charDelay 字符之间的间隔毫秒数，0 表示连着打完。
+     * @param submit 打完是否按一次回车提交；hook 侧还会再确认一次「是不是验证码框」。
+     * @return 是否把按键注入请求交给了 system_server，以及失败原因。实际能不能落进输入框要看当时焦点。
      */
     fun requestInject(
         context: Context,
@@ -61,18 +72,26 @@ object PrivilegedClipboard {
         delayMillis: Int = 0,
         blockedApps: Set<String> = emptySet(),
         manual: Boolean = false,
-    ): Boolean {
-        if (text.isEmpty()) return false
+        charDelay: Int = 0,
+        submit: Boolean = false,
+    ): InjectOutcome {
+        if (text.isEmpty()) return InjectOutcome(false, "")
         val wait = delayMillis.coerceIn(0, MAX_INJECT_DELAY_MILLIS)
-        return sendOrdered(
+        // 逐字符间隔会把整条链拖长：6 位码按 200ms 走就多 1.2 秒，
+        // 等待窗口得跟着放宽，否则我们这边先超时、那边还在正常打字
+        val budget = TIMEOUT_MILLIS + wait + charDelay.coerceAtLeast(0).toLong() * text.length
+        val result = sendOrdered(
             context,
             Config.ACTION_INJECT_TEXT,
             text,
             delay = wait,
             blocked = blockedApps.joinToString(","),
             manual = manual,
-            timeoutMillis = TIMEOUT_MILLIS + wait,
+            charDelay = charDelay,
+            submit = submit,
+            timeoutMillis = budget,
         )
+        return InjectOutcome(result.ok, result.reason)
     }
 
     /**
@@ -96,8 +115,11 @@ object PrivilegedClipboard {
 
     /** 让 system_server 读回来确认一次；内容对不上说明 App 那次没写进去，它才补写。 */
     private fun verifyBySystemServer(context: Context, text: String): Boolean {
-        return sendOrdered(context, Config.ACTION_WRITE_CLIPBOARD, text)
+        return sendOrdered(context, Config.ACTION_WRITE_CLIPBOARD, text).ok
     }
+
+    /** 有条广播的结果：接收方是否接受，以及它写回到 resultData 上的原因。 */
+    private data class OrderedResult(val ok: Boolean, val reason: String = "")
 
     /**
      * 发一条定向到 system_server 的有序广播，同步等它的结果。
@@ -114,13 +136,18 @@ object PrivilegedClipboard {
         delay: Int = 0,
         blocked: String = "",
         manual: Boolean = false,
+        charDelay: Int = 0,
+        submit: Boolean = false,
         timeoutMillis: Long = TIMEOUT_MILLIS,
-    ): Boolean {
+    ): OrderedResult {
         val latch = CountDownLatch(1)
         var accepted = false
+        var reason = ""
         val resultReceiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: Context, intent: Intent) {
                 accepted = resultCode == Activity.RESULT_OK
+                // 接收方把「为什么没成」写在这里；写剪贴板那条不带原因，取到空串也正常
+                reason = runCatching { resultData }.getOrNull().orEmpty()
                 latch.countDown()
             }
         }
@@ -133,6 +160,8 @@ object PrivilegedClipboard {
                     .putExtra(Config.EXTRA_INJECT_DELAY, delay)
                     .putExtra(Config.EXTRA_INJECT_BLOCKED, blocked)
                     .putExtra(Config.EXTRA_INJECT_MANUAL, manual)
+                    .putExtra(Config.EXTRA_INJECT_CHAR_DELAY, charDelay)
+                    .putExtra(Config.EXTRA_INJECT_SUBMIT, submit)
                     .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 null,
                 resultReceiver,
@@ -142,9 +171,9 @@ object PrivilegedClipboard {
                 null,
             )
         }.onFailure { HyperLog.d(TAG, "send $action failed", it) }.isSuccess
-        if (!sent) return false
+        if (!sent) return OrderedResult(false)
         val completed = latch.await(timeoutMillis, TimeUnit.MILLISECONDS)
         if (!completed) HyperLog.d(TAG, "$action timed out")
-        return accepted
+        return OrderedResult(accepted, reason)
     }
 }

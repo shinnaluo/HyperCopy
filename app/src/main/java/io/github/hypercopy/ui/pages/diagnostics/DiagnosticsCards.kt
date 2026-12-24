@@ -17,11 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import io.github.hypercopy.Config
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleAuditIssue
 import io.github.hypercopy.data.rules.RuleAuditKind
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.link.LinkInterceptProbe
+import io.github.hypercopy.sms.SmsCodeFillProbe
 import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.ui.activities.LinkInterceptAppsActivity
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
@@ -251,6 +253,107 @@ internal fun LinkInterceptCard() {
         }
     }
 }
+
+/**
+ * 验证码填入的现场：开着没有、上一次填成了没有、没成是什么原因。
+ *
+ * 这张卡也是「不依赖无障碍」的凭证——焦点信息取自系统输入法服务，
+ * 不存在「无障碍服务掉了、界面还以为一切正常」这种情况。
+ */
+@Composable
+internal fun SmsFillCard() {
+    val context = LocalContext.current.applicationContext
+    var enabled by remember { mutableStateOf(false) }
+    var submit by remember { mutableStateOf(false) }
+    var at by remember { mutableStateOf(0L) }
+    var reason by remember { mutableStateOf("") }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(tick) {
+        val settings = SettingsRepository(context)
+        enabled = runCatching { settings.readSmsCodeAutoFill() }.getOrDefault(false)
+        submit = runCatching { settings.readSmsCodeAutoSubmit() }.getOrDefault(false)
+        at = SmsCodeFillProbe.lastAt(context)
+        reason = SmsCodeFillProbe.lastReason(context)
+    }
+    Card {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
+            verticalArrangement = Arrangement.spacedBy(SpacingXs),
+        ) {
+            Text(
+                text = stringResource(R.string.diagnostics_fill_probe),
+                style = MiuixTheme.textStyles.headline1,
+            )
+            Text(
+                text = stringResource(
+                    if (enabled) R.string.diagnostics_fill_on else R.string.diagnostics_fill_off,
+                ),
+                style = MiuixTheme.textStyles.body2,
+                color = diagnosticColor(DiagnosticLevel.Neutral),
+            )
+            if (enabled) {
+                Text(
+                    text = stringResource(
+                        if (submit) {
+                            R.string.diagnostics_fill_submit
+                        } else {
+                            R.string.diagnostics_fill_no_submit
+                        },
+                    ),
+                    style = MiuixTheme.textStyles.body2,
+                    color = diagnosticColor(DiagnosticLevel.Neutral),
+                )
+            }
+            Text(
+                text = if (at <= 0L) {
+                    stringResource(R.string.diagnostics_fill_never)
+                } else {
+                    stringResource(
+                        R.string.diagnostics_fill_last,
+                        AppTimeText.stampSeconds(at),
+                        fillReasonText(reason),
+                    )
+                },
+                style = MiuixTheme.textStyles.body2,
+                // 填过但没成功才值得标黄：从没填过只是「还没用上」，不是毛病
+                color = diagnosticColor(
+                    if (at > 0L && !SmsCodeFillProbe.isSuccess(reason)) {
+                        DiagnosticLevel.Warn
+                    } else {
+                        DiagnosticLevel.Neutral
+                    },
+                ),
+            )
+            Text(
+                text = stringResource(R.string.diagnostics_fill_hint),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    text = stringResource(R.string.diagnostics_fill_refresh),
+                    onClick = { tick++ },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** 原因码 → 文案资源。码是 hook 侧写回来的内部标记，换语言不影响判定。 */
+internal fun fillReasonRes(reason: String): Int = when (reason) {
+    Config.INJECT_REASON_OK -> R.string.diagnostics_fill_reason_ok
+    Config.INJECT_REASON_SUBMITTED -> R.string.diagnostics_fill_reason_submitted
+    Config.INJECT_REASON_NO_FOCUS -> R.string.diagnostics_fill_reason_no_focus
+    Config.INJECT_REASON_SMS_FOREGROUND -> R.string.diagnostics_fill_reason_sms_foreground
+    Config.INJECT_REASON_BLOCKED_APP -> R.string.diagnostics_fill_reason_blocked_app
+    Config.INJECT_REASON_EMPTY -> R.string.diagnostics_fill_reason_empty
+    Config.INJECT_REASON_FAILED -> R.string.diagnostics_fill_reason_failed
+    else -> R.string.diagnostics_fill_reason_unknown
+}
+
+@Composable
+private fun fillReasonText(reason: String): String = stringResource(fillReasonRes(reason))
 
 /** 最近一次接管的显示：时间 · 来源 App · 站点。来源和站点缺哪个少哪个。 */
 private fun linkEventText(event: LinkInterceptProbe.Event): String = buildString {

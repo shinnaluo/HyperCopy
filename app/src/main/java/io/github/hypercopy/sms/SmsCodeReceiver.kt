@@ -44,8 +44,14 @@ class SmsCodeReceiver : BroadcastReceiver() {
                 } ?: 0L
                 // 先过拦截闸：命中黑名单且动作是「不处理」时，后面一步都不该发生。
                 // 顺序反过来就等于先提取再拦，用户会先收到一条验证码通知再看到「已拦截」
+                // 卡槽由系统放在 subscription 里；App 侧没有读订户信息的权限，
+                // 转不了就按「不知道」处理——记录里不显示卡号，不瞎猜
+                val subId = intent.getIntExtra("subscription", -1)
+                val slot = runCatching {
+                    if (subId < 0) -1 else android.telephony.SubscriptionManager.getSlotIndex(subId)
+                }.getOrDefault(-1)
                 if (SmsIntake.handle(context, body, sender)) {
-                    SmsCodeDispatcher.dispatch(context, body, sender, timestamp)
+                    SmsCodeDispatcher.dispatch(context, body, sender, timestamp, slot)
                 }
             } catch (throwable: Throwable) {
                 HyperLog.d(TAG, "handle sms broadcast failed", throwable)
@@ -76,6 +82,8 @@ class SmsCodeBridgeReceiver : BroadcastReceiver() {
                         body,
                         sender,
                         intent.getLongExtra(Config.EXTRA_SMS_DATE, 0L),
+                        // hook 已经替我们算好卡槽：这一步在 App 侧受权限限制，系统进程里没有
+                        intent.getIntExtra(Config.EXTRA_SMS_SLOT, -1),
                     )
                 }
             } finally {

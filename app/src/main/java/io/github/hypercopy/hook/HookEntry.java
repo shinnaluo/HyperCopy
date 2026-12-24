@@ -23,6 +23,8 @@ import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
+import android.telephony.SubscriptionManager;
 
 import androidx.annotation.NonNull;
 
@@ -39,6 +41,8 @@ public class HookEntry extends XposedModule {
     private static final String CLIPBOARD_SERVICE_CLASS = "com.android.server.clipboard.ClipboardService";
     private static final String ATMS_CLASS = "com.android.server.wm.ActivityTaskManagerService";
     private static final String LINK_INTERCEPT_ACTIVITY_CLASS = "io.github.hypercopy.clipboard.handling.LinkInterceptActivity";
+    /** 输入法服务：拿当前焦点输入框的 `EditorInfo`，用来判断「现在能不能填、要不要替你提交」。 */
+    private static final String IMMS_CLASS = "com.android.server.inputmethod.InputMethodManagerService";
     /** ATMS 起来得比剪贴板服务晚一些，点链接拦截单独给一份重试预算。 */
     private static final int LINK_HOOK_RETRY_LIMIT = 30;
     private static final String RECEIVER_CLASS = "io.github.hypercopy.clipboard.handling.ClipboardTextReceiver";
@@ -117,6 +121,32 @@ public class HookEntry extends XposedModule {
     private boolean linkInterceptReceiverRegistered = false;
     private volatile boolean linkHookInstalled = false;
 
+    /**
+     * 焦点输入框探针。
+     *
+     * 用户不要无障碍服务（会掉线，掉线了也察觉不到），所以「现在焦点在哪个输入框」这件事
+     * 改从 `InputMethodManagerService` 的输入会话回调里拿：它每次焦点变化都会带着那个框的
+     * `EditorInfo` 调过来，我们只顺手存一份，判断逻辑全在 [io.github.hypercopy.sms.CodeFieldPolicy]。
+     *
+     * `focusInputType` 用 -1 表示「从没收到过」，与 `InputType.TYPE_NULL`(0) 的
+     * 「明确没有输入框」区分开——前者退回旧行为，后者才跳过填入。
+     */
+    private volatile int focusInputType = -1;
+    private volatile String focusHint = null;
+    private volatile int focusFieldId = 0;
+    private volatile String focusImeOptions = null;
+    private volatile long focusAt = 0L;
+    private volatile boolean editorProbeInstalled = false;
+    /** 焦点信息多久算过期：超过这个时间没再收到回调，就当作「不知道」。 */
+    private static final long FOCUS_FRESH_MILLIS = 15000L;
+    /**
+     * 字符间隔的上限。
+     *
+     * 6 位码按 200ms 走要 1.2 秒，已经接近有序广播的等待窗口；再长就把「填入」拖成
+     * 「用户以为没反应」。真遇到要更慢的框，宁可让用户点通知上的「填入」手动来。
+     */
+    private static final int MAX_CHAR_DELAY_MILLIS = 200;
+
     /** uid → 包名缓存，省掉每次复制都问一遍 PackageManager。 */
     private static final java.util.Map<Integer, String> UID_PACKAGE_CACHE =
         java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<Integer, String>(32, 0.75f, true) {
@@ -140,6 +170,8 @@ public class HookEntry extends XposedModule {
         installClipboardHooksWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);
         // 点链接拦截和剪贴板是两条独立的链：剪贴板那边装不上（比如类还没就绪）不该连累它
         installLinkInterceptorWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);
+        // 焦点探针同理：装不上只是退回「盲填」，不影响其它链路
+        installEditorProbeWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);
     }
 
     private void installClipboardHooksWithRetry(ClassLoader classLoader, String source, int attempt) {
@@ -435,6 +467,110 @@ public class HookEntry extends XposedModule {
         }
     }
 
+    /**
+     * 装焦点输入框探针：hook `InputMethodManagerService` 里所有带 `EditorInfo` 的 `startInput*`。
+     *
+     * 为什么不 hook `InputConnection`：那要进目标 App 进程，作用域得铺到所有应用；
+     * 而输入法服务就在 system_server 里，我们本来就在这个进程，只多挂几个方法。
+     * 拿到的只是「焦点变了、新的框长这样」这一个事实，判断交给纯函数 [io.github.hypercopy.sms.CodeFieldPolicy]。
+     */
+    private void installEditorProbeWithRetry(ClassLoader classLoader, String source, int attempt) {
+        if (editorProbeInstalled) return;
+        if (installEditorProbe(classLoader, source + ", attempt=" + attempt)) return;
+        if (attempt >= LINK_HOOK_RETRY_LIMIT) {
+            logDebug("give up installing editor probe after " + attempt + " attempts, source=" + source);
+            return;
+        }
+        new Handler(Looper.getMainLooper()).postDelayed(
+            () -> installEditorProbeWithRetry(classLoader, source, attempt + 1),
+            INSTALL_RETRY_DELAY_MILLIS
+        );
+    }
+
+    private boolean installEditorProbe(ClassLoader classLoader, String source) {
+        if (editorProbeInstalled) return true;
+        try {
+            Class<?> immClass = Class.forName(IMMS_CLASS, false, classLoader);
+            int hookedCount = 0;
+            for (Method method : immClass.getDeclaredMethods()) {
+                if (!method.getName().startsWith("startInput")) continue;
+                int index = indexOfEditorInfoArgument(method);
+                if (index < 0) continue;
+                method.setAccessible(true);
+                logDebug("hook InputMethodManagerService method: " + method.toGenericString());
+                hook(method).setId("hypercopy_editor_" + method.toGenericString()).intercept(chain -> {
+                    try {
+                        Object[] args = chain.getArgs().toArray();
+                        if (index < args.length && args[index] instanceof EditorInfo) {
+                            rememberFocus((EditorInfo) args[index]);
+                        }
+                    } catch (Throwable throwable) {
+                        logWarn("editor probe callback failed", throwable);
+                    }
+                    return chain.proceed();
+                });
+                hookedCount++;
+            }
+            if (hookedCount == 0) {
+                logDebug("InputMethodManagerService.startInput not ready, source=" + source);
+                return false;
+            }
+            editorProbeInstalled = true;
+            logDebug("editor probe installed: " + hookedCount + ", source=" + source);
+            return true;
+        } catch (ClassNotFoundException throwable) {
+            logDebug("InputMethodManagerService not ready, source=" + source);
+            return false;
+        } catch (Throwable throwable) {
+            logError("Failed to hook InputMethodManagerService", throwable);
+            return false;
+        }
+    }
+
+    private static int indexOfEditorInfoArgument(Method method) {
+        Class<?>[] parameterTypes = method.getParameterTypes();
+        for (int index = 0; index < parameterTypes.length; index++) {
+            if (EditorInfo.class.isAssignableFrom(parameterTypes[index])) return index;
+        }
+        return -1;
+    }
+
+    /**
+     * 只留判定要用的四个值，`EditorInfo` 对象本身不留。
+     *
+     * 它是每次会话都会新建的短命对象，留引用既没用又多一份泄漏风险；真正需要的
+     * 是「这个框是什么类型、提示语写了什么」，四个字段足够撑起全部判定。
+     */
+    private void rememberFocus(EditorInfo info) {
+        try {
+            focusInputType = info.inputType;
+            focusHint = info.hintText == null ? null : info.hintText.toString();
+            // fieldId 是 int（开发者自己设的 view id），0 表示没设，判定时当「没有线索」处理
+            focusFieldId = info.fieldId;
+            focusImeOptions = info.privateImeOptions;
+            focusAt = SystemClock.uptimeMillis();
+        } catch (Throwable throwable) {
+            logWarn("remember focus failed", throwable);
+        }
+    }
+
+    /**
+     * 当前焦点输入框的类型。
+     *
+     * 返回 null 有两种情况，都按「不知道」处理：探针一次都没收到回调（老 ROM / 没装上），
+     * 或者最后一条回调已经过了 15 秒（用户可能早就切走了，不能拿旧状态做决定）。
+     */
+    private io.github.hypercopy.sms.CodeFieldPolicy.Kind currentFocusKind() {
+        if (focusInputType < 0) return null;
+        if (SystemClock.uptimeMillis() - focusAt > FOCUS_FRESH_MILLIS) return null;
+        return io.github.hypercopy.sms.CodeFieldPolicy.INSTANCE.kindOf(
+            focusInputType,
+            focusHint,
+            focusFieldId == 0 ? null : String.valueOf(focusFieldId),
+            focusImeOptions
+        );
+    }
+
     /** 第一个 `Intent` 形参的位置；没有就返回 -1（这个重载不关我们的事）。 */
     private static int indexOfIntentArgument(Method method) {
         Class<?>[] parameterTypes = method.getParameterTypes();
@@ -650,7 +786,10 @@ public class HookEntry extends XposedModule {
                             .setComponent(new ComponentName(Config.APPLICATION_ID, SMS_BRIDGE_RECEIVER_CLASS))
                             .putExtra(Config.EXTRA_SMS_BODY, body.toString())
                             .putExtra(Config.EXTRA_SMS_SENDER, sender)
-                            .putExtra(Config.EXTRA_SMS_DATE, timestamp);
+                            .putExtra(Config.EXTRA_SMS_DATE, timestamp)
+                            // 卡槽只有系统进程问得到：App 侧没有读订户信息的权限，
+                            // 让它自己去查会静默失败，不如在这里算好带过去
+                            .putExtra(Config.EXTRA_SMS_SLOT, slotOf(extras));
                         ctx.sendBroadcastAsUser(out, android.os.Process.myUserHandle());
                         logDebug("sms forwarded to app, length=" + body.length());
                     } catch (Throwable throwable) {
@@ -662,6 +801,23 @@ public class HookEntry extends XposedModule {
             logDebug("sms receiver registered in system_server");
         } catch (Throwable throwable) {
             logWarn("register sms receiver failed", throwable);
+        }
+    }
+
+    /**
+     * 这条短信来自哪个卡槽；问不到返回 -1。
+     *
+     * `SMS_RECEIVED` 把卡槽对应的订户 id 放在 `subscription` 里，转到卡槽序号还得问
+     * `SubscriptionManager`——这一步在 system_server 里没有权限问题，换成 App 侧就会静默失败。
+     */
+    private static int slotOf(android.os.Bundle extras) {
+        if (extras == null) return -1;
+        try {
+            int subId = extras.getInt("subscription", -1);
+            if (subId < 0) return -1;
+            return SubscriptionManager.getSlotIndex(subId);
+        } catch (Throwable throwable) {
+            return -1;
         }
     }
 
@@ -917,6 +1073,8 @@ public class HookEntry extends XposedModule {
                     final int delay = intent.getIntExtra(Config.EXTRA_INJECT_DELAY, 0);
                     final String blocked = intent.getStringExtra(Config.EXTRA_INJECT_BLOCKED);
                     final boolean manual = intent.getBooleanExtra(Config.EXTRA_INJECT_MANUAL, false);
+                    final int charDelay = intent.getIntExtra(Config.EXTRA_INJECT_CHAR_DELAY, 0);
+                    final boolean submit = intent.getBooleanExtra(Config.EXTRA_INJECT_SUBMIT, false);
                     // 注入用的是同步等待模式，会一直阻塞到事件真正投递完成。
                     // 这里是 system_server 的主线程，卡住就直接变成系统级 ANR，所以挪到后台线程去等。
                     final BroadcastReceiver.PendingResult pending = goAsync();
@@ -924,15 +1082,21 @@ public class HookEntry extends XposedModule {
                         @Override
                         public void run() {
                             boolean ok = false;
+                            String reason = Config.INJECT_REASON_FAILED;
                             try {
                                 // 延迟也睡在这条后台线程上，不占主线程
                                 if (delay > 0) Thread.sleep(Math.min(delay, 5000));
-                                ok = injectText(text, blocked, manual);
+                                String[] result = new String[]{Config.INJECT_REASON_FAILED};
+                                ok = injectText(text, blocked, manual, charDelay, submit, result);
+                                if (result[0] != null) reason = result[0];
                             } catch (Throwable throwable) {
                                 logWarn("inject task failed", throwable);
                             }
                             try {
                                 pending.setResultCode(ok ? Activity.RESULT_OK : Activity.RESULT_CANCELED);
+                                // 原因走 resultData：App 侧据此在诊断里写清「这次为什么没填进去」，
+                                // 不然用户看到的只有「没反应」
+                                pending.setResultData(reason);
                             } catch (Throwable ignored) {
                             }
                             try {
@@ -956,49 +1120,100 @@ public class HookEntry extends XposedModule {
      * 等价于 shell 里的 `input text`，区别只是这里借的是 system_server 的身份。
      * 用 KeyCharacterMap 生成事件而不是拼 unicode，纯数字验证码走这条最稳。
      * 分格验证码框靠每次输入后的焦点跳转吃掉下一个字符，所以这条路对分格框反而更准。
-     */
-    private boolean injectText(String text) {
-        return injectText(text, null, false);
-    }
-
-    /**
+     *
      * @param blockedPackages 逗号分隔的包名，前台命中就跳过——用户在这些应用里不想被自动填。
      * @param manual 用户主动点了通知上的「填入」。这时短信前台和排除名单都不该拦他：
      *               前者只是「别把码打进短信搜索框」的自动策略，后者表达的也是「别自动填」，
      *               都不适用于一次明确的点击。
+     * @param charDelay 字符之间的间隔毫秒数；有些框每收一位就校验一次，连着打会被吞掉大半。
+     * @param submit 打完是否再按一次回车。只有确认是验证码框、且用户开了自动提交才会真按。
+     * @param reasonOut 结果原因，回传给 App 侧做诊断展示。
      */
-    private boolean injectText(String text, String blockedPackages, boolean manual) {
-        if (text == null || text.isEmpty()) return false;
+    private boolean injectText(String text, String blockedPackages, boolean manual,
+                               int charDelay, boolean submit, String[] reasonOut) {
+        if (text == null || text.isEmpty()) {
+            reasonOut[0] = Config.INJECT_REASON_EMPTY;
+            return false;
+        }
         if (!manual && isSmsAppForeground()) {
             // 用户多半还停在短信界面看那条码，这时注入只会打进短信的搜索框
             logDebug("inject skipped: sms app is foreground");
+            reasonOut[0] = Config.INJECT_REASON_SMS_FOREGROUND;
             return false;
         }
         if (!manual && isBlockedForeground(blockedPackages)) {
             logDebug("inject skipped: app is in block list");
+            reasonOut[0] = Config.INJECT_REASON_BLOCKED_APP;
+            return false;
+        }
+        // 焦点探针说「这个窗口根本没有可编辑的输入框」时就别敲了。探针没数据（null，
+        // 老 ROM 或没装上）时照旧盲填——拿不到信息不等于没框，不能因此把功能关掉。
+        io.github.hypercopy.sms.CodeFieldPolicy.Kind kind = currentFocusKind();
+        if (kind != null && !io.github.hypercopy.sms.CodeFieldPolicy.INSTANCE.shouldFill(kind)) {
+            logDebug("inject skipped: focus is not an editable field");
+            reasonOut[0] = Config.INJECT_REASON_NO_FOCUS;
             return false;
         }
         try {
             KeyCharacterMap keyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
-            KeyEvent[] raw = keyCharacterMap.getEvents(text.toCharArray());
-            if (raw == null || raw.length == 0) {
-                logDebug("inject text: no key events produced");
-                return false;
+            int mode = resolveInjectMode();
+            int gap = Math.max(0, Math.min(charDelay, MAX_CHAR_DELAY_MILLIS));
+            for (int i = 0; i < text.length(); i++) {
+                KeyEvent[] raw = keyCharacterMap.getEvents(new char[]{text.charAt(i)});
+                if (raw == null || raw.length == 0) {
+                    logDebug("inject text: no key events for char at " + i);
+                    continue;
+                }
+                if (!injectEvents(rebuildEvents(raw), mode)) {
+                    logDebug("inject text: key rejected at " + i);
+                    reasonOut[0] = Config.INJECT_REASON_FAILED;
+                    return false;
+                }
+                // 间隔睡在注入专用线程上，不占 system_server 主线程
+                if (gap > 0 && i < text.length() - 1) Thread.sleep(gap);
             }
-            // getEvents 出来的事件 source 是 UNKNOWN，重造一遍补上键盘来源，否则会被丢掉
-            KeyEvent[] events = new KeyEvent[raw.length];
-            long now = SystemClock.uptimeMillis();
-            for (int i = 0; i < raw.length; i++) {
-                KeyEvent source = raw[i];
-                // 每个事件的时间戳必须错开。以前全用同一个 now，等于告诉系统「这些键是同时按下的」，
-                // 应用侧只能自己消化，表现就是一格一格慢慢跳。
-                events[i] = keyboardEvent(now + i, source.getAction(), source.getKeyCode(), source.getMetaState());
+            if (submit && kind != null && io.github.hypercopy.sms.CodeFieldPolicy.INSTANCE.shouldSubmit(kind)) {
+                reasonOut[0] = injectEnter(mode) ? Config.INJECT_REASON_SUBMITTED : Config.INJECT_REASON_OK;
+            } else {
+                reasonOut[0] = Config.INJECT_REASON_OK;
             }
-            return injectEvents(events, resolveInjectMode());
+            return true;
         } catch (Throwable throwable) {
             logWarn("inject text failed", throwable);
+            reasonOut[0] = Config.INJECT_REASON_FAILED;
             return false;
         }
+    }
+
+    /**
+     * 打完再补一次回车。
+     *
+     * 只在「探针确认是数字/验证码框」且用户开了自动提交时才走这条路：
+     * 在搜索框、聊天框里替用户按回车的后果，比多留一步让用户自己点严重得多。
+     */
+    private boolean injectEnter(int mode) {
+        long now = SystemClock.uptimeMillis();
+        return injectEvents(new KeyEvent[]{
+            keyboardEvent(now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0),
+            keyboardEvent(now + 1, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0),
+        }, mode);
+    }
+
+    /**
+     * 把 `getEvents` 造出来的事件重造一遍。
+     *
+     * 它的 source 是 UNKNOWN，InputDispatcher 认不出是键盘输入，事件会被直接丢弃。
+     * 每个事件的时间戳还必须错开：以前全用同一个 now，等于告诉系统「这些键是同时按下的」，
+     * 应用侧只能自己消化，表现就是一格一格慢慢跳。
+     */
+    private static KeyEvent[] rebuildEvents(KeyEvent[] raw) {
+        KeyEvent[] events = new KeyEvent[raw.length];
+        long now = SystemClock.uptimeMillis();
+        for (int i = 0; i < raw.length; i++) {
+            KeyEvent source = raw[i];
+            events[i] = keyboardEvent(now + i, source.getAction(), source.getKeyCode(), source.getMetaState());
+        }
+        return events;
     }
 
     /**

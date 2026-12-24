@@ -82,6 +82,8 @@ internal fun AppSettingsTab(
                 smsCodeClipboard = settingsState.smsCodeClipboard,
                 smsCodeIsland = settingsState.smsCodeIsland,
                 smsCodeFillDelay = settingsState.smsCodeFillDelay,
+                smsCodeCharDelay = settingsState.smsCodeCharDelay,
+                smsCodeAutoSubmit = settingsState.smsCodeAutoSubmit,
                 smsCodeKeywords = settingsState.smsCodeKeywords,
                 smsCodePattern = settingsState.smsCodePattern,
                 smsCodeBlockedApps = settingsState.smsCodeBlockedApps,
@@ -176,6 +178,14 @@ internal fun AppSettingsTab(
             onSmsCodeFillDelayChange = {
                 settingsState.smsCodeFillDelay = it
                 settingsRepository.persistSmsCodeFillDelay(it)
+            },
+            onSmsCodeCharDelayChange = {
+                settingsState.smsCodeCharDelay = it
+                settingsRepository.persistSmsCodeCharDelay(it)
+            },
+            onSmsCodeAutoSubmitChange = {
+                settingsState.smsCodeAutoSubmit = it
+                settingsRepository.persistSmsCodeAutoSubmit(it)
             },
             onSmsCodeKeywordsChange = {
                 settingsState.smsCodeKeywords = it

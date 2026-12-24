@@ -163,6 +163,17 @@ object Config {
     /** 收到短信后延迟多少毫秒再注入，给刚打开、输入框还没出来的页面留时间。 */
     const val KEY_SMS_CODE_FILL_DELAY = "sms_code_fill_delay"
 
+    /**
+     * 逐字符之间的间隔毫秒数。
+     *
+     * 有些验证码框每收一位就校验一次，一口气把 6 位全灌进去会被吞掉大半；
+     * 0 表示不留间隔（和以前一样）。
+     */
+    const val KEY_SMS_CODE_CHAR_DELAY = "sms_code_char_delay"
+
+    /** 填完之后替用户按一次回车提交。默认关：在错误的框里回车，代价比不提交大得多。 */
+    const val KEY_SMS_CODE_AUTO_SUBMIT = "sms_code_auto_submit"
+
     /** 不自动填入的应用包名，逗号分隔——这些应用前台时只复制不键入。 */
     const val KEY_SMS_CODE_BLOCKED_APPS = "sms_code_blocked_apps"
 
@@ -211,6 +222,12 @@ object Config {
     /** 默认 5 分钟，跟之前的固定值一致。 */
     const val DEFAULT_SMS_CODE_NOTIFY_MINUTES = 5
 
+    /** 默认不留字符间隔：绝大多数验证码框一次键入就够了，加间隔只是让填入变慢。 */
+    const val DEFAULT_SMS_CODE_CHAR_DELAY = 0
+
+    /** 默认不自动提交：填错地方还能改，替用户按了回车就收不回来了。 */
+    const val DEFAULT_SMS_CODE_AUTO_SUBMIT = false
+
     /**
      * 只键入、绝不粘贴：粘贴会让目标应用去读剪贴板，HyperOS 会拉起剪贴板访问提示浮层
      * 并给背景铺一层模糊，填入成功后整屏会糊掉一片。键入不碰剪贴板就没有这个问题。
@@ -249,6 +266,14 @@ object Config {
     /** 要删除的那条短信的发送号码与入库时间（毫秒）。 */
     const val EXTRA_SMS_ADDRESS = "io.github.hypercopy.extra.SMS_ADDRESS"
     const val EXTRA_SMS_DATE = "io.github.hypercopy.extra.SMS_DATE"
+
+    /**
+     * 这条短信来自哪个卡槽（0 起算，-1 表示不知道）。
+     *
+     * 双卡机器上「哪张卡收的码」是有用信息：区分工作号和私人号、排查为什么某张卡收不到，
+     * 都要靠它。取不到时留 -1，记录里就不显示卡号，不猜。
+     */
+    const val EXTRA_SMS_SLOT = "io.github.hypercopy.extra.SMS_SLOT"
     const val EXTRA_CLIP_TEXT = "io.github.hypercopy.extra.CLIP_TEXT"
 
     /** 注入前等多少毫秒，system_server 侧在注入线程上 sleep，不占主线程。 */
@@ -262,6 +287,37 @@ object Config {
      * 自动填入才该有的判断——用户已经主动点了，就不该再被自动策略拦住。
      */
     const val EXTRA_INJECT_MANUAL = "io.github.hypercopy.extra.INJECT_MANUAL"
+
+    /** 逐字符间隔毫秒数；0 或不传表示连着打完。 */
+    const val EXTRA_INJECT_CHAR_DELAY = "io.github.hypercopy.extra.INJECT_CHAR_DELAY"
+
+    /** 打完是否再按一次回车提交。默认不提交。 */
+    const val EXTRA_INJECT_SUBMIT = "io.github.hypercopy.extra.INJECT_SUBMIT"
+
+    // ---- 注入结果 ----
+    // 回传在有序广播的 resultData 上，供 App 侧记一条「这次为什么没填进去」。
+    // 值只是内部标记，展示文案在 strings 里映射，换语言不影响判定。
+
+    /** 打进去了，没提交。 */
+    const val INJECT_REASON_OK = "ok"
+
+    /** 打进去了，并且按了回车。 */
+    const val INJECT_REASON_SUBMITTED = "submitted"
+
+    /** 当前焦点没有可编辑的输入框。 */
+    const val INJECT_REASON_NO_FOCUS = "no_focus"
+
+    /** 用户正停在短信界面，注入只会打进搜索框。 */
+    const val INJECT_REASON_SMS_FOREGROUND = "sms_foreground"
+
+    /** 前台应用在用户的排除名单里。 */
+    const val INJECT_REASON_BLOCKED_APP = "blocked_app"
+
+    /** 要注入的文本是空的。 */
+    const val INJECT_REASON_EMPTY = "empty"
+
+    /** 注入过程本身失败（按键被拒、输入服务不可用、造不出按键事件）。 */
+    const val INJECT_REASON_FAILED = "failed"
 
     /** 写剪贴板时带的标签，hook 侧据此跳过「验证码回流进规则引擎」。 */
     const val CLIP_LABEL_SMS_CODE = "hypercopy:sms-code"

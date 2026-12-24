@@ -118,6 +118,13 @@ data class EventEntry(
      * 排查识别不准时这两件事必须分得开，拼在一起就只能靠字符串切。
      */
     val ruleName: String? = null,
+    /**
+     * 这条验证码来自哪个卡槽（0 起算）。
+     *
+     * 双卡机器上「哪张卡收的」是真实信息需求：区分工作号与私人号、排查某张卡是不是收不到。
+     * null 表示不知道——单卡机、或那条入口没权限问到卡槽，这时记录里不显示卡号，不猜。
+     */
+    val simSlot: Int? = null,
 ) {
     companion object {
         /** 正文摘要留多少个字：够看清是哪条短信，又不至于把整条正文存下来。 */
@@ -223,6 +230,7 @@ object EventLogRepository {
         source: String? = null,
         body: String? = null,
         ruleName: String? = null,
+        simSlot: Int? = null,
     ) {
         val appContext = context.applicationContext
         synchronized(lock) {
@@ -239,6 +247,7 @@ object EventLogRepository {
                     source = source,
                     body = body?.take(EventEntry.BODY_LIMIT),
                     ruleName = ruleName,
+                    simSlot = simSlot,
                 ),
             )
             trim(list)
@@ -377,6 +386,7 @@ object EventLogRepository {
                     entry.source?.let { put("src", it) }
                     entry.body?.let { put("txt", it) }
                     entry.ruleName?.let { put("ruleName", it) }
+                    entry.simSlot?.let { put("slot", it) }
                 },
             )
         }
@@ -393,6 +403,8 @@ object EventLogRepository {
         source = item.optString("src").takeIf { it.isNotEmpty() },
         body = item.optString("txt").takeIf { it.isNotEmpty() },
         ruleName = item.optString("ruleName").takeIf { it.isNotEmpty() },
+        // 老记录没这个字段：optInt 的缺省 -1 正好当成「不知道」，不用给它写迁移
+        simSlot = item.optInt("slot", -1).takeIf { it >= 0 },
     )
 }
 
