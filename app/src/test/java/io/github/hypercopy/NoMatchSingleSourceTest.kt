@@ -46,7 +46,7 @@ class NoMatchSingleSourceTest {
     @Test
     fun `handle 不再自己查目标 App 装没装`() {
         val text = source() ?: return
-        val body = bodyOf(text, "fun handle(context: Context, text: String, source: String) {")
+        val body = bodyOf(text, "fun handle(context: Context, text: String, source: String, userInitiated: Boolean = false) {")
         assertTrue("找不到 handle", body.isNotEmpty())
         assertFalse("handle 又自己查了一遍目标 App 装没装", body.contains("firstMissingTargetMatch("))
         assertTrue("handle 没走记录未命中的那个入口", body.contains("recordNoMatch("))

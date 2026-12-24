@@ -877,4 +877,6 @@
     <string name="jump_result_expired">未处理（岛已收起）</string>
     <string name="event_source_unknown">来源未知</string>
     <string name="event_detail_target_missing">目标 App 未安装：%1$s → %2$s</string>
+    <string name="event_detail_target_disabled">目标 App 已停用（冻结）：%1$s → %2$s</string>
+    <string name="quick_entry_empty">没有可处理的文字</string>
 </resources>

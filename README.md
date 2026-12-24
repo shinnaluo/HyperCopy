@@ -351,6 +351,7 @@ CI 在 `.github/workflows/android-build.yml`，只能手动 dispatch（先 `test
 - [路线图](docs/ROADMAP.md)：验证码提取这条线的完成项与剩余项，含方案取舍与验收标准。
 - [规则编写指南](docs/rules-writing-guide.md)：字段、正则、模板变量、示例。
 - [规则架构](docs/rules-architecture.md)：从剪贴板到跳转的完整链路。
+- [文档首页](docs/README.md)：按「想干什么」索引全部文档。
 - [兼容性](docs/compatibility.md)：运行条件、已知的系统差异、机型登记方式。
 - [贡献指南](docs/contributing.md)：构建、验收、四条硬约束。
 - [翻译](docs/translations.md)：源语言是中文，键集合与占位符规则。

@@ -159,6 +159,28 @@
             android:taskAffinity=""
             android:theme="@style/ClipboardFloatingTheme" />
 
+        <!-- 系统菜单入口：文本选择菜单（ACTION_PROCESS_TEXT）与分享面板（ACTION_SEND）。
+             两条都是系统公开入口，不需要 hook，也不会碰别的应用的进程。
+             noHistory + 透明主题：用户看到的是菜单收起、目标 App 起来，中间不闪白屏。 -->
+        <activity
+            android:name=".clipboard.handling.QuickEntryActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/ClipboardFloatingTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <activity-alias
             android:name=".ui.framework.MainActivityAlias"
             android:enabled="true"

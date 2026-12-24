@@ -23,6 +23,7 @@ import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
 import io.github.hypercopy.data.rules.firstMissingTargetMatch
+import io.github.hypercopy.data.rules.isDisabled
 import io.github.hypercopy.data.rules.redispatchRule
 import io.github.hypercopy.data.rules.resolveRuleCandidates
 import io.github.hypercopy.data.AppIoScope
@@ -80,7 +81,15 @@ object ClipboardTextHandler {
         return ordered
     }
 
-    fun handle(context: Context, text: String, source: String) {
+    /**
+     * [userInitiated] 为真时跳过 App 名单。
+     *
+     * 名单是给「被动监听」用的：我在某些应用里复制东西，不希望它自作主张跳走。但用户在系统菜单里
+     * 选中文字点「HyperCopy」、或者把文本分享过来，是**他主动要求处理这一次**——这时候再拿名单
+     * 去挡就成了「我点了它，它装作没看见」。白名单模式尤其明显：名单里没有那个应用，于是点菜单
+     * 也永远没反应。所以这两条入口传 true，其余调用点保持默认。
+     */
+    fun handle(context: Context, text: String, source: String, userInitiated: Boolean = false) {
         val input = text.trim()
         if (input.isEmpty() || input.length > Config.CLIPBOARD_TEXT_MAX_LENGTH) return
 
@@ -93,7 +102,7 @@ object ClipboardTextHandler {
 
         val appContext = context.applicationContext
         val settings = settingsFor(appContext)
-        if (shouldSkipByAppList(source, settings.appListWorkMode, settings.appListPackages)) {
+        if (!userInitiated && shouldSkipByAppList(source, settings.appListWorkMode, settings.appListPackages)) {
             // 来源不明时包名标签是空串，记录里会剩一个没有名字的「App 名单 ·」，说明不了任何事
             val label = appContext.packageLabel(source).ifBlank { appContext.getString(R.string.event_source_unknown) }
             record(appContext, EventKind.Skipped, R.string.event_detail_app_list, label)
@@ -127,7 +136,7 @@ object ClipboardTextHandler {
         }
 
         if (resolved == null) {
-            recordNoMatch(appContext, input, rules, settings, source)
+            recordNoMatch(appContext, input, rules, settings, source, alwaysRecord = userInitiated)
             return
         }
         val rule = resolved.rule
@@ -189,11 +198,14 @@ object ClipboardTextHandler {
         rules: List<RuleConfig>,
         settings: SettingsRepository.ClipboardSettings,
         source: String,
+        alwaysRecord: Boolean = false,
     ) {
         // 规则没命中才轮到系统链接兜底
         if (submitSystemLink(context, input, settings, source)) return
-        // 普通文字也算「未命中」会把记录刷满，只看像链接的输入
-        if (!looksLikeUrl(input)) return
+        // 普通文字也算「未命中」会把记录刷满，只看像链接的输入。
+        // 但用户从系统菜单主动送过来的一次，必须留下记录：他点了「HyperCopy」却什么都没发生，
+        // 记录里也空着，就分不清是没规则还是流程坏了。
+        if (!alwaysRecord && !looksLikeUrl(input)) return
         // 命中了、但目标 App 没装：以前和「没命中」一样静默，用户只能自己猜。
         // 只在候选真的为空时才查这一下，不影响正常跳转。
         val missing = firstMissingTargetMatch(input, rules, context.packageManager)
@@ -228,6 +240,18 @@ object ClipboardTextHandler {
     ) {
         val jumpIntent = if (settings.stripTrackingParams) intent.stripTrackingParamsOrSelf() else intent
         val targetPackageName = jumpPackageName(context, rule.target.packageName, jumpIntent)
+        // 冻结（停用）的 App：`getApplicationInfo` 照样成功，所以它在候选里是「装了」，
+        // 跳转发出去却是静默失败，记录里还写着「命中」——最迷惑的一种失败。
+        // 这里只补一条说明，跳照发、优先级不动：万一系统仍能接住，用户不该因为我们多疑而少一次成功。
+        if (rule.target.isDisabled(context.packageManager)) {
+            record(
+                context,
+                EventKind.Skipped,
+                R.string.event_detail_target_disabled,
+                rule.name,
+                context.packageLabel(targetPackageName),
+            )
+        }
         if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
             recordIgnoredSameApp(context, source, targetPackageName)
             return

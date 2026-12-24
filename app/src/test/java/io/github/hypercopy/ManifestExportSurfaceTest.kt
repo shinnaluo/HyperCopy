@@ -36,12 +36,19 @@ class ManifestExportSurfaceTest {
             }
             .toList()
 
-    /** 每个都必须导出：桌面入口、Shizuku 服务发现、hook 回传剪贴板、系统短信/开机广播、透明中转页。 */
+    /**
+     * 每个都必须导出：桌面入口、Shizuku 服务发现、hook 回传剪贴板、系统短信/开机广播、透明中转页。
+     *
+     * `QuickEntryActivity` 是后加的一个：系统菜单（文本选择 / 分享面板）只能唤起导出的组件，
+     * 不导出这个菜单项根本不会出现。它只读 `EXTRA_PROCESS_TEXT` / `EXTRA_TEXT` 两段文字，
+     * 不做别的动作，也没有对外的返回数据。
+     */
     private val expectedExported = setOf(
         "rikka.shizuku.ShizukuProvider",
         ".ui.framework.MainActivity",
         ".ui.framework.MainActivityAlias",
         ".clipboard.handling.ClipboardFloatingActivity",
+        ".clipboard.handling.QuickEntryActivity",
         ".clipboard.handling.ClipboardTextReceiver",
         ".sms.SmsCodeReceiver",
         ".startup.BootReceiver",

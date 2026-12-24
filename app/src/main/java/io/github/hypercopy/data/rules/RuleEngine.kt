@@ -199,6 +199,27 @@ private val INSTALLED_CACHE = object : LinkedHashMap<String, Pair<Long, Boolean>
 
 private const val INSTALLED_CACHE_TTL_MILLIS = 60_000L
 
+/**
+ * 目标 App 是否被停用（冻结）。
+ *
+ * 和 [isInstalled] 是两个问题：卸载了 `getApplicationInfo` 会抛，停用了它照样成功——所以冻结的
+ * App 在匹配阶段被当成「装了」，候选照出、跳转照发，然后在启动那一步无声失败。系统里用户能
+ * 冻结应用的地方越来越多（MIUI/HyperOS 的「暂停使用」、各类冰箱），这个状态值得单独问一次。
+ *
+ * 判定要两个条件同时成立，宁可漏报也别误报：
+ * 1. `ApplicationInfo.enabled == false`；
+ * 2. 拿不到启动 Intent（`getLaunchIntentForPackage` 对停用包返回空）。
+ *
+ * **只用于补一条说明，不参与匹配与排序**：把冻结当成「没装」会让退让链改道到浏览器，
+ * 那是另一套优先级，不该在这里顺手改掉。
+ */
+fun RuleTarget.isDisabled(packageManager: PackageManager?): Boolean {
+    if (packageName.isBlank() || packageManager == null) return false
+    val info = runCatching { packageManager.getApplicationInfo(packageName, 0) }.getOrNull() ?: return false
+    if (info.enabled) return false
+    return runCatching { packageManager.getLaunchIntentForPackage(packageName) }.getOrNull() == null
+}
+
 fun RuleTarget.isInstalled(packageManager: PackageManager?): Boolean {
     if (packageName.isBlank() || packageManager == null) return true
     // 用单调时钟：用户手动改系统时间时 currentTimeMillis 会跳，
