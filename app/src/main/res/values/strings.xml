@@ -778,6 +778,8 @@
     <string name="settings_backup_import_legacy">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；这份备份不含分组，规则已按现有分组重新归类</string>
     <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条</string>
     <string name="settings_backup_import_done_undoable">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；导入前的规则已存快照，可在规则页「更多」里恢复</string>
+    <string name="settings_backup_import_side_restored">另恢复：记录 %1$d 条 · 跳转历史 %2$d 条 · 邮箱词表 %3$d 词</string>
+    <string name="settings_backup_import_confirm_redacted">这份备份没包含 %1$d 项授权码（导出时关掉了「包含授权码」），导入后要重新填</string>
     <string name="settings_backup_failed">备份文件读写失败</string>
     <string name="settings_backup_import_confirm_title">导入这份备份？</string>
     <string name="settings_backup_import_confirm_summary">备份里有 %1$d 条规则、%4$d 个分组、%5$d 项设置。导入后本地规则会被换成这 %1$d 条（当前 %2$d 条），不在备份里的 %3$d 条会被清掉。导入前会自动存一份当前规则的快照，导错了可以在规则页「更多 → 恢复上次清空」里换回来。</string>
@@ -810,10 +812,23 @@
     <string name="diagnostics_chain_hint">刚复制完这行时间没变：要么模块没生效 / 被系统限制，要么 hook 的粗筛把这段丢了（启用规则的触发正则一条都没命中）。时间变了却没弹岛，看下面的规则与测试。</string>
     <string name="diagnostics_chain_hint_shizuku">Shizuku 方案是自己在 App 内读剪贴板：刚复制完这行时间没变，说明没轮到读（监听服务没起来，看首页的权限与监听状态）；时间变了却没弹岛，看下面的规则与测试。</string>
     <string name="diagnostics_chain_refresh">刷新</string>
+
+    <!-- 点链接拦截：判定在 system_server 里，界面上只有结果，靠「最近一次接管」这行时间戳分辨 hook 在不在 -->
+    <string name="diagnostics_link_probe">点链接拦截</string>
+    <string name="diagnostics_link_off">没开启，点链接照旧由原应用处理</string>
+    <string name="diagnostics_link_no_apps">已开启，但还没选应用，等于不拦</string>
+    <string name="diagnostics_link_apps">已开启，%1$d 个应用里的链接会先交给规则</string>
+    <string name="diagnostics_link_last">最近一次接管：%1$s</string>
+    <string name="diagnostics_link_never">还没接管过链接</string>
+    <string name="diagnostics_link_hint">开好之后去名单里的应用点一次链接，再回来刷这一栏：有时间说明 hook 正常，一直没时间就去 LSPosed 里确认本模块已勾选、作用域生效后重启。</string>
+    <string name="link_intercept_manage">管理拦截应用</string>
     <string name="diagnostics_copy_report">复制诊断报告</string>
     <string name="diagnostics_share_report">分享诊断报告</string>
     <string name="diagnostics_report_title">HyperCopy 诊断报告 %1$s</string>
     <string name="diagnostics_report_stats">规则库 %1$d 条 · 命中 %2$d 条 · 静态问题 %3$d 项</string>
+    <string name="diagnostics_report_link_off">点链接拦截：没开启</string>
+    <string name="diagnostics_report_link_on">点链接拦截：已开启，%1$d 个应用 · 最近接管 %2$s</string>
+    <string name="diagnostics_report_link_never">点链接拦截：已开启，%1$d 个应用 · 还没接管过</string>
     <string name="toast_share_failed">没有可用的分享入口</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string>

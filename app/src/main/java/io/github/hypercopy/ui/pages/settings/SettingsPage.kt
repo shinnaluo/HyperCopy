@@ -244,7 +244,8 @@ internal fun SettingsPage(
                 preview.rulesRemoved,
                 preview.groupsInBackup,
                 preview.prefsCount,
-            ) + importExtraLine(preview) + importExtrasLine(preview) + importMailLine(preview) + BackupStampLine(preview.exportedAt)
+            ) + importExtraLine(preview) + importExtrasLine(preview) + importMailLine(preview) +
+                importRedactedLine(preview) + BackupStampLine(preview.exportedAt)
         },
         show = backup.showImportConfirm,
         onDismissRequest = {
@@ -445,6 +446,23 @@ private fun importMailLine(preview: FullBackup.Preview): String =
         "\n" + stringResource(
             R.string.settings_backup_import_confirm_mail,
             preview.mailHintsInBackup,
+        )
+    } else {
+        ""
+    }
+
+/**
+ * 备份里被脱敏跳过的凭据：导出时关掉「包含授权码」才会有。
+ *
+ * 这份文件照样能完整恢复其它一切，唯独这几项是空着的——不说一句，用户会以为
+ * 邮箱验证码也跟着搬过来了，直到下一次收信才发现没配置。
+ */
+@Composable
+private fun importRedactedLine(preview: FullBackup.Preview): String =
+    if (preview.redactedInBackup > 0) {
+        "\n" + stringResource(
+            R.string.settings_backup_import_confirm_redacted,
+            preview.redactedInBackup,
         )
     } else {
         ""

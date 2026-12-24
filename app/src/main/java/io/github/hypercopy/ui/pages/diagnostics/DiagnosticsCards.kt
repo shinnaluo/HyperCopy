@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.pages.diagnostics
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,15 +8,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleAuditIssue
 import io.github.hypercopy.data.rules.RuleAuditKind
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.link.LinkInterceptProbe
 import io.github.hypercopy.sms.SmsCodeNotifier
+import io.github.hypercopy.ui.activities.LinkInterceptAppsActivity
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
+import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
@@ -154,6 +164,99 @@ internal fun RuleAuditCard(
             }
         }
     }
+}
+
+/**
+ * 点链接拦截到底有没有在跑。
+ *
+ * 这个功能的判定发生在 system_server 里，App 这边看不到过程，只能看结果：
+ * 开关开着、名单也选了，点链接却照旧由原 App 打开——到底哪一步断了？
+ * 落点（[io.github.hypercopy.clipboard.handling.LinkInterceptActivity]）会记一行时间，
+ * 于是「这一行有没有时间」就够了：有时间 = hook 在跑，没时间 = hook 没装上或没勾选模块。
+ */
+@Composable
+internal fun LinkInterceptCard() {
+    val context = LocalContext.current.applicationContext
+    var enabled by remember { mutableStateOf(false) }
+    var packageCount by remember { mutableStateOf(0) }
+    var event by remember { mutableStateOf<LinkInterceptProbe.Event?>(null) }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(tick) {
+        val settings = SettingsRepository(context)
+        enabled = runCatching { settings.readLinkInterceptEnabled() }.getOrDefault(false)
+        packageCount = runCatching { settings.readLinkInterceptPackages().size }.getOrDefault(0)
+        event = LinkInterceptProbe.read(context)
+    }
+    Card {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(DiagnosticsMargin),
+            verticalArrangement = Arrangement.spacedBy(SpacingXs),
+        ) {
+            Text(
+                text = stringResource(R.string.diagnostics_link_probe),
+                style = MiuixTheme.textStyles.headline1,
+            )
+            Text(
+                text = when {
+                    !enabled -> stringResource(R.string.diagnostics_link_off)
+                    packageCount == 0 -> stringResource(R.string.diagnostics_link_no_apps)
+                    else -> stringResource(R.string.diagnostics_link_apps, packageCount)
+                },
+                style = MiuixTheme.textStyles.body2,
+                // 开着却没选应用，和没开没区别：这不是「正常」也不是「坏了」，单独标一档
+                color = diagnosticColor(
+                    when {
+                        !enabled -> DiagnosticLevel.Neutral
+                        packageCount == 0 -> DiagnosticLevel.Warn
+                        else -> DiagnosticLevel.Neutral
+                    },
+                ),
+            )
+            Text(
+                text = event?.let {
+                    stringResource(R.string.diagnostics_link_last, linkEventText(it))
+                } ?: stringResource(R.string.diagnostics_link_never),
+                style = MiuixTheme.textStyles.body2,
+                color = diagnosticColor(
+                    if (event == null && enabled && packageCount > 0) {
+                        DiagnosticLevel.Warn
+                    } else {
+                        DiagnosticLevel.Neutral
+                    },
+                ),
+            )
+            Text(
+                text = stringResource(R.string.diagnostics_link_hint),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    text = stringResource(R.string.link_intercept_manage),
+                    onClick = {
+                        context.startActivity(
+                            Intent(context, LinkInterceptAppsActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                        // 从名单页回来时名单可能变了，回来先按旧值显示也没关系：点刷新就对上
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = stringResource(R.string.diagnostics_chain_refresh),
+                    onClick = { tick++ },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** 最近一次接管的显示：时间 · 来源 App · 站点。来源和站点缺哪个少哪个。 */
+private fun linkEventText(event: LinkInterceptProbe.Event): String = buildString {
+    append(AppTimeText.stampSeconds(event.at))
+    if (event.source.isNotBlank()) append(" · ").append(event.source)
+    if (event.host.isNotBlank()) append(" · ").append(event.host)
 }
 
 /** 命中次数只增不减，用久了排序就被几条老规则占住；给一个清零出口。 */

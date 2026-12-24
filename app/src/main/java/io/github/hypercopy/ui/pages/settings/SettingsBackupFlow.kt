@@ -15,6 +15,7 @@ import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.ui.framework.toast
+import io.github.hypercopy.ui.framework.toastLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -184,8 +185,21 @@ internal class SettingsBackupFlow(
                 // 开关都是 Compose 状态，导入完让上层重读；不重建 Activity 是为了留在设置页，
                 // 也顺带把桌面图标、日志级别、监听服务这些副作用重放一遍
                 onSettingsImported()
-                context.toast(
-                    if (result.groupsRestored) {
+                // 三段附属数据的条数单独补一句：主文案只说设置与规则，用户看不到记录、
+                // 跳转历史、邮箱词表到底回没回来——这几项恰恰是「换机之后才发现少了」的东西
+                val sideRestored = result.eventsRestored + result.historyRestored + result.mailHintsRestored
+                val sideLine = if (sideRestored > 0) {
+                    "\n" + context.getString(
+                        R.string.settings_backup_import_side_restored,
+                        result.eventsRestored,
+                        result.historyRestored,
+                        result.mailHintsRestored,
+                    )
+                } else {
+                    ""
+                }
+                context.toastLong(
+                    (if (result.groupsRestored) {
                         context.getString(
                             if (result.snapshotSaved) {
                                 R.string.settings_backup_import_done_undoable
@@ -203,7 +217,7 @@ internal class SettingsBackupFlow(
                             result.rulesWritten,
                             result.rulesRemoved,
                         )
-                    },
+                    }) + sideLine,
                 )
             }
         }

@@ -105,11 +105,19 @@ internal fun ResultCard(
             // 排查问题要贴给别人看，逐条截图太费劲：复制到剪贴板，或直接发到聊天/笔记里
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 val reportText = {
+                    // 报告要能自己说明环境：点链接拦截开没开、名单几个、最近接管的时间
+                    val settings = io.github.hypercopy.data.settings.SettingsRepository(context)
+                    val linkOn = runCatching { settings.readLinkInterceptEnabled() }.getOrDefault(false)
+                    val linkApps = runCatching { settings.readLinkInterceptPackages().size }.getOrDefault(0)
+                    val linkLast = io.github.hypercopy.link.LinkInterceptProbe.read(context)?.at ?: 0L
                     buildReportText(
                         context = context,
                         report = report,
                         ruleCount = ruleCount,
                         auditIssueCount = auditIssueCount,
+                        linkInterceptEnabled = linkOn,
+                        linkInterceptApps = linkApps,
+                        linkInterceptLastAt = linkLast,
                     )
                 }
                 TextButton(

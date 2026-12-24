@@ -147,6 +147,13 @@ object FullBackup {
         val historyInBackup: Int = -1,
         /** 备份里的邮箱词表词条数；-1 表示缺失（format 5 及更早）。 */
         val mailHintsInBackup: Int = -1,
+        /**
+         * 导出时被脱敏跳过的凭据项数（导出中心的「包含授权码」关着时才会有）。
+         *
+         * 备份本身是完整的，只是这几项没写进来。不在确认框里说一句，用户导完会以为
+         * 邮箱验证码也搬过来了，实际每台机都得重填一次授权码。
+         */
+        val redactedInBackup: Int = 0,
     )
 
     fun preview(context: Context, text: String): Preview? {
@@ -183,6 +190,7 @@ object FullBackup {
             mailHintsInBackup = root.optJSONObject("mailHints")?.let { hints ->
                 listOf("strong", "weak", "negative").sumOf { key -> hints.optJSONArray(key)?.length() ?: 0 }
             } ?: -1,
+            redactedInBackup = root.optJSONArray("redacted")?.length() ?: 0,
         )
     }
 

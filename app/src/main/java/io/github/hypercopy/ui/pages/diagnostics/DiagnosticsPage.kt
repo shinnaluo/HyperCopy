@@ -38,6 +38,7 @@ import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
+import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -195,6 +196,9 @@ fun DiagnosticsPage(
 
             // 复制了没反应，是 hook 没送来还是规则没命中？这行时间戳直接回答
             item { ClipboardChainCard() }
+
+            // 点链接拦截跑在 system_server 里，界面上只有结果；这张卡把「hook 在不在跑」摊开
+            item { LinkInterceptCard() }
     
 
             // 规则库体检：重复项以前只能在规则页筛出来再点清理，这里直接给结论和出口
@@ -345,6 +349,9 @@ internal fun buildReportText(
     report: DiagnosticsReport,
     ruleCount: Int = 0,
     auditIssueCount: Int = 0,
+    linkInterceptEnabled: Boolean = false,
+    linkInterceptApps: Int = 0,
+    linkInterceptLastAt: Long = 0L,
 ): String {
     val sb = StringBuilder()
     // 版本号走 PackageManager 读，工程没开 buildConfig，拿不到 BuildConfig.VERSION_NAME
@@ -359,6 +366,19 @@ internal fun buildReportText(
             report.items.count { it.verdict == RuleVerdict.Matched },
             auditIssueCount,
         ),
+    )
+    // 点链接拦截是另一条链路（跑在 system_server 里），报告里带一行，对方一眼能看出
+    // 「这条链接为什么不归 HyperCopy 管」是没开，还是开了但队列里一个应用都没有
+    sb.appendLine(
+        when {
+            !linkInterceptEnabled -> context.getString(R.string.diagnostics_report_link_off)
+            linkInterceptLastAt > 0L -> context.getString(
+                R.string.diagnostics_report_link_on,
+                linkInterceptApps,
+                AppTimeText.stampSeconds(linkInterceptLastAt),
+            )
+            else -> context.getString(R.string.diagnostics_report_link_never, linkInterceptApps)
+        },
     )
     val chosen = report.chosen
     if (chosen == null) {

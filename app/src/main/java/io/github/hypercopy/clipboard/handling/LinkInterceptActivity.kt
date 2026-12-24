@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import io.github.hypercopy.Config
 import io.github.hypercopy.link.LinkInterceptPolicy
+import io.github.hypercopy.link.LinkInterceptProbe
 
 /**
  * 应用内点链接拦截的落点：hook 在 system_server 里把第三方 App 的 `ACTION_VIEW` 改道到这里，
@@ -35,6 +36,8 @@ class LinkInterceptActivity : Activity() {
         val caller = intent?.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER).orEmpty()
         finish()
         if (!isAcceptable(url)) return
+        // 走到这里说明 hook 已经改道成功了：记一行时间，诊断页据此区分「hook 没装」和「装上了但没命中」
+        LinkInterceptProbe.record(applicationContext, caller, url)
         // 0 延迟也要排队：规则匹配要读文件、编译正则、问 PackageManager，不能落在主线程上
         ClipboardTextReceiver.postDelayed(0L) {
             ClipboardTextHandler.handle(applicationContext, url, caller, userInitiated = true)
