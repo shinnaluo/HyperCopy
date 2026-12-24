@@ -232,7 +232,7 @@ internal fun LinkInterceptCard() {
             )
             Row(modifier = Modifier.fillMaxWidth()) {
                 TextButton(
-                    text = stringResource(R.string.link_intercept_manage),
+                    text = stringResource(R.string.link_intercept_apps),
                     onClick = {
                         context.startActivity(
                             Intent(context, LinkInterceptAppsActivity::class.java)

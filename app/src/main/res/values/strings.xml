@@ -821,7 +821,6 @@
     <string name="diagnostics_link_last">最近一次接管：%1$s</string>
     <string name="diagnostics_link_never">还没接管过链接</string>
     <string name="diagnostics_link_hint">开好之后去名单里的应用点一次链接，再回来刷这一栏：有时间说明 hook 正常，一直没时间就去 LSPosed 里确认本模块已勾选、作用域生效后重启。</string>
-    <string name="link_intercept_manage">管理拦截应用</string>
     <string name="diagnostics_copy_report">复制诊断报告</string>
     <string name="diagnostics_share_report">分享诊断报告</string>
     <string name="diagnostics_report_title">HyperCopy 诊断报告 %1$s</string>
