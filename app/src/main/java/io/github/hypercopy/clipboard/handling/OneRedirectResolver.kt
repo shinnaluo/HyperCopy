@@ -27,7 +27,10 @@ object OneRedirectResolver {
     private const val MAX_BODY_CHARS = 64 * 1024
 
     fun resolve(url: String): String {
-        var current = normalizeUrl(url)
+        // 先剥「接口式中转」的外壳：这类链服务器永远回 200，跟跳跟不出东西，
+        // 真地址就在 url/target 这类参数里。剥不出来原样返回。
+        // 这里只改「拿来匹配的地址」，不参与任何优先级判定。
+        var current = RelayLinkUnwrapper.unwrap(normalizeUrl(url))
         val visited = mutableSetOf(current)
         var hops = 0
         while (hops < MAX_HOPS) {
