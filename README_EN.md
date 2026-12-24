@@ -312,6 +312,10 @@ Upstream has been inactive for a long time, so this repository is maintained ind
 - [Roadmap](docs/ROADMAP.md): what is done and what is left on the code-extraction line, with trade-offs and acceptance criteria.
 - [Rule writing guide](docs/rules-writing-guide.md): fields, regexes, template variables, examples.
 - [Rule architecture](docs/rules-architecture.md): the full chain from clipboard to launch.
+- [Compatibility](docs/compatibility.md): requirements, known OS differences, how to report a device.
+- [Contributing](docs/contributing.md): build, acceptance, and the four hard rules.
+- [Translations](docs/translations.md): Chinese is the source language; key-set and placeholder rules.
+- [Screenshots](docs/screenshots.md): which shots are needed, how to take them, where to put them.
 - [Agent skill](skills/hypercopy/SKILL.md): entry point for the bundled skill.
 
 ---
