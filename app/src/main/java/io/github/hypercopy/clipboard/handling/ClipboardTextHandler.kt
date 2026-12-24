@@ -19,6 +19,7 @@ import io.github.hypercopy.data.rules.RuleUsageStore
 import io.github.hypercopy.data.rules.orderRulesByUsage
 import io.github.hypercopy.data.rules.stripTrackingParams
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.notify.FrozenTargetNotice
 import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.parseIntent
 import io.github.hypercopy.data.rules.resolveInputUrl
@@ -253,6 +254,15 @@ object ClipboardTextHandler {
                 R.string.event_detail_target_disabled,
                 rule.name,
                 context.packageLabel(targetPackageName),
+            )
+            // 冻结态下这一跳基本不会成功。只在记录里写一行等于什么都没说——用户翻不到记录，
+            // 只会觉得「复制了没反应」，所以补一条能直接解冻的提醒，跳照发（万一系统仍能接住）
+            FrozenTargetNotice.post(
+                context,
+                targetPackageName,
+                context.packageLabel(targetPackageName),
+                input,
+                source,
             )
         }
         if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {

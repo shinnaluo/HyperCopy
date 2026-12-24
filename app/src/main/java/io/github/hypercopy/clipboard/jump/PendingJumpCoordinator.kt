@@ -851,7 +851,10 @@ object PendingJumpCoordinator {
         launch: () -> Boolean,
     ) {
         if (!clearClipboardAfterJump) {
-            onLaunched(launch())
+            val launched = launch()
+            // 清空和写回是互斥的：清空了就不再塞一条回去，否则等于刚擦干净又抹上一道
+            if (launched) ClipboardCleanCopy.replaceAfterJump(context, expectedText)
+            onLaunched(launched)
             return
         }
         ClipboardClearAfterJump.launchAfterClear(context, expectedText, launch) { launched ->

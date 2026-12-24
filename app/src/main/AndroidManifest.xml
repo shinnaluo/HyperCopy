@@ -262,6 +262,11 @@
             android:name=".sms.SmsCodeFillReceiver"
             android:exported="false" />
 
+        <!-- 「解冻并打开」的落点：只由本应用自己的 PendingIntent 触发，不导出 -->
+        <receiver
+            android:name=".clipboard.handling.FrozenTargetReceiver"
+            android:exported="false" />
+
         <!-- IMAP 兜底的定时闹钟：每 15 分钟一次，自己排下一轮 -->
         <receiver
             android:name=".mail.MailCodePollReceiver"

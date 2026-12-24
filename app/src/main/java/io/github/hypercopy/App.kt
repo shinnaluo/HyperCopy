@@ -3,6 +3,7 @@ package io.github.hypercopy
 import android.app.Application
 import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.AppIoScope
+import io.github.hypercopy.data.rules.BootstrapRules
 import io.github.hypercopy.data.rules.TriggerIndexSync
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.link.LinkInterceptSync
@@ -20,6 +21,9 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
         XposedServiceHelper.registerListener(this)
         ClipboardMonitorController.startForCurrentMode(this)
         AppIoScope.launch {
+            // 首次安装铺一份内置规则：装完就能用，不必先联网去规则仓库一条条点。
+            // 放在最前面：后面两步都要读规则，先把底子铺好，同步出去的索引才是全的。
+            BootstrapRules.ensureSeeded(this@App)
             // 邮箱验证码的 IMAP 兜底闹钟：进程一起来就重排一次（重启、升级后系统闹钟会被清掉）。
             // 读配置是现成的，但 `setAndAllowWhileIdle` 是一次到 AlarmManagerService 的 binder 调用，
             // 冷启动主线程上没有理由等它 —— 排晚几十毫秒对「下一次检查」毫无影响。

@@ -938,7 +938,14 @@
     <string name="event_detail_target_disabled">目标 App 已停用（冻结）：%1$s → %2$s</string>
     <string name="quick_entry_empty">没有可处理的文字</string>
     <string name="link_intercept">点链接拦截</string>
-    <string name="link_intercept_summary">在选定应用里点网页链接时，先按规则处理这一次；没命中规则照旧直接打开</string>
+    <string name="link_intercept_summary">在选定应用里点网页链接时，先按规则处理这一次；没命中规则照旧直接打开。把应用加进模块作用域后，应用内网页里的分享链接也能接管</string>
     <string name="link_intercept_apps">拦截哪些应用</string>
     <string name="link_intercept_apps_summary">只有名单里的应用点链接才会被接管，一个都不选就不拦</string>
+    <string name="frozen_target_channel_name">目标应用被冻结</string>
+    <string name="frozen_target_channel_description">规则命中、但目标应用被冻结时的提醒，可直接解冻并打开</string>
+    <string name="frozen_target_title">%1$s 已被冻结</string>
+    <string name="frozen_target_text">复制的内容认出来了，但这个应用现在是冻结状态，点了也打不开</string>
+    <string name="frozen_target_action_unfreeze">解冻并打开</string>
+    <string name="frozen_target_unfreeze_ok">已解冻 %1$s，正在打开</string>
+    <string name="frozen_target_unfreeze_failed">解冻没成功，请在系统设置里手动启用 %1$s</string>
 </resources>

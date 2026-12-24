@@ -1,0 +1,1542 @@
+{
+ "version": 1,
+ "rules": [
+  {
+   "id": "b",
+   "name": "B站视频",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*bilibili\\.com/video/(?:BV[0-9A-Za-z]+|av\\d+).*",
+   "parameterRegex": "(BV[0-9A-Za-z]+|av\\d+)",
+   "triggerRegexes": [
+    ".*bilibili\\.com/video/(?:BV[0-9A-Za-z]+|av\\d+).*"
+   ],
+   "extractionRegexes": [
+    "(BV[0-9A-Za-z]+|av\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "bilibili://video/${r1}",
+    "packageName": "com.example.piliplus",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1787746813151
+  },
+  {
+   "id": "b_2",
+   "name": "B站直播",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*live\\.bilibili\\.com/(?:h5/)?\\d+.*",
+   "parameterRegex": "live\\.bilibili\\.com/(?:h5/)?(\\d+)",
+   "triggerRegexes": [
+    ".*live\\.bilibili\\.com/(?:h5/)?\\d+.*"
+   ],
+   "extractionRegexes": [
+    "live\\.bilibili\\.com/(?:h5/)?(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "bilibili://live/${r1}",
+    "packageName": "com.example.piliplus",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1787746823775
+  },
+  {
+   "id": "b_3",
+   "name": "B站动态",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*[tm]\\.bilibili\\.com/(?:opus/|dynamic/)?\\d+.*",
+   "parameterRegex": "[tm]\\.bilibili\\.com/(?:opus/|dynamic/)?(\\d+)",
+   "triggerRegexes": [
+    ".*[tm]\\.bilibili\\.com/(?:opus/|dynamic/)?\\d+.*"
+   ],
+   "extractionRegexes": [
+    "[tm]\\.bilibili\\.com/(?:opus/|dynamic/)?(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "bilibili://following/detail/${r1}",
+    "packageName": "com.example.piliplus",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796487077213
+  },
+  {
+   "id": "bili_short_plus",
+   "name": "B站短链",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*(?:b23\\.tv|bili22\\.cn|bili23\\.cn|bili33\\.cn|bili2233\\.cn).*",
+   "parameterRegex": "/(video|bangumi/play|opus)/([A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*(?:b23\\.tv|bili22\\.cn|bili23\\.cn|bili33\\.cn|bili2233\\.cn).*"
+   ],
+   "extractionRegexes": [
+    "/(video|bangumi/play|opus)/([A-Za-z0-9]+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "bilibili://${raw:r1_1}/${r1_2}",
+    "packageName": "com.example.piliplus",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796744995603
+  },
+  {
+   "id": "b_4",
+   "name": "B站",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:bilibili\\.com|bilibili\\.cn|bilibili\\.tv|m\\.acg\\.tv|bilibili\\.smgbb\\.cn).*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:bilibili\\.com|bilibili\\.cn|bilibili\\.tv|m\\.acg\\.tv|bilibili\\.smgbb\\.cn).*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.example.piliplus",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "bili_official_video",
+   "name": "B站官方视频（哔哩哔哩）",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*bilibili\\.com/video/(?:BV[0-9A-Za-z]+|av\\d+).*",
+   "parameterRegex": "(BV[0-9A-Za-z]+|av\\d+)",
+   "triggerRegexes": [
+    ".*bilibili\\.com/video/(?:BV[0-9A-Za-z]+|av\\d+).*"
+   ],
+   "extractionRegexes": [
+    "(BV[0-9A-Za-z]+|av\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "bilibili://video/${r1}",
+    "packageName": "tv.danmaku.bili",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796730000000
+  },
+  {
+   "id": "bili_official_live",
+   "name": "B站官方直播（哔哩哔哩）",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*live\\.bilibili\\.com/(?:h5/)?\\d+.*",
+   "parameterRegex": "live\\.bilibili\\.com/(?:h5/)?(\\d+)",
+   "triggerRegexes": [
+    ".*live\\.bilibili\\.com/(?:h5/)?\\d+.*"
+   ],
+   "extractionRegexes": [
+    "live\\.bilibili\\.com/(?:h5/)?(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "bilibili://live/${r1}",
+    "packageName": "tv.danmaku.bili",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796730000100
+  },
+  {
+   "id": "bili_official_dynamic",
+   "name": "B站官方动态（哔哩哔哩）",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*[tm]\\.bilibili\\.com/(?:opus/|dynamic/)?\\d+.*",
+   "parameterRegex": "[tm]\\.bilibili\\.com/(?:opus/|dynamic/)?(\\d+)",
+   "triggerRegexes": [
+    ".*[tm]\\.bilibili\\.com/(?:opus/|dynamic/)?\\d+.*"
+   ],
+   "extractionRegexes": [
+    "[tm]\\.bilibili\\.com/(?:opus/|dynamic/)?(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "bilibili://following/detail/${r1}",
+    "packageName": "tv.danmaku.bili",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796730000200
+  },
+  {
+   "id": "bili_official_short",
+   "name": "B站官方短链（哔哩哔哩）",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*(?:b23\\.tv|bili22\\.cn|bili23\\.cn|bili33\\.cn|bili2233\\.cn).*",
+   "parameterRegex": "/(video|bangumi/play|opus)/([A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*(?:b23\\.tv|bili22\\.cn|bili23\\.cn|bili33\\.cn|bili2233\\.cn).*"
+   ],
+   "extractionRegexes": [
+    "/(video|bangumi/play|opus)/([A-Za-z0-9]+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "bilibili://${raw:r1_1}/${r1_2}",
+    "packageName": "tv.danmaku.bili",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796730000300
+  },
+  {
+   "id": "bili_intl_video",
+   "name": "B站国际版视频（哔哩哔哩国际版）",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*bilibili\\.com/video/(?:BV[0-9A-Za-z]+|av\\d+).*",
+   "parameterRegex": "(BV[0-9A-Za-z]+|av\\d+)",
+   "triggerRegexes": [
+    ".*bilibili\\.com/video/(?:BV[0-9A-Za-z]+|av\\d+).*"
+   ],
+   "extractionRegexes": [
+    "(BV[0-9A-Za-z]+|av\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "bilibili://video/${r1}",
+    "packageName": "com.bilibili.app.in",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796730000400
+  },
+  {
+   "id": "bili_intl_short",
+   "name": "B站国际版短链（哔哩哔哩国际版）",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*(?:b23\\.tv|bili22\\.cn|bili23\\.cn|bili33\\.cn|bili2233\\.cn).*",
+   "parameterRegex": "/(video|bangumi/play|opus)/([A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*(?:b23\\.tv|bili22\\.cn|bili23\\.cn|bili33\\.cn|bili2233\\.cn).*"
+   ],
+   "extractionRegexes": [
+    "/(video|bangumi/play|opus)/([A-Za-z0-9]+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "bilibili://${raw:r1_1}/${r1_2}",
+    "packageName": "com.bilibili.app.in",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796730000500
+  },
+  {
+   "id": "115_5",
+   "name": "115分享链接（云取）",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "^(?![\\s\\S]*(?:pwd=|password=|提取码|访问码))(?![\\s\\S]*115(?:cdn)?\\.com/s/[A-Za-z0-9]+#)[\\s\\S]*115(?:cdn)?\\.com/s/[A-Za-z0-9]+",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "^(?![\\s\\S]*(?:pwd=|password=|提取码|访问码))(?![\\s\\S]*115(?:cdn)?\\.com/s/[A-Za-z0-9]+#)[\\s\\S]*115(?:cdn)?\\.com/s/[A-Za-z0-9]+"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.yunget.app",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "115",
+   "name": "115分享链接",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*115(?:cdn)?\\.com/s/[A-Za-z0-9]+[^\\s]*(?:pwd=|password=|提取码|访问码).*",
+   "parameterRegex": "(https?://[^\\s]*?115(?:cdn)?\\.com/s/[A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*115(?:cdn)?\\.com/s/[A-Za-z0-9]+[^\\s]*(?:pwd=|password=|提取码|访问码).*"
+   ],
+   "extractionRegexes": [
+    "(https?://[^\\s]*?115(?:cdn)?\\.com/s/[A-Za-z0-9]+)",
+    "(?:password=|(?:访问码|提取码)\\s*[:：]?\\s*)([A-Za-z0-9]{4})"
+   ],
+   "target": {
+    "type": "url",
+    "template": "oof.disk://openurl/${raw:r1}?password=${r2}",
+    "packageName": "com.ylmf.androidclient",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457
+  },
+  {
+   "id": "115_hash_code",
+   "name": "115井号链接",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*115(?:cdn)?\\.com/s/[A-Za-z0-9]+#[A-Za-z0-9]{4}.*",
+   "parameterRegex": "(https?://[^\\s#]*?115(?:cdn)?\\.com/s/[A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*115(?:cdn)?\\.com/s/[A-Za-z0-9]+#[A-Za-z0-9]{4}.*"
+   ],
+   "extractionRegexes": [
+    "(https?://[^\\s#]*?115(?:cdn)?\\.com/s/[A-Za-z0-9]+)",
+    "#([A-Za-z0-9]{4})"
+   ],
+   "target": {
+    "type": "url",
+    "template": "oof.disk://openurl/${raw:r1}?password=${r2}",
+    "packageName": "com.ylmf.androidclient",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763
+  },
+  {
+   "id": "115_2",
+   "name": "115分享链接（无访问码）",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*115(?:cdn)?\\.com/s/[A-Za-z0-9]+.*",
+   "parameterRegex": "(https?://[^\\s]*?115(?:cdn)?\\.com/s/[A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*115(?:cdn)?\\.com/s/[A-Za-z0-9]+.*"
+   ],
+   "extractionRegexes": [
+    "(https?://[^\\s]*?115(?:cdn)?\\.com/s/[A-Za-z0-9]+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "oof.disk://openurl/${raw:r1}",
+    "packageName": "com.ylmf.androidclient",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457
+  },
+  {
+   "id": "115_3",
+   "name": "115磁力链接",
+   "category": "text",
+   "actionMode": "direct_open",
+   "matchRegex": "magnet:\\?xt=urn:btih:[A-Za-z0-9]{32,40}",
+   "parameterRegex": "(magnet:\\?xt=urn:btih:[^\\s]+)",
+   "triggerRegexes": [
+    "magnet:\\?xt=urn:btih:[A-Za-z0-9]{32,40}"
+   ],
+   "extractionRegexes": [
+    "(magnet:\\?xt=urn:btih:[^\\s]+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "",
+    "packageName": "com.ylmf.androidclient",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457
+  },
+  {
+   "id": "115_4",
+   "name": "115电驴链接",
+   "category": "text",
+   "actionMode": "direct_open",
+   "matchRegex": "ed2k://\\|file\\|[^|\\r\\n]{1,255}\\|\\d+\\|[0-9A-Fa-f]{32}\\|/",
+   "parameterRegex": "(ed2k://\\|file\\|[^|\\r\\n]{1,255}\\|\\d+\\|[0-9A-Fa-f]{32}\\|/)",
+   "triggerRegexes": [
+    "ed2k://\\|file\\|[^|\\r\\n]{1,255}\\|\\d+\\|[0-9A-Fa-f]{32}\\|/"
+   ],
+   "extractionRegexes": [
+    "(ed2k://\\|file\\|[^|\\r\\n]{1,255}\\|\\d+\\|[0-9A-Fa-f]{32}\\|/)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "",
+    "packageName": "com.ylmf.androidclient",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457
+  },
+  {
+   "id": "123_2",
+   "name": "123网盘（云取）",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "^(?![\\s\\S]*(?:pwd=|password=|提取码|访问码))[\\s\\S]*(?:123pan\\.com|123pan\\.cn|123(?:684|865|952|592)\\.com)",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "^(?![\\s\\S]*(?:pwd=|password=|提取码|访问码))[\\s\\S]*(?:123pan\\.com|123pan\\.cn|123(?:684|865|952|592)\\.com)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.yunget.app",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "123_3",
+   "name": "123网盘",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*(?:123pan\\.com|123pan\\.cn|123(?:684|865|952|592)\\.com).*",
+   "parameterRegex": "\\/s\\/([^#&?.\\/\\s]+)",
+   "triggerRegexes": [
+    ".*(?:123pan\\.com|123pan\\.cn|123(?:684|865|952|592)\\.com).*"
+   ],
+   "extractionRegexes": [
+    "\\/s\\/([^#&?.\\/\\s]+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "pan://umeng.com/share/list?sharePwd=${code}&_sdk_=umeng&action=share_list&shareKey=${r1}",
+    "packageName": "com.mfcloudcalculate.networkdisk",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796487084605
+  },
+  {
+   "id": "app_3",
+   "name": "百度网盘（云取）",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "^(?![\\s\\S]*(?:pwd=|password=|提取码|访问码))[\\s\\S]*(?:pan|yun)\\.baidu\\.com",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "^(?![\\s\\S]*(?:pwd=|password=|提取码|访问码))[\\s\\S]*(?:pan|yun)\\.baidu\\.com"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.yunget.app",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "baidu_pwd",
+   "name": "百度网盘带码链接",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*(?:pan|yun)\\.baidu\\.com/s/1[A-Za-z0-9_-]+.*(?:pwd=|password=|提取码|访问码).*",
+   "parameterRegex": "/s/(1[A-Za-z0-9_-]+)",
+   "triggerRegexes": [
+    ".*(?:pan|yun)\\.baidu\\.com/s/1[A-Za-z0-9_-]+.*(?:pwd=|password=|提取码|访问码).*"
+   ],
+   "extractionRegexes": [
+    "/s/(1[A-Za-z0-9_-]+)",
+    "(?:[?&]pwd=|password=|(?:提取码|访问码)\\s*[:：]?\\s*)([A-Za-z0-9]{4})"
+   ],
+   "target": {
+    "type": "url",
+    "template": "bdnetdisk://n/action.SHARE_LINK?m_n_v=8.3.0&surl=${r1}&pwd=${r2}",
+    "packageName": "com.baidu.netdisk",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763
+  },
+  {
+   "id": "cloud_link_百度网盘_com.baidu.netdisk",
+   "name": "百度网盘",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:pan|yun)\\.baidu\\.com.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:pan|yun)\\.baidu\\.com.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.baidu.netdisk",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1785929387000,
+   "extractionRegexes": []
+  },
+  {
+   "id": "app_10_2",
+   "name": "夸克网盘（云取）",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*pan\\.quark\\.cn.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*pan\\.quark\\.cn.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.yunget.app",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "cloud_link_夸克网盘_com.quark.clouddrive",
+   "name": "夸克网盘",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*pan\\.quark\\.cn.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*pan\\.quark\\.cn.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "qklink://www.uc.cn/b20b84fd735a8dd3f7541129bacc4e9a?action=open_url&url=${urlenc:input}",
+    "packageName": "com.quark.clouddrive",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1787748832718,
+   "extractionRegexes": []
+  },
+  {
+   "id": "app_12",
+   "name": "迅雷云盘（云取）",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*pan\\.xunlei\\.com.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*pan\\.xunlei\\.com.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.yunget.app",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "downloadprovider_13",
+   "name": "迅雷云盘",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*pan\\.xunlei\\.com.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*pan\\.xunlei\\.com.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.xunlei.downloadprovider",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796487053969,
+   "extractionRegexes": []
+  },
+  {
+   "id": "app_14",
+   "name": "阿里云盘（云取）",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "^(?![\\s\\S]*(?:pwd=|password=|提取码|访问码))[\\s\\S]*(?:aliyundrive|alipan)\\.com",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "^(?![\\s\\S]*(?:pwd=|password=|提取码|访问码))[\\s\\S]*(?:aliyundrive|alipan)\\.com"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.yunget.app",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "aliyun_share_pwd",
+   "name": "阿里云盘分享（带提取码）",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*(?:aliyundrive|alipan)\\.com/s/[A-Za-z0-9]+.*(?:pwd=|password=|提取码|访问码).*",
+   "parameterRegex": "/s/([A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*(?:aliyundrive|alipan)\\.com/s/[A-Za-z0-9]+.*(?:pwd=|password=|提取码|访问码).*"
+   ],
+   "extractionRegexes": [
+    "/s/([A-Za-z0-9]+)",
+    "(?:[?&]pwd=|password=|(?:提取码|访问码)\\s*[:：]?\\s*)([A-Za-z0-9]{4})"
+   ],
+   "target": {
+    "type": "url",
+    "template": "smartdrive://share/browse?shareId=${r1}&sharePwd=${r2}",
+    "packageName": "com.alicloud.databox",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763
+  },
+  {
+   "id": "aliyun_share",
+   "name": "阿里云盘分享",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*(?:aliyundrive|alipan)\\.com/s/[A-Za-z0-9]+.*",
+   "parameterRegex": "/s/([A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*(?:aliyundrive|alipan)\\.com/s/[A-Za-z0-9]+.*"
+   ],
+   "extractionRegexes": [
+    "/s/([A-Za-z0-9]+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "smartdrive://share/browse?shareId=${r1}",
+    "packageName": "com.alicloud.databox",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763
+  },
+  {
+   "id": "aliyun_friend",
+   "name": "阿里云盘好友分享",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*(?:aliyundrive|alipan)\\.com/t/[A-Za-z0-9]+.*",
+   "parameterRegex": "/t/([A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*(?:aliyundrive|alipan)\\.com/t/[A-Za-z0-9]+.*"
+   ],
+   "extractionRegexes": [
+    "/t/([A-Za-z0-9]+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "smartdrive://friendshare/browse?shareId=${r1}",
+    "packageName": "com.alicloud.databox",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763
+  },
+  {
+   "id": "app_16",
+   "name": "中国移动云盘（云取）",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*yun\\.139\\.com.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*yun\\.139\\.com.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.yunget.app",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "mcloud_17",
+   "name": "中国移动云盘",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*yun\\.139\\.com.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*yun\\.139\\.com.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.chinamobile.mcloud",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796487042620,
+   "extractionRegexes": []
+  },
+  {
+   "id": "tianyi_cloud_yunget",
+   "name": "天翼云盘（云取）",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*cloud\\.189\\.cn/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*cloud\\.189\\.cn/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.yunget.app",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "tianyi_cloud",
+   "name": "天翼云盘",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*cloud\\.189\\.cn/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*cloud\\.189\\.cn/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.cn21.ecloud",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "xianyu",
+   "name": "闲鱼",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "^(?=[\\s\\S]*(?:【闲鱼】|闲鱼[^\\n]{0,8}(?:发布|捡漏|闲置|转卖)))[\\s\\S]*[/.]tb\\.cn/",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "^(?=[\\s\\S]*(?:【闲鱼】|闲鱼[^\\n]{0,8}(?:发布|捡漏|闲置|转卖)))[\\s\\S]*[/.]tb\\.cn/",
+    ".*goofish\\.com.*",
+    ".*2\\.taobao\\.com.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "fleamarket://2.taobao.com/onepiece?h5Url=${urlenc:input}",
+    "packageName": "com.taobao.idlefish",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1783616641063,
+   "extractionRegexes": []
+  },
+  {
+   "id": "taobao_4",
+   "name": "淘宝短链",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*[/.]tb\\.cn/",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*[/.]tb\\.cn/"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.taobao.taobao",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "taobao_long_item",
+   "name": "淘宝长链",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*item\\.taobao\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*item\\.taobao\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.taobao.taobao",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "tmall_long_item",
+   "name": "天猫长链",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:detail|item)\\.tmall\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:detail|item)\\.tmall\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.tmall.wireless",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "taokouling",
+   "name": "淘口令",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "[_$￥₳€£][a-zA-Z0-9]{6,20}[_$￥₳€£]",
+   "parameterRegex": "([_$￥₳€£][a-zA-Z0-9]{6,20}[_$￥₳€£])",
+   "triggerRegexes": [
+    "[_$￥₳€£][a-zA-Z0-9]{6,20}[_$￥₳€£]"
+   ],
+   "extractionRegexes": [
+    "([_$￥₳€£][a-zA-Z0-9]{6,20}[_$￥₳€£])"
+   ],
+   "target": {
+    "type": "url",
+    "template": "",
+    "packageName": "com.taobao.taobao",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1783668225675
+  },
+  {
+   "id": "pinduoduo_goods_parse_open",
+   "name": "拼多多链接",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:yangkeduo|pinduoduo)\\.com.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:yangkeduo|pinduoduo)\\.com.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.xunmeng.pinduoduo",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1782844051565,
+   "extractionRegexes": []
+  },
+  {
+   "id": "jd",
+   "name": "京东链接",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:[/.]3\\.cn|[/.]jd\\.com)/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:[/.]3\\.cn|[/.]jd\\.com)/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "openapp.jdmobile://virtual?params={'category':'jump','des':'m','url':'${url:input}'}",
+    "packageName": "com.jingdong.app.mall",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1787746757691,
+   "extractionRegexes": []
+  },
+  {
+   "id": "alibaba_1688",
+   "name": "1688",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*[/.]1688\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*[/.]1688\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "wireless1688://ma.m.1688.com/plugin?url=${urlenc:input}",
+    "packageName": "com.alibaba.wireless",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763,
+   "extractionRegexes": []
+  },
+  {
+   "id": "cloud_link_小红书_com.xingin.xhs",
+   "name": "小红书",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*(?:xhslink\\.(?:cn|com)|xiaohongshu\\.com).*",
+   "parameterRegex": "\\/(?:discovery\\/)?(?:item|explore)\\/([a-f0-9A-F]+)",
+   "triggerRegexes": [
+    ".*xhslink\\.(?:cn|com).*",
+    ".*xiaohongshu\\.com\\/(?:discovery\\/)?(?:item|explore)\\/[a-f0-9A-F]+.*"
+   ],
+   "extractionRegexes": [
+    "\\/(?:discovery\\/)?(?:item|explore)\\/([a-f0-9A-F]+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "xhsdiscover://item/${r1}",
+    "packageName": "com.xingin.xhs",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1785676288469
+  },
+  {
+   "id": "douyin_long_video",
+   "name": "抖音长链",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*douyin\\.com/(?:share/)?(?:video|note)/\\d+.*",
+   "parameterRegex": "douyin\\.com/(?:share/)?(?:video|note)/(\\d+)",
+   "triggerRegexes": [
+    ".*douyin\\.com/(?:share/)?(?:video|note)/\\d+.*"
+   ],
+   "extractionRegexes": [
+    "douyin\\.com/(?:share/)?(?:video|note)/(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "snssdk1128://aweme/detail/${r1}",
+    "packageName": "com.ss.android.ugc.aweme",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444
+  },
+  {
+   "id": "douyin_short_webview_resolve",
+   "name": "抖音",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*v\\.douyin\\.com.*",
+   "parameterRegex": "/(?:note|video)/([^/?#]+)",
+   "triggerRegexes": [
+    ".*v\\.douyin\\.com.*"
+   ],
+   "extractionRegexes": [
+    "/(?:note|video)/([^/?#]+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "snssdk1128://aweme/detail/${r1}",
+    "packageName": "com.ss.android.ugc.aweme",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1782840891151
+  },
+  {
+   "id": "douyin_lite_long",
+   "name": "抖音长链（抖音极速版）",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*douyin\\.com/(?:share/)?(?:video|note)/\\d+.*",
+   "parameterRegex": "douyin\\.com/(?:share/)?(?:video|note)/(\\d+)",
+   "triggerRegexes": [
+    ".*douyin\\.com/(?:share/)?(?:video|note)/\\d+.*"
+   ],
+   "extractionRegexes": [
+    "douyin\\.com/(?:share/)?(?:video|note)/(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "snssdk2329://aweme/detail/${r1}",
+    "packageName": "com.ss.android.ugc.aweme.lite",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796730000700
+  },
+  {
+   "id": "douyin_lite_short",
+   "name": "抖音短链（抖音极速版）",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*v\\.douyin\\.com.*",
+   "parameterRegex": "/(?:note|video)/([^/?#]+)",
+   "triggerRegexes": [
+    ".*v\\.douyin\\.com.*"
+   ],
+   "extractionRegexes": [
+    "/(?:note|video)/([^/?#]+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "snssdk2329://aweme/detail/${r1}",
+    "packageName": "com.ss.android.ugc.aweme.lite",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796730000600
+  },
+  {
+   "id": "kuaishou",
+   "name": "快手",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*(?:kuaishou\\.com|chenzhongtech\\.com).*",
+   "parameterRegex": "(?:shareObjectId=|short-video/|fw/photo/)([A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*v\\.kuaishou\\.com.*",
+    ".*kuaishou\\.com\\/(?:short-video|fw\\/photo)\\/[A-Za-z0-9]+.*",
+    ".*chenzhongtech\\.com.*"
+   ],
+   "extractionRegexes": [
+    "(?:shareObjectId=|short-video/|fw/photo/)([A-Za-z0-9]+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "kwai://work/${r1}?enableSlidePlay=true&selectedPhotoId=${r1}&path=%2Frest%2Fn%2FopenShare%2Ffeed%2Fview%2Flist",
+    "packageName": "com.smile.gifmaker",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457
+  },
+  {
+   "id": "weibo",
+   "name": "微博",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*weibo\\.(?:com|cn)/\\d+/[A-Za-z0-9]+.*",
+   "parameterRegex": "weibo\\.(?:com|cn)/\\d+/([A-Za-z0-9]+)",
+   "triggerRegexes": [
+    ".*weibo\\.(?:com|cn)/\\d+/[A-Za-z0-9]+.*"
+   ],
+   "extractionRegexes": [
+    "weibo\\.(?:com|cn)/\\d+/([A-Za-z0-9]+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "sinaweibo://detail?mblogid=${r1}",
+    "packageName": "com.sina.weibo",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457
+  },
+  {
+   "id": "weibo_short_tcn",
+   "name": "微博短链",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*t\\.cn/[A-Za-z0-9]{4,}.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*t\\.cn/[A-Za-z0-9]{4,}.*"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "${redirectUrl}",
+    "packageName": "com.sina.weibo",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "weibo_mobile",
+   "name": "微博移动版",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*m\\.weibo\\.cn/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*m\\.weibo\\.cn/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.sina.weibo",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "zhihu",
+   "name": "知乎",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:zhihu\\.com|zhihu\\.com/question|zhuanlan\\.zhihu\\.com|oia\\.zhihu\\.com)/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:zhihu\\.com|zhihu\\.com/question|zhuanlan\\.zhihu\\.com|oia\\.zhihu\\.com)/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.zhihu.android",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "tieba",
+   "name": "百度贴吧",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*tieba\\.baidu\\.com/p/\\d+.*",
+   "parameterRegex": "tieba\\.baidu\\.com/p/(\\d+)",
+   "triggerRegexes": [
+    ".*tieba\\.baidu\\.com/p/\\d+.*"
+   ],
+   "extractionRegexes": [
+    "tieba\\.baidu\\.com/p/(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "com.baidu.tieba://unidispatch/pb?tid=${r1}",
+    "packageName": "com.baidu.tieba",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763
+  },
+  {
+   "id": "netease_music_short",
+   "name": "网易云音乐短链",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*163cn\\.tv/[A-Za-z0-9]+.*",
+   "parameterRegex": "song(?:\\?id=|/)(\\d+)",
+   "triggerRegexes": [
+    ".*163cn\\.tv/[A-Za-z0-9]+.*"
+   ],
+   "extractionRegexes": [
+    "song(?:\\?id=|/)(\\d+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "orpheus://song/${r1}",
+    "packageName": "com.netease.cloudmusic",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444
+  },
+  {
+   "id": "netease_music_song",
+   "name": "网易云音乐",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*music\\.163\\.com/(?:#/)?song.*",
+   "parameterRegex": "song(?:\\?id=|/)(\\d+)",
+   "triggerRegexes": [
+    ".*music\\.163\\.com/(?:#/)?song.*"
+   ],
+   "extractionRegexes": [
+    "song(?:\\?id=|/)(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "orpheus://song/${r1}",
+    "packageName": "com.netease.cloudmusic",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444
+  },
+  {
+   "id": "x_twitter",
+   "name": "X",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:x|twitter)\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:x|twitter)\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.twitter.android",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457,
+   "extractionRegexes": []
+  },
+  {
+   "id": "telegram",
+   "name": "Telegram",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*t\\.me/.*",
+   "parameterRegex": "https?:\\/\\/(?:www\\.)?t\\.me\\/([^/?#\\s]+)",
+   "triggerRegexes": [
+    ".*t\\.me/.*"
+   ],
+   "extractionRegexes": [
+    "https?:\\/\\/(?:www\\.)?t\\.me\\/([^/?#\\s]+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "tg:resolve?domain=${r1}",
+    "packageName": "nu.gpu.nagram",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1787991090493
+  },
+  {
+   "id": "vipaccount_24",
+   "name": "小米社区",
+   "category": "link",
+   "actionMode": "webview_resolve_and_open",
+   "matchRegex": ".*s\\.xiaomi\\.cn.*",
+   "parameterRegex": "postId=(\\d+)",
+   "triggerRegexes": [
+    ".*s\\.xiaomi\\.cn.*",
+    ".*web\\.vip\\.miui\\.com.*"
+   ],
+   "extractionRegexes": [
+    "postId=(\\d+)"
+   ],
+   "parseAfterRedirect": true,
+   "target": {
+    "type": "url",
+    "template": "mio://web.vip.miui.com/page/info/mio/mio/detail?postId=${r1}",
+    "packageName": "com.xiaomi.vipaccount",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1783818719763
+  },
+  {
+   "id": "kurobbs",
+   "name": "库街区",
+   "category": "link",
+   "actionMode": "parse_and_open",
+   "matchRegex": ".*kurobbs\\.com.*",
+   "parameterRegex": "(?:postId=|/(?:mc|post|article)/)(\\d+)",
+   "triggerRegexes": [
+    ".*kurobbs\\.com.*"
+   ],
+   "extractionRegexes": [
+    "(?:postId=|/(?:mc|post|article)/)(\\d+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "kjq://home/post/postDetail?postId=${r1}",
+    "packageName": "com.kurogame.kjq",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763
+  },
+  {
+   "id": "miyoushe",
+   "name": "米游社",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*miyoushe\\.com.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*miyoushe\\.com.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "mihoyobbs://webview?link=${urlenc:input}",
+    "packageName": "com.mihoyo.hyperion",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763,
+   "extractionRegexes": []
+  },
+  {
+   "id": "tencent_video",
+   "name": "腾讯视频",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*v\\.qq\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*v\\.qq\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.tencent.qqlive",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "iqiyi_video",
+   "name": "爱奇艺",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*iqiyi\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*iqiyi\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.qiyi.video",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "youku_video",
+   "name": "优酷",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*youku\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*youku\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.youku.phone",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "mango_video",
+   "name": "芒果TV",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*mgtv\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*mgtv\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.hunantv.imgo.activity",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "youtube",
+   "name": "YouTube",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:youtube\\.com|youtu\\.be).*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:youtube\\.com|youtu\\.be).*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.google.android.youtube",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763,
+   "extractionRegexes": []
+  },
+  {
+   "id": "meituan_waimai",
+   "name": "美团外卖",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "^(?=[\\s\\S]*(?:外卖|waimai\\.meituan\\.com))[\\s\\S]*(?:dpurl\\.cn/|waimai\\.meituan\\.com/)",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "^(?=[\\s\\S]*(?:外卖|waimai\\.meituan\\.com))[\\s\\S]*(?:dpurl\\.cn/|waimai\\.meituan\\.com/)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "meituanwaimai://waimai.meituan.com/browser?inner_url=${urlenc:input}",
+    "packageName": "com.sankuai.meituan.takeoutnew",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796742198763,
+   "extractionRegexes": []
+  },
+  {
+   "id": "meituan",
+   "name": "美团",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*dpurl\\.cn/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*dpurl\\.cn/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "imeituan://www.meituan.com/web?notitlebar=1&url=${urlenc:input}",
+    "packageName": "com.sankuai.meituan",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1782918046963,
+   "extractionRegexes": []
+  },
+  {
+   "id": "meituan_long",
+   "name": "美团长链",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:i\\.meituan\\.com|meituan\\.com)/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:i\\.meituan\\.com|meituan\\.com)/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "imeituan://www.meituan.com/web?notitlebar=1&url=${urlenc:input}",
+    "packageName": "com.sankuai.meituan",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "dianping",
+   "name": "大众点评",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:m\\.)?dianping\\.com/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:m\\.)?dianping\\.com/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.dianping.v1",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796728273444,
+   "extractionRegexes": []
+  },
+  {
+   "id": "cloud_link_com.coolapk.market",
+   "name": "酷安",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*coolapk\\.com/.+.*",
+   "parameterRegex": "https?://(.+)",
+   "triggerRegexes": [
+    ".*coolapk\\.com/.+.*"
+   ],
+   "extractionRegexes": [
+    "https?://(.+)"
+   ],
+   "target": {
+    "type": "intent",
+    "template": "intent://${raw:r1}#Intent;scheme=coolmarket;package=com.coolapk.market;end",
+    "packageName": "com.coolapk.market",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1787746759060
+  },
+  {
+   "id": "androidamap_adress",
+   "name": "高德地图地址跳转",
+   "category": "address",
+   "actionMode": "direct_open",
+   "matchRegex": "^(?![\\s\\S]*https?://)(?=[\\s\\S]*(?:省|市|区|县|镇|乡))(?=[\\s\\S]*(?:路|街|道|巷|号|小区|大厦|广场|园区|工业区|村|楼|栋|单元|室))[\\s\\S]{8,300}$",
+   "parameterRegex": "(.+)",
+   "triggerRegexes": [
+    "^(?![\\s\\S]*https?://)(?=[\\s\\S]*(?:省|市|区|县|镇|乡))(?=[\\s\\S]*(?:路|街|道|巷|号|小区|大厦|广场|园区|工业区|村|楼|栋|单元|室))[\\s\\S]{8,300}$"
+   ],
+   "extractionRegexes": [
+    "(.+)"
+   ],
+   "target": {
+    "type": "url",
+    "template": "androidamap://poi?keywords=${r1}",
+    "packageName": "com.autonavi.minimap",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457
+  },
+  {
+   "id": "cloud_text_快递100_com.Kingdee.Express",
+   "name": "快递100-首页",
+   "category": "express",
+   "actionMode": "direct_open",
+   "matchRegex": "\\b(?:SF|YT|YTO|ZTO|STO|YD|EMS|JD|JDB|JDC|JDD|JDG|JT|DPK|DPL|HTKY)\\d{9,20}\\b",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "\\b(?:SF|YT|YTO|ZTO|STO|YD|EMS|JD|JDB|JDC|JDD|JDG|JT|DPK|DPL|HTKY)\\d{9,20}\\b",
+    "\\b[A-Z]{2}\\d{9}[A-Z]{2}\\b",
+    "\\b(?:50\\d{11}|7\\d{12,13}|43\\d{13}|46\\d{13}|79\\d{13}|777\\d{12})\\b"
+   ],
+   "target": {
+    "type": "url",
+    "template": "",
+    "packageName": "com.Kingdee.Express",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796724126457
+  },
+  {
+   "id": "github",
+   "name": "GitHub",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:\\/\\/|\\.)github\\.com\\/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:\\/\\/|\\.)github\\.com\\/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.github.android",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1797936000000,
+   "extractionRegexes": []
+  },
+  {
+   "id": "douban",
+   "name": "豆瓣",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": ".*(?:\\/\\/|\\.)douban\\.com\\/.*",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    ".*(?:\\/\\/|\\.)douban\\.com\\/.*"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.douban.frodo",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1797936000000,
+   "extractionRegexes": []
+  },
+  {
+   "id": "emmx_31",
+   "name": "浏览器",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "https?://[^\\s]+",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "https?://[^\\s]+"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.microsoft.emmx",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796487002881,
+   "extractionRegexes": []
+  },
+  {
+   "id": "browser_chrome",
+   "name": "浏览器",
+   "category": "link",
+   "actionMode": "direct_open",
+   "matchRegex": "https?://[^\\s]+",
+   "parameterRegex": "",
+   "triggerRegexes": [
+    "https?://[^\\s]+"
+   ],
+   "target": {
+    "type": "url",
+    "template": "${url:input}",
+    "packageName": "com.android.chrome",
+    "action": "android.intent.action.VIEW"
+   },
+   "createdAt": 1796744995605,
+   "extractionRegexes": []
+  }
+ ]
+}

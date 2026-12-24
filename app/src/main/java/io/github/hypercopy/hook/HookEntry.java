@@ -9,6 +9,7 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.ClipboardManager;
 import android.app.Activity;
 import android.database.Cursor;
@@ -30,8 +31,12 @@ import androidx.annotation.NonNull;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import io.github.hypercopy.Config;
 import io.github.libxposed.api.XposedModule;
@@ -41,6 +46,9 @@ public class HookEntry extends XposedModule {
     private static final String CLIPBOARD_SERVICE_CLASS = "com.android.server.clipboard.ClipboardService";
     private static final String ATMS_CLASS = "com.android.server.wm.ActivityTaskManagerService";
     private static final String LINK_INTERCEPT_ACTIVITY_CLASS = "io.github.hypercopy.clipboard.handling.LinkInterceptActivity";
+    private static final String WEBVIEW_CLASS = "android.webkit.WebView";
+    /** 推迟安装 WebView 观察者的时间：避开目标应用的首屏。 */
+    private static final long WEBVIEW_OBSERVER_DELAY_MILLIS = 3000L;
     /** 输入法服务：拿当前焦点输入框的 `EditorInfo`，用来判断「现在能不能填、要不要替你提交」。 */
     private static final String IMMS_CLASS = "com.android.server.inputmethod.InputMethodManagerService";
     /** ATMS 起来得比剪贴板服务晚一些，点链接拦截单独给一份重试预算。 */
@@ -80,6 +88,8 @@ public class HookEntry extends XposedModule {
     private static long lastSentAt = 0L;
     private boolean hooksInstalled = false;
     private boolean clearReceiverRegistered = false;
+    private boolean replaceReceiverRegistered = false;
+    private boolean webViewObserverInstalled = false;
     private boolean smsReceiverRegistered = false;
     private boolean deleteSmsRegistered = false;
     private boolean writeClipboardRegistered = false;
@@ -172,6 +182,99 @@ public class HookEntry extends XposedModule {
         installLinkInterceptorWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);
         // 焦点探针同理：装不上只是退回「盲填」，不影响其它链路
         installEditorProbeWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);
+    }
+
+    /**
+     * 被 hook 的应用进程（不是 system_server）加载完时的入口：给 WebView 装一个观察者。
+     *
+     * 为什么需要它：`ActivityTaskManagerService.startActivity` 只看得到「要跳出去」的那一下。
+     * 微信里点公众号文章、QQ 里点商品卡片，很多是在同进程的 WebView 里换页面，根本不走
+     * startActivity，system_server 那边一无所知。要在 App 自己的进程里装 hook 才看得见。
+     *
+     * 判不判的依据是随包内置的分享域名表（[WebViewLinkPolicy]），不读任何配置——
+     * 这个进程读不到我们的规则配置（LSPosed 的远程 prefs 只对 system_server 放行），
+     * 与其去猜一个读不到的名单，不如只截「本来就是要跳 App」的那批域名。
+     *
+     * 前置条件：用户把这个应用加进 LSPosed 作用域。没加就根本不会走到这里。
+     */
+    @Override
+    public void onPackageLoaded(@NonNull PackageLoadedParam param) {
+        try {
+            String packageName = param.getPackageName();
+            if (packageName == null || Config.APPLICATION_ID.equals(packageName)) return;
+            // 推迟一点再装：这个回调发生在应用冷启动的早期，装 hook 不该抢在首屏前面
+            new Handler(Looper.getMainLooper()).postDelayed(
+                () -> installWebViewObserver(packageName),
+                WEBVIEW_OBSERVER_DELAY_MILLIS
+            );
+        } catch (Throwable throwable) {
+            logWarn("webview observer setup failed", throwable);
+        }
+    }
+
+    private void installWebViewObserver(String packageName) {
+        if (webViewObserverInstalled) return;
+        try {
+            Class<?> webViewClass = Class.forName(WEBVIEW_CLASS, false, classLoaderOf());
+            int hookedCount = 0;
+            for (Method method : webViewClass.getDeclaredMethods()) {
+                if (!"loadUrl".equals(method.getName())) continue;
+                Class<?>[] parameterTypes = method.getParameterTypes();
+                if (parameterTypes.length == 0 || parameterTypes[0] != String.class) continue;
+                // 只认 loadUrl(String) 与 loadUrl(String, Map)：其余重载（byte[] 之类）不是网页地址
+                if (parameterTypes.length > 2) continue;
+                method.setAccessible(true);
+                logDebug("hook WebView method: " + method.toGenericString());
+                hook(method).setId("hypercopy_webview_" + method.toGenericString()).intercept(chain -> {
+                    String url = null;
+                    try {
+                        Object raw = chain.getArgs().get(0);
+                        if (raw instanceof String) url = (String) raw;
+                    } catch (Throwable ignored) {
+                    }
+                    if (!io.github.hypercopy.link.WebViewLinkPolicy.INSTANCE.shouldTakeOver(url)) {
+                        return chain.proceed();
+                    }
+                    openInterceptPage(packageName, url);
+                    // 不往下走：原来的 loadUrl 会把页面装进 App 自己的 WebView，
+                    // 用户会看到「链接在微信里打开了一半，又跳到目标 App」，两边都动过
+                    return null;
+                });
+                hookedCount++;
+            }
+            webViewObserverInstalled = hookedCount > 0;
+            logDebug("webview observer installed for " + packageName + ": " + hookedCount);
+        } catch (Throwable throwable) {
+            logWarn("install webview observer failed for " + packageName, throwable);
+        }
+    }
+
+    /** 这个进程里 `WebView` 由 boot classloader 加载，用哪个 loader 都能拿到同一个 Class。 */
+    private ClassLoader classLoaderOf() {
+        ClassLoader loader = HookEntry.class.getClassLoader();
+        return loader != null ? loader : ClassLoader.getSystemClassLoader();
+    }
+
+    /** 把这一跳交给透明页，走和「点链接」完全相同的处理链路。 */
+    private void openInterceptPage(String callerPackage, String url) {
+        try {
+            Context context = hostAppContext();
+            if (context == null) return;
+            Intent redirect = new Intent(Intent.ACTION_VIEW);
+            redirect.setClassName(Config.APPLICATION_ID, LINK_INTERCEPT_ACTIVITY_CLASS);
+            redirect.putExtra(Config.EXTRA_LINK_INTERCEPT_URL, url);
+            redirect.putExtra(Config.EXTRA_LINK_INTERCEPT_CALLER, callerPackage);
+            redirect.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(redirect);
+            logDebug("webview redirect: caller=" + callerPackage + ", url=" + url);
+        } catch (Throwable throwable) {
+            logWarn("webview redirect failed", throwable);
+        }
+    }
+
+    /** 被 hook 的应用进程里拿自己的 Context（反射那套统一在 HookAppContext，这里只做转手）。 */
+    private static Context hostAppContext() {
+        return HookAppContext.current();
     }
 
     private void installClipboardHooksWithRetry(ClassLoader classLoader, String source, int attempt) {
@@ -390,6 +493,7 @@ public class HookEntry extends XposedModule {
             registerDeleteSmsReceiver(context);
             registerWriteClipboardReceiver(context);
             registerInjectTextReceiver(context);
+            registerReplaceReceiver(context);
             return true;
         } catch (Throwable throwable) {
             logWarn("register clipboard clear receiver failed, attempt=" + attempt, throwable);
@@ -652,6 +756,63 @@ public class HookEntry extends XposedModule {
         } catch (Throwable ignored) {
         }
         return false;
+    }
+
+    /**
+     * 跳转成功后，把剪贴板里那条带跟踪参数的链接换成洗过的版本。
+     *
+     * 为什么要在 system_server 里做：App 在后台既读不到剪贴板也写不进去（Android 10+），
+     * 而这里本来就有 ClipboardManager，比对内容、写回干净版都不用额外权限。
+     *
+     * 比对和清空那条一个口径：剪贴板已经不是这次触发的那段文本了（中间来了验证码、
+     * 或者用户又复制了别的），就一个字都不动——那不是我们该改的东西。
+     */
+    private boolean registerReplaceReceiver(Context context) {
+        if (replaceReceiverRegistered) return true;
+        try {
+            IntentFilter filter = new IntentFilter(Config.ACTION_REPLACE_CLIPBOARD);
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (!Config.ACTION_REPLACE_CLIPBOARD.equals(intent.getAction())) return;
+                    try {
+                        String replacement = intent.getStringExtra(Config.EXTRA_CLIPBOARD_REPLACE_TEXT);
+                        if (replacement == null || replacement.trim().isEmpty()) {
+                            setResultCode(Activity.RESULT_CANCELED);
+                            return;
+                        }
+                        String expected = intent.getStringExtra(Config.EXTRA_CLIPBOARD_EXPECTED_TEXT);
+                        ClipboardManager clipboard = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (clipboard == null) {
+                            setResultCode(Activity.RESULT_CANCELED);
+                            return;
+                        }
+                        if (expected != null && !expected.trim().isEmpty()) {
+                            String current = readClipboardText(clipboard, ctx);
+                            if (current != null && !current.trim().equals(expected.trim())) {
+                                // 剪贴板已经换人了：写回等于覆盖用户后来又复制的内容
+                                setResultCode(Activity.RESULT_CANCELED);
+                                logDebug("clipboard changed since jump, skip clean replace");
+                                return;
+                            }
+                        }
+                        // 标签带自家前缀：这次写入不会再被当成一次「用户复制」回流到 App
+                        clipboard.setPrimaryClip(ClipData.newPlainText(Config.CLIP_LABEL_CLEAN, replacement));
+                        setResultCode(Activity.RESULT_OK);
+                        logDebug("clipboard replaced with cleaned link in system_server");
+                    } catch (Throwable throwable) {
+                        setResultCode(Activity.RESULT_CANCELED);
+                        logWarn("replace clipboard in system_server failed", throwable);
+                    }
+                }
+            }, filter, Config.PERMISSION_CLEAR_CLIPBOARD, null, Context.RECEIVER_EXPORTED);
+            replaceReceiverRegistered = true;
+            logDebug("clipboard replace receiver registered");
+            return true;
+        } catch (Throwable throwable) {
+            logWarn("register clipboard replace receiver failed", throwable);
+            return false;
+        }
     }
 
     /** 接收 App 同步下来的「点链接拦截」开关与应用名单。 */

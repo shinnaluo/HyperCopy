@@ -36,6 +36,13 @@ object Config {
 
     const val ACTION_HANDLE_CLIPBOARD_TEXT = "io.github.hypercopy.action.HANDLE_CLIPBOARD_TEXT"
     const val ACTION_CLEAR_CLIPBOARD = "io.github.hypercopy.action.CLEAR_CLIPBOARD"
+    /**
+     * 跳转成功后把剪贴板里那条带跟踪参数的链接换成洗净的版本。
+     *
+     * 和清空走同一条路（有序广播 → system_server 里读写剪贴板）：后台 App 在 Android 10+
+     * 既读不到也写不进剪贴板，只有 hook 那边能既比对内容、又把干净版写回去。
+     */
+    const val ACTION_REPLACE_CLIPBOARD = "io.github.hypercopy.action.REPLACE_CLIPBOARD"
     const val ACTION_CONFIRM_JUMP = "io.github.hypercopy.action.CONFIRM_JUMP"
 
     /** 点小岛要求重新展开成大岛（带按钮）。 */
@@ -55,6 +62,9 @@ object Config {
      * 但别人的剪贴板不该被我们顺手清掉。
      */
     const val EXTRA_CLIPBOARD_EXPECTED_TEXT = "io.github.hypercopy.extra.CLIPBOARD_EXPECTED_TEXT"
+
+    /** 洗掉跟踪参数之后要写回剪贴板的那一份；与 EXPECTED_TEXT 一起发，hook 比对后才写入。 */
+    const val EXTRA_CLIPBOARD_REPLACE_TEXT = "io.github.hypercopy.extra.CLIPBOARD_REPLACE_TEXT"
     const val PERMISSION_SYNC_TRIGGERS = "io.github.hypercopy.permission.SYNC_TRIGGERS"
     const val EXTRA_CLIPBOARD_TEXT = "io.github.hypercopy.extra.CLIPBOARD_TEXT"
     const val EXTRA_CLIPBOARD_SOURCE = "io.github.hypercopy.extra.CLIPBOARD_SOURCE"
@@ -425,6 +435,9 @@ object Config {
 
     /** 普通文本复制的标签；同一份文本不再到处写 `"HyperCopy"` / 空串。 */
     const val CLIP_LABEL_TEXT = "hypercopy:self"
+
+    /** 洗过跟踪参数的链接；带自家前缀，写回剪贴板时不会再被当成一次用户复制。 */
+    const val CLIP_LABEL_CLEAN = "hypercopy:clean"
 
     /** 清空剪贴板用的空标签；和上面的普通复制区分开，避免被当成一次用户复制。 */
     const val CLIP_LABEL_CLEAR = ""

@@ -12,6 +12,23 @@ private val TRACKING_PARAMS = setOf(
     "share_plat", "share_session_id", "share_tag", "share_token", "share_from", "share_times",
     "sharer_shareinfo", "sharer_shareinfo_first", "wxshare", "tt_from", "fbclid", "gclid",
     "yclid", "msclkid", "igshid", "ref_src", "ref_url",
+    // 各家自己的分享/投放标记，删掉都不影响打开
+    "si", "igsh", "mkt_tok", "_hsenc", "_hsmi", "trk", "trkcampaign", "cm_mmc",
+    "oly_enc_id", "oly_anon_id", "vero_id", "at_medium", "at_campaign", "sc_cid",
+    "cmpid", "ncid", "sr_share", "spm_id", "spmid",
+)
+
+/**
+ * 带签名的链接一整个都不碰。
+ *
+ * 签名是对「参数集合」整体算出来的：删掉一个 utm 也会让签名对不上，服务器直接判链接被改过。
+ * 这类链接洗了比不洗更糟，所以只要看见签名体系的键名就原样返回。
+ *
+ * 只看键名不看值：值长什么样各家都不一样，猜不出来。
+ */
+private val SIGNATURE_PARAMS = setOf(
+    "sign", "signature", "x-signature", "x-amz-signature", "x-amz-credential",
+    "auth_key", "authorization", "wssecret", "wstime", "expires", "expire", "nonce",
 )
 
 /**
@@ -31,6 +48,8 @@ fun stripTrackingParams(url: String): String {
 
     val query = url.substring(queryStart + 1, queryEnd)
     val parts = query.split('&').filter { it.isNotEmpty() }
+    // 签名类链接整条不动：删任何一个参数都会让签名失效，洗了等于把链接洗坏
+    if (parts.any { it.substringBefore('=').lowercase() in SIGNATURE_PARAMS }) return url
     val kept = parts.filter { it.substringBefore('=').lowercase() !in TRACKING_PARAMS }
     if (kept.size == parts.size) return url
 

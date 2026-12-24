@@ -59,7 +59,12 @@ class ClipboardLabelInvariantTest {
 
     @Test
     fun `写剪贴板的调用点只出现这三种 label`() {
-        val allowed = setOf("Config.CLIP_LABEL_CLEAR", "Config.CLIP_LABEL_SMS_CODE", "label")
+        val allowed = setOf(
+            "Config.CLIP_LABEL_CLEAR",
+            "Config.CLIP_LABEL_SMS_CODE",
+            "Config.CLIP_LABEL_CLEAN",
+            "label",
+        )
         val files = listOf(
             "src/main/java/io/github/hypercopy/clipboard/AppClipboard.kt",
             "src/main/java/io/github/hypercopy/hook/HookEntry.java",

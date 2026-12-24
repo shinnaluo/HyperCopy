@@ -908,7 +908,14 @@
     <string name="event_detail_target_disabled">Target app is disabled: %1$s → %2$s</string>
     <string name="quick_entry_empty">Nothing to handle</string>
     <string name="link_intercept">Intercept link taps</string>
-    <string name="link_intercept_summary">When you tap a web link in a selected app, rules get the first chance; unmatched links open as usual</string>
+    <string name="link_intercept_summary">When you tap a web link in a selected app, rules get the first chance; unmatched links open as usual. Add the app to the module scope to also catch share links inside its in-app pages</string>
     <string name="link_intercept_apps">Intercept in which apps</string>
     <string name="link_intercept_apps_summary">Only links tapped in these apps are taken over. Leave it empty to intercept nothing</string>
+    <string name="frozen_target_channel_name">Target app frozen</string>
+    <string name="frozen_target_channel_description">Warns when a rule matches but the target app is frozen; can unfreeze and open it</string>
+    <string name="frozen_target_title">%1$s is frozen</string>
+    <string name="frozen_target_text">The copied content matched a rule, but this app is frozen and cannot be opened</string>
+    <string name="frozen_target_action_unfreeze">Unfreeze and open</string>
+    <string name="frozen_target_unfreeze_ok">Unfroze %1$s, opening now</string>
+    <string name="frozen_target_unfreeze_failed">Could not unfreeze; enable %1$s in system settings</string>
 </resources>
