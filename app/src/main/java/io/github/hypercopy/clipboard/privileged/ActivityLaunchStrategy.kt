@@ -6,7 +6,6 @@ import android.content.Intent
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.toast
-import io.github.hypercopy.data.settings.SettingsRepository
 
 object ActivityLaunchStrategy {
 
@@ -31,20 +30,15 @@ object ActivityLaunchStrategy {
     fun launch(context: Context, intent: Intent, userId: Int? = null): Boolean {
         val resolvedIntent = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).withResolvedActivity(context.packageManager)
         if (userId != null) return launchPrivileged(context, resolvedIntent, userId)
-        val usesPrivilegedLauncher = SettingsRepository(context.applicationContext).isShizukuMode()
-        val launched = if (usesPrivilegedLauncher) {
-            ShizukuActivityLauncher.launch(resolvedIntent) || launchNormally(context, resolvedIntent)
-        } else {
-            RootActivityLauncher.launch(resolvedIntent) || launchNormally(context, resolvedIntent)
-        }
-        if (!launched && usesPrivilegedLauncher) HyperLog.d(TAG, "Privileged start returned failure; suppress toast to avoid false negatives")
-        if (!launched && !usesPrivilegedLauncher) context.toast(R.string.toast_open_target_failed)
+        // 先走 root 的 `am start`：跨用户、跨工作资料启动只有它能带上正确的 user，
+        // 拉起失败再退回普通 startActivity（root 没授权时这条路至少还能用）
+        val launched = RootActivityLauncher.launch(resolvedIntent) || launchNormally(context, resolvedIntent)
+        if (!launched) context.toast(R.string.toast_open_target_failed)
         return launched
     }
 
     private fun launchPrivileged(context: Context, intent: Intent, userId: Int): Boolean {
-        val usesShizuku = SettingsRepository(context.applicationContext).isShizukuMode()
-        val launched = if (usesShizuku) ShizukuActivityLauncher.launch(intent, userId) else RootActivityLauncher.launch(intent, userId)
+        val launched = RootActivityLauncher.launch(intent, userId)
         if (!launched) context.toast(R.string.toast_open_target_failed)
         return launched
     }

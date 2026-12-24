@@ -45,7 +45,7 @@ class JumpChoiceActivity : ComponentActivity() {
             val intentId = pendingIdState.value
             // 带上 intentId：页面开着时又复制了新链接，这一页显示旧链接的候选才对得上点下去的动作
             //
-            // 第一帧只放内存里那份（候选 + 应用名）：分身那几行要问 Shizuku（`pm list users`
+            // 第一帧只放内存里那份（候选 + 应用名）：分身那几行要去问 root（`pm list users`
             // 加每用户一条 `pm path`，都是 fork app_process），以前在 remember 里一次算完，
             // 几百毫秒全压在第一帧上，点开这一页先白一下。现在这份同步画，分身行算完补进来。
             var choices by remember(intentId) {

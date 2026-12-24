@@ -37,9 +37,6 @@ class ManifestPermissionTest {
                 "android.permission.QUERY_ALL_PACKAGES",
                 // 超级岛 / 通知兜底
                 "android.permission.POST_NOTIFICATIONS",
-                // Shizuku 剪贴板监控是一个前台服务
-                "android.permission.FOREGROUND_SERVICE",
-                "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
                 // 系统广播收验证码，是 system_server 通道之外的兜底
                 "android.permission.RECEIVE_SMS",
                 "android.permission.RECEIVE_BOOT_COMPLETED",

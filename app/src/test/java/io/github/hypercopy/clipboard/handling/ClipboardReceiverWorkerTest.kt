@@ -37,16 +37,4 @@ class ClipboardReceiverWorkerTest {
         val submitIndex = body.indexOf("worker.execute")
         assertTrue("探针记录不能留在广播主线程", submitIndex in 0 until recordIndex)
     }
-
-    @Test
-    fun `透明 Activity 的处理不落在主线程`() {
-        val text = File("src/main/java/io/github/hypercopy/clipboard/handling/ClipboardFloatingActivity.kt")
-            .readText()
-        assertFalse(
-            "规则匹配不能再 postDelayed 到主 Looper：读盘 + 解 JSON + 正则 + PackageManager IPC 都在里面",
-            text.contains("Looper.getMainLooper()"),
-        )
-        assertTrue("应当排到工作线程上", text.contains("ClipboardTextReceiver.postDelayed"))
-        assertTrue("延迟本身要保留", text.contains("HANDLE_AFTER_FINISH_DELAY_MILLIS"))
-    }
 }

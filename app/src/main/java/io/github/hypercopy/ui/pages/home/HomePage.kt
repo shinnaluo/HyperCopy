@@ -31,7 +31,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.clipboard.monitor.RootPermission
-import io.github.hypercopy.clipboard.monitor.ShizukuPermission
 import io.github.hypercopy.mail.MailCodeAccess
 import io.github.hypercopy.data.events.CodeMissSummary
 import io.github.hypercopy.data.events.EventEntry
@@ -45,11 +44,9 @@ import io.github.hypercopy.R
 import io.github.hypercopy.sms.PrivilegedClipboard
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
-import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.framework.AppTimeText
-import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -58,7 +55,6 @@ import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.areNotificationsEnabled
 import io.github.hypercopy.ui.framework.isBatteryUnrestricted
 import io.github.hypercopy.ui.framework.isPermissionGranted
-import io.github.hypercopy.ui.framework.openBatterySettings
 import io.github.hypercopy.ui.framework.pageContentPadding
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
@@ -79,8 +75,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun HomePage(
     modifier: Modifier = Modifier,
     xposedService: XposedService?,
-    clipboardMonitorMode: ClipboardMonitorMode,
-    onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
     topContentPadding: Dp = PagePadding,
     bottomContentPadding: Dp = PageBottomInset,
 ) {
@@ -92,12 +86,8 @@ fun HomePage(
     val appContext = context.applicationContext
     val settingsRepository = remember(appContext) { SettingsRepository(appContext) }
     val ruleRepository = remember(appContext) { RuleRepository(appContext) }
-    val workMode = clipboardMonitorMode.value
-    val isShizukuMode = clipboardMonitorMode == ClipboardMonitorMode.Shizuku
-    val monitorModeOptions = clipboardMonitorModeOptions()
     var enabledRuleCount by remember { mutableIntStateOf(0) }
     var rootGranted by remember { mutableStateOf(false) }
-    var shizukuGranted by remember { mutableStateOf(ShizukuPermission.isGranted()) }
     var batteryUnrestricted by remember { mutableStateOf(isBatteryUnrestricted(context)) }
     var notificationsEnabled by remember { mutableStateOf(areNotificationsEnabled(context)) }
     // 应用级开关开着、但真会用到的那条渠道被单独关掉时记下它，首页要把名字说出来
@@ -143,35 +133,20 @@ fun HomePage(
             missSummary = snapshot.missSummary
             val rules = withContext(Dispatchers.IO) { ruleRepository.readRules() }
             enabledRuleCount = rules.count { it.enabled }
-            // 监控模式那两项（Shizuku / root）排在最后：它们可能弹授权框，不该挡住上面的状态先显示
-            if (isShizukuMode) {
-                ShizukuPermission.waitForAvailable { available ->
-                    if (!available) {
-                        shizukuGranted = false
-                    } else if (requestCurrentModePermission) {
-                        ShizukuPermission.requestIfNeeded { granted -> shizukuGranted = granted }
-                    } else {
-                        shizukuGranted = ShizukuPermission.isGranted()
-                    }
-                }
-            } else {
-                rootGranted = withContext(Dispatchers.IO) {
-                    if (requestCurrentModePermission) RootPermission.request() else RootPermission.isGranted()
-                }
+            // root 授权排在最后：它可能弹授权框，不该挡住上面的状态先显示
+            rootGranted = withContext(Dispatchers.IO) {
+                if (requestCurrentModePermission) RootPermission.request() else RootPermission.isGranted()
             }
         }
     }
 
-    // 首次进首页只读状态：主动去 fork 一次 su 会在用户没打算用 root 时也弹授权框。
-    // 只有用户自己切了监控模式（这里已经是第二次进这个 effect）才真的请求一次。
-    var monitorModeSeen by remember { mutableStateOf(false) }
-    LaunchedEffect(clipboardMonitorMode) {
-        val userSwitchedMode = monitorModeSeen
-        monitorModeSeen = true
-        refreshPermissionStatus(requestCurrentModePermission = userSwitchedMode)
+    // 进首页只读状态：主动去 fork 一次 su 会在用户没打算用 root 时也弹授权框。
+    // 真要请求时由用户点权限行上的按钮触发（[refreshPermissionStatus] 的 requestCurrentModePermission）。
+    LaunchedEffect(Unit) {
+        refreshPermissionStatus(requestCurrentModePermission = false)
     }
 
-    DisposableEffect(lifecycleOwner, clipboardMonitorMode) {
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refreshPermissionStatus(requestCurrentModePermission = false)
         }
@@ -179,10 +154,9 @@ fun HomePage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val permissionGranted = if (isShizukuMode) shizukuGranted else rootGranted
-    // 两条监控方式都要「授权 + 模块连着」才算工作中：读到的文本是 system 进程里的 hook
-    // 交过来的，写回和跳转也要 hook 去做。原来 Shizuku 模式只看授权，模块根本没启用时
-    // 顶卡照样亮绿灯写「模块服务已连接」——权限有了，可什么都没在跑。
+    val permissionGranted = rootGranted
+    // 「授权 + 模块连着」才算工作中：读到的文本、写回剪贴板、发起跳转都要 system 进程里的
+    // hook 去做，模块没启用时一行权限写得再绿也白搭。
     val moduleConnected = xposedService != null
     val active = isMonitorActive(permissionGranted, moduleConnected)
 
@@ -196,24 +170,11 @@ fun HomePage(
                 active = active,
                 moduleConnected = moduleConnected,
                 batteryUnrestricted = batteryUnrestricted,
-                workMode = workMode,
                 enabledRuleCount = enabledRuleCount,
             )
         }
         item {
-            MonitorModeCard(
-                options = monitorModeOptions,
-                selectedMode = clipboardMonitorMode,
-                permissionGranted = permissionGranted,
-                batteryUnrestricted = batteryUnrestricted,
-                onModeChange = onClipboardMonitorModeChange,
-                onRequestPermission = { refreshPermissionStatus(requestCurrentModePermission = true) },
-                onOpenBatterySettings = { openBatterySettings(context) },
-            )
-        }
-        item {
             RequirementCard(
-                isShizukuMode = isShizukuMode,
                 permissionGranted = permissionGranted,
                 batteryUnrestricted = batteryUnrestricted,
                 notificationsEnabled = notificationsEnabled,

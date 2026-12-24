@@ -12,7 +12,7 @@
 ![Downloads](https://img.shields.io/github/downloads/shinnaluo/HyperCopy/total?style=flat-square)
 [![Platform](https://img.shields.io/badge/Platform-Android-green?style=flat-square&logo=android)](https://android.com)
 [![LSPosed](https://img.shields.io/badge/Framework-LSPosed-blueviolet?style=flat-square)](https://github.com/LSPosed/LSPosed)
-[![Shizuku](https://img.shields.io/badge/Support-Shizuku-2196F3?style=flat-square)](https://shizuku.rikka.app/)
+![Root](https://img.shields.io/badge/Privilege-Root-orange?style=flat-square)
 [![Build](https://img.shields.io/badge/Build-Kotlin%20%2B%20Compose-7F52FF?style=flat-square&logo=kotlin)](https://kotlinlang.org)
 
 **[English](README_EN.md)** | **简体中文**
@@ -48,8 +48,8 @@
 </td>
 <td width="50%">
 
-### 🔐 LSPosed / Shizuku 支持
-支持免 Root 的 Shizuku 方案，也支持 Root / LSPosed 监听剪贴板变化。
+### 🔐 LSPosed + Root
+剪贴板监听注入在 `system_server` 里，特权操作（枚举分身、冻结应用解冻）走 `su`；启动零常驻服务。
 
 </td>
 </tr>
@@ -120,7 +120,8 @@
 ### 🔢 验证码提取
 短信里的验证码自动抽出来写进剪贴板；没开剪贴板时用超级岛提醒、右侧按钮复制，也能直接填进当前输入框。
 填入前先问系统「现在焦点在哪」：明确不是输入框就不动键盘，是输入框才敲字，可开「填完自动提交」与逐位间隔；
-每次填没填进去、为什么没填，诊断页都留一行。记录会注明是哪个卡槽收的码。支持空格拆开的码、9–24 位长 token；宁可给不出也不给错（日期、订单号、促销折扣一律跳过）。
+每次填没填进去、为什么没填，诊断页都留一行。记录会注明是哪个卡槽收的码。支持空格拆开的码、9–24 位长 token；宁可给不出也不给错（日期、订单号、会员号、运单号、促销折扣一律跳过）。
+填不进输入框时码不会丢，会留在剪贴板里等你自己粘。
 
 </td>
 <td width="50%">
@@ -161,26 +162,20 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 ## 使用说明
 
 1. 安装 HyperCopy。
-2. 按使用环境选择监听方案：`LSPosed` 或 `Shizuku`。
+2. 在 LSPosed 里启用本模块，并把要处理的应用加进作用域（复制直达注入 `system_server`，不需要另装监听服务）。
 3. 在“云规则”页下载常用应用规则，或在“规则”页手动添加规则；也可以把自己攒的规则包直接从“设置 → 导入”丢进去（不用先选类型）。
 4. 复制链接、地址、快递单号或指定文本。
 5. 命中规则后，HyperCopy 会按设置直接跳转或弹出确认通知；有多条规则能命中时，可以点“其他”换目标。
 
 ---
 
-## 监听方案与开销
+## 监听方式与开销
 
-两种方案都是「事件驱动」，没有轮询和定时器：没有复制发生时不做任何事。
+只有一条路：**LSPosed**。hook 注入 `system_server` 的 `ClipboardService`，不额外启动常驻进程。每次复制先在系统进程里做一次触发正则粗筛，没命中就直接丢弃，连 HyperCopy 本体的进程都不会被唤醒。触发索引同步到系统进程时带指纹，规则没改动就不会重复编译正则；屏幕熄灭时的复制也直接跳过——那时既看不到通知，也打不开目标 App。
 
-**LSPosed（推荐）** 钩子注入 `system_server` 的 `ClipboardService`，不额外启动常驻进程。每次复制先在系统进程里做一次触发正则粗筛，没命中就直接丢弃，连 HyperCopy 本体的进程都不会被唤醒。触发索引同步到系统进程时带指纹，规则没改动就不会重复编译正则；屏幕熄灭时的复制也直接跳过——那时既看不到通知，也打不开目标 App。
+少数动作 hook 做不了，交给 root（`su -c`）：枚举分身用户（`pm list users`）、解冻被冻结的目标应用（`pm enable`）、绕过超级岛发送限制时临时断网。没给 root 时这些功能自动降级——分身不列、解冻提示改成「去应用详情页手动开」，其余不受影响。
 
-**Shizuku（免 Root）** 依赖前台服务 + `logcat` 子进程监听剪贴板变化，需要一个常驻的前台服务（通知可最小化）：息屏自动暂停、亮屏恢复。每次变化会用一条 shell 拉起透明 Activity 读取剪贴板（Android 10 起后台读剪贴板受限），取前台包名和拉起 Activity 合并在同一次命令里，前台包名会短暂复用，避免重复 dump 窗口状态。
-
-| | LSPosed | Shizuku |
-| --- | --- | --- |
-| 额外常驻进程 | 无 | 1 个前台服务 |
-| 复制未命中时 | 系统进程内一次正则匹配 | 需要拉起一次透明 Activity |
-| 息屏时 | 不处理 | 自动暂停监听 |
+1.3.0 起不再包含 Shizuku 支持：以前那套「前台服务 + `logcat` 监听 + 透明 Activity 读剪贴板」的方案已整体移除，少了常驻服务、少了免 root 的授权流程，行为只剩一条链路，好排查也好省电。
 
 ---
 
@@ -271,8 +266,9 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 ## 运行环境
 
 - 支持 Android 13（API 33）及以上。
-- **复制直达**依赖剪贴板监听：`LSPosed`（Root / 内核级注入）或 `Shizuku`（免 Root）。没装其中任一时，
-  复制事件不会被捕获，App 仍可作为规则编辑、云规则下载与**规则诊断**工具使用。
+- **复制直达**依赖 LSPosed：需要 root，模块要装在 LSPosed 里并在作用域内启用。没启用时复制事件不会被捕获，
+  App 仍可作为规则编辑、云规则下载与**规则诊断**工具使用。
+- 分身枚举、冻结解冻、超级岛绕限制这三处额外需要 root 授权（`su`）；不授权只是这几项降级，不影响复制直达与验证码。
 - 模块代码按进程注入：装新版本后，已经运行的目标 App 仍是旧代码，改过 hook 需要强停目标 App（钩在
   `system_server` 上的部分要重启手机）；只改规则、模板这类数据则无需重载。
 - 「去除链接跟踪参数」只裁 `utm_*`、`spm`、`share_token` 这类统计键，`pwd`、`shareKey` 等业务参数一律不动。
@@ -283,7 +279,7 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 
 ## 常见问题
 
-**复制了但没反应？** 先看设置页顶部的监听状态；LSPosed 方案确认模块已在作用域内启用并重启过设备，Shizuku 方案确认授权仍有效且未处于息屏暂停。
+**复制了但没反应？** 先看设置页顶部的监听状态：确认模块已在 LSPosed 作用域内启用，且装完/改过 hook 后重启过设备（钩在 `system_server` 上的部分要重启手机才生效）。
 
 **同一个链接跳错了 App？** 规则页里同一分组内的顺序就是判定顺序，把更精确的规则排到前面即可；也可以改用「规则诊断」看是哪条抢先生效。
 
@@ -302,7 +298,7 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 需要 JDK 17 和 Android SDK（`compileSdk 37` / `minSdk 33` / `targetSdk 36`）：
 
 ```bash
-gradle testDebugUnitTest   # 93 条 JVM 单测
+gradle testDebugUnitTest   # 1061 条 JVM 单测
 gradle assembleRelease     # release 走 minify + shrinkResources，只留 arm64-v8a / armeabi-v7a
 ```
 

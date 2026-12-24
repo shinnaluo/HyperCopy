@@ -8,18 +8,8 @@ enum class AppColorMode(val value: String) {
     Dark(Config.COLOR_MODE_DARK),
 }
 
-enum class ClipboardMonitorMode(val value: String) {
-    LSPosed(Config.CLIPBOARD_MONITOR_MODE_LSPOSED),
-    Shizuku(Config.CLIPBOARD_MONITOR_MODE_SHIZUKU),
-}
-
 fun appColorModeFromValue(value: String): AppColorMode = when (value) {
     Config.COLOR_MODE_LIGHT -> AppColorMode.Light
     Config.COLOR_MODE_DARK -> AppColorMode.Dark
     else -> AppColorMode.System
-}
-
-fun clipboardMonitorModeFromValue(value: String): ClipboardMonitorMode = when (value) {
-    Config.CLIPBOARD_MONITOR_MODE_SHIZUKU -> ClipboardMonitorMode.Shizuku
-    else -> ClipboardMonitorMode.LSPosed
 }

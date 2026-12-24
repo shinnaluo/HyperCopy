@@ -23,9 +23,6 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
     var detectClonedApp by mutableStateOf(repository.readDetectClonedApp())
     var clonedAppUserId by mutableIntStateOf(repository.readClonedAppUserId())
     var miuiIslandBypassRestriction by mutableStateOf(repository.readMiuiIslandBypassRestriction())
-    var clipboardMonitorMode by mutableStateOf(
-        clipboardMonitorModeFromValue(repository.readClipboardMonitorMode()),
-    )
     var jumpNotificationMode by mutableStateOf(
         repository.readJumpNotificationModeSetting(),
     )
@@ -69,7 +66,6 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
         detectClonedApp = repository.readDetectClonedApp()
         clonedAppUserId = repository.readClonedAppUserId()
         miuiIslandBypassRestriction = repository.readMiuiIslandBypassRestriction()
-        clipboardMonitorMode = clipboardMonitorModeFromValue(repository.readClipboardMonitorMode())
         jumpNotificationMode = repository.readJumpNotificationModeSetting()
         stripTrackingParams = repository.readStripTrackingParams()
         usageOrdering = repository.readUsageOrdering()

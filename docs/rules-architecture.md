@@ -37,7 +37,7 @@
 
 ## 从剪贴板到跳转
 
-1. 监听层拿到剪贴板文本（LSPosed hook / Shizuku 前台服务，见下节）。
+1. 监听层拿到剪贴板文本（LSPosed hook，见下节）。
 2. `ClipboardTextHandler.handle(context, text, source)` 是唯一入口，做最终过滤：空文本、超长、重复、来源 App 在忽略列表里、目标是当前前台 App 等，都在这一步丢掉，并写一条 `Skipped` 活动记录。
 3. `RuleRepository.readRules()` 读规则（带 TTL 缓存，规则改动后失效）。
 4. 先看有没有「系统链接」配置命中：命中的话直接交给系统链接服务，写 `Matched`，不再走规则。
@@ -61,11 +61,7 @@
 - 触发索引同步时带指纹，规则没改动就不重复编译正则；屏幕熄灭时的复制直接跳过。
 - 通过显式 Intent / 广播把文本交给 `ClipboardTextReceiver`。
 
-### Shizuku（免 Root）
-
-- 一个前台服务 + `logcat` 子进程检测剪贴板变化，息屏自动暂停、亮屏恢复。
-- 每次变化用一条 shell 拉起透明 `ClipboardFloatingActivity` 读剪贴板（Android 10+ 后台读剪贴板受限），取前台包名与拉起 Activity 合并在同一次命令里。
-- 读到的文本同样交给 `ClipboardTextHandler`，行为与 LSPosed 路径一致。
+1.3.0 起移除了 Shizuku 监听（前台服务 + `logcat` 子进程 + 透明 Activity 读剪贴板）。现在只有 LSPosed 一条监听路径，行为只有一份实现。特权动作（分身枚举 `pm list users`、冻结解冻 `pm enable`、超级岛绕限制时临时断网）走 root 的 `su -c`，见 `clipboard/privileged/`。
 
 ## 优先级链与候选
 

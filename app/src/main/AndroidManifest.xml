@@ -29,8 +29,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- 普通权限、不弹框：只用来在开机后把 IMAP 轮询和剪贴板监控重新接上 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -72,14 +70,6 @@
         <meta-data
             android:name="xposedsharedprefs"
             android:value="true" />
-
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <activity
             android:name=".ui.framework.MainActivity"
@@ -166,16 +156,6 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
-        <activity
-            android:name=".clipboard.handling.ClipboardFloatingActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:finishOnTaskLaunch="true"
-            android:launchMode="singleTask"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@style/ClipboardFloatingTheme" />
-
         <!-- 系统菜单入口：文本选择菜单（ACTION_PROCESS_TEXT）与分享面板（ACTION_SEND）。
              两条都是系统公开入口，不需要 hook，也不会碰别的应用的进程。
              noHistory + 透明主题：用户看到的是菜单收起、目标 App 起来，中间不闪白屏。 -->
@@ -209,15 +189,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-
-        <service
-            android:name=".clipboard.monitor.ClipboardMonitorForegroundService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Maintains the user-enabled Shizuku clipboard monitor." />
-        </service>
 
         <receiver
             android:name=".clipboard.handling.ClipboardTextReceiver"

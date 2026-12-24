@@ -25,17 +25,6 @@ object AppNotificationChannels {
     const val JUMP_LIVE = "hypercopy_jump_live"
     const val JUMP_ISLAND = "hypercopy_jump_miui_island"
 
-    /**
-     * 剪贴板监听前台服务用的常驻通知。
-     *
-     * id 保持 `clipboard_monitor_service_v2` 不变：渠道重要性只有第一次创建时生效，
-     * 换个新 id 等于让用户之前手动设过的"静默"全部作废，会重新弹成高优先级。
-     */
-    const val FOREGROUND_SERVICE = "clipboard_monitor_service_v2"
-
-    /** 监听意外停掉的提醒：和前台服务那条「我在跑」分开，后者是静默的最小重要性。 */
-    const val MONITOR_STATUS = "hypercopy_monitor_status"
-
     /** 目标应用被冻结的提醒：带一个「解冻并打开」的动作，和监听状态那类只告知的通知分渠道。 */
     const val FROZEN_TARGET = "hypercopy_frozen_target"
 
@@ -77,18 +66,13 @@ object AppNotificationChannels {
             return
         }
         if (manager.getNotificationChannel(id) != null) return
-        val quiet = id == FOREGROUND_SERVICE
-        // 前台服务是"我在跑"的常驻提示，不能响不能震；其余渠道是给人看的提醒，走 HIGH
-        val importance = if (quiet) NotificationManager.IMPORTANCE_MIN else NotificationManager.IMPORTANCE_HIGH
-        val channel = NotificationChannel(id, context.getString(nameRes(id)), importance)
-            .apply {
-                description = context.getString(descriptionRes(id))
-                if (quiet) {
-                    setShowBadge(false)
-                    setSound(null, null)
-                    enableVibration(false)
-                }
-            }
+        // 剩下的渠道都是给人看的提醒，不能被系统压成静默
+        val channel = NotificationChannel(
+            id,
+            context.getString(nameRes(id)),
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+            .apply { description = context.getString(descriptionRes(id)) }
         runCatching { manager.createNotificationChannel(channel) }
             .onFailure { ready.remove(id) }
     }
@@ -119,8 +103,6 @@ object AppNotificationChannels {
             MAIL_CODE -> R.string.mail_code_channel_name
             JUMP_NORMAL -> R.string.notification_channel_jump_normal_name
             JUMP_ISLAND -> R.string.notification_channel_jump_miui_island_name
-            FOREGROUND_SERVICE -> R.string.notification_channel_foreground_service_name
-            MONITOR_STATUS -> R.string.notification_channel_monitor_status_name
             FROZEN_TARGET -> R.string.frozen_target_channel_name
             else -> R.string.notification_channel_jump_live_name
         }
@@ -132,8 +114,6 @@ object AppNotificationChannels {
             MAIL_CODE -> R.string.mail_code_channel_description
             JUMP_NORMAL -> R.string.notification_channel_jump_normal_description
             JUMP_ISLAND -> R.string.notification_channel_jump_miui_island_description
-            FOREGROUND_SERVICE -> R.string.notification_channel_foreground_service_description
-            MONITOR_STATUS -> R.string.notification_channel_monitor_status_description
             FROZEN_TARGET -> R.string.frozen_target_channel_description
             else -> R.string.notification_channel_jump_live_description
         }

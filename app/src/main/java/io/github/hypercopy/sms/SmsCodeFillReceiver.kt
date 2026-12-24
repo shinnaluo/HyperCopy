@@ -39,7 +39,7 @@ class SmsCodeFillReceiver : BroadcastReceiver() {
         AppIoScope.launch {
             try {
                 if (copyOnly) {
-                    // 写不进去就别撤通知：以前这里不看返回值，特权通道没连上（没开 Shizuku/root、
+                    // 写不进去就别撤通知：以前这里不看返回值，特权通道没连上（没给 root、
                     // appops 拦了后台写）时通知照样消失，剪贴板里却是空的——用户手里那条码就没了。
                     val copied = PrivilegedClipboard.write(context, code)
                     if (copied) {

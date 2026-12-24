@@ -10,7 +10,7 @@
 ![Downloads](https://img.shields.io/github/downloads/shinnaluo/HyperCopy/total?style=flat-square)
 [![Platform](https://img.shields.io/badge/Platform-Android-green?style=flat-square&logo=android)](https://android.com)
 [![LSPosed](https://img.shields.io/badge/Framework-LSPosed-blueviolet?style=flat-square)](https://github.com/LSPosed/LSPosed)
-[![Shizuku](https://img.shields.io/badge/Support-Shizuku-2196F3?style=flat-square)](https://shizuku.rikka.app/)
+![Root](https://img.shields.io/badge/Privilege-Root-orange?style=flat-square)
 [![Build](https://img.shields.io/badge/Build-Kotlin%20%2B%20Compose-7F52FF?style=flat-square&logo=kotlin)](https://kotlinlang.org)
 
 **English** | **[简体中文](README.md)**
@@ -46,8 +46,8 @@ After copied content matches a rule, Android real-time notifications can be used
 </td>
 <td width="50%">
 
-### LSPosed / Shizuku Support
-Supports a rootless Shizuku setup as well as Root / LSPosed clipboard change monitoring.
+### LSPosed + Root
+Clipboard monitoring is injected into `system_server`, and privileged work (enumerating app clones, unfreezing apps) goes through `su`. No resident service at startup.
 
 </td>
 </tr>
@@ -116,7 +116,7 @@ An actionable large island for 8 seconds, then a small one for 5 more, which can
 <td width="50%">
 
 ### SMS Codes
-A code is pulled out of the SMS, written to the clipboard, or — with the clipboard off — shown as a focus notification with a copy button; it can also be typed into the current input field.
+A code is pulled out of the SMS, written to the clipboard, or — with the clipboard off — shown as a focus notification with a copy button; it can also be typed into the current input field. Order numbers, membership numbers and tracking numbers are filtered out before a code is accepted, and if filling the field fails the code is kept on the clipboard instead of being lost.
 
 </td>
 <td width="50%">
@@ -142,26 +142,22 @@ Paste a link and every rule is evaluated in real runtime order, showing matches,
 ## Usage
 
 1. Install HyperCopy.
-2. Choose a monitoring method based on your environment: `LSPosed` or `Shizuku`.
+2. Enable this module in LSPosed and add the apps you want handled to its scope (copy-direct hooks `system_server`, so no separate monitoring service is needed).
 3. Download common app rules from the Cloud Rules page, or manually add rules on the Rules page; your own rule packs can also be dropped into Settings → Import (no type selection needed).
 4. Copy a link, address, tracking number, or specified text.
 5. When a rule matches, HyperCopy jumps directly or shows a confirmation notification depending on your settings; if several rules match, tap "other" to pick another target.
 
 ---
 
-## Monitoring Modes & Overhead
+## Monitoring & Overhead
 
-Both modes are event-driven: no polling, no timers, and nothing happens while you are not copying.
+Monitoring is event-driven: no polling, no timers, and nothing happens while you are not copying.
 
-**LSPosed (recommended)** hooks `ClipboardService` inside `system_server`, so no extra resident process is started. Every copy is first screened against the trigger regexes inside the system process; a non-match is dropped immediately and the HyperCopy process is never woken. The trigger index is synced with a fingerprint, so unchanged rules are not recompiled, and copies taken while the screen is off are skipped — no notification or target app would be visible anyway.
+**LSPosed** hooks `ClipboardService` inside `system_server`, so no extra resident process is started. Every copy is first screened against the trigger regexes inside the system process; a non-match is dropped immediately and the HyperCopy process is never woken. The trigger index is synced with a fingerprint, so unchanged rules are not recompiled, and copies taken while the screen is off are skipped — no notification or target app would be visible anyway.
 
-**Shizuku (no root)** listens through a foreground service plus a `logcat` child process, so it keeps one low-priority foreground service alive (paused while the screen is off, resumed on screen on). Each change starts a transparent activity via a single shell call to read the clipboard (Android 10+ restricts background clipboard access); resolving the foreground package and starting the activity are merged into the same command, and the package name is briefly reused to avoid repeated window dumps.
+A few actions cannot be done from the hook and are handed to root (`su -c`): enumerating clone users (`pm list users`), unfreezing a frozen target app (`pm enable`), and briefly cutting the network when bypassing Super Island send restrictions. Without root these degrade gracefully — clones are not listed and the unfreeze prompt falls back to opening the app details page.
 
-| | LSPosed | Shizuku |
-| --- | --- | --- |
-| Extra resident process | none | one foreground service |
-| Copy that matches nothing | one regex match in the system process | one transparent activity launch |
-| Screen off | not processed | monitoring paused |
+Since 1.3.0 Shizuku is no longer supported: the old "foreground service + `logcat` watcher + transparent activity" path is gone, which leaves a single code path with no resident service to keep alive.
 
 ---
 
@@ -249,7 +245,8 @@ The same entry holds "Export": full backup, rule pack, and diagnostics log. The 
 ## Requirements & Notes
 
 - Android 13 (API 33) or above.
-- **Copy To Open** needs clipboard monitoring: `LSPosed` (root / kernel-level injection) or `Shizuku` (no root). Without either, clipboard changes are not captured, but the app still works as a rule editor, cloud-rule browser, and **rule diagnostics** tool.
+- **Copy To Open** needs LSPosed: root is required, and the module must be enabled in LSPosed scope. Without it, clipboard changes are not captured, but the app still works as a rule editor, cloud-rule browser, and **rule diagnostics** tool.
+- Clone enumeration, unfreezing, and the Super Island bypass additionally need root (`su`); without it only those degrade.
 - Hook code is injected per process: after installing an update, apps that are already running keep the old code, so force-stop the target app after hook changes (changes inside `system_server` require a reboot). Rule and template edits need no reload.
 - "Strip tracking parameters" only removes analytics keys such as `utm_*`, `spm`, and `share_token`; business parameters like `pwd` and `shareKey` are never touched.
 - The "check for updates" setting reads this repository's Releases on launch and only shows a prompt; it never downloads automatically.

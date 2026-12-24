@@ -5,11 +5,11 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 
 # HyperCopy 开发上手
 
-复制内容后直达目标 App 的 Android 模块（LSPosed / Shizuku 两种监听方案），外加一条验证码提取链路（短信 → QQ 邮箱 → 图片 OCR）。
+复制内容后直达目标 App 的 Android 模块（LSPosed 监听 + root 特权动作），外加一条验证码提取链路（短信 → QQ 邮箱 → 图片 OCR）。1.3.0 起已移除 Shizuku 方案。
 
 - 仓库：`shinnaluo/HyperCopy`（fork 自 `1812z/HyperCopy`，独立维护）
 - 包名：`io.github.hypercopy`；`minSdk 33` / `targetSdk 36` / `compileSdk 37`；Kotlin + Compose（miuix 组件）
-- 当前版本：v1.103（`versionCode 104`），JVM 单测 115 条
+- 当前版本：v1.3.0（`versionCode 393`），JVM 单测 1061 条
 
 ## 什么时候读哪份
 
@@ -23,7 +23,7 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 ## 三条主链路
 
 1. **复制直达**：剪贴板变化 → `ClipboardTextHandler` → `RuleEngine` 按 `matchRegex` 粗筛 → 分组内按「层号 → 命中次数 → 现有顺序」排序 → 拼模板地址 → 启动目标（`PendingJumpCoordinator`）→ 记活动记录。
-   - LSPosed 方案钩 `system_server` 的 `ClipboardService`，未命中在系统进程内就丢掉；Shizuku 方案靠前台服务 + `logcat` 子进程。
+   - 钩 `system_server` 的 `ClipboardService`，未命中在系统进程内就丢掉。特权动作（分身枚举 / 解冻 / 超级岛绕限制）走 `su -c`，见 `clipboard/privileged/`。
 2. **短信验证码**：`SmsCodeReceiver` → `SmsCodeExtractor.extract` → `SmsCodeDeduplicator.accept` → `SmsCodeDispatcher`（写剪贴板 / 注入填入 / 弹岛或通知）→ 活动记录留码。
 3. **邮箱验证码**：通知监听（`MailCodeNotificationListener`，主通道，先过 `MailIntent` 意图词门）→ 取不到才 `MailCodePoller` 走 IMAP 兜底（间隔由 `MailPollPolicy` 按白天/夜间与空查连击现算，只读 `INBOX`）→ 正文无码且带图时 `MailImageOcr`（含放大与对比度拉伸重试）。
 

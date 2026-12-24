@@ -4,7 +4,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.GroupHeader
-import io.github.hypercopy.ui.components.MonitorModeOption
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -72,7 +71,6 @@ internal fun LazyListScope.settingsNotifySection(
             jumpNotificationMode = values.jumpNotificationMode,
             jumpNotificationModeOptions = jumpNotificationModeOptions,
             onJumpNotificationModeChange = callbacks.onJumpNotificationModeChange,
-            clipboardMonitorMode = values.clipboardMonitorMode,
             // 只有「会真的走岛」才算数：短信开关关着、或者开着写剪贴板时，
             // 验证码根本不会走岛，这时候不该为了它把开关露出来
             smsIslandActive = values.smsCodeEnabled && values.smsCodeIsland && !values.smsCodeClipboard,
@@ -144,15 +142,11 @@ internal fun LazyListScope.settingsSmsSection(
 internal fun LazyListScope.settingsJumpSection(
     values: SettingsValues,
     callbacks: SettingsCallbacks,
-    monitorModeOptions: List<MonitorModeOption>,
     clonedAppUserOptions: List<ClonedAppUserOption>,
 ) {
     item { GroupHeader(stringResource(R.string.settings_section_behaviour)) }
     item {
         JumpSettingsCard(
-            clipboardMonitorMode = values.clipboardMonitorMode,
-            monitorModeOptions = monitorModeOptions,
-            onClipboardMonitorModeChange = callbacks.onClipboardMonitorModeChange,
             stripTrackingParams = values.stripTrackingParams,
             onStripTrackingParamsChange = callbacks.onStripTrackingParamsChange,
             usageOrdering = values.usageOrdering,

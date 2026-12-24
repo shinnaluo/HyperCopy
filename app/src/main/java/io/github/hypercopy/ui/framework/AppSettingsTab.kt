@@ -36,7 +36,6 @@ internal fun AppSettingsTab(
     settingsRepository: SettingsRepository,
     clonedAppUsers: List<AndroidUser>,
     smsCodeNotifyGranted: Boolean,
-    onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
     onSmsCodeNotifyGrantedChange: (Boolean) -> Unit,
     onSettingsImported: () -> Unit,
     pagePadding: PaddingValues,
@@ -72,7 +71,6 @@ internal fun AppSettingsTab(
                 clonedAppUserId = settingsState.clonedAppUserId,
                 clonedAppUsers = clonedAppUsers,
                 miuiIslandBypassRestriction = settingsState.miuiIslandBypassRestriction,
-                clipboardMonitorMode = settingsState.clipboardMonitorMode,
                 jumpNotificationMode = settingsState.jumpNotificationMode,
                 stripTrackingParams = settingsState.stripTrackingParams,
                 usageOrdering = settingsState.usageOrdering,
@@ -95,7 +93,6 @@ internal fun AppSettingsTab(
                 mailCodeEnabled = settingsState.mailCodeEnabled,
         ),
         callbacks = SettingsCallbacks(
-            onClipboardMonitorModeChange = onClipboardMonitorModeChange,
             onLogLevelChange = {
                 settingsState.logLevel = it
                 settingsRepository.persistLogLevel(it)

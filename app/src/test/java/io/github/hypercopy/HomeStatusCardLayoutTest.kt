@@ -86,7 +86,7 @@ class HomeStatusCardLayoutTest {
         // 宽屏/窄屏两个分支以前各把三张卡的参数抄一遍：给状态卡加一个参数要改两处，
         // 漏一处就是同一个首页在平板和手机上长得不一样，而且这种差异不会报错
         assertEquals("MainStatusCard 只应被调用一次", 2, home.split("MainStatusCard(").size - 1)
-        listOf("statusCard(", "workModeCard(", "ruleCountCard(").forEach { call ->
+        listOf("statusCard(", "ruleCountCard(").forEach { call ->
             assertEquals("$call 应在两个分支各出现一次", 2, home.split(call).size - 1)
         }
     }

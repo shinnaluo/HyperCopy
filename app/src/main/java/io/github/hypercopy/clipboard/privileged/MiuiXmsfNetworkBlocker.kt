@@ -4,8 +4,6 @@ import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.os.SystemClock
 import io.github.hypercopy.HyperLog
-import io.github.hypercopy.clipboard.monitor.ShizukuPermission
-import io.github.hypercopy.clipboard.monitor.ShizukuProcess
 
 object MiuiXmsfNetworkBlocker {
     private const val XMSF_PACKAGE = "com.xiaomi.xmsf"
@@ -14,11 +12,6 @@ object MiuiXmsfNetworkBlocker {
     private const val TIMEOUT_MILLIS = 1_500L
 
     fun notifyWithTemporaryBlock(context: Context, notify: () -> Unit) {
-        if (!ShizukuPermission.isGranted()) {
-            notify()
-            return
-        }
-
         val uid = runCatching { context.packageManager.getPackageUid(XMSF_PACKAGE, 0) }.getOrNull()
         if (uid == null) {
             notify()
@@ -72,17 +65,20 @@ object MiuiXmsfNetworkBlocker {
         }
     }
 
+    /**
+     * 用 root 起一个 `app_process` 跑 [MiuiXmsfFirewallBinderCommand]。
+     *
+     * 这条命令要的是 binder 调用（`setUidFirewallRule`），普通 App 进程调不到，
+     * 所以只能借特权身份起一个独立进程。以前这条路走 Shizuku，现在只有 root：
+     * `su -c` 起来之后 `app_process` 以 root 身份 attach，权限比 shell 还高。
+     *
+     * stdout 必须干净（要读那一行 READY），所以不用 redirectErrorStream：
+     * app_process 的告警都走 stderr，混进来会把握手判断带偏。
+     */
     private fun startBinderProcess(context: Context, uid: Int, action: String): Process {
-        return ShizukuProcess.start(
-            arrayOf(
-                "app_process",
-                "-Djava.class.path=${context.applicationInfo.sourceDir}",
-                "/system/bin",
-                BINDER_COMMAND_CLASS,
-                uid.toString(),
-                action,
-            ),
-        ) ?: error("Shizuku app_process unavailable")
+        val apk = context.applicationInfo.sourceDir
+        val command = "CLASSPATH=$apk app_process /system/bin $BINDER_COMMAND_CLASS $uid $action"
+        return ProcessBuilder("su", "-c", command).start()
     }
 
     /**

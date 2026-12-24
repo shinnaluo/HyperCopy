@@ -1,7 +1,6 @@
 package io.github.hypercopy.ui.pages.settings
 
 import io.github.hypercopy.data.settings.JumpNotificationMode
-import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,12 +14,11 @@ import org.junit.Test
 class IslandBypassVisibilityTest {
 
     @Test
-    fun jumpIslandInShizukuModeShowsSwitch() {
+    fun jumpIslandShowsSwitch() {
         assertTrue(
             shouldShowIslandBypassSwitch(
                 jumpNotificationMode = JumpNotificationMode.MiuiIsland,
                 smsIslandActive = false,
-                clipboardMonitorMode = ClipboardMonitorMode.Shizuku,
             ),
         )
     }
@@ -31,7 +29,6 @@ class IslandBypassVisibilityTest {
             shouldShowIslandBypassSwitch(
                 jumpNotificationMode = JumpNotificationMode.None,
                 smsIslandActive = true,
-                clipboardMonitorMode = ClipboardMonitorMode.Shizuku,
             ),
         )
     }
@@ -43,20 +40,8 @@ class IslandBypassVisibilityTest {
                 shouldShowIslandBypassSwitch(
                     jumpNotificationMode = mode,
                     smsIslandActive = false,
-                    clipboardMonitorMode = ClipboardMonitorMode.Shizuku,
                 ),
             )
         }
-    }
-
-    @Test
-    fun lsposedModeHidesSwitchEvenWhenIslandsAreOn() {
-        assertFalse(
-            shouldShowIslandBypassSwitch(
-                jumpNotificationMode = JumpNotificationMode.MiuiIsland,
-                smsIslandActive = true,
-                clipboardMonitorMode = ClipboardMonitorMode.LSPosed,
-            ),
-        )
     }
 }

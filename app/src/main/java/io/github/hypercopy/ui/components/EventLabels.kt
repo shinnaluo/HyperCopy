@@ -16,8 +16,6 @@ fun eventKindLabel(kind: EventKind): String = stringResource(
         EventKind.Skipped -> R.string.event_skipped
         EventKind.Timeout -> R.string.event_timeout
         EventKind.LaunchFailed -> R.string.event_launch_failed
-        EventKind.MonitorRestarted -> R.string.event_monitor_restarted
-        EventKind.MonitorStopped -> R.string.event_monitor_stopped
         EventKind.PermissionLost -> R.string.event_permission_lost
         EventKind.Failed -> R.string.event_failed
         EventKind.SmsCode -> R.string.event_sms_code
@@ -34,8 +32,6 @@ fun eventKindColor(kind: EventKind): Color = when (kind) {
     EventKind.Skipped -> StatusColors.Warning
     EventKind.Timeout -> StatusColors.Warning
     EventKind.LaunchFailed -> StatusColors.Danger
-    EventKind.MonitorRestarted -> StatusColors.Warning
-    EventKind.MonitorStopped -> StatusColors.Danger
     EventKind.PermissionLost -> StatusColors.Danger
     EventKind.Failed -> StatusColors.Danger
     EventKind.SmsCode -> StatusColors.Success

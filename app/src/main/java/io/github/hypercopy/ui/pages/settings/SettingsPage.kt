@@ -31,9 +31,7 @@ import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchRow
-import io.github.hypercopy.ui.components.clipboardMonitorModeOptions
 import io.github.hypercopy.ui.framework.AppTimeText
-import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -82,7 +80,6 @@ internal fun SettingsPage(
     val fillDelayOptions = smsFillDelayOptions()
     val charDelayOptions = smsCharDelayOptions()
     val notifyMinutesOptions = smsNotifyMinutesOptions()
-    val monitorModeOptions = clipboardMonitorModeOptions()
     var showKeywordsDialog by remember { mutableStateOf(false) }
     var showPatternDialog by remember { mutableStateOf(false) }
     var showBlockedPicker by remember { mutableStateOf(false) }
@@ -168,7 +165,7 @@ internal fun SettingsPage(
             )
         }
         if (SettingsJumpKeywords in visibleSections) {
-            settingsJumpSection(values, callbacks, monitorModeOptions, clonedAppUserOptions)
+            settingsJumpSection(values, callbacks, clonedAppUserOptions)
         }
         if (SettingsAppearanceKeywords in visibleSections) {
             settingsAppearanceSection(values, callbacks)
@@ -485,7 +482,6 @@ internal data class SettingsValues(
     val clonedAppUserId: Int,
     val clonedAppUsers: List<AndroidUser>,
     val miuiIslandBypassRestriction: Boolean,
-    val clipboardMonitorMode: ClipboardMonitorMode,
     val jumpNotificationMode: JumpNotificationMode,
     val stripTrackingParams: Boolean,
     val usageOrdering: Boolean,
@@ -515,7 +511,6 @@ internal data class SettingsValues(
  * 也方便以后把某一组（比如短信验证码那一摞）整块搬到子页面去。
  */
 internal data class SettingsCallbacks(
-    val onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
     val onLogLevelChange: (Int) -> Unit,
     val onAutoCheckUpdateChange: (Boolean) -> Unit,
     val onHideFromRecentsChange: (Boolean) -> Unit,

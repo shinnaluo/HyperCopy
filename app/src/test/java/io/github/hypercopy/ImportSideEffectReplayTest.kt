@@ -36,11 +36,10 @@ class ImportSideEffectReplayTest {
             "applyDerivedSettings 里没有再排邮箱轮询闹钟，导入备份后轮询不会启动",
             body.contains("MailCodePoller.schedule("),
         )
-        // 原来就有的三项别被顺手删掉
+        // 原来就有的两项别被顺手删掉
         listOf(
             "applyDesktopIconComponent(",
             "syncLogLevelToLsposed(",
-            "ClipboardMonitorController.onModeChanged(",
         ).forEach {
             assertTrue("applyDerivedSettings 丢了 $it", body.contains(it))
         }

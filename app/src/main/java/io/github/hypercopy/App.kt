@@ -1,7 +1,6 @@
 package io.github.hypercopy
 
 import android.app.Application
-import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.rules.BootstrapRules
 import io.github.hypercopy.data.rules.TriggerIndexSync
@@ -19,7 +18,6 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
         HyperLog.init(this)
         installCrashLogger()
         XposedServiceHelper.registerListener(this)
-        ClipboardMonitorController.startForCurrentMode(this)
         AppIoScope.launch {
             // 首次安装铺一份内置规则：装完就能用，不必先联网去规则仓库一条条点。
             // 放在最前面：后面两步都要读规则，先把底子铺好，同步出去的索引才是全的。

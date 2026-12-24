@@ -42,11 +42,9 @@
     <string name="status_module_connected">Module service connected</string>
     <string name="status_module_disconnected">Module service disconnected</string>
     <string name="status_battery_abnormal">Battery settings abnormal</string>
-    <string name="home_work_mode">Work mode</string>
     <string name="home_rule_count">Rules</string>
     <string name="home_enabled_rule_count">%1$d enabled</string>
     <string name="permission_root_status">Root permission status</string>
-    <string name="permission_shizuku_status">Shizuku permission status</string>
     <string name="permission_granted">Granted</string>
     <string name="permission_missing">Permission missing</string>
     <string name="battery_status">Battery settings</string>
@@ -56,10 +54,6 @@
     <string name="color_mode_system">Follow system</string>
     <string name="color_mode_light">Light</string>
     <string name="color_mode_dark">Dark</string>
-    <string name="clipboard_monitor_mode">Monitoring method</string>
-    <string name="clipboard_monitor_mode_summary">Choose how clipboard changes are monitored</string>
-    <string name="clipboard_monitor_mode_lsposed">LSPosed</string>
-    <string name="clipboard_monitor_mode_shizuku">Shizuku</string>
     <string name="jump_notification_mode">Jump notification</string>
     <string name="jump_notification_mode_summary">Whether to notify for confirmation before jumping after copied content matches a rule</string>
     <string name="jump_notification_mode_none">None (jump directly)</string>
@@ -67,7 +61,7 @@
     <string name="jump_notification_mode_live">Live notification</string>
     <string name="jump_notification_mode_miui_island">HyperIsland</string>
     <string name="miui_island_bypass_restriction">Bypass Super Island restriction</string>
-    <string name="miui_island_bypass_restriction_summary">Temporarily disconnect xmsf network before sending Xiaomi Super Island notifications. Shizuku mode only.</string>
+    <string name="miui_island_bypass_restriction_summary">Temporarily disconnect xmsf network before sending Xiaomi Super Island notifications. Requires root.</string>
     <string name="detect_cloned_app">Detect cloned apps</string>
     <string name="detect_cloned_app_summary">Detect which Android users have the target app installed and launch it for the selected user.</string>
     <string name="cloned_app_user">Clone user</string>
@@ -90,6 +84,7 @@
     <string name="app_list_summary">Manage whitelist and blacklist apps</string>
     <string name="app_list_search_hint">Search app name or package name</string>
     <string name="app_list_menu_options">App list options</string>
+    <string name="app_list_work_mode">List mode</string>
     <string name="app_list_whitelist">Whitelist</string>
     <string name="app_list_blacklist">Blacklist</string>
     <string name="app_list_ignore_jump">Prevent jumps back to source app</string>
@@ -390,8 +385,6 @@
     <string name="history_browse_failed">Cannot open: not a web address, or no browser</string>
     <string name="toast_jump_failed_clipboard_cleared">Jump failed, clipboard was cleared</string>
     <string name="toast_jump_expired">Jump prompt expired, copy the link again</string>
-    <string name="toast_shizuku_unavailable">Shizuku unavailable. Start Shizuku first.</string>
-    <string name="toast_shizuku_permission_denied">Shizuku permission denied</string>
     <string name="update_new_version">New version found</string>
     <string name="update_current_latest_version">Current version: %1$s\nLatest version: %2$s</string>
     <string name="update_skip_version">Skip this version</string>
@@ -404,15 +397,7 @@
     <string name="notification_channel_jump_miui_island_description">Confirm jumps through Xiaomi Super Island after copied content matches a rule</string>
     <string name="notification_jump_title">Waiting for jump confirmation</string>
     <string name="notification_jump_text">Tap \"Jump\" to enter the app</string>
-    <string name="notification_channel_foreground_service_name">Background clipboard monitor</string>
-    <string name="notification_channel_foreground_service_description">Persistent notification shown while Shizuku clipboard monitoring is enabled</string>
-    <string name="notification_channel_monitor_status_name">Monitor status</string>
-    <string name="notification_channel_monitor_status_description">One reminder when clipboard monitoring stops unexpectedly and needs a restart</string>
     <string name="notification_foreground_service_title">HyperCopy clipboard monitor</string>
-    <string name="notification_foreground_service_checking">Checking Shizuku status and permission</string>
-    <string name="notification_foreground_service_running_shizuku">Monitoring started through Shizuku</string>
-    <string name="notification_foreground_service_permission_denied">Shizuku permission is missing; clipboard monitoring is not running</string>
-    <string name="notification_foreground_service_unavailable">Shizuku is not running; clipboard monitoring is not running</string>
     <string name="notification_foreground_service_stopped">Clipboard monitoring has stopped</string>
     <string name="notification_foreground_service_paused">Paused while the screen is off, resumes on unlock</string>
 
@@ -527,8 +512,6 @@
     <string name="event_skipped">Skipped</string>
     <string name="event_timeout">Resolve failed</string>
     <string name="event_launch_failed">Launch failed</string>
-    <string name="event_monitor_restarted">Monitor restarted</string>
-    <string name="event_monitor_stopped">Monitor stopped</string>
     <string name="event_permission_lost">Permission lost</string>
     <string name="event_detail_app_list">App list · %1$s</string>
     <string name="event_detail_system_link">System link · %1$s</string>
@@ -536,11 +519,6 @@
     <string name="event_detail_parse_failed">%1$s · no jump parameters</string>
     <string name="event_detail_ignored">Same app, no jump · %1$s</string>
     <string name="event_detail_matched">%1$s → %2$s</string>
-    <string name="event_detail_permission_lost">Shizuku grant is no longer valid</string>
-    <string name="event_detail_monitor_restarted">Restart #%1$d succeeded</string>
-    <string name="event_detail_monitor_stopped">Gave up after %1$d failed restarts</string>
-    <string name="monitor_stopped_title">Clipboard monitor stopped</string>
-    <string name="monitor_stopped_text">Gave up after %1$d failed restarts; copied content is no longer processed. Open the app to start monitoring again</string>
     <string name="event_sms_code">Code captured</string>
 
     <string name="settings_sms_code">SMS codes</string>
@@ -833,13 +811,11 @@
     <string name="diagnostics_log_level_raised">Log level switched to debug. Reproduce the action once, then export the log again.</string>
     <string name="event_failed">Handle failed</string>
     <string name="diagnostics_chain_probe">Clipboard pipeline</string>
-    <string name="diagnostics_chain_mode">Listener: %1$s</string>
     <string name="diagnostics_chain_last">Last received: %1$s</string>
     <string name="diagnostics_chain_rules">Rule pipeline: %1$s</string>
     <string name="diagnostics_chain_rules_ok">OK (ordering, URL cleanup and regex all work)</string>
     <string name="diagnostics_chain_never">No text from the system yet</string>
     <string name="diagnostics_chain_hint">This timestamp did not change right after copying: either the module is inactive / restricted by the system, or the hook dropped the text (no enabled rule matched). If the timestamp did change but no island appeared, check the rules and tests below.</string>
-    <string name="diagnostics_chain_hint_shizuku">Shizuku mode reads the clipboard inside the app: this timestamp not changing after copying means the read never happened (check the permission and listener state on Home). If it changed but no island appeared, check the rules and tests below.</string>
     <string name="diagnostics_chain_refresh">Refresh</string>
     <string name="diagnostics_link_probe">Link interception</string>
     <string name="diagnostics_link_off">Off — link taps stay inside the app you tapped them in</string>

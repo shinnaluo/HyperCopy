@@ -140,17 +140,17 @@ object SmsCodeDispatcher {
         } else {
             false
         }
-        // 三条路都断了就退一步写剪贴板：既没填进去、也没按设置写剪贴板，而通知根本发不出去
-        // （整个 App 的通知被关，或验证码渠道被关）。这时超级岛也出不来，用户能看到的只剩
-        // 活动记录——得主动打开 App 才找得到码，体感就是「验证码没来」。
-        // 写剪贴板是这里唯一还能把码递到用户手里的手段，而且是临时的，复制别的东西就覆盖了。
+        // 通知能不能真的发出来：发不出去时不该再套超级岛样式，那条一样会被系统丢掉
         val deliverable = AppNotificationChannels.canDeliver(
             context,
             if (fromMail) AppNotificationChannels.MAIL_CODE else AppNotificationChannels.SMS_CODE,
         )
-        if (shouldFallbackToClipboard(filled, copied, deliverable)) {
+        // 没填进去、也没按设置写过剪贴板，就退一步写一份：填入失败通常是「码到了但输入框还没出现」，
+        // 用户回到页面直接长按粘贴就行，不必再去翻通知。
+        // 通知照样弹（下面照常走），两份兜底不冲突。
+        if (shouldFallbackToClipboard(filled, copied)) {
             copied = PrivilegedClipboard.write(context, code)
-            HyperLog.d(TAG, "notification undeliverable, fallback to clipboard copied=$copied")
+            HyperLog.d(TAG, "not filled, fallback to clipboard copied=$copied")
         }
         // 活动记录就是验证码的唯一历史：来源和码都在那一条 EventEntry 里，
         // 再单独存一张记录表等于把同一件事写两遍，清空时还得记得清第三处。

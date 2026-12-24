@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -27,13 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.mail.MailCodeAccess
-import io.github.hypercopy.Config
 import io.github.hypercopy.R
-import io.github.hypercopy.ui.components.MonitorModeOption
-import io.github.hypercopy.ui.components.SettingsRow
-import io.github.hypercopy.ui.components.SmallIconButton
 import io.github.hypercopy.ui.framework.CardInnerPadding
-import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import io.github.hypercopy.ui.framework.ListRowVerticalPadding
 import io.github.hypercopy.ui.framework.openAppDetails
 import io.github.hypercopy.ui.framework.openBatterySettings
@@ -59,12 +53,11 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.unit.dp
 
 /**
- * 首页那几张卡：整体状态、监听方式、权限要求、两个数字格。
+ * 首页那几张卡：整体状态、权限要求、数字格。
  *
  * 页面本身只负责「读状态 → 排卡片顺序」；这些卡片各写各的，原来和页面挤在同一个
  * 文件里（742 行），页面真正的逻辑其实不到两百行。
@@ -74,7 +67,6 @@ internal fun StatusCard(
     active: Boolean,
     moduleConnected: Boolean,
     batteryUnrestricted: Boolean,
-    workMode: String,
     enabledRuleCount: Int,
 ) {
     // 三张卡各定义一次，宽屏/窄屏只决定怎么排。
@@ -88,13 +80,6 @@ internal fun StatusCard(
             active = active,
             moduleConnected = moduleConnected,
             batteryUnrestricted = batteryUnrestricted,
-            modifier = cardModifier,
-        )
-    }
-    val workModeCard: @Composable (Modifier) -> Unit = { cardModifier ->
-        StatCard(
-            title = stringResource(R.string.home_work_mode),
-            content = workModeLabel(workMode),
             modifier = cardModifier,
         )
     }
@@ -113,7 +98,6 @@ internal fun StatusCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 statusCard(Modifier.weight(1f))
-                workModeCard(Modifier.weight(1f))
                 ruleCountCard(Modifier.weight(1f))
             }
         } else {
@@ -123,13 +107,7 @@ internal fun StatusCard(
             // 两张数字格并排放在下面 —— 高度和宽屏一致，不再跟着宽度走。
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
                 statusCard(Modifier.fillMaxWidth())
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpacingMd),
-                ) {
-                    workModeCard(Modifier.weight(1f))
-                    ruleCountCard(Modifier.weight(1f))
-                }
+                ruleCountCard(Modifier.fillMaxWidth())
             }
         }
     }
@@ -199,83 +177,6 @@ internal fun MainStatusCard(
 }
 
 @Composable
-internal fun MonitorModeCard(
-    options: List<MonitorModeOption>,
-    selectedMode: ClipboardMonitorMode,
-    permissionGranted: Boolean,
-    batteryUnrestricted: Boolean,
-    onModeChange: (ClipboardMonitorMode) -> Unit,
-    onRequestPermission: () -> Unit,
-    onOpenBatterySettings: () -> Unit,
-) {
-    val showPermissionStatus = selectedMode == ClipboardMonitorMode.Shizuku || !permissionGranted
-    val showStatusRows = showPermissionStatus || !batteryUnrestricted
-
-    Card {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = if (showStatusRows) 14.dp else 0.dp)) {
-            OverlayDropdownPreference(
-                title = stringResource(R.string.clipboard_monitor_mode),
-                summary = stringResource(R.string.clipboard_monitor_mode_summary),
-                items = options.map { it.label },
-                selectedIndex = options.indexOfFirst { it.value == selectedMode }.coerceAtLeast(0),
-                insideMargin = PaddingValues(horizontal = CardInnerPadding, vertical = CardInnerPadding),
-                onSelectedIndexChange = { onModeChange(options[it].value) },
-            )
-            if (showPermissionStatus) {
-                StatusActionRow(
-                    title = stringResource(if (selectedMode == ClipboardMonitorMode.Shizuku) R.string.permission_shizuku_status else R.string.permission_root_status),
-                    content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
-                    showAction = !permissionGranted,
-                    actionContentDescription = stringResource(R.string.action_request_permission),
-                    onActionClick = onRequestPermission,
-                )
-            }
-            if (!batteryUnrestricted) {
-                StatusActionRow(
-                    title = stringResource(R.string.battery_status),
-                    content = stringResource(R.string.status_battery_abnormal),
-                    showAction = true,
-                    actionContentDescription = stringResource(R.string.action_battery_settings),
-                    onActionClick = onOpenBatterySettings,
-                )
-            }
-        }
-    }
-}
-
-
-@Composable
-internal fun StatusActionRow(
-    title: String,
-    content: String,
-    showAction: Boolean,
-    actionContentDescription: String,
-    onActionClick: () -> Unit,
-) {
-    // 也用 SettingsRow：以前这里手写 18dp 横距 + 5dp 竖距，文字比同卡片里的其它行右移 4dp
-    SettingsRow(
-        title = title,
-        summary = content,
-        onClick = if (showAction) onActionClick else null,
-        trailing = if (!showAction) {
-            null
-        } else {
-            {
-                // 尺寸不再手写：全 App 的小图标按钮只有 SmallIconButton 这一种规格
-                SmallIconButton(
-                    icon = MiuixIcons.ChevronForward,
-                    contentDescription = actionContentDescription,
-                    onClick = onActionClick,
-                    modifier = Modifier.padding(start = SpacingMd),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.08f),
-                )
-            }
-        },
-    )
-}
-
-@Composable
 internal fun StatCard(title: String, content: String, modifier: Modifier = Modifier) {
     // 同上：行高是这张卡的属性，不是调用方的事
     Card(modifier = modifier.fillMaxWidth().height(StatCardHeight)) {
@@ -300,7 +201,6 @@ internal fun StatCard(title: String, content: String, modifier: Modifier = Modif
 
 @Composable
 internal fun RequirementCard(
-    isShizukuMode: Boolean,
     permissionGranted: Boolean,
     batteryUnrestricted: Boolean,
     notificationsEnabled: Boolean,
@@ -317,7 +217,7 @@ internal fun RequirementCard(
     val context = LocalContext.current
     Card {
         Column(modifier = Modifier.fillMaxWidth().padding(CardInnerPadding)) {
-            // 模块这一行两种模式都要有：Shizuku / root 只决定「谁去读」，文本本身还是
+            // 模块这一行永远要有：root 只决定「谁能执行特权命令」，剪贴板文本本身还是
             // system 进程里的 hook 交过来的，模块没启用时一行权限写得再绿也白搭
             val moduleDetail = lsposedVersion(xposedService)
             RequirementRow(
@@ -333,9 +233,7 @@ internal fun RequirementCard(
                 onClick = { openLsposedManager(context) },
             )
             RequirementRow(
-                title = stringResource(
-                    if (isShizukuMode) R.string.permission_shizuku_status else R.string.permission_root_status,
-                ),
+                title = stringResource(R.string.permission_root_status),
                 content = stringResource(if (permissionGranted) R.string.permission_granted else R.string.permission_missing),
                 ready = permissionGranted,
                 onClick = { openAppDetails(context) },
@@ -482,11 +380,3 @@ internal fun lsposedVersion(service: XposedService?): String {
 
 
 
-@Composable
-internal fun workModeLabel(value: String): String = stringResource(
-    if (value == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU) {
-        R.string.clipboard_monitor_mode_shizuku
-    } else {
-        R.string.clipboard_monitor_mode_lsposed
-    },
-)

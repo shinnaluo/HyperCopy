@@ -10,7 +10,6 @@ import io.github.hypercopy.ErrorSummary
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.data.events.EventKind
 import io.github.hypercopy.data.events.EventLogRepository
-import io.github.hypercopy.data.settings.SettingsRepository
 
 
 /**
@@ -79,12 +78,7 @@ class ClipboardTextReceiver : BroadcastReceiver() {
                 // 这一步放在工作线程里：它要打开一个 SharedPreferences 文件，
                 // 冷启动的第一次会在广播主线程上读盘。
                 ClipboardEventProbe.record(appContext, source, text.length)
-                val mode = SettingsRepository(appContext).readClipboardMonitorMode()
-                if (mode == Config.CLIPBOARD_MONITOR_MODE_LSPOSED) {
-                    ClipboardTextHandler.handle(appContext, text, source)
-                } else {
-                    HyperLog.d(TAG, "clipboard broadcast ignored, monitor mode=$mode")
-                }
+                ClipboardTextHandler.handle(appContext, text, source)
             } catch (throwable: Throwable) {
                 // 用 e 而不是 d：这类失败默认级别（基础）就该留下，不该只有开了调试才看得见
                 HyperLog.e(TAG, "handle clipboard text failed", throwable)

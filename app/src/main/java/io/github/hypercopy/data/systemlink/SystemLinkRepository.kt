@@ -47,7 +47,7 @@ class SystemLinkRepository(private val context: Context) {
      * 系统用户列表。
      *
      * 「有几个用户、各自已装没装」是候选页和岛上按钮都要问的事。以前每次问都 fork 一次
-     * `su -c pm list users`（Shizuku 模式是 fork app_process），一进候选页就要付这笔钱，
+     * `su -c pm list users`（要 fork 一个 app_process），一进候选页就要付这笔钱，
      * 而那一次恰好是界面首帧——页面在等一个 shell 进程，用户看到的是白屏几百毫秒。
      * 通知发出时后台线程已经问过一遍，这里留 30 秒（和装包检查同一个口径）就够了：
      * 用户列表不会在两秒内变，真加了分身重新进一次页面也就刷新了。
@@ -106,7 +106,7 @@ class SystemLinkRepository(private val context: Context) {
             append(" -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d ")
             append(shellQuote(target))
         }
-        val result = PrivilegedShell.run(settingsRepository, command)
+        val result = PrivilegedShell.run(command)
         val started = result.output.contains("Starting", ignoreCase = true) ||
             result.output.contains("Warning: Activity not started", ignoreCase = true)
         HyperLog.d(tag, "am start user=$userId code=${result.exitCode} started=$started output=${result.output.take(200)}")
@@ -133,7 +133,7 @@ class SystemLinkRepository(private val context: Context) {
 
     private fun runFirstSuccessfulResult(vararg commands: String): ShellResult {
         commands.forEach { command ->
-            val result = PrivilegedShell.run(settingsRepository, command)
+            val result = PrivilegedShell.run(command)
             if (result.exitCode == 0) return result
         }
         return ShellResult(-1, "")

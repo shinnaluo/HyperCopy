@@ -37,7 +37,7 @@ class QuickEntryActivity : Activity() {
         }
         val source = referrer?.host.orEmpty()
         // 0 延迟也要排队：规则匹配要读文件、编译正则、问 PackageManager，
-        // 不能落在主线程上（和 ClipboardFloatingActivity 走同一条线程，两条路不会并发）
+        // 不能落在主线程上；和广播入口共用同一条工作线程，两条路不会并发跑进 handler
         ClipboardTextReceiver.postDelayed(0L) {
             ClipboardTextHandler.handle(applicationContext, text, source, userInitiated = true)
         }

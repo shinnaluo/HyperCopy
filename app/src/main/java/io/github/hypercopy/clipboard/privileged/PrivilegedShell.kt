@@ -2,25 +2,24 @@ package io.github.hypercopy.clipboard.privileged
 
 import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.HyperLog
-import io.github.hypercopy.clipboard.monitor.ShizukuPermission
-import io.github.hypercopy.clipboard.monitor.ShizukuProcess
-import io.github.hypercopy.data.settings.SettingsRepository
 import java.util.concurrent.TimeUnit
 
 data class ShellResult(val exitCode: Int, val output: String)
 
+/**
+ * 需要 root 才能跑的那几条命令（`am start`、`pm path`、`pm list users`、`pm enable`）。
+ *
+ * 只有一条路：`su -c`。以前还有一条 Shizuku（fork `app_process`）的旁路——
+ * 那条路要用户额外装 Shizuku 并授权、每次 fork 还要等它就绪，换来的是「没有 root 也能用」，
+ * 而这套模块本身跑在 LSPosed 上，没有 root 根本装不上。留着它只是多一份要维护的分支。
+ */
 object PrivilegedShell {
     private const val TIMEOUT_SECONDS = 8L
 
-    fun run(settingsRepository: SettingsRepository, command: String): ShellResult {
+    fun run(command: String): ShellResult {
         return runCatching {
-            val useShizuku = settingsRepository.isShizukuMode() && ShizukuPermission.isGranted()
-            HyperLog.d(TAG, "privileged shell ${if (useShizuku) "shizuku" else "root"}: ${command.redactedShellCommand()}")
-            val process = if (useShizuku) {
-                ShizukuProcess.start(arrayOf("sh", "-c", "$command 2>&1"))
-            } else {
-                ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
-            } ?: return ShellResult(-1, "no privileged shell")
+            HyperLog.d(TAG, "privileged shell root: ${command.redactedShellCommand()}")
+            val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
 
             val finished = process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             if (!finished) {

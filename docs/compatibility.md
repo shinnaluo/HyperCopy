@@ -7,9 +7,9 @@
 | 项目 | 要求 | 说明 |
 |---|---|---|
 | Android | 13（API 33）及以上 | `minSdk 33`；`targetSdk 36`、`compileSdk 37` |
-| 剪贴板监听 | 三选一：LSPosed / Shizuku / Root | 都没有时仍可用规则编辑、云规则、规则诊断 |
+| 剪贴板监听 | 需要 LSPosed（需要 root） | 没有时仍可用规则编辑、云规则、规则诊断 |
 | LSPosed 作用域 | 只勾 **系统框架（system）** | 模块 hook 的是 `com.android.server.clipboard.ClipboardService`，跑在 `system_server` 里；勾选单个 App 没有意义 |
-| Shizuku | 需授权并保持前台服务常驻 | 后台读剪贴板受系统限制，靠 Shizuku 的 `AppOps` 通道；息屏会暂停 |
+| Root（可选） | `su -c` 可用 | 只影响分身枚举、冻结应用解冻、超级岛绕限制三处；不授权时这几项降级 |
 | 验证码（可选） | 短信权限 / 通知使用权 / IMAP 账号 | 三条链路互相独立，缺哪条只是少一路来源 |
 | 邮箱图片验证码（可选） | 无额外权限 | 本地 ML Kit 模型随包，不联网 |
 
@@ -36,7 +36,7 @@
 到 Issues 新建「兼容性」条目，附这四项：
 
 1. 机型 + 系统版本（设置 → 关于手机）；
-2. 监听方式（LSPosed / Shizuku / Root）与模块版本号；
+2. 监听方式（LSPosed 作用域、是否给了 root）与模块版本号；
 3. 出问题的操作路径（复制了什么类型的链接、期望去哪、实际去了哪）；
 4. 设置 → 导出 → 诊断日志（有 `# crash` 段就一起贴）。
 

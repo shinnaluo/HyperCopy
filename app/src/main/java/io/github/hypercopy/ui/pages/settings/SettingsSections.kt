@@ -5,13 +5,11 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.R
 import io.github.hypercopy.sms.SmsCodeExtractor
-import io.github.hypercopy.ui.components.MonitorModeOption
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsIcon
 import io.github.hypercopy.ui.components.SettingsItemMargin
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SwitchAction
-import io.github.hypercopy.ui.framework.ClipboardMonitorMode
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -31,7 +29,6 @@ import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Messages
 import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Paste
 import top.yukonga.miuix.kmp.icon.extended.Recent
 import top.yukonga.miuix.kmp.icon.extended.Report
 import top.yukonga.miuix.kmp.icon.extended.Sort
@@ -64,23 +61,17 @@ internal val NotifyCardText = intArrayOf(
  * 这个开关不只管跳转岛：验证码通知走岛时 [io.github.hypercopy.sms.SmsCodeNotifier] 也读它。
  * 以前只在「跳转提醒方式 = 超级岛」时才露出来——只用验证码岛、跳转提醒设成「无」的人，
  * 在系统会拦第三方焦点通知的机器上既看不到岛出现，也找不到这个开关。
- * 它依赖 Shizuku（断网走 app_process），所以模式不是 Shizuku 时仍然不显示。
  */
 internal fun shouldShowIslandBypassSwitch(
     jumpNotificationMode: JumpNotificationMode,
     smsIslandActive: Boolean,
-    clipboardMonitorMode: ClipboardMonitorMode,
-): Boolean {
-    if (clipboardMonitorMode != ClipboardMonitorMode.Shizuku) return false
-    return jumpNotificationMode == JumpNotificationMode.MiuiIsland || smsIslandActive
-}
+): Boolean = jumpNotificationMode == JumpNotificationMode.MiuiIsland || smsIslandActive
 
 @Composable
 internal fun NotifySettingsCard(
     jumpNotificationMode: JumpNotificationMode,
     jumpNotificationModeOptions: List<JumpNotificationModeOption>,
     onJumpNotificationModeChange: (JumpNotificationMode) -> Unit,
-    clipboardMonitorMode: ClipboardMonitorMode,
     smsIslandActive: Boolean,
     miuiIslandBypassRestriction: Boolean,
     onMiuiIslandBypassRestrictionChange: (Boolean) -> Unit,
@@ -95,7 +86,7 @@ internal fun NotifySettingsCard(
             insideMargin = SettingsItemMargin,
             onSelectedIndexChange = { onJumpNotificationModeChange(jumpNotificationModeOptions[it].value) },
         )
-        if (shouldShowIslandBypassSwitch(jumpNotificationMode, smsIslandActive, clipboardMonitorMode)) {
+        if (shouldShowIslandBypassSwitch(jumpNotificationMode, smsIslandActive)) {
             SwitchAction(
                 icon = MiuixIcons.Unlock,
                 title = stringResource(R.string.miui_island_bypass_restriction),
@@ -370,8 +361,6 @@ internal fun SmsSettingsCard(
 internal val JumpCardText = intArrayOf(
     R.string.app_list,
     R.string.app_list_summary,
-    R.string.clipboard_monitor_mode,
-    R.string.clipboard_monitor_mode_summary,
     R.string.cloned_app_user,
     R.string.cloned_app_user_summary,
     R.string.detect_cloned_app,
@@ -388,9 +377,6 @@ internal val JumpCardText = intArrayOf(
 
 @Composable
 internal fun JumpSettingsCard(
-    clipboardMonitorMode: ClipboardMonitorMode,
-    monitorModeOptions: List<MonitorModeOption>,
-    onClipboardMonitorModeChange: (ClipboardMonitorMode) -> Unit,
     stripTrackingParams: Boolean,
     onStripTrackingParamsChange: (Boolean) -> Unit,
     usageOrdering: Boolean,
@@ -406,15 +392,6 @@ internal fun JumpSettingsCard(
     onOpenAppList: () -> Unit,
 ) {
     Card {
-        OverlayDropdownPreference(
-            title = stringResource(R.string.clipboard_monitor_mode),
-            summary = stringResource(R.string.clipboard_monitor_mode_summary),
-            items = monitorModeOptions.map { it.label },
-            selectedIndex = monitorModeOptions.indexOfFirst { it.value == clipboardMonitorMode }.coerceAtLeast(0),
-            startAction = { SettingsIcon(imageVector = MiuixIcons.Paste) },
-            insideMargin = SettingsItemMargin,
-            onSelectedIndexChange = { onClipboardMonitorModeChange(monitorModeOptions[it].value) },
-        )
         SwitchAction(
             icon = MiuixIcons.Filter,
             title = stringResource(R.string.settings_strip_tracking),

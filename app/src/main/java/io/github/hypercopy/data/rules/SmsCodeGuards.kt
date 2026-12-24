@@ -79,7 +79,7 @@ internal object SmsCodeGuards {
      */
     private val LABEL_STOP_PATTERN = Regex(
         """(?i)(订单|单号|运单|快递|物流|流水|交易号|编号|序号|积分|余额|金额|应还|实付|应付|价格|费用|运费|""" +
-            """发票|退款|记录|航班|车次|车牌|尾号|卡号|账号|手机号|电话|客服|""" +
+            """发票|退款|记录|航班|车次|车牌|尾号|卡号|账号|手机号|电话|客服|会员|""" +
             """\border\b|\bref\b|reference|invoice|tracking|receipt|amount|total|phone|\btel\b|support|price|balance|points)""",
     )
 

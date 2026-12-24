@@ -22,17 +22,17 @@ internal fun canDeliverNotification(
 }
 
 /**
- * 验证码到最后没人看得到时，要不要退一步写进剪贴板。
+ * 没填进输入框时，要不要退一步写进剪贴板。
  *
- * 前提是这条码既没填进输入框、也没按设置写进剪贴板，而通知又发不出去
- * （整个 App 的通知被关、或验证码渠道被关掉）。这时候超级岛也出不来，
- * 用户能看到的只剩活动记录——他得主动打开 App 才找得到码，等于「验证码没来」。
+ * 条件只剩两条：没填进去、也没按设置写过剪贴板。
+ * 早先还要求「通知发不出去」才兜底，但填入失败最常见的形态恰恰是「码到了、输入框还没出现」，
+ * 那时候通知是照常弹得出来的；用户回到页面时长按粘贴比翻通知栏快得多，
+ * 通知该弹还是弹，多一份剪贴板兜底并不冲突。
  *
- * 写剪贴板是这里唯一还能把码递到用户手里的手段，而且是临时的：
- * 用户复制别的东西就覆盖了。相比「什么都不发生」，这点代价值得。
+ * 写剪贴板是临时的：用户复制别的东西就覆盖了。相比「什么都没填进去、手里也没码」，
+ * 这点代价值得。
  */
 internal fun shouldFallbackToClipboard(
     filled: Boolean,
     clipboardWritten: Boolean,
-    notificationDeliverable: Boolean,
-): Boolean = !filled && !clipboardWritten && !notificationDeliverable
+): Boolean = !filled && !clipboardWritten

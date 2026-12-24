@@ -338,4 +338,18 @@ class SmsCodeExtractorTest {
         assertEquals("中国银行", SmsCodeExtractor.parseCompany("【中国银行】验证码 482913，请勿泄露"))
     }
 
+    @Test
+    fun `订单号与会员号这类伪码不当验证码`() {
+        // 只有伪码、真码是「点链接查看」时，宁可不给，也不要给一个能提交但永远不对的数字
+        assertNull(SmsCodeExtractor.extract("您的订单号 903412 已发货，验证码请点击链接查看"))
+        assertNull(SmsCodeExtractor.extract("您已成为本店会员，会员号 668899，验证码请看短信详情"))
+    }
+
+    @Test
+    fun `真码和伪码同框时取真码`() {
+        assertEquals("4821", SmsCodeExtractor.extract("验证码 4821，订单号 903412"))
+        assertEquals("4821", SmsCodeExtractor.extract("验证码 4821，会员号 903412，请勿泄露"))
+        assertEquals("123456", SmsCodeExtractor.extract("【XX商城】验证码 123456，会员号 668899，5 分钟内有效"))
+    }
+
 }

@@ -9,7 +9,6 @@ import io.github.hypercopy.App
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.MiuiDevice
-import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.mail.MailCodePoller
 import io.github.hypercopy.sms.SmsCodeExtractor
@@ -136,20 +135,6 @@ class SettingsRepository(private val context: Context) {
     fun persistColorMode(value: String) {
         preferences().edit { putString(Config.KEY_COLOR_MODE, value) }
     }
-
-    fun readClipboardMonitorMode(): String {
-        return preferences().getString(
-            Config.KEY_CLIPBOARD_MONITOR_MODE,
-            Config.DEFAULT_CLIPBOARD_MONITOR_MODE,
-        ) ?: Config.DEFAULT_CLIPBOARD_MONITOR_MODE
-    }
-
-    fun persistClipboardMonitorMode(value: String) {
-        preferences().edit { putString(Config.KEY_CLIPBOARD_MONITOR_MODE, value) }
-    }
-
-    /** 全项目只有这一个地方判断工作模式，别再各自拿常量比字符串。 */
-    fun isShizukuMode(): Boolean = readClipboardMonitorMode() == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU
 
     fun readJumpNotificationMode(): String {
         return preferences().getString(
@@ -648,9 +633,9 @@ class SettingsRepository(private val context: Context) {
     /**
      * 把「有副作用」的设置按当前值重放一遍。
      *
-     * 导入备份只写了 SharedPreferences，而桌面图标、日志级别、监听服务、邮箱轮询这四项
+     * 导入备份只写了 SharedPreferences，而桌面图标、日志级别、邮箱轮询这三项
      * 不是读值时就生效的：桌面图标靠 `setComponentEnabledSetting`，日志级别要推给 system_server，
-     * 监听服务要重建，邮箱兜底轮询是闹钟驱动的。
+     * 邮箱兜底轮询是闹钟驱动的。
      * 不重放的话设置页显示已经改好、实际行为还是旧的，只有等用户手动再拨一次开关才会对。
      */
     fun applyDerivedSettings() {
@@ -665,9 +650,6 @@ class SettingsRepository(private val context: Context) {
         runCatching { applyDesktopIconComponent(readDesktopIconHidden()) }
         HyperLog.invalidateLevel()
         runCatching { syncLogLevelToLsposed(App.xposedService, readLogLevel()) }
-        runCatching {
-            ClipboardMonitorController.onModeChanged(context.applicationContext, readClipboardMonitorMode())
-        }
         // 邮箱验证码的兜底轮询全靠一个单次闹钟（每轮跑完再排下一轮），开关关着或账号没配齐时
         // schedule 会自己撤闹钟。导入的备份里如果开着轮询，不在这里补排一次，闹钟根本不存在，
         // 要等到下次冷启动（App.onCreate）才会开始查——备份里配好的账号看着是好的，实际一直不工作。

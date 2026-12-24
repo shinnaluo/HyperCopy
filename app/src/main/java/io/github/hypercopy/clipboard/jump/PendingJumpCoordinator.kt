@@ -243,7 +243,7 @@ object PendingJumpCoordinator {
      * 把 App 拉起来，剪贴板保持原样，让用户在 App 里直接点解析。
      */
     private fun openTargetAppOnly(context: Context, jump: PendingJump.IntentJump, userId: Int?) {
-        // 特权模式下 openApp 要 fork 一个 shell（su / Shizuku）并等它退出，超时上限 5 秒。
+        // 特权模式下 openApp 要 fork 一个 root shell（su）并等它退出，超时上限 5 秒。
         // 这条兜底是从「确认」按钮的回调里直接进来的——那是主线程，等 5 秒就是界面冻住 5 秒。
         AppIoScope.launch {
             HyperLog.d(TAG, "target cannot handle link intent, open app only: target=${jump.packageName}")
@@ -515,12 +515,11 @@ object PendingJumpCoordinator {
         }
         // Normal notification mode reaches notify() below without live or MIUI extras.
         val notificationManager = NotificationManagerCompat.from(context)
-        // 断网会话只在「这条通知第一次出现」时值得走：Shizuku 下要 fork 一个 app_process、
+        // 断网会话只在「这条通知第一次出现」时值得走：要 fork 一个 app_process、
         // 等它就绪（最多 1.5 秒）才开始 notify，收岛/展开再走一遍等于把用户正要点的那两个
         // 按钮往后拖。断网窗口本来就是给「首次上岛」用的。
         val shouldBypassMiuiIslandRestriction = shouldStartIslandNetworkBlock(
             mode = mode,
-            shizukuMode = settingsRepository.isShizukuMode(),
             bypassEnabled = settingsRepository.readMiuiIslandBypassRestriction(),
             alreadyPosted = entry.posted,
         )
@@ -759,8 +758,8 @@ object PendingJumpCoordinator {
     /**
      * 只取内存里那一份候选，一个 shell 都不跑。
      *
-     * 分身那几行（[cloneChoices]）要问 Shizuku：`pm list users` 加每个用户一条 `pm path`，
-     * 全走 fork app_process，最坏几百毫秒。以前整页在 `remember` 里一次算完，等于把这几百
+     * 分身那几行（[cloneChoices]）要走 root shell：`pm list users` 加每个用户一条 `pm path`，
+     * 每条都是一次 `su -c`，最坏几百毫秒。以前整页在 `remember` 里一次算完，等于把这几百
      * 毫秒压在第一帧上——候选页打开那一瞬间就是白的。现在第一帧只画这份，分身行后台补上。
      *
      * 单次读用户和单包安装状态各自有 30 秒缓存，页面开在 30 秒内时后台那一步基本命中缓存，

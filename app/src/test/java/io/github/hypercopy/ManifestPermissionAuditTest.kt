@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * 清单里的权限只许有这几条，且每条都得说得出用途。
  *
- * 这个模块装在被 hook 的 App 旁边、还带着 Shizuku / root 能力，「多要一个权限」的代价
+ * 这个模块装在被 hook 的 App 旁边、还带着 root 能力，「多要一个权限」的代价
  * 比普通应用大得多：审核的人只会看到一长串 uses-permission，不会去翻代码。所以把当前
  * 这份名单钉住——以后要加权限，必须同时改这里并写清为什么，不能顺手就加。
  *
@@ -33,12 +33,9 @@ class ManifestPermissionAuditTest {
         "android.permission.QUERY_ALL_PACKAGES",
         // 岛 / 通知：Android 13+ 要用户授权
         "android.permission.POST_NOTIFICATIONS",
-        // Shizuku 剪贴板监听的前台服务
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
         // 没有 system_server 通道时，用系统短信广播兜底
         "android.permission.RECEIVE_SMS",
-        // 开机 / 覆盖安装后重排 IMAP 轮询与监听
+        // 开机 / 覆盖安装后重排 IMAP 轮询
         "android.permission.RECEIVE_BOOT_COMPLETED",
         // 自定义：广播收发双方的身份校验（见类注释）
         "io.github.hypercopy.permission.CLEAR_CLIPBOARD",
@@ -145,8 +142,6 @@ class ManifestPermissionAuditTest {
         val text = mergedSource() ?: return
         val others = mergedPermissions(text).filterNot { it.startsWith("android.permission.") }.toSet()
         val known = expectedPermissions.filterNot { it.startsWith("android.permission.") }.toSet() + setOf(
-            // Shizuku 库自带：App 侧要调 Shizuku 就得声明
-            "moe.shizuku.manager.permission.API_V23",
             // AGP 给 registerReceiver(..., RECEIVER_NOT_EXPORTED) 自动生成的签名级权限
             "io.github.hypercopy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
         )

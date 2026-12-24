@@ -3,9 +3,6 @@ package io.github.hypercopy.ui.framework
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,7 +34,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.App
-import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.Config
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
@@ -84,11 +80,6 @@ fun AppScreen(
     val settingsRepository = remember { SettingsRepository(context.applicationContext) }
     val updateRepository = remember { UpdateRepository(context.applicationContext) }
     val systemLinkRepository = remember { SystemLinkRepository(context.applicationContext) }
-    val shizukuNotificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) {
-        ClipboardMonitorController.startForCurrentMode(context.applicationContext)
-    }
     val tabs = remember { Tab.entries.toList() }
     val pagerState = rememberPagerState(pageCount = { tabs.size })
     val coroutineScope = rememberCoroutineScope()
@@ -195,17 +186,6 @@ fun AppScreen(
 
     val backgroundColor = appBackground(colorMode)
 
-    // 剪贴板监听模式首页和设置页都能改，切换逻辑只留这一份
-    val applyClipboardMonitorMode: (ClipboardMonitorMode) -> Unit = { mode ->
-        settingsState.clipboardMonitorMode = mode
-        settingsRepository.persistClipboardMonitorMode(mode.value)
-        if (mode == ClipboardMonitorMode.Shizuku && notificationPermissionNeeded(context)) {
-            shizukuNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            ClipboardMonitorController.onModeChanged(context.applicationContext, mode.value)
-        }
-    }
-
     Scaffold(
         contentWindowInsets = WindowInsets.navigationBars,
     ) { paddingValues ->
@@ -221,8 +201,6 @@ fun AppScreen(
                         HomePage(
                             modifier = scrollModifier,
                             xposedService = xposedService,
-                            clipboardMonitorMode = settingsState.clipboardMonitorMode,
-                            onClipboardMonitorModeChange = applyClipboardMonitorMode,
                             topContentPadding = pagePadding.calculateTopPadding() + PageTopInset,
                             bottomContentPadding = pagePadding.calculateBottomPadding() + DockInset,
                         )
@@ -535,7 +513,6 @@ fun AppScreen(
                             settingsRepository = settingsRepository,
                             clonedAppUsers = clonedAppUsers,
                             smsCodeNotifyGranted = smsCodeNotifyGranted,
-                            onClipboardMonitorModeChange = applyClipboardMonitorMode,
                             onSmsCodeNotifyGrantedChange = { smsCodeNotifyGranted = it },
                             onSettingsImported = { reloadSettings() },
                             pagePadding = pagePadding,

@@ -26,12 +26,6 @@ enum class EventKind {
     /** Intent 启动失败。 */
     LaunchFailed,
 
-    /** Shizuku 监听子进程异常退出后自动重建。 */
-    MonitorRestarted,
-
-    /** 监听连续重建失败，已停止。 */
-    MonitorStopped,
-
     /** 权限在运行中失效。 */
     PermissionLost,
 

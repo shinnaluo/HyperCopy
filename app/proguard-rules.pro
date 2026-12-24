@@ -31,13 +31,11 @@
 -keep class io.github.hypercopy.clipboard.** extends android.app.Activity { *; }
 -keep class io.github.hypercopy.clipboard.** extends android.content.BroadcastReceiver { *; }
 
-# Started by Shizuku app_process using its literal class name. Release builds
-# must keep the class and all members because it is loaded outside the app's
-# normal class-loading and R8 reachability analysis.
+# Started by a privileged `app_process` using its literal class name. Release
+# builds must keep the class and all members because it is loaded outside the
+# app's normal class-loading and R8 reachability analysis.
 -keep class io.github.hypercopy.clipboard.privileged.MiuiXmsfFirewallBinderCommand { *; }
 
-# Shizuku and libxposed use binder/service integration and generated provider
-# metadata. Preserve public API shape while still allowing unused code removal.
--keep class rikka.shizuku.** { *; }
--keep class moe.shizuku.** { *; }
+# libxposed uses binder/service integration and generated provider metadata.
+# Preserve public API shape while still allowing unused code removal.
 -keep class io.github.libxposed.** { *; }

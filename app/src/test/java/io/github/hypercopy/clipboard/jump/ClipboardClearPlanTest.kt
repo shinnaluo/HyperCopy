@@ -3,37 +3,19 @@ package io.github.hypercopy.clipboard.jump
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/**
+ * 清剪贴板的尝试顺序：先 system_server，再 App 自己。
+ *
+ * 顺序反了后果不对称——App 在后台读不到剪贴板内容，只能盲清，
+ * 用户在跳转那几百毫秒里复制的东西会被抹掉，所以它只能排最后。
+ */
 class ClipboardClearPlanTest {
 
     @Test
-    fun `LSPosed 模式先发广播，兜底留给 App 自己清`() {
+    fun `先走 LSPosed 再退 App`() {
         assertEquals(
             listOf(ClipboardClearPath.Lsposed, ClipboardClearPath.AppFallback),
-            planClipboardClear(lsposedMode = true, shizukuMode = false, launching = true),
-        )
-    }
-
-    @Test
-    fun `Shizuku 模式在真正跳转时才借前台那一下`() {
-        assertEquals(
-            listOf(ClipboardClearPath.ShizukuForeground, ClipboardClearPath.AppFallback),
-            planClipboardClear(lsposedMode = false, shizukuMode = true, launching = true),
-        )
-    }
-
-    @Test
-    fun `单纯清空没有前台可借，不走 Shizuku`() {
-        assertEquals(
-            listOf(ClipboardClearPath.AppFallback),
-            planClipboardClear(lsposedMode = false, shizukuMode = true, launching = false),
-        )
-    }
-
-    @Test
-    fun `两种特权都没有时只剩 App 侧，且不会是空的`() {
-        assertEquals(
-            listOf(ClipboardClearPath.AppFallback),
-            planClipboardClear(lsposedMode = false, shizukuMode = false, launching = true),
+            planClipboardClear(),
         )
     }
 }

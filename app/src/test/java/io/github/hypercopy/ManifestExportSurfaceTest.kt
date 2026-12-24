@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * 对外可见的组件只许是这份名单里的这几个。
  *
- * 这个模块带着 Shizuku / root 能力，还常驻在 system_server 里：
+ * 这个模块带着 root 能力，还常驻在 system_server 里：
  * 任何一个 Activity / Receiver 被标成 `exported="true"`，都等于给全机应用开了一个新入口。
  * 现在这份名单里每一个都有非导不可的理由（见下方注释），加人先改这里就得先想清楚。
  *
@@ -37,7 +37,7 @@ class ManifestExportSurfaceTest {
             .toList()
 
     /**
-     * 每个都必须导出：桌面入口、Shizuku 服务发现、hook 回传剪贴板、系统短信/开机广播、透明中转页。
+     * 每个都必须导出：桌面入口、hook 回传剪贴板、系统短信/开机广播、系统菜单入口。
      *
      * `QuickEntryActivity` 是后加的一个：系统菜单（文本选择 / 分享面板）只能唤起导出的组件，
      * 不导出这个菜单项根本不会出现。它只读 `EXTRA_PROCESS_TEXT` / `EXTRA_TEXT` 两段文字，
@@ -49,10 +49,8 @@ class ManifestExportSurfaceTest {
      * http/https 链接，别的输入一律丢弃。
      */
     private val expectedExported = setOf(
-        "rikka.shizuku.ShizukuProvider",
         ".ui.framework.MainActivity",
         ".ui.framework.MainActivityAlias",
-        ".clipboard.handling.ClipboardFloatingActivity",
         ".clipboard.handling.QuickEntryActivity",
         ".clipboard.handling.LinkInterceptActivity",
         ".clipboard.handling.ClipboardTextReceiver",

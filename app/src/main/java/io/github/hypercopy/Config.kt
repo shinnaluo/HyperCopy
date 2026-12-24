@@ -17,7 +17,6 @@ object Config {
      */
     const val KEY_HIDE_DESKTOP_ICON = "hide_desktop_icon"
     const val KEY_COLOR_MODE = "color_mode"
-    const val KEY_CLIPBOARD_MONITOR_MODE = "clipboard_monitor_mode"
     const val KEY_JUMP_NOTIFICATION_MODE = "jump_notification_mode"
     const val KEY_MIUI_ISLAND_BYPASS_RESTRICTION = "miui_island_bypass_restriction"
     const val KEY_APP_LIST_WORK_MODE = "app_list_work_mode"
@@ -91,9 +90,6 @@ object Config {
     const val COLOR_MODE_LIGHT = "light"
     const val COLOR_MODE_DARK = "dark"
 
-    const val CLIPBOARD_MONITOR_MODE_LSPOSED = "lsposed"
-    const val CLIPBOARD_MONITOR_MODE_SHIZUKU = "shizuku"
-
     const val JUMP_NOTIFICATION_MODE_NONE = "none"
     const val JUMP_NOTIFICATION_MODE_NORMAL = "normal"
     const val JUMP_NOTIFICATION_MODE_LIVE = "live"
@@ -106,7 +102,6 @@ object Config {
     const val DEFAULT_HIDE_FROM_RECENTS = false
     const val DEFAULT_HIDE_DESKTOP_ICON = false
     const val DEFAULT_COLOR_MODE = COLOR_MODE_SYSTEM
-    const val DEFAULT_CLIPBOARD_MONITOR_MODE = CLIPBOARD_MONITOR_MODE_LSPOSED
     const val DEFAULT_JUMP_NOTIFICATION_MODE = JUMP_NOTIFICATION_MODE_NONE
     const val DEFAULT_MIUI_ISLAND_BYPASS_RESTRICTION = false
     const val DEFAULT_APP_LIST_WORK_MODE = APP_LIST_WORK_MODE_BLACKLIST

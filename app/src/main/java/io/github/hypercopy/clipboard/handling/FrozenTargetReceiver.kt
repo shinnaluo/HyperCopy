@@ -15,7 +15,6 @@ import io.github.hypercopy.clipboard.privileged.IntentAmStartCommand
 import io.github.hypercopy.clipboard.privileged.PrivilegedShell
 import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.packageLabel
-import io.github.hypercopy.data.settings.SettingsRepository
 import kotlinx.coroutines.launch
 
 /**
@@ -24,7 +23,7 @@ import kotlinx.coroutines.launch
  * 冻结的应用不是「没装」：`getApplicationInfo` 照样成功，所以它在候选里算装着，
  * 跳转发出去却什么都不发生。能做的只有一条：把包 `pm enable` 回来再跳一次。
  *
- * 没有 root / Shizuku 时不去硬试：直接把人送到应用详情页，那里的「启用」按钮是系统自己的。
+ * 没有 root 时不去硬试：直接把人送到应用详情页，那里的「启用」按钮是系统自己的。
  */
 object FrozenTargetActions {
 
@@ -32,7 +31,7 @@ object FrozenTargetActions {
     fun enable(context: Context, packageName: String): Boolean {
         if (packageName.isBlank()) return false
         val command = "pm enable " + IntentAmStartCommand.shellQuote(packageName)
-        val result = PrivilegedShell.run(SettingsRepository(context), command)
+        val result = PrivilegedShell.run(command)
         val output = result.output
         val failed = result.exitCode != 0 ||
             output.contains("Error", ignoreCase = true) ||

@@ -46,11 +46,9 @@
     <string name="status_battery_abnormal">省电设置异常</string>
 
     <!-- 首页信息 -->
-    <string name="home_work_mode">工作模式</string>
     <string name="home_rule_count">规则</string>
     <string name="home_enabled_rule_count">已启用 %1$d 条</string>
     <string name="permission_root_status">Root 权限状态</string>
-    <string name="permission_shizuku_status">Shizuku 权限状态</string>
     <string name="permission_granted">已授权</string>
     <string name="permission_missing">权限不足</string>
     <string name="battery_status">省电设置</string>
@@ -64,10 +62,6 @@
     <string name="color_mode_dark">暗色</string>
 
     <!-- 软件设置 -->
-    <string name="clipboard_monitor_mode">监听方案</string>
-    <string name="clipboard_monitor_mode_summary">选择监听剪贴板变化的方案</string>
-    <string name="clipboard_monitor_mode_lsposed">LSPosed</string>
-    <string name="clipboard_monitor_mode_shizuku">Shizuku</string>
     <string name="jump_notification_mode">跳转通知</string>
     <string name="jump_notification_mode_summary">复制命中规则后是否先通知确认再跳转</string>
     <string name="jump_notification_mode_none">无（直接跳转）</string>
@@ -75,7 +69,7 @@
     <string name="jump_notification_mode_live">实时通知</string>
     <string name="jump_notification_mode_miui_island">小米超级岛</string>
     <string name="miui_island_bypass_restriction">绕过超级岛限制</string>
-    <string name="miui_island_bypass_restriction_summary">发送小米超级岛通知前临时断开 xmsf 网络，仅 Shizuku 模式可用</string>
+    <string name="miui_island_bypass_restriction_summary">发送小米超级岛通知前临时断开 xmsf 网络，需要 root 授权</string>
     <string name="detect_cloned_app">检测双开应用</string>
     <string name="detect_cloned_app_summary">检测目标应用安装在哪些系统用户中，并按选择的用户启动</string>
     <string name="cloned_app_user">双开用户</string>
@@ -99,6 +93,7 @@
     <string name="app_list_summary">管理白名单和黑名单应用</string>
     <string name="app_list_search_hint">搜索应用名称或包名</string>
     <string name="app_list_menu_options">应用名单选项</string>
+    <string name="app_list_work_mode">名单模式</string>
     <string name="app_list_whitelist">白名单</string>
     <string name="app_list_blacklist">黑名单</string>
     <string name="app_list_ignore_jump">避免跳回来源应用</string>
@@ -413,8 +408,6 @@
     <string name="history_browse_failed">打不开这条链接：不是网页地址，或没有浏览器</string>
     <string name="toast_jump_failed_clipboard_cleared">跳转失败，剪贴板已清空</string>
     <string name="toast_jump_expired">跳转提示已过期，请重新复制链接</string>
-    <string name="toast_shizuku_unavailable">Shizuku 不可用，请先启动 Shizuku</string>
-    <string name="toast_shizuku_permission_denied">Shizuku 授权被拒绝</string>
     <string name="update_new_version">发现新版本</string>
     <string name="update_current_latest_version">当前版本：%1$s\n最新版本：%2$s</string>
     <string name="update_skip_version">跳过此版本</string>
@@ -429,15 +422,7 @@
     <string name="notification_jump_text">点击"跳转"以进入应用</string>
     <!-- 规则名后面的补充：岛上一共两个按钮，被「主用户/分身」占满时靠这句话告诉用户还能换目标 -->
     <string name="notification_jump_more"> · 共 %1$d 个目标</string>
-    <string name="notification_channel_foreground_service_name">后台剪贴板监听</string>
-    <string name="notification_channel_foreground_service_description">Shizuku 剪贴板监听运行时显示的常驻通知</string>
-    <string name="notification_channel_monitor_status_name">监听状态提醒</string>
-    <string name="notification_channel_monitor_status_description">剪贴板监听意外停止、需要你重新启动时提醒一次</string>
     <string name="notification_foreground_service_title">HyperCopy 剪贴板监听</string>
-    <string name="notification_foreground_service_checking">正在检查 Shizuku 状态和权限</string>
-    <string name="notification_foreground_service_running_shizuku">监听已启动，正在通过 Shizuku 监听剪贴板</string>
-    <string name="notification_foreground_service_permission_denied">Shizuku 权限不足，剪贴板监听未启动</string>
-    <string name="notification_foreground_service_unavailable">Shizuku 未运行，剪贴板监听未启动</string>
     <string name="notification_foreground_service_stopped">剪贴板监听已停止</string>
     <string name="notification_foreground_service_paused">息屏已暂停监听，亮屏后自动恢复</string>
 
@@ -580,8 +565,6 @@
     <string name="event_skipped">已跳过</string>
     <string name="event_timeout">解析失败</string>
     <string name="event_launch_failed">启动失败</string>
-    <string name="event_monitor_restarted">监听已重建</string>
-    <string name="event_monitor_stopped">监听已停止</string>
     <string name="event_permission_lost">权限失效</string>
     <string name="event_failed">处理异常</string>
     <string name="event_detail_app_list">App 名单 · %1$s</string>
@@ -590,11 +573,6 @@
     <string name="event_detail_parse_failed">%1$s · 解析不到跳转参数</string>
     <string name="event_detail_ignored">同 App 不跳 · %1$s</string>
     <string name="event_detail_matched">%1$s → %2$s</string>
-    <string name="event_detail_permission_lost">Shizuku 授权已失效</string>
-    <string name="event_detail_monitor_restarted">第 %1$d 次重建成功</string>
-    <string name="event_detail_monitor_stopped">连续 %1$d 次重建失败，已停止监听</string>
-    <string name="monitor_stopped_title">剪贴板监听已停止</string>
-    <string name="monitor_stopped_text">连续 %1$d 次重建失败，复制的内容不会再被处理。打开 App 可以重新启动监听</string>
     <string name="event_sms_code">已提验证码</string>
 
     <string name="settings_sms_code">短信验证码</string>
@@ -813,13 +791,11 @@
 
     <!-- 剪贴板链路：复制了没反应时，靠这行时间戳分辨是 hook 没送来还是规则没命中 -->
     <string name="diagnostics_chain_probe">剪贴板链路</string>
-    <string name="diagnostics_chain_mode">监听方式：%1$s</string>
     <string name="diagnostics_chain_last">最近收到：%1$s</string>
     <string name="diagnostics_chain_rules">规则链路：%1$s</string>
     <string name="diagnostics_chain_rules_ok">正常（排序、洗链接、正则都能跑）</string>
     <string name="diagnostics_chain_never">还没收到过系统送来的文本</string>
     <string name="diagnostics_chain_hint">刚复制完这行时间没变：要么模块没生效 / 被系统限制，要么 hook 的粗筛把这段丢了（启用规则的触发正则一条都没命中）。时间变了却没弹岛，看下面的规则与测试。</string>
-    <string name="diagnostics_chain_hint_shizuku">Shizuku 方案是自己在 App 内读剪贴板：刚复制完这行时间没变，说明没轮到读（监听服务没起来，看首页的权限与监听状态）；时间变了却没弹岛，看下面的规则与测试。</string>
     <string name="diagnostics_chain_refresh">刷新</string>
 
     <!-- 点链接拦截：判定在 system_server 里，界面上只有结果，靠「最近一次接管」这行时间戳分辨 hook 在不在 -->

@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.clipboard.handling.ClipboardEventProbe
-import io.github.hypercopy.Config
 import io.github.hypercopy.data.rules.auditRules
 import io.github.hypercopy.data.rules.diagnoseRules
 import io.github.hypercopy.data.rules.RuleAuditIssue
@@ -269,13 +268,11 @@ fun DiagnosticsPage(
 @Composable
 private fun ClipboardChainCard() {
     val context = LocalContext.current.applicationContext
-    var mode by remember { mutableStateOf("") }
     var event by remember { mutableStateOf<ClipboardEventProbe.Event?>(null) }
     var chain by remember { mutableStateOf(RuleChainCheck.Outcome(ok = true)) }
     var tick by remember { mutableStateOf(0) }
     // 用户往往是「复制一下、抬头看这一栏」，所以进页面时读一次，点一下也能手动刷
     LaunchedEffect(tick) {
-        mode = runCatching { SettingsRepository(context).readClipboardMonitorMode() }.getOrDefault("")
         event = ClipboardEventProbe.read(context)
         // 真正跑一遍复制链路要用的那几步：静态初始化、正则编译、排序都在这里过一遍，
         // 免得等到复制时才发现挂了，而那时只剩一句类名可看
@@ -289,11 +286,6 @@ private fun ClipboardChainCard() {
             Text(
                 text = stringResource(R.string.diagnostics_chain_probe),
                 style = MiuixTheme.textStyles.headline1,
-            )
-            Text(
-                text = stringResource(R.string.diagnostics_chain_mode, monitorModeLabel(mode)),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Text(
                 text = event?.let { stringResource(R.string.diagnostics_chain_last, it.display(context)) }
@@ -318,13 +310,7 @@ private fun ClipboardChainCard() {
                 },
             )
             Text(
-                text = stringResource(
-                    if (mode == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU) {
-                        R.string.diagnostics_chain_hint_shizuku
-                    } else {
-                        R.string.diagnostics_chain_hint
-                    },
-                ),
+                text = stringResource(R.string.diagnostics_chain_hint),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -421,15 +407,6 @@ internal fun buildReportText(
 }
     
 
-/** 监听模式的显示名；只认两种值，读坏了按 LSPosed 显示。 */
-@Composable
-private fun monitorModeLabel(value: String): String = stringResource(
-    if (value == Config.CLIPBOARD_MONITOR_MODE_SHIZUKU) {
-        R.string.clipboard_monitor_mode_shizuku
-    } else {
-        R.string.clipboard_monitor_mode_lsposed
-    },
-)
 
 /** 规则库体检的一次性结果：算在 IO 线程，回主线程只做赋值。 */
 private data class RuleStats(

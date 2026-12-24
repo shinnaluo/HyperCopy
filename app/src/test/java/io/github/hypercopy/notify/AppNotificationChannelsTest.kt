@@ -34,11 +34,10 @@ class AppNotificationChannelsTest {
         assertEquals(JumpNotificationMode.entries.size - 1, ids.size)
         assertEquals(ids.size, ids.toSet().size)
         assertTrue(ids.none { it.isBlank() })
-        // 跟短信/邮箱/前台服务也得分得开，否则渠道会被别的通知借用
+        // 跟短信/邮箱也得分得开，否则渠道会被别的通知借用
         val others = setOf(
             AppNotificationChannels.SMS_CODE,
             AppNotificationChannels.MAIL_CODE,
-            AppNotificationChannels.FOREGROUND_SERVICE,
         )
         assertTrue(ids.none { it in others })
     }

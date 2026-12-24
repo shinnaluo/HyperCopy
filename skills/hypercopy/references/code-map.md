@@ -17,13 +17,11 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `clipboard/monitor/ClipboardMonitorController.kt` | 按模式启动 LSPosed / Shizuku 监听 |
-| `clipboard/monitor/ShizukuClipboardMonitor.kt` | 前台服务 + logcat 子进程 + 透明 Activity 读剪贴板 |
-| `clipboard/monitor/ClipboardFocusRequester.kt` | 一次 shell 拿前台包名 + 拉起 Activity |
+| `hook/HookEntry.java` | `system_server` 里的入口：`ClipboardService` 钩子、输入法焦点探针、HTML 链接钩子 |
 | `clipboard/handling/ClipboardTextHandler.kt` | 主处理链：粗筛 → 规则 → 去重 → 跳转 |
 | `clipboard/jump/PendingJumpCoordinator.kt` | 岛 / 通知 / 多候选 / 分阶段收缩（最大的一个文件） |
 | `clipboard/jump/MiuiSuperIslandNotification.kt` | 超级岛参数拼装 |
-| `clipboard/privileged/*` | Root / Shizuku / Intent 启动策略 |
+| `clipboard/privileged/*` | root（`su -c`）执行、启动策略、超级岛绕限制 |
 
 ## 规则
 

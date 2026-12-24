@@ -27,21 +27,16 @@ class NotificationDeliveryTest {
 
     @Test
     fun `填进去了就不用兜底`() {
-        assertFalse(shouldFallbackToClipboard(filled = true, clipboardWritten = false, notificationDeliverable = false))
+        assertFalse(shouldFallbackToClipboard(filled = true, clipboardWritten = false))
     }
 
     @Test
     fun `已经写过剪贴板就不重复写`() {
-        assertFalse(shouldFallbackToClipboard(filled = false, clipboardWritten = true, notificationDeliverable = false))
+        assertFalse(shouldFallbackToClipboard(filled = false, clipboardWritten = true))
     }
 
     @Test
-    fun `通知发得出去时不越权写剪贴板`() {
-        assertFalse(shouldFallbackToClipboard(filled = false, clipboardWritten = false, notificationDeliverable = true))
-    }
-
-    @Test
-    fun `三条路都断了才写剪贴板`() {
-        assertTrue(shouldFallbackToClipboard(filled = false, clipboardWritten = false, notificationDeliverable = false))
+    fun `没填进去就留一份在剪贴板`() {
+        assertTrue(shouldFallbackToClipboard(filled = false, clipboardWritten = false))
     }
 }
