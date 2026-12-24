@@ -40,8 +40,13 @@ object PrivilegedClipboard {
     fun write(context: Context, text: String): Boolean {
         if (text.isEmpty()) return false
         AppClipboard.write(context, text, Config.CLIP_LABEL_SMS_CODE, sensitive = true)
-        if (AppClipboard.read(context) == text) return true
-        return verifyBySystemServer(context, text)
+        if (AppClipboard.read(context) == text) {
+            SmsCodeClipboardExpiry.schedule(context, text)
+            return true
+        }
+        val written = verifyBySystemServer(context, text)
+        if (written) SmsCodeClipboardExpiry.schedule(context, text)
+        return written
     }
 
     /**
@@ -79,12 +84,14 @@ object PrivilegedClipboard {
      * 不校验就会对着没写进去的结果弹「已复制」。
      */
     fun copyLocally(context: Context, text: String): Boolean {
-        return AppClipboard.copyVerified(
+        val copied = AppClipboard.copyVerified(
             context = context,
             text = text,
             label = Config.CLIP_LABEL_SMS_CODE,
             sensitive = true,
         )
+        if (copied) SmsCodeClipboardExpiry.schedule(context, text)
+        return copied
     }
 
     /** 让 system_server 读回来确认一次；内容对不上说明 App 那次没写进去，它才补写。 */
