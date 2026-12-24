@@ -492,6 +492,22 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putStringSet(Config.KEY_APP_LIST_PACKAGES, value) }
     }
 
+    fun readLinkInterceptEnabled(): Boolean {
+        return preferences().getBoolean(Config.KEY_LINK_INTERCEPT_ENABLED, Config.DEFAULT_LINK_INTERCEPT_ENABLED)
+    }
+
+    fun persistLinkInterceptEnabled(value: Boolean) {
+        preferences().edit { putBoolean(Config.KEY_LINK_INTERCEPT_ENABLED, value) }
+    }
+
+    fun readLinkInterceptPackages(): Set<String> {
+        return preferences().getStringSet(Config.KEY_LINK_INTERCEPT_PACKAGES, emptySet()).orEmpty()
+    }
+
+    fun persistLinkInterceptPackages(value: Set<String>) {
+        preferences().edit { putStringSet(Config.KEY_LINK_INTERCEPT_PACKAGES, value) }
+    }
+
     fun readDesktopIconHidden(): Boolean {
         val prefs = preferences()
         if (!prefs.contains(Config.KEY_HIDE_DESKTOP_ICON)) {

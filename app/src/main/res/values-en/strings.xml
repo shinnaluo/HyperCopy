@@ -865,4 +865,8 @@
     <string name="event_detail_target_missing">Target app not installed: %1$s → %2$s</string>
     <string name="event_detail_target_disabled">Target app is disabled: %1$s → %2$s</string>
     <string name="quick_entry_empty">Nothing to handle</string>
+    <string name="link_intercept">Intercept link taps</string>
+    <string name="link_intercept_summary">When you tap a web link in a selected app, rules get the first chance; unmatched links open as usual</string>
+    <string name="link_intercept_apps">Intercept in which apps</string>
+    <string name="link_intercept_apps_summary">Only links tapped in these apps are taken over. Leave it empty to intercept nothing</string>
 </resources>

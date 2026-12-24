@@ -30,6 +30,8 @@ object Config {
     const val KEY_APP_LIST_PACKAGES = "app_list_packages"
     const val KEY_STRIP_TRACKING_PARAMS = "strip_tracking_params"
     const val KEY_USAGE_ORDERING = "usage_ordering"
+    const val KEY_LINK_INTERCEPT_ENABLED = "link_intercept_enabled"
+    const val KEY_LINK_INTERCEPT_PACKAGES = "link_intercept_packages"
 
 
     const val ACTION_HANDLE_CLIPBOARD_TEXT = "io.github.hypercopy.action.HANDLE_CLIPBOARD_TEXT"
@@ -40,6 +42,9 @@ object Config {
     const val ACTION_EXPAND_JUMP = "io.github.hypercopy.action.EXPAND_JUMP"
     /** App 把「当前启用的触发正则」同步给 system_server 里的 hook，hook 先用它粗筛，命中才唤醒 App。 */
     const val ACTION_SYNC_TRIGGERS = "io.github.hypercopy.action.SYNC_TRIGGERS"
+
+    /** App 把「点链接拦截」的开关与应用名单同步给 hook；hook 侧没收到就一律不拦。 */
+    const val ACTION_SYNC_LINK_INTERCEPT = "io.github.hypercopy.action.SYNC_LINK_INTERCEPT"
     const val PERMISSION_CLEAR_CLIPBOARD = "io.github.hypercopy.permission.CLEAR_CLIPBOARD"
 
     /**
@@ -60,6 +65,12 @@ object Config {
     const val EXTRA_PENDING_JUMP_CHOICE = "io.github.hypercopy.extra.PENDING_JUMP_CHOICE"
     const val EXTRA_TRIGGER_PATTERNS = "io.github.hypercopy.extra.TRIGGER_PATTERNS"
     const val EXTRA_TRIGGER_MATCH_ALL = "io.github.hypercopy.extra.TRIGGER_MATCH_ALL"
+    const val EXTRA_LINK_INTERCEPT_ENABLED = "io.github.hypercopy.extra.LINK_INTERCEPT_ENABLED"
+    const val EXTRA_LINK_INTERCEPT_PACKAGES = "io.github.hypercopy.extra.LINK_INTERCEPT_PACKAGES"
+
+    /** 点链接拦截转到自己那一屏时带的链接与来源包名。 */
+    const val EXTRA_LINK_INTERCEPT_URL = "io.github.hypercopy.extra.LINK_INTERCEPT_URL"
+    const val EXTRA_LINK_INTERCEPT_CALLER = "io.github.hypercopy.extra.LINK_INTERCEPT_CALLER"
 
     const val LOG_LEVEL_OFF = 0
     const val LOG_LEVEL_BASIC = 1
@@ -102,6 +113,15 @@ object Config {
 
     /** 同一优先级的候选按「实际命中次数」排，默认开。 */
     const val DEFAULT_USAGE_ORDERING = true
+
+    /**
+     * 应用内点链接拦截，默认关。
+     *
+     * 这条会在 system_server 里改写别的 App 的 startActivity，风险面比剪贴板大得多：
+     * 开之前用户必须自己挑应用（[KEY_LINK_INTERCEPT_PACKAGES] 为空时一律不拦），
+     * 而且只拦「命中现有规则触发条件」的 http(s) 链接，没命中就原样放行。
+     */
+    const val DEFAULT_LINK_INTERCEPT_ENABLED = false
 
     const val KEY_CLOUD_SOURCE = "cloud_source"
     const val CLOUD_SOURCE_GITHUB = "github"

@@ -5,6 +5,7 @@ import io.github.hypercopy.clipboard.monitor.ClipboardMonitorController
 import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.rules.TriggerIndexSync
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.link.LinkInterceptSync
 import io.github.hypercopy.mail.MailCodePoller
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
@@ -26,6 +27,8 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
                 .onFailure { HyperLog.d(HyperLog.TAG, "schedule mail poll at startup failed", it) }
             // 启动时把触发索引同步给 hook（重启后 hook 内存为空，靠这一次补回，避免退化成全量转发）
             TriggerIndexSync.sync(this@App)
+            // 点链接拦截的开关与名单同样存在 hook 的内存里，重启后要靠这一次补回去
+            LinkInterceptSync.sync(this@App)
         }
     }
 

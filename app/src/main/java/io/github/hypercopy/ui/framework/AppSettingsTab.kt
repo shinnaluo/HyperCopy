@@ -14,7 +14,9 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.mail.setMailCodeEnabled
 import io.github.hypercopy.notify.AppNotificationChannels
+import io.github.hypercopy.link.LinkInterceptSync
 import io.github.hypercopy.ui.activities.AppListActivity
+import io.github.hypercopy.ui.activities.LinkInterceptAppsActivity
 import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
@@ -74,6 +76,7 @@ internal fun AppSettingsTab(
                 jumpNotificationMode = settingsState.jumpNotificationMode,
                 stripTrackingParams = settingsState.stripTrackingParams,
                 usageOrdering = settingsState.usageOrdering,
+                linkInterceptEnabled = settingsState.linkInterceptEnabled,
                 smsCodeEnabled = settingsState.smsCodeEnabled,
                 smsCodeAutoFill = settingsState.smsCodeAutoFill,
                 smsCodeClipboard = settingsState.smsCodeClipboard,
@@ -213,6 +216,15 @@ internal fun AppSettingsTab(
             onOpenSmsCodeGuard = { openSmsCodeGuard(context) },
             onOpenDiagnostics = {
                 context.startActivity(Intent(context, RuleDiagnosticsActivity::class.java))
+            },
+            onLinkInterceptEnabledChange = { enabled ->
+                settingsState.linkInterceptEnabled = enabled
+                settingsRepository.persistLinkInterceptEnabled(enabled)
+                // 开关一变就推给 hook：它是 system_server 里的内存状态，不能等下次冷启动
+                LinkInterceptSync.sync(context)
+            },
+            onOpenLinkInterceptApps = {
+                context.startActivity(Intent(context, LinkInterceptAppsActivity::class.java))
             },
             onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
         ),

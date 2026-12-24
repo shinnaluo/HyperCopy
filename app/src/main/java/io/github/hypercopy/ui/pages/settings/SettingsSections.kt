@@ -26,6 +26,7 @@ import top.yukonga.miuix.kmp.icon.extended.Filter
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.HorizontalSplit
 import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Messages
@@ -354,6 +355,10 @@ internal val JumpCardText = intArrayOf(
     R.string.settings_strip_tracking_summary,
     R.string.settings_usage_ordering,
     R.string.settings_usage_ordering_summary,
+    R.string.link_intercept,
+    R.string.link_intercept_summary,
+    R.string.link_intercept_apps,
+    R.string.link_intercept_apps_summary,
 )
 
 @Composable
@@ -365,6 +370,9 @@ internal fun JumpSettingsCard(
     onStripTrackingParamsChange: (Boolean) -> Unit,
     usageOrdering: Boolean,
     onUsageOrderingChange: (Boolean) -> Unit,
+    linkInterceptEnabled: Boolean,
+    onLinkInterceptEnabledChange: (Boolean) -> Unit,
+    onOpenLinkInterceptApps: () -> Unit,
     detectClonedApp: Boolean,
     onDetectClonedAppChange: (Boolean) -> Unit,
     clonedAppUserId: Int,
@@ -396,6 +404,21 @@ internal fun JumpSettingsCard(
             checked = usageOrdering,
             onCheckedChange = { onUsageOrderingChange(!usageOrdering) },
         )
+        SwitchAction(
+            icon = MiuixIcons.Link,
+            title = stringResource(R.string.link_intercept),
+            summary = stringResource(R.string.link_intercept_summary),
+            checked = linkInterceptEnabled,
+            onCheckedChange = { onLinkInterceptEnabledChange(!linkInterceptEnabled) },
+        )
+        if (linkInterceptEnabled) {
+            SettingsActionWithArrow(
+                icon = MiuixIcons.ListView,
+                title = stringResource(R.string.link_intercept_apps),
+                summary = stringResource(R.string.link_intercept_apps_summary),
+                onClick = onOpenLinkInterceptApps,
+            )
+        }
         SwitchAction(
             icon = MiuixIcons.HorizontalSplit,
             title = stringResource(R.string.detect_cloned_app),

@@ -37,6 +37,10 @@ import io.github.libxposed.api.XposedModule;
 public class HookEntry extends XposedModule {
     private static final String TAG = "HyperCopy";
     private static final String CLIPBOARD_SERVICE_CLASS = "com.android.server.clipboard.ClipboardService";
+    private static final String ATMS_CLASS = "com.android.server.wm.ActivityTaskManagerService";
+    private static final String LINK_INTERCEPT_ACTIVITY_CLASS = "io.github.hypercopy.clipboard.handling.LinkInterceptActivity";
+    /** ATMS 起来得比剪贴板服务晚一些，点链接拦截单独给一份重试预算。 */
+    private static final int LINK_HOOK_RETRY_LIMIT = 30;
     private static final String RECEIVER_CLASS = "io.github.hypercopy.clipboard.handling.ClipboardTextReceiver";
     private static final String SMS_BRIDGE_RECEIVER_CLASS = "io.github.hypercopy.sms.SmsCodeBridgeReceiver";
     private static final String SMS_RECEIVED_ACTION = "android.provider.Telephony.SMS_RECEIVED";
@@ -102,6 +106,17 @@ public class HookEntry extends XposedModule {
     private volatile long triggerFingerprint = 0L;
     private volatile boolean triggerIndexLoaded = false;
 
+    /**
+     * 点链接拦截：App 同步下来的开关与拦截名单。
+     *
+     * 没收到过配置就是「关 + 空名单」，也就是一律不拦——system_server 重启后 hook 内存为空，
+     * 在 App 冷启动把配置补回来之前，宁可这个功能暂时不生效，也不能凭默认值去改别人的跳转。
+     */
+    private volatile boolean linkInterceptEnabled = false;
+    private volatile Set<String> linkInterceptPackages = java.util.Collections.emptySet();
+    private boolean linkInterceptReceiverRegistered = false;
+    private volatile boolean linkHookInstalled = false;
+
     /** uid → 包名缓存，省掉每次复制都问一遍 PackageManager。 */
     private static final java.util.Map<Integer, String> UID_PACKAGE_CACHE =
         java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<Integer, String>(32, 0.75f, true) {
@@ -123,6 +138,8 @@ public class HookEntry extends XposedModule {
     @Override
     public void onSystemServerStarting(@NonNull SystemServerStartingParam param) {
         installClipboardHooksWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);
+        // 点链接拦截和剪贴板是两条独立的链：剪贴板那边装不上（比如类还没就绪）不该连累它
+        installLinkInterceptorWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);
     }
 
     private void installClipboardHooksWithRetry(ClassLoader classLoader, String source, int attempt) {
@@ -335,6 +352,7 @@ public class HookEntry extends XposedModule {
             clearReceiverRegistered = true;
             logDebug("clipboard clear receiver registered");
             registerTriggerReceiver(context);
+            registerLinkInterceptReceiver(context);
             // 验证码链路：短信监听 + 写剪贴板 + 注入按键，都挂在系统进程里，不需要 App 侧额外权限
             registerSmsReceiver(context);
             registerDeleteSmsReceiver(context);
@@ -347,9 +365,183 @@ public class HookEntry extends XposedModule {
         }
     }
 
+    /**
+     * 应用内点链接拦截：hook `ActivityTaskManagerService` 里所有带 Intent 的 `startActivity*`。
+     *
+     * 为什么挂在 ATMS 而不是各 App 自己：应用内点链接最终都会走到 `startActivity`，
+     * 这里是唯一一处能同时覆盖「任何 App、任何写法」的入口；缺点是每一跳都要过一遍我们的判定，
+     * 所以回调里只做极轻的判断（开关 → 是不是网页链接 → 谁发的），其余全交给 [LinkInterceptPolicy]。
+     */
+    private void installLinkInterceptorWithRetry(ClassLoader classLoader, String source, int attempt) {
+        if (linkHookInstalled) return;
+        if (installLinkInterceptor(classLoader, source + ", attempt=" + attempt)) return;
+        if (attempt >= LINK_HOOK_RETRY_LIMIT) {
+            logDebug("give up installing link interceptor after " + attempt + " attempts, source=" + source);
+            return;
+        }
+        new Handler(Looper.getMainLooper()).postDelayed(
+            () -> installLinkInterceptorWithRetry(classLoader, source, attempt + 1),
+            INSTALL_RETRY_DELAY_MILLIS
+        );
+    }
+
+    private boolean installLinkInterceptor(ClassLoader classLoader, String source) {
+        if (linkHookInstalled) return true;
+        try {
+            Class<?> atmsClass = Class.forName(ATMS_CLASS, false, classLoader);
+            int hookedCount = 0;
+            for (Method method : atmsClass.getDeclaredMethods()) {
+                if (!method.getName().startsWith("startActivity")) continue;
+                int intentIndex = indexOfIntentArgument(method);
+                if (intentIndex < 0) continue;
+                method.setAccessible(true);
+                logDebug("hook ATMS method: " + method.toGenericString());
+                hook(method).setId("hypercopy_link_" + method.toGenericString()).intercept(chain -> {
+                    if (!linkInterceptEnabled) return chain.proceed();
+                    Object[] args = chain.getArgs().toArray();
+                    if (intentIndex >= args.length) return chain.proceed();
+                    Object raw = args[intentIndex];
+                    if (!(raw instanceof Intent)) return chain.proceed();
+                    Intent redirect = null;
+                    try {
+                        redirect = buildLinkRedirectIntent(resolveContext(chain.getThisObject()), (Intent) raw);
+                    } catch (Throwable throwable) {
+                        logWarn("link intercept decision failed", throwable);
+                    }
+                    if (redirect == null) return chain.proceed();
+                    args[intentIndex] = redirect;
+                    return chain.proceed(args);
+                });
+                hookedCount++;
+            }
+            if (hookedCount == 0) {
+                logDebug("ATMS startActivity not ready, source=" + source);
+                return false;
+            }
+            linkHookInstalled = true;
+            logDebug("ATMS link interceptor installed: " + hookedCount + ", source=" + source);
+            return true;
+        } catch (ClassNotFoundException throwable) {
+            logDebug("ActivityTaskManagerService not ready, source=" + source);
+            return false;
+        } catch (Throwable throwable) {
+            logError("Failed to hook ActivityTaskManagerService", throwable);
+            return false;
+        }
+    }
+
+    /** 第一个 `Intent` 形参的位置；没有就返回 -1（这个重载不关我们的事）。 */
+    private static int indexOfIntentArgument(Method method) {
+        Class<?>[] parameterTypes = method.getParameterTypes();
+        for (int index = 0; index < parameterTypes.length; index++) {
+            if (Intent.class.isAssignableFrom(parameterTypes[index])) return index;
+        }
+        return -1;
+    }
+
+    /**
+     * 判定这条 `startActivity` 要不要改道；要改就返回我们的透明页 Intent，不要就返回 null。
+     *
+     * 这里只做取值与构造，所有「该不该拦」的口径都在 [LinkInterceptPolicy] 里，那边有单测。
+     */
+    private Intent buildLinkRedirectIntent(Context context, Intent intent) {
+        if (context == null || intent == null) return null;
+        if (!Intent.ACTION_VIEW.equals(intent.getAction())) return null;
+        android.net.Uri data = intent.getData();
+        if (data == null) return null;
+        String url = data.toString();
+        if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) return null;
+        ComponentName component = intent.getComponent();
+        String targetPackage = component == null ? null : component.getPackageName();
+        String callerPackage = callerPackageOf(context);
+        // 有没有规则认得这条链接：hook 手里只有触发正则，够回答「认不认识」
+        boolean triggerMatched = matchesAnyTrigger(url);
+        boolean intercept = io.github.hypercopy.link.LinkInterceptPolicy.INSTANCE.shouldIntercept(
+            linkInterceptEnabled,
+            linkInterceptPackages,
+            callerPackage,
+            Config.APPLICATION_ID,
+            intent.getAction(),
+            data.getScheme(),
+            targetPackage,
+            url,
+            triggerMatched
+        );
+        if (!intercept) return null;
+        Intent redirect = new Intent(Intent.ACTION_VIEW);
+        redirect.setClassName(Config.APPLICATION_ID, LINK_INTERCEPT_ACTIVITY_CLASS);
+        redirect.putExtra(Config.EXTRA_LINK_INTERCEPT_URL, url);
+        redirect.putExtra(Config.EXTRA_LINK_INTERCEPT_CALLER, callerPackage);
+        // 原来那条是怎么进 task 的，改道后的这一跳就怎么进：调用方是 Activity 时并进它的 task，
+        // 不额外起一个新任务，透明页一闪即走；原来是 NEW_TASK 的（服务、通知）也照原样带上。
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0) {
+            redirect.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        logDebug("link intercepted: caller=" + callerPackage + ", url=" + url);
+        return redirect;
+    }
+
+    /** 发起这次 startActivity 的包名；取不到（uid 查不出包名）就返回空串，判定会因此放弃拦截。 */
+    private static String callerPackageOf(Context context) {
+        try {
+            int uid = Binder.getCallingUid();
+            String[] packages = packagesForUid(context, uid);
+            if (packages != null && packages.length > 0 && packages[0] != null) return packages[0];
+        } catch (Throwable ignored) {
+        }
+        return "";
+    }
+
+    /**
+     * 这条链接有没有被某条规则的触发条件认出来。
+     *
+     * 和剪贴板那边的 [shouldForwardText] 不同：那里「规则没写触发条件」算全放行（宁可多唤醒），
+     * 这里必须**真的有正则命中**——否则等于「所有网页链接都拦」，那不是一个该默认发生的事。
+     */
+    private boolean matchesAnyTrigger(String value) {
+        if (value == null || value.isEmpty()) return false;
+        java.util.regex.Pattern combined = combinedTrigger;
+        java.util.regex.Pattern[] anchored = anchoredTriggers;
+        if (combined == null && anchored.length == 0) return false;
+        try {
+            if (combined != null && combined.matcher(value).find()) return true;
+            for (java.util.regex.Pattern pattern : anchored) {
+                if (pattern.matcher(value).find()) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** 接收 App 同步下来的「点链接拦截」开关与应用名单。 */
+    private void registerLinkInterceptReceiver(Context context) {
+        if (linkInterceptReceiverRegistered) return;
+        try {
+            IntentFilter filter = new IntentFilter(Config.ACTION_SYNC_LINK_INTERCEPT);
+            context.registerReceiver(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (!Config.ACTION_SYNC_LINK_INTERCEPT.equals(intent.getAction())) return;
+                    java.util.ArrayList<String> packages =
+                        intent.getStringArrayListExtra(Config.EXTRA_LINK_INTERCEPT_PACKAGES);
+                    Set<String> updated = packages == null
+                        ? java.util.Collections.<String>emptySet()
+                        : new HashSet<>(packages);
+                    linkInterceptPackages = updated;
+                    linkInterceptEnabled = intent.getBooleanExtra(Config.EXTRA_LINK_INTERCEPT_ENABLED, false);
+                    logDebug("link intercept synced: enabled=" + linkInterceptEnabled
+                        + ", packages=" + updated.size());
+                }
+            }, filter, Config.PERMISSION_SYNC_TRIGGERS, null, Context.RECEIVER_EXPORTED);
+            linkInterceptReceiverRegistered = true;
+            logDebug("link intercept receiver registered");
+        } catch (Throwable throwable) {
+            logWarn("register link intercept receiver failed", throwable);
+        }
+    }
+
     /** 注册触发索引同步接收器，让 App 把启用规则的触发正则推给 system_server。 */
-    private void registerTriggerReceiver(Context context) {
-        if (triggerReceiverRegistered) return;
+    private void registerTriggerReceiver(Context context) {        if (triggerReceiverRegistered) return;
         try {
             IntentFilter filter = new IntentFilter(Config.ACTION_SYNC_TRIGGERS);
             context.registerReceiver(new BroadcastReceiver() {

@@ -124,8 +124,23 @@
             android:name=".ui.activities.ThemeSettingsActivity"
             android:exported="false" />
 
+        <!-- 点链接拦截的落点：hook 把第三方 App 的 ACTION_VIEW 改道到这里。
+             不由系统或别的应用直接拉起，所以 exported=false；透明 + noHistory，
+             用户看到的是「点了链接，目标 App 起来了」。 -->
+        <activity
+            android:name=".clipboard.handling.LinkInterceptActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/ClipboardFloatingTheme" />
+
         <activity
             android:name=".ui.activities.AppListActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.activities.LinkInterceptAppsActivity"
             android:exported="false" />
 
         <activity

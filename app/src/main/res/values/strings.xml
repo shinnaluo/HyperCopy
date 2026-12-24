@@ -893,4 +893,8 @@
     <string name="event_detail_target_missing">目标 App 未安装：%1$s → %2$s</string>
     <string name="event_detail_target_disabled">目标 App 已停用（冻结）：%1$s → %2$s</string>
     <string name="quick_entry_empty">没有可处理的文字</string>
+    <string name="link_intercept">点链接拦截</string>
+    <string name="link_intercept_summary">在选定应用里点网页链接时，先按规则处理这一次；没命中规则照旧直接打开</string>
+    <string name="link_intercept_apps">拦截哪些应用</string>
+    <string name="link_intercept_apps_summary">只有名单里的应用点链接才会被接管，一个都不选就不拦</string>
 </resources>
