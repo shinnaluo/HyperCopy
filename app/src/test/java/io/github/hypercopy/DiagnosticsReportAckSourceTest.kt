@@ -36,6 +36,13 @@ class DiagnosticsReportAckSourceTest {
     }
 
     @Test
+    fun `开关关着但 hook 还开着时也要报`() {
+        // 这一条是最要紧的：开关关掉、hook 那边还留着「开着」的一份，链接照旧被接管，
+        // 报告若只写「没开启」，看报告的人会当成一切正常。判定条件里必须带上 hook 自己的开关。
+        assertTrue(page.contains("linkInterceptEnabled || (linkAckAt > 0L && linkAckEnabled)"))
+    }
+
+    @Test
     fun `不一致的判定口径与诊断卡一致`() {
         // 卡片按「开关 + 名单应用数 + 排除条数」三项比，报告少比一项就会出现
         // 卡片标黄、报告写「已同步」的自相矛盾

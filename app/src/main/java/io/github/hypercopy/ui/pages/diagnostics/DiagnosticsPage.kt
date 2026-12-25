@@ -383,8 +383,11 @@ internal fun buildReportText(
     )
     // 配置到底进没进 hook，是这条链路唯一一个「不点链接也能查」的事实：
     // 诊断卡上写着，报告里却漏了，于是同一份状态「开着的」和「hook 压根没收到、等重启」
-    // 抄出来一模一样，拿到报告的人只能让对方再点一次链接试——那正是这张卡想省掉的动作
-    if (linkInterceptEnabled) {
+    // 抄出来一模一样，拿到报告的人只能让对方再点一次链接试——那正是这张卡想省掉的动作。
+    // 注意开关关掉时也要看：hook 那边若还留着「开着」的一份（sync 没送到 / 模块被停用过），
+    // 链接照旧会被接管，而报告只写一句「没开启」，对方会当成一切正常
+    val ackMatters = linkInterceptEnabled || (linkAckAt > 0L && linkAckEnabled)
+    if (ackMatters) {
         sb.appendLine(
             when {
                 linkAckAt <= 0L -> context.getString(R.string.diagnostics_report_ack_missing)
