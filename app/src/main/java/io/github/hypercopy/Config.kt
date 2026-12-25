@@ -67,6 +67,15 @@ object Config {
      */
     const val ACTION_LINK_PROBE = "io.github.hypercopy.action.LINK_PROBE"
 
+    /**
+     * hook 应用完「点链接拦截」配置后的回执。
+     *
+     * 只有 [ACTION_SYNC_LINK_INTERCEPT] 是单向的：App 推出去就不知道下文了，广播被延后、
+     * 模块没勾选、改完没重启，在界面上和「配置已生效、只是还没点过链接」长得一模一样。
+     * 回执把「hook 手上那份配置」送回来，诊断页才能把这两种情况分开。
+     */
+    const val ACTION_LINK_INTERCEPT_ACK = "io.github.hypercopy.action.LINK_INTERCEPT_ACK"
+
     /** 跳转成功后清空剪贴板：hook 侧持有系统权限，这一步由它代做。 */
     const val PERMISSION_CLEAR_CLIPBOARD = "io.github.hypercopy.permission.CLEAR_CLIPBOARD"
 
@@ -105,6 +114,9 @@ object Config {
     const val EXTRA_LINK_PROBE_CALLER = "io.github.hypercopy.extra.LINK_PROBE_CALLER"
     const val EXTRA_LINK_PROBE_HOST = "io.github.hypercopy.extra.LINK_PROBE_HOST"
     const val EXTRA_LINK_PROBE_URL = "io.github.hypercopy.extra.LINK_PROBE_URL"
+    const val EXTRA_LINK_ACK_ENABLED = "io.github.hypercopy.extra.LINK_ACK_ENABLED"
+    const val EXTRA_LINK_ACK_PACKAGES = "io.github.hypercopy.extra.LINK_ACK_PACKAGES"
+    const val EXTRA_LINK_ACK_EXCLUSIONS = "io.github.hypercopy.extra.LINK_ACK_EXCLUSIONS"
 
     const val LOG_LEVEL_OFF = 0
     const val LOG_LEVEL_BASIC = 1

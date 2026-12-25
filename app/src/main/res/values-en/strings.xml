@@ -839,6 +839,14 @@
     <string name="diagnostics_link_verdict_policy">blocked by another check</string>
     <string name="diagnostics_link_verdict_excluded">allowed by per-app exclusion</string>
     <string name="diagnostics_link_verdict_unknown">unknown verdict</string>
+    <string name="diagnostics_link_ack">hook confirmed: %1$s · %2$s · %3$s</string>
+    <string name="diagnostics_link_ack_on">on</string>
+    <string name="diagnostics_link_ack_off">off</string>
+    <string name="diagnostics_link_ack_detail">%1$d apps / %2$d exclusions</string>
+    <string name="diagnostics_link_ack_missing">The hook hasn\'t confirmed the config yet: check in LSPosed that this module is enabled and the scope applies, and reboot after changing settings</string>
+    <string name="diagnostics_link_ack_stale">What the hook holds differs from the current settings: tap Refresh below to push again, and reboot if it still differs</string>
+    <string name="diagnostics_link_exclude">Exclude</string>
+    <string name="diagnostics_link_excluded">Added %1$s to the exclusions for %2$s</string>
     <string name="diagnostics_link_hint">After enabling it, tap a link in one of the selected apps, then refresh this card. A timestamp means the hook is running; if it never appears, confirm in LSPosed that this module is enabled, then reboot the scope. Only links an app hands to the system (ACTION_VIEW) are taken over; links opened inside an app\'s own web view are left alone.</string>
     <string name="diagnostics_fill_probe">Code filling</string>
     <string name="diagnostics_fill_off">Off — codes only go to the clipboard and a notification</string>

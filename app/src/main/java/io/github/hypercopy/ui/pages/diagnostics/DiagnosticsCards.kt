@@ -12,7 +12,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -22,7 +24,9 @@ import io.github.hypercopy.R
 import io.github.hypercopy.data.rules.RuleAuditIssue
 import io.github.hypercopy.data.rules.RuleAuditKind
 import io.github.hypercopy.data.settings.SettingsRepository
+import io.github.hypercopy.link.LinkInterceptAck
 import io.github.hypercopy.link.LinkInterceptProbe
+import io.github.hypercopy.link.LinkInterceptSync
 import io.github.hypercopy.link.LinkProbeVerdict
 import io.github.hypercopy.sms.SmsCodeFillProbe
 import io.github.hypercopy.sms.SmsCodeNotifier
@@ -33,6 +37,10 @@ import io.github.hypercopy.ui.framework.CardInnerPadding
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.StatusColors
+import io.github.hypercopy.ui.framework.toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
@@ -180,8 +188,12 @@ internal fun RuleAuditCard(
 @Composable
 internal fun LinkInterceptCard() {
     val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(false) }
     var packageCount by remember { mutableStateOf(0) }
+    var exclusionCount by remember { mutableStateOf(0) }
+    // hook 手上的那份配置：没回执 = 没收到，数字对不上 = 收到的是旧的一份
+    var ack by remember { mutableStateOf<LinkInterceptAck.Snapshot?>(null) }
     var event by remember { mutableStateOf<LinkInterceptProbe.Event?>(null) }
     var attempts by remember { mutableStateOf<List<LinkInterceptProbe.Attempt>>(emptyList()) }
     var tick by remember { mutableStateOf(0) }
@@ -189,6 +201,10 @@ internal fun LinkInterceptCard() {
         val settings = SettingsRepository(context)
         enabled = runCatching { settings.readLinkInterceptEnabled() }.getOrDefault(false)
         packageCount = runCatching { settings.readLinkInterceptPackages().size }.getOrDefault(0)
+        exclusionCount = runCatching {
+            settings.readLinkInterceptExclusions().values.sumOf { it.size }
+        }.getOrDefault(0)
+        ack = LinkInterceptAck.read(context)
         event = LinkInterceptProbe.read(context)
         attempts = LinkInterceptProbe.readAttempts(context)
     }
@@ -237,18 +253,107 @@ internal fun LinkInterceptCard() {
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 attempts.take(3).forEach { attempt ->
-                    Text(
-                        text = linkAttemptText(attempt),
-                        style = MiuixTheme.textStyles.body2,
-                        color = diagnosticColor(
-                            if (attempt.verdict == LinkProbeVerdict.OK) {
-                                DiagnosticLevel.Neutral
+                    val tone = diagnosticColor(
+                        if (attempt.verdict == LinkProbeVerdict.OK) {
+                            DiagnosticLevel.Neutral
+                        } else {
+                            DiagnosticLevel.Warn
+                        },
+                    )
+                    // 站点和来源都在才有得排除：排除项是「这个 App 里这个站」，缺一头写不进去
+                    if (attempt.host.isBlank() || attempt.source.isBlank()) {
+                        Text(text = linkAttemptText(attempt), style = MiuixTheme.textStyles.body2, color = tone)
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = linkAttemptText(attempt),
+                                style = MiuixTheme.textStyles.body2,
+                                color = tone,
+                                modifier = Modifier.weight(1f),
+                            )
+                            // 看到误拦就地排掉，不用记住域名再跑去设置页手打一遍
+                            TextButton(
+                                text = stringResource(R.string.diagnostics_link_exclude),
+                                onClick = {
+                                    val host = attempt.host
+                                    val source = attempt.source
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            val repository = SettingsRepository(context)
+                                            val updated =
+                                                repository.readLinkInterceptExclusions().toMutableMap()
+                                            updated[source] =
+                                                (updated[source].orEmpty() + host).distinct()
+                                            repository.persistLinkInterceptExclusions(updated)
+                                        }
+                                        // 落盘即推给 hook，不然要等下一次冷启动才生效
+                                        LinkInterceptSync.sync(context)
+                                        context.toast(
+                                            context.getString(
+                                                R.string.diagnostics_link_excluded,
+                                                host,
+                                                source,
+                                            ),
+                                        )
+                                        tick++
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            // 回执行：把「推了但没人接」和「接住了只是还没点过链接」分开。
+            // 没收到过就直说没收到——那是可执行的结论（去勾模块 / 重启），不是缺数据。
+            val snapshot = ack
+            val ackStale = snapshot != null && (
+                snapshot.enabled != enabled ||
+                    snapshot.packages != packageCount ||
+                    snapshot.exclusions != exclusionCount
+                )
+            Text(
+                text = if (snapshot == null) {
+                    stringResource(R.string.diagnostics_link_ack_missing)
+                } else {
+                    stringResource(
+                        R.string.diagnostics_link_ack,
+                        AppTimeText.stampSeconds(snapshot.at),
+                        stringResource(
+                            if (snapshot.enabled) {
+                                R.string.diagnostics_link_ack_on
                             } else {
-                                DiagnosticLevel.Warn
+                                R.string.diagnostics_link_ack_off
                             },
                         ),
+                        stringResource(
+                            R.string.diagnostics_link_ack_detail,
+                            snapshot.packages,
+                            snapshot.exclusions,
+                        ),
                     )
-                }
+                },
+                style = MiuixTheme.textStyles.body2,
+                color = diagnosticColor(
+                    when {
+                        snapshot == null -> if (enabled && packageCount > 0) {
+                            DiagnosticLevel.Warn
+                        } else {
+                            DiagnosticLevel.Neutral
+                        }
+                        ackStale -> DiagnosticLevel.Warn
+                        else -> DiagnosticLevel.Neutral
+                    },
+                ),
+            )
+            if (ackStale) {
+                Text(
+                    text = stringResource(R.string.diagnostics_link_ack_stale),
+                    style = MiuixTheme.textStyles.body2,
+                    color = diagnosticColor(DiagnosticLevel.Warn),
+                )
             }
             Text(
                 text = stringResource(R.string.diagnostics_link_hint),

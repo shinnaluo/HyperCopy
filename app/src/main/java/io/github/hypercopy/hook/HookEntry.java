@@ -831,12 +831,37 @@ public class HookEntry extends XposedModule {
                     logDebug("link intercept synced: enabled=" + linkInterceptEnabled
                         + ", packages=" + updated.size()
                         + ", excluded=" + linkInterceptExclusions.size());
+                    // 配置已经落到 hook 的内存里，回执告诉 App「这份收到了」：
+                    // 没有它，「推出去但没人接」和「接住了只是还没点过链接」在界面上分不开
+                    sendLinkInterceptAck();
                 }
             }, filter, Config.PERMISSION_SYNC_TRIGGERS, null, Context.RECEIVER_EXPORTED);
             linkInterceptReceiverRegistered = true;
             logDebug("link intercept receiver registered");
         } catch (Throwable throwable) {
             logWarn("register link intercept receiver failed", throwable);
+        }
+    }
+
+    /**
+     * 回一条「配置收到了」给 App，带上 hook 手上那份配置的三个数字。
+     *
+     * 和探针一样是单向广播，失败绝不影响拦截本身：整段吞异常。
+     * 只在同步时发（开关、名单、冷启动各一次），不在每条 startActivity 上跑。
+     */
+    private void sendLinkInterceptAck() {
+        try {
+            Context app = resolveContext(null);
+            if (app == null) return;
+            Intent ack = new Intent(Config.ACTION_LINK_INTERCEPT_ACK);
+            ack.setPackage(Config.APPLICATION_ID);
+            ack.putExtra(Config.EXTRA_LINK_ACK_ENABLED, linkInterceptEnabled);
+            ack.putExtra(Config.EXTRA_LINK_ACK_PACKAGES, linkInterceptPackages.size());
+            ack.putExtra(Config.EXTRA_LINK_ACK_EXCLUSIONS, linkInterceptExclusions.size());
+            ack.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            app.sendBroadcast(ack);
+        } catch (Throwable throwable) {
+            logWarn("link intercept ack failed", throwable);
         }
     }
 

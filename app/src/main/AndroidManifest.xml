@@ -220,6 +220,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- hook 收到配置后的回执：让诊断页能分清「推了但没人接」和「接住了只是还没点过链接」。
+             同样只能导出（发广播的是 system_server），入口只记三个数字与时间戳，不触发动作。 -->
+        <receiver
+            android:name=".link.LinkInterceptAckReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.hypercopy.action.LINK_INTERCEPT_ACK" />
+            </intent-filter>
+        </receiver>
+
         <!-- 系统广播入口：没有 RECEIVE_SMS 时收不到，作为 system_server 通道的兜底 -->
         <receiver
             android:name=".sms.SmsCodeReceiver"

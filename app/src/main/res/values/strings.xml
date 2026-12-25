@@ -823,6 +823,14 @@
     <string name="diagnostics_link_verdict_policy">被其它判定挡下</string>
     <string name="diagnostics_link_verdict_excluded">按应用排除放行</string>
     <string name="diagnostics_link_verdict_unknown">结论未知</string>
+    <string name="diagnostics_link_ack">hook 已确认：%1$s · %2$s · %3$s</string>
+    <string name="diagnostics_link_ack_on">开</string>
+    <string name="diagnostics_link_ack_off">关</string>
+    <string name="diagnostics_link_ack_detail">%1$d 个应用 / %2$d 条排除</string>
+    <string name="diagnostics_link_ack_missing">hook 还没确认收到配置：去 LSPosed 里确认本模块已勾选、作用域生效，改完设置记得重启手机</string>
+    <string name="diagnostics_link_ack_stale">hook 手上那份和当前设置不一致：点下面「刷新」再推一次，仍不一致就重启手机</string>
+    <string name="diagnostics_link_exclude">别再拦</string>
+    <string name="diagnostics_link_excluded">已把 %1$s 加入 %2$s 的排除项</string>
     <string name="diagnostics_link_hint">开好之后去名单里的应用点一次链接，再回来刷这一栏：有时间说明 hook 正常，一直没时间就去 LSPosed 里确认本模块已勾选、作用域生效后重启。只接管 App 交给系统的网页链接（ACTION_VIEW）；应用在自己网页里打开的链接不接管。</string>
     <string name="diagnostics_fill_probe">验证码填入</string>
     <string name="diagnostics_fill_off">没开启，只写剪贴板并弹通知</string>
