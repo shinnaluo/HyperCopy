@@ -586,8 +586,13 @@ public class HookEntry extends XposedModule {
                         logWarn("link intercept decision failed", throwable);
                     }
                     if (redirect == null) return chain.proceed();
-                    args[intentIndex] = redirect;
-                    return chain.proceed(args);
+                    // 不把改道塞回调用方的参数：那条路上任何一次启动失败都会原样抛回第三方
+                    // App，表现为「点了链接，App 直接闪退」（微信真机上就是这么挂的）。
+                    // 改成我们自己起，起不来就退回原调用——最坏是没接管，绝不会让别人的 App 崩。
+                    if (launchRedirect(resolveContext(chain.getThisObject()), redirect)) {
+                        return defaultReturn(method.getReturnType());
+                    }
+                    return chain.proceed();
                 });
                 hookedCount++;
             }
@@ -834,7 +839,6 @@ public class HookEntry extends XposedModule {
         }
         logDebug("link intercepted: caller=" + callerPackage + ", url=" + url
             + ", selfContainer=" + selfContainer);
-        probeLink(callerPackage, targetPackage, url, null, LinkProbeVerdict.OK);
         return redirect;
     }
 
@@ -927,6 +931,91 @@ public class HookEntry extends XposedModule {
             logWarn("read nested link extras failed", throwable);
         }
         return bundles;
+    }
+
+    /**
+     * 由我们自己把透明页起起来，而不是改调用方的 Intent 参数。
+     *
+     * 改参数的做法把「启动失败」的后果留给了第三方 App：ATMS 抛什么，它就在
+     * `startActivity` 里接住什么，未捕获就是闪退。这里自己起，失败只是「没接管」。
+     *
+     * NEW_TASK 是必须的：system_server 不是 Activity，没这个标志系统直接拒。
+     * 透明页本身 `noHistory` + 独立 taskAffinity，一闪即走，不会留在最近任务里。
+     */
+    private boolean launchRedirect(Context context, Intent redirect) {
+        if (context == null || redirect == null) return false;
+        Intent copy = new Intent(redirect).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivityAsUserCompat(context, copy);
+            probeRedirectLaunched(redirect);
+            return true;
+        } catch (Throwable throwable) {
+            logWarn("link redirect launch failed", throwable);
+            // 异常类型是关键线索：SecurityException / ActivityNotFound / 后台启动被拦，
+            // 三种原因的修法完全不同，不带这一条就只能靠猜。
+            probeLink(
+                redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER),
+                null,
+                redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_URL),
+                java.util.Collections.singletonMap(throwable.getClass().getSimpleName(), ""),
+                LinkProbeVerdict.LAUNCH_FAILED
+            );
+            return false;
+        }
+    }
+
+    /**
+     * 以「发起方所在的用户」启动透明页。
+     *
+     * `startActivityAsUser` 和 `UserHandle` 的取用户方法都是 SystemApi，编译用的公开 SDK 里没有，
+     * 只能反射；反射不成就退回普通 `startActivity`（单用户机器上等价）。
+     * 分身场景不能直接用 system 上下文那句：那会开在用户 0，而发起方在 999，用户看到的是空白。
+     */
+    private static void startActivityAsUserCompat(Context context, Intent intent) throws Throwable {
+        java.lang.reflect.Method startAsUser = null;
+        Object user = null;
+        try {
+            Class<?> userHandle = Class.forName("android.os.UserHandle");
+            user = userHandle.getMethod("getUserHandleForUid", int.class).invoke(null, Binder.getCallingUid());
+            startAsUser = Context.class.getMethod("startActivityAsUser", Intent.class, userHandle);
+        } catch (Throwable ignored) {
+            // 拿不到 SystemApi 就当单用户处理，下面退回普通启动
+        }
+        if (startAsUser == null || user == null) {
+            context.startActivity(intent);
+            return;
+        }
+        try {
+            startAsUser.invoke(context, intent, user);
+        } catch (java.lang.reflect.InvocationTargetException invocation) {
+            // 反射会把真正的异常包一层：解开再抛，否则日志里全是 InvocationTargetException
+            throw invocation.getCause() == null ? invocation : invocation.getCause();
+        }
+    }
+
+    /** 接管真的成了：这一刻才写「已接管」。 */
+    private void probeRedirectLaunched(Intent redirect) {
+        probeLink(
+            redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER),
+            null,
+            redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_URL),
+            null,
+            LinkProbeVerdict.OK
+        );
+    }
+
+    /**
+     * 吞掉这次调用时要还给调用方的返回值。
+     *
+     * 返回类型对不上比不接管更糟：`startActivityAsUser` 返回 int，塞 null 过去调用方
+     * 拆箱就 NPE，等于换个地方再崩一次。0 是 `START_SUCCESS`。
+     */
+    private static Object defaultReturn(Class<?> returnType) {
+        if (returnType == null || returnType == void.class || returnType == Void.class) return null;
+        if (returnType == int.class || returnType == Integer.class) return 0;
+        if (returnType == boolean.class || returnType == Boolean.class) return Boolean.TRUE;
+        if (returnType == long.class || returnType == Long.class) return 0L;
+        return null;
     }
 
     /**

@@ -9,7 +9,7 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 
 - 仓库：`shinnaluo/HyperCopy`（fork 自 `1812z/HyperCopy`，独立维护）
 - 包名：`io.github.hypercopy`；`minSdk 33` / `targetSdk 36` / `compileSdk 37`；Kotlin + Compose（miuix 组件）
-- 当前版本：v1.7.1（`versionCode 400`），JVM 单测 1118 条
+- 当前版本：v1.7.2（`versionCode 401`），JVM 单测 1118 条
 
 ## 什么时候读哪份
 
@@ -36,6 +36,11 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 - **单测环境**：纯 JVM，没有 Android 运行时。纯逻辑用 `java.util.Base64`（`android.util.Base64` 在单测里返回 null）；位图相关只能测抽出来的纯函数。
 - **位图归属**：传入的位图不 recycle（可能属于通知对象），自己 `createScaledBitmap` / `copy` 出来的必须回收。
 - **精简优先**：能合并成一行摘要的，不再加一行；能一个入口的，不开第二个入口。
+- **改道绝不改调用方的参数**：`buildLinkRedirectIntent` 只负责「判定 + 造 Intent」，真正的启动在
+  `launchRedirect` 里用自己的 system 上下文做，成功就吞掉原调用（返回值按原方法类型给：
+  void→null、int→0、boolean→true）。把改道 Intent 塞回 `chain.proceed(args)` 会让启动失败的
+  异常原样抛进第三方 App 的 `startActivity`，表现为「点了链接 App 直接闪退」——1.7.1 的微信闪退
+  就是这么来的。
 - **点链接每一条返回前都要留痕**：`HookEntry.buildLinkRedirectIntent` 里任何「不接管」的分支都必须
   调一次 `probeLink(...)`（`LinkProbeVerdict` 的取值），结果经 `ACTION_LINK_PROBE` 广播落到诊断页。
   没留痕的分支在真机上和「hook 没装」长得一模一样，等于把排查成本全推给用户。新增判定理由时，

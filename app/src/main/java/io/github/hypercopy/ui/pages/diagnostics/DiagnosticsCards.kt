@@ -249,9 +249,12 @@ internal fun LinkInterceptCard() {
                                 },
                             ),
                         )
-                        if (attempt.verdict == LinkProbeVerdict.NO_URL && attempt.keys.isNotBlank()) {
+                        if (attempt.keys.isNotBlank() &&
+                            (attempt.verdict == LinkProbeVerdict.NO_URL ||
+                                attempt.verdict == LinkProbeVerdict.LAUNCH_FAILED)
+                        ) {
                             Text(
-                                text = stringResource(R.string.diagnostics_link_attempt_keys, attempt.keys),
+                                text = stringResource(R.string.diagnostics_link_attempt_detail, attempt.keys),
                                 style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
@@ -419,6 +422,7 @@ private fun linkVerdictText(verdict: String): String = stringResource(
         LinkProbeVerdict.NO_RULE -> R.string.diagnostics_link_verdict_no_rule
         LinkProbeVerdict.BROWSER_ONLY -> R.string.diagnostics_link_verdict_browser_only
         LinkProbeVerdict.EXCLUDED -> R.string.diagnostics_link_verdict_excluded
+        LinkProbeVerdict.LAUNCH_FAILED -> R.string.diagnostics_link_verdict_launch_failed
         LinkProbeVerdict.POLICY -> R.string.diagnostics_link_verdict_policy
         else -> R.string.diagnostics_link_verdict_unknown
     },

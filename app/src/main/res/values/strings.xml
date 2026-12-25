@@ -818,7 +818,8 @@
     <string name="diagnostics_link_last">最近一次接管：%1$s</string>
     <string name="diagnostics_link_never">还没接管过链接</string>
     <string name="diagnostics_link_attempts_title">最近判定（含没接管的）</string>
-    <string name="diagnostics_link_attempt_keys">那次 Intent 的 extras 键：%1$s</string>
+    <string name="diagnostics_link_attempt_detail">详情：%1$s</string>
+    <string name="diagnostics_link_verdict_launch_failed">接管失败（透明页没起来）</string>
     <string name="diagnostics_link_verdict_ok">已接管</string>
     <string name="diagnostics_link_verdict_no_url">没认出链接</string>
     <string name="diagnostics_link_verdict_no_rule">没有规则命中</string>

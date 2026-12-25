@@ -27,4 +27,7 @@ object LinkProbeVerdict {
 
     /** 命中「这个应用里这条链接别管」。 */
     const val EXCLUDED = "excluded"
+
+    /** 判定接管了，但透明页没起来（异常名会一并记下来）。 */
+    const val LAUNCH_FAILED = "launch-failed"
 }
