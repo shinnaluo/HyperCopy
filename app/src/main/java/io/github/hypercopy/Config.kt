@@ -103,7 +103,6 @@ object Config {
     /** 探针字段：判定结论、来源包、目标组件、站点。 */
     const val EXTRA_LINK_PROBE_VERDICT = "io.github.hypercopy.extra.LINK_PROBE_VERDICT"
     const val EXTRA_LINK_PROBE_CALLER = "io.github.hypercopy.extra.LINK_PROBE_CALLER"
-    const val EXTRA_LINK_PROBE_TARGET = "io.github.hypercopy.extra.LINK_PROBE_TARGET"
     const val EXTRA_LINK_PROBE_HOST = "io.github.hypercopy.extra.LINK_PROBE_HOST"
     const val EXTRA_LINK_PROBE_URL = "io.github.hypercopy.extra.LINK_PROBE_URL"
 

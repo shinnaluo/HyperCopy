@@ -368,6 +368,7 @@ CI 在 `.github/workflows/android-build.yml`，只能手动 dispatch（先 `test
 
 近期版本（完整记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)）：
 
+- **1.7.6**：再扫一遍残留——点链接判定改为「开关/名单/排除项各取一次快照」避免同步竞态；删掉探针里的 `target`（早已不显示，却每发一条广播都塞 extra、写 prefs）；删三个零调用的函数（`clearAttempts`、`isConnected`、`isSubmitted`）与一条孤儿 Manifest 注释。无行为变化，单测 1092 条。
 - **1.7.5**：收掉 1.7.4 删代码留下的注释残渣（`probeLink` 头上的三段、`Config` 里错位的「改道兜底」说明）；非网页 scheme（`tbopen://` 等）在取到 scheme 后直接放行，不再为它发探针广播唤醒 App；诊断页判定流水里的「已接管」改为「判定接管」，与「最近一次接管」区分开。单测 1092 条。
 - **1.7.4**：撤掉「应用内网页容器接管」（微信点聊天里的链接那条路）：系统级做不成，三轮都把时间花在它上面。判定回到只认 `ACTION_VIEW`，改道回到「只换调用方参数」，1.7.2 的自启动与兜底接收器一并删除；设置页和诊断页的说明改成「只接管交给系统的链接」。单测 1092 条。
 - **1.7.3**：接管失败时把异常原文（`SecurityException: Permission Denial: …`）记进诊断页；并在 system_server 起不来时退回应用进程再起一次（多一条通道，静默失败不会让第三方 App 崩）。

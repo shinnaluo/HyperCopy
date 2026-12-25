@@ -26,7 +26,6 @@ object LinkInterceptProbe {
     private const val KEY_SOURCE = "source"
     private const val KEY_HOST = "host"
     private const val KEY_VERDICT = "verdict"
-    private const val KEY_TARGET = "target"
 
     /** 来源包名和链接主机名都可能很长，诊断页一行放不下，超出的截掉。 */
     private const val MAX_TEXT = 48
@@ -45,7 +44,6 @@ object LinkInterceptProbe {
         val at: Long,
         val verdict: String,
         val source: String,
-        val target: String,
         val host: String,
     )
 
@@ -71,7 +69,6 @@ object LinkInterceptProbe {
                         .put(KEY_AT, item.at)
                         .put(KEY_VERDICT, item.verdict)
                         .put(KEY_SOURCE, clamp(item.source))
-                        .put(KEY_TARGET, clamp(item.target))
                         .put(KEY_HOST, clamp(item.host)),
                 )
             }
@@ -90,17 +87,12 @@ object LinkInterceptProbe {
                     at = item.optLong(KEY_AT, 0L),
                     verdict = item.optString(KEY_VERDICT, ""),
                     source = item.optString(KEY_SOURCE, ""),
-                    target = item.optString(KEY_TARGET, ""),
                     host = item.optString(KEY_HOST, ""),
                 ),
             )
         }
         result
     }.getOrDefault(emptyList())
-
-    fun clearAttempts(context: Context) {
-        runCatching { prefs(context).edit().remove(Config.KEY_LINK_PROBE_ATTEMPTS).apply() }
-    }
 
     fun read(context: Context): Event? = runCatching {
         val prefs = prefs(context)

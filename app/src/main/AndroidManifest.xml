@@ -229,7 +229,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- system_server 转发入口，只有本应用能发 -->
         <!-- 开机 / 覆盖安装后重排后台任务：以前没有自启入口，重启后要等 App 被拉起才恢复 -->
         <receiver
             android:name=".startup.BootReceiver"

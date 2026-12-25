@@ -32,9 +32,6 @@ object SmsNotificationSuppressor {
         if (service === listener) service = null
     }
 
-    /** 通知使用权有没有给。没给的话「拦掉短信应用通知」必然无效，界面上要说清楚。 */
-    fun isConnected(): Boolean = service != null
-
     /**
      * 扫一遍当前挂着的通知，把带着 [code] 的短信应用通知撤掉。
      *

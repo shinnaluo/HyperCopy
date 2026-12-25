@@ -25,7 +25,6 @@ class LinkProbeReceiver : BroadcastReceiver() {
                     at = System.currentTimeMillis(),
                     verdict = verdict,
                     source = intent.getStringExtra(Config.EXTRA_LINK_PROBE_CALLER).orEmpty(),
-                    target = intent.getStringExtra(Config.EXTRA_LINK_PROBE_TARGET).orEmpty(),
                     host = intent.getStringExtra(Config.EXTRA_LINK_PROBE_HOST).orEmpty(),
                 ),
             )

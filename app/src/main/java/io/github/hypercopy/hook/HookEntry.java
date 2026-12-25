@@ -621,8 +621,11 @@ public class HookEntry extends XposedModule {
      */
     private Intent buildLinkRedirectIntent(Context context, Intent intent) {
         if (context == null || intent == null) return null;
-        // 便宜的闸门先走一遍：这条回调在**每一条** startActivity 上都会跑
-        if (!linkInterceptEnabled) return null;
+        // 便宜的闸门先走一遍：这条回调在**每一条** startActivity 上都会跑。
+        // 开关、名单、排除项都是一次同步广播写下的三份独立字段，这里各取一次快照用到底：
+        // 中途插进来一条新广播时，本次判定仍按同一个版本走，不会出现「开关是新的、名单还是旧的」。
+        boolean enabled = linkInterceptEnabled;
+        if (!enabled) return null;
         Set<String> packages = linkInterceptPackages;
         if (packages.isEmpty()) return null;
         String callerPackage = callerPackageOf(context);
@@ -641,21 +644,22 @@ public class HookEntry extends XposedModule {
         if (!io.github.hypercopy.link.LinkInterceptPolicy.INSTANCE.isWebScheme(scheme)) return null;
         String url = data.toString();
         if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) {
-            probeLink(callerPackage, targetPackage, null, LinkProbeVerdict.POLICY);
+            probeLink(callerPackage, null, LinkProbeVerdict.POLICY);
             return null;
         }
         // 「这个 App 里这条链接别管」：排除项比规则命中更贴近用户意图，先判掉，连粗筛都不用跑
+        Map<String, List<String>> exclusions = linkInterceptExclusions;
         if (io.github.hypercopy.link.LinkInterceptExclusions.INSTANCE.excludedFor(
-            linkInterceptExclusions, callerPackage, url)) {
+            exclusions, callerPackage, url)) {
             logDebug("link intercept skipped by exclusion: caller=" + callerPackage + ", url=" + url);
-            probeLink(callerPackage, targetPackage, url, LinkProbeVerdict.EXCLUDED);
+            probeLink(callerPackage, url, LinkProbeVerdict.EXCLUDED);
             return null;
         }
         // 有没有规则认得这条链接：hook 手里只有触发正则，够回答「认不认识」
         boolean triggerMatched = matchesAnyTrigger(url);
         boolean intercept = io.github.hypercopy.link.LinkInterceptPolicy.INSTANCE.shouldIntercept(
-            linkInterceptEnabled,
-            linkInterceptPackages,
+            enabled,
+            packages,
             callerPackage,
             Config.APPLICATION_ID,
             action,
@@ -669,7 +673,6 @@ public class HookEntry extends XposedModule {
         if (!intercept) {
             probeLink(
                 callerPackage,
-                targetPackage,
                 url,
                 triggerMatched ? LinkProbeVerdict.POLICY : LinkProbeVerdict.NO_RULE
             );
@@ -685,7 +688,7 @@ public class HookEntry extends XposedModule {
             redirect.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
         logDebug("link intercepted: caller=" + callerPackage + ", url=" + url);
-        probeLink(callerPackage, targetPackage, url, LinkProbeVerdict.OK);
+        probeLink(callerPackage, url, LinkProbeVerdict.OK);
         return redirect;
     }
 
@@ -695,12 +698,7 @@ public class HookEntry extends XposedModule {
      * 只放在「已经确认是名单里的应用」之后：剪贴板、通知那些每条都跑的路径不能有这条广播。
      * 判定本身已经完成，广播失败绝不能影响放行/改道的结果，所以整段吞异常。
      */
-    private void probeLink(
-        String callerPackage,
-        String targetPackage,
-        String url,
-        String verdict
-    ) {
+    private void probeLink(String callerPackage, String url, String verdict) {
         try {
             Context app = resolveContext(null);
             if (app == null) return;
@@ -708,7 +706,6 @@ public class HookEntry extends XposedModule {
             probe.setPackage(Config.APPLICATION_ID);
             probe.putExtra(Config.EXTRA_LINK_PROBE_VERDICT, verdict);
             probe.putExtra(Config.EXTRA_LINK_PROBE_CALLER, callerPackage);
-            if (targetPackage != null) probe.putExtra(Config.EXTRA_LINK_PROBE_TARGET, targetPackage);
             if (url != null) {
                 probe.putExtra(Config.EXTRA_LINK_PROBE_URL, url.length() > 256 ? url.substring(0, 256) : url);
                 probe.putExtra(Config.EXTRA_LINK_PROBE_HOST, hostOf(url));

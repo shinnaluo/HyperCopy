@@ -44,7 +44,4 @@ object SmsCodeFillProbe {
     /** 这次填进去了没有。原因码里只有 [Config.INJECT_REASON_OK] 和 `submitted` 算成功。 */
     fun isSuccess(reason: String): Boolean =
         reason == Config.INJECT_REASON_OK || reason == Config.INJECT_REASON_SUBMITTED
-
-    /** 这次是不是连回车一起按了。 */
-    fun isSubmitted(reason: String): Boolean = reason == Config.INJECT_REASON_SUBMITTED
 }

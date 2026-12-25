@@ -1,3 +1,19 @@
+## 1.7.6 — 再清一遍：判定快照、死字段、死函数
+
+复查上一轮的收尾，又找出四处「写了没人用」和一处「读到一半被改写」，都不改用户看到的行为。
+
+- **判定用同一份快照**：`buildLinkRedirectIntent` 原来先读开关、再读名单，中间引用口径时又重读了
+  一次开关和名单。同步广播一进来，三份 volatile 字段会先后更新，理论上可能「开关是新的、名单还是旧的」。
+  现在三份各取一次快照用到底，一条链接只按一个版本判定。
+- **探针不再带 `target`**：判定流水里的目标包名从 1.7.4 起就没有显示位置了（那是给「应用内网页容器」
+  那套用的），却还每发一条广播就塞一个 extra、落一次 prefs。整条链路删掉：
+  `EXTRA_LINK_PROBE_TARGET`、`Attempt.target`、`probeLink` 的第三参。
+- **删三个没人调的函数**：`LinkInterceptProbe.clearAttempts`、`SmsNotificationSuppressor.isConnected`、
+  `SmsCodeFillProbe.isSubmitted`。全仓（含单测）零调用。
+- **Manifest 里一条孤儿注释**（「system_server 转发入口」）删掉，它下面挂的是 BootReceiver。
+
+单测 1092 条全绿。
+
 ## 1.7.5 — 清掉 1.7.4 留下的注释残渣，非网页链接不再发探针
 
 1.7.4 删代码时留了几处「只有注释、没有主人」的残留，这版一并收掉；同时少一次无谓的进程唤醒。
