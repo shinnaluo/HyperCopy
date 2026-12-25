@@ -23,6 +23,7 @@ import io.github.hypercopy.data.rules.RuleAuditIssue
 import io.github.hypercopy.data.rules.RuleAuditKind
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.link.LinkInterceptProbe
+import io.github.hypercopy.link.LinkProbeVerdict
 import io.github.hypercopy.sms.SmsCodeFillProbe
 import io.github.hypercopy.sms.SmsCodeNotifier
 import io.github.hypercopy.ui.activities.PackageToggleActivity
@@ -182,12 +183,14 @@ internal fun LinkInterceptCard() {
     var enabled by remember { mutableStateOf(false) }
     var packageCount by remember { mutableStateOf(0) }
     var event by remember { mutableStateOf<LinkInterceptProbe.Event?>(null) }
+    var attempts by remember { mutableStateOf<List<LinkInterceptProbe.Attempt>>(emptyList()) }
     var tick by remember { mutableStateOf(0) }
     LaunchedEffect(tick) {
         val settings = SettingsRepository(context)
         enabled = runCatching { settings.readLinkInterceptEnabled() }.getOrDefault(false)
         packageCount = runCatching { settings.readLinkInterceptPackages().size }.getOrDefault(0)
         event = LinkInterceptProbe.read(context)
+        attempts = LinkInterceptProbe.readAttempts(context)
     }
     Card {
         Column(
@@ -227,6 +230,35 @@ internal fun LinkInterceptCard() {
                     },
                 ),
             )
+            if (attempts.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.diagnostics_link_attempts_title),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                attempts.take(3).forEach { attempt ->
+                    Column(verticalArrangement = Arrangement.spacedBy(SpacingXxs)) {
+                        Text(
+                            text = linkAttemptText(attempt),
+                            style = MiuixTheme.textStyles.body2,
+                            color = diagnosticColor(
+                                if (attempt.verdict == LinkProbeVerdict.OK) {
+                                    DiagnosticLevel.Neutral
+                                } else {
+                                    DiagnosticLevel.Warn
+                                },
+                            ),
+                        )
+                        if (attempt.verdict == LinkProbeVerdict.NO_URL && attempt.keys.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.diagnostics_link_attempt_keys, attempt.keys),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                }
+            }
             Text(
                 text = stringResource(R.string.diagnostics_link_hint),
                 style = MiuixTheme.textStyles.body2,
@@ -363,6 +395,34 @@ private fun linkEventText(event: LinkInterceptProbe.Event): String = buildString
     if (event.source.isNotBlank()) append(" · ").append(event.source)
     if (event.host.isNotBlank()) append(" · ").append(event.host)
 }
+
+/**
+ * 一条判定：时间 · 结论 · 来源 · 站点。
+ *
+ * 结论在最前，因为用户唯一关心的是「卡在哪一步」；站点为空说明那次连地址都没认出来。
+ */
+@Composable
+private fun linkAttemptText(attempt: LinkInterceptProbe.Attempt): String {
+    val parts = ArrayList<String>(4)
+    if (attempt.at > 0L) parts.add(AppTimeText.stampSeconds(attempt.at))
+    parts.add(linkVerdictText(attempt.verdict))
+    if (attempt.source.isNotBlank()) parts.add(attempt.source)
+    if (attempt.host.isNotBlank()) parts.add(attempt.host)
+    return parts.joinToString(" · ")
+}
+
+@Composable
+private fun linkVerdictText(verdict: String): String = stringResource(
+    when (verdict) {
+        LinkProbeVerdict.OK -> R.string.diagnostics_link_verdict_ok
+        LinkProbeVerdict.NO_URL -> R.string.diagnostics_link_verdict_no_url
+        LinkProbeVerdict.NO_RULE -> R.string.diagnostics_link_verdict_no_rule
+        LinkProbeVerdict.BROWSER_ONLY -> R.string.diagnostics_link_verdict_browser_only
+        LinkProbeVerdict.EXCLUDED -> R.string.diagnostics_link_verdict_excluded
+        LinkProbeVerdict.POLICY -> R.string.diagnostics_link_verdict_policy
+        else -> R.string.diagnostics_link_verdict_unknown
+    },
+)
 
 /** 命中次数只增不减，用久了排序就被几条老规则占住；给一个清零出口。 */
 @Composable

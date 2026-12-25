@@ -209,6 +209,17 @@
             android:name=".clipboard.jump.JumpConfirmReceiver"
             android:exported="false" />
 
+        <!-- 点链接判定探针：由 system_server 里的 hook 发来，接收方只能导出。
+             没有可用签名权限（系统进程不持本应用自定义权限），只靠动作名 + 结论非空挡一下；
+             写进去的只是诊断流水，最坏情况是伪造几条无用记录。 -->
+        <receiver
+            android:name=".link.LinkProbeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.hypercopy.action.LINK_PROBE" />
+            </intent-filter>
+        </receiver>
+
         <!-- 系统广播入口：没有 RECEIVE_SMS 时收不到，作为 system_server 通道的兜底 -->
         <receiver
             android:name=".sms.SmsCodeReceiver"

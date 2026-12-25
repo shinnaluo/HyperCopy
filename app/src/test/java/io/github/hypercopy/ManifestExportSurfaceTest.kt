@@ -47,6 +47,10 @@ class ManifestExportSurfaceTest {
      * 的 Intent，uid 仍是发起方，系统按「调用方能不能启动这个组件」校验，不导出会被直接拒掉
      * （表现为点了链接什么都不发生，日志里一条 SecurityException）。它只从 extra 里读一个
      * http/https 链接，别的输入一律丢弃。
+     *
+     * `LinkProbeReceiver` 是点链接判定的诊断落点：广播由 system_server 里的 hook 发出，
+     * 系统进程不持本应用自定义权限，签名级权限挡不住伪造也挡不住它，所以只能导出。
+     * 它只往诊断流水里写一条记录（结论、来源包、站点、extras 键名），不触发任何动作。
      */
     private val expectedExported = setOf(
         ".ui.framework.MainActivity",
@@ -56,6 +60,7 @@ class ManifestExportSurfaceTest {
         ".clipboard.handling.ClipboardTextReceiver",
         ".sms.SmsCodeReceiver",
         ".startup.BootReceiver",
+        ".link.LinkProbeReceiver",
     )
 
     @Test

@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import io.github.hypercopy.Config;
+import io.github.hypercopy.link.LinkProbeVerdict;
 import io.github.libxposed.api.XposedModule;
 
 public class HookEntry extends XposedModule {
@@ -61,6 +62,12 @@ public class HookEntry extends XposedModule {
      * 那些顺手塞了整篇聊天记录的分享 Intent。已知键名（rawUrl / url 等）优先，排在前面的不会漏。
      */
     private static final int MAX_LINK_EXTRA_KEYS = 24;
+
+    /** 内嵌 Bundle 最多看几个：正常 App 也就一两个参数包，再多就不是「这次要打开的网页」了。 */
+    private static final int MAX_NESTED_BUNDLES = 3;
+
+    /** 探针里最多带几个键名：诊断页一行放不下更多，也够了。 */
+    private static final int MAX_PROBE_KEYS = 16;
     private static final String RECEIVER_CLASS = "io.github.hypercopy.clipboard.handling.ClipboardTextReceiver";
     private static final String SMS_BRIDGE_RECEIVER_CLASS = "io.github.hypercopy.sms.SmsCodeBridgeReceiver";
     private static final String SMS_RECEIVED_ACTION = "android.provider.Telephony.SMS_RECEIVED";
@@ -761,15 +768,26 @@ public class HookEntry extends XposedModule {
         } else {
             // 没有 data 又不是「开自己的容器」：那更可能是分享、收藏、埋点，不该当成一次点链接
             if (!selfContainer) return null;
-            url = HookExtraUrl.pickUrl(stringExtrasOf(intent));
-            if (url == null) return null;
+            Map<String, String> extras = stringExtrasOf(intent);
+            List<Map<String, String>> nested = nestedStringExtrasOf(intent);
+            url = HookExtraUrl.pickUrl(extras, nested);
+            if (url == null) {
+                // 最有价值的一条失败现场：说明这个 App 确实在开自己的容器，但我们没认出地址。
+                // 带上 extras 键名（不带值）就能看出它是换了键名，还是把地址放进了内嵌 Bundle。
+                probeLink(callerPackage, targetPackage, null, extras, LinkProbeVerdict.NO_URL);
+                return null;
+            }
             scheme = url.regionMatches(true, 0, "https:", 0, 6) ? "https" : "http";
         }
-        if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) return null;
+        if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) {
+            probeLink(callerPackage, targetPackage, null, null, LinkProbeVerdict.POLICY);
+            return null;
+        }
         // 「这个 App 里这条链接别管」：排除项比规则命中更贴近用户意图，先判掉，连粗筛都不用跑
         if (io.github.hypercopy.link.LinkInterceptExclusions.INSTANCE.excludedFor(
             linkInterceptExclusions, callerPackage, url)) {
             logDebug("link intercept skipped by exclusion: caller=" + callerPackage + ", url=" + url);
+            probeLink(callerPackage, targetPackage, url, null, LinkProbeVerdict.EXCLUDED);
             return null;
         }
         // 有没有规则认得这条链接：hook 手里只有触发正则，够回答「认不认识」。
@@ -791,7 +809,20 @@ public class HookEntry extends XposedModule {
             // 排除项在上面已经先判过了（连粗筛都没跑），这里传 false
             false
         );
-        if (!intercept) return null;
+        if (!intercept) {
+            probeLink(
+                callerPackage,
+                targetPackage,
+                url,
+                null,
+                !triggerMatched
+                    ? LinkProbeVerdict.NO_RULE
+                    : (selfContainer && !appTargetMatched
+                        ? LinkProbeVerdict.BROWSER_ONLY
+                        : LinkProbeVerdict.POLICY)
+            );
+            return null;
+        }
         Intent redirect = new Intent(Intent.ACTION_VIEW);
         redirect.setClassName(Config.APPLICATION_ID, LINK_INTERCEPT_ACTIVITY_CLASS);
         redirect.putExtra(Config.EXTRA_LINK_INTERCEPT_URL, url);
@@ -803,6 +834,7 @@ public class HookEntry extends XposedModule {
         }
         logDebug("link intercepted: caller=" + callerPackage + ", url=" + url
             + ", selfContainer=" + selfContainer);
+        probeLink(callerPackage, targetPackage, url, null, LinkProbeVerdict.OK);
         return redirect;
     }
 
@@ -846,6 +878,121 @@ public class HookEntry extends XposedModule {
             logWarn("read link extras failed", throwable);
         }
         return values;
+    }
+
+    /**
+     * 再摊平一层内嵌 Bundle。
+     *
+     * 有些客户端不把地址平铺在 Intent extras 里，而是 `putExtra(name, bundle)`。
+     * 只扫顶层等于完全不认这种写法，而表现和「没拿到地址」一模一样。
+     * 上限同样是「最多几个 Bundle、每个几项」：这条路在每条「开自己容器」的 startActivity 上都会跑。
+     */
+    private List<Map<String, String>> nestedStringExtrasOf(Intent intent) {
+        List<Map<String, String>> bundles = new ArrayList<>();
+        android.os.Bundle extras;
+        try {
+            extras = intent.getExtras();
+        } catch (Throwable throwable) {
+            return bundles;
+        }
+        if (extras == null) return bundles;
+        try {
+            for (String key : extras.keySet()) {
+                if (bundles.size() >= MAX_NESTED_BUNDLES) break;
+                Object value;
+                try {
+                    value = extras.get(key);
+                } catch (Throwable ignored) {
+                    continue;
+                }
+                if (!(value instanceof android.os.Bundle)) continue;
+                android.os.Bundle bundle = (android.os.Bundle) value;
+                Map<String, String> flat = new java.util.LinkedHashMap<>();
+                try {
+                    for (String innerKey : bundle.keySet()) {
+                        if (flat.size() >= MAX_LINK_EXTRA_KEYS) break;
+                        Object inner;
+                        try {
+                            inner = bundle.get(innerKey);
+                        } catch (Throwable ignored) {
+                            continue;
+                        }
+                        if (inner instanceof String) flat.put(innerKey, (String) inner);
+                    }
+                } catch (Throwable ignored) {
+                }
+                if (!flat.isEmpty()) bundles.add(flat);
+            }
+        } catch (Throwable throwable) {
+            logWarn("read nested link extras failed", throwable);
+        }
+        return bundles;
+    }
+
+    /**
+     * 把这次判定推给 App，落进诊断页的「点链接」卡片。
+     *
+     * 只放在「已经确认是名单里的应用」之后：剪贴板、通知那些每条都跑的路径不能有这条广播。
+     * 判定本身已经完成，广播失败绝不能影响放行/改道的结果，所以整段吞异常。
+     */
+    private void probeLink(
+        String callerPackage,
+        String targetPackage,
+        String url,
+        Map<String, String> extras,
+        String verdict
+    ) {
+        try {
+            Context app = resolveContext(null);
+            if (app == null) return;
+            Intent probe = new Intent(Config.ACTION_LINK_PROBE);
+            probe.setPackage(Config.APPLICATION_ID);
+            probe.putExtra(Config.EXTRA_LINK_PROBE_VERDICT, verdict);
+            probe.putExtra(Config.EXTRA_LINK_PROBE_CALLER, callerPackage);
+            if (targetPackage != null) probe.putExtra(Config.EXTRA_LINK_PROBE_TARGET, targetPackage);
+            if (url != null) {
+                probe.putExtra(Config.EXTRA_LINK_PROBE_URL, url.length() > 256 ? url.substring(0, 256) : url);
+                probe.putExtra(Config.EXTRA_LINK_PROBE_HOST, hostOf(url));
+            }
+            if (extras != null && !extras.isEmpty()) {
+                probe.putExtra(Config.EXTRA_LINK_PROBE_KEYS, joinKeys(extras.keySet()));
+            }
+            probe.addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+            app.sendBroadcast(probe);
+        } catch (Throwable throwable) {
+            logWarn("link probe broadcast failed", throwable);
+        }
+    }
+
+    /** extras 键名拼一串：只看键不看值，既不泄露内容，又足以判断「它换了哪个键」。 */
+    private static String joinKeys(Set<String> keys) {
+        StringBuilder builder = new StringBuilder();
+        int count = 0;
+        for (String key : keys) {
+            if (count >= MAX_PROBE_KEYS) {
+                builder.append(",…");
+                break;
+            }
+            if (count > 0) builder.append(',');
+            builder.append(key);
+            count++;
+        }
+        return builder.toString();
+    }
+
+    /** 只取站点，不取整条路径：诊断页显示用，也顺手省掉长 URL。 */
+    private static String hostOf(String url) {
+        try {
+            int start = url.indexOf("://");
+            String rest = start >= 0 ? url.substring(start + 3) : url;
+            int slash = rest.indexOf('/');
+            String host = slash >= 0 ? rest.substring(0, slash) : rest;
+            int at = host.indexOf('@');
+            if (at >= 0) host = host.substring(at + 1);
+            return host.length() > 80 ? host.substring(0, 80) : host;
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     /** 发起这次 startActivity 的包名；取不到（uid 查不出包名）就返回空串，判定会因此放弃拦截。 */

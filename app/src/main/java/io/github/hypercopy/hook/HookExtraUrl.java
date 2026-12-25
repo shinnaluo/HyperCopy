@@ -1,5 +1,6 @@
 package io.github.hypercopy.hook;
 
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -45,14 +46,53 @@ final class HookExtraUrl {
      * @return 看起来要打开的网页地址；没有就返回 null，调用方按原样放行
      */
     static String pickUrl(Map<String, String> extras) {
-        if (extras == null || extras.isEmpty()) return null;
+        return pickUrl(extras, null);
+    }
+
+    /**
+     * 顶层 extras 之外再看一层内嵌 Bundle。
+     *
+     * 有些客户端不把地址平铺在 Intent extras 里，而是塞进一个 Bundle（`putExtra(name, bundle)`）。
+     * 只看顶层就等于完全不认这种写法，而表现和「没拿到 URL」一模一样。
+     * 顺序仍是顶层已知键 → 内嵌已知键 → 顶层任意 → 内嵌任意：顶层能给出答案时内嵌根本不参与。
+     *
+     * @param nested 内嵌 Bundle 展开后的键值表，可为 null
+     */
+    static String pickUrl(Map<String, String> extras, List<Map<String, String>> nested) {
+        if (extras == null || extras.isEmpty()) return pickUrlFromNested(nested);
         for (String key : PREFERRED_KEYS) {
             String url = normalize(extras.get(key));
             if (url != null) return url;
         }
+        String nestedPreferred = pickPreferredFromNested(nested);
+        if (nestedPreferred != null) return nestedPreferred;
         for (Map.Entry<String, String> entry : extras.entrySet()) {
             String url = normalize(entry.getValue());
             if (url != null) return url;
+        }
+        return pickUrlFromNested(nested);
+    }
+
+    private static String pickPreferredFromNested(List<Map<String, String>> nested) {
+        if (nested == null || nested.isEmpty()) return null;
+        for (Map<String, String> bundle : nested) {
+            if (bundle == null || bundle.isEmpty()) continue;
+            for (String key : PREFERRED_KEYS) {
+                String url = normalize(bundle.get(key));
+                if (url != null) return url;
+            }
+        }
+        return null;
+    }
+
+    private static String pickUrlFromNested(List<Map<String, String>> nested) {
+        if (nested == null || nested.isEmpty()) return null;
+        for (Map<String, String> bundle : nested) {
+            if (bundle == null || bundle.isEmpty()) continue;
+            for (Map.Entry<String, String> entry : bundle.entrySet()) {
+                String url = normalize(entry.getValue());
+                if (url != null) return url;
+            }
         }
         return null;
     }

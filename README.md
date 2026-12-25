@@ -304,7 +304,7 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 需要 JDK 17 和 Android SDK（`compileSdk 37` / `minSdk 33` / `targetSdk 36`）：
 
 ```bash
-gradle testDebugUnitTest   # 1114 条 JVM 单测
+gradle testDebugUnitTest   # 1118 条 JVM 单测
 gradle assembleRelease     # release 走 minify + shrinkResources，只留 arm64-v8a（1.6.0 起不再出 32 位）
 ```
 
@@ -368,6 +368,7 @@ CI 在 `.github/workflows/android-build.yml`，只能手动 dispatch（先 `test
 
 近期版本（完整记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)）：
 
+- **1.7.1**：诊断页「点链接」卡片新增「最近判定」，hook 每判一次（接管和放行都算）都显示结论、来源应用、站点，并提示那次 Intent 的 extras 键名；地址提取放宽一层，地址塞在内嵌 Bundle 里也能取到。判定口径未变。单测 1118 条。
 - **1.7.0**：触发条件支持 `&&` 组合（几个词都出现、顺序不限，按字面量比）；点链接拦截新增「按应用排除」，给名单里的应用配几行域名/关键词，命中就让它在应用内自己打开（复制不受影响）；标记为敏感的复制（密码管理器带 `IS_SENSITIVE`）不再进处理链路。单测 1114 条。
 - **1.6.0**：只出 arm64——安装包从 25.1MB 降到 18MB 左右，不再支持 32 位机型；验证码关键词拆成「用户词 / 云端包词」两份记账，撤包不会再删掉用户手敲的同名词；「拦截哪些应用」和「不自动填入的应用」合成一个名单页。单测 1094 条。
 - **1.5.1**：设置页顶部的「分段」选择器左右各让出 12dp，与搜索框边缘齐平；整行宽时箭头顶到右端。

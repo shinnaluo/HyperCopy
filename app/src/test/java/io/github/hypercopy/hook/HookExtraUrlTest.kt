@@ -93,4 +93,48 @@ class HookExtraUrlTest {
         )
         assertEquals("https://github.com/hosizoraru/KeiOS", HookExtraUrl.pickUrl(extras))
     }
+
+    @Test
+    fun `地址藏在内嵌 Bundle 里也能取到`() {
+        // 有些客户端不把地址平铺在 extras 上，而是 putExtra(name, bundle)
+        assertEquals(
+            "https://github.com/hosizoraru/KeiOS",
+            HookExtraUrl.pickUrl(
+                mapOf("title" to "GitHub"),
+                listOf(mapOf("rawUrl" to "https://github.com/hosizoraru/KeiOS")),
+            ),
+        )
+    }
+
+    @Test
+    fun `顶层有地址时内嵌不参与`() {
+        assertEquals(
+            "https://example.com/top",
+            HookExtraUrl.pickUrl(
+                mapOf("url" to "https://example.com/top"),
+                listOf(mapOf("rawUrl" to "https://example.com/nested")),
+            ),
+        )
+    }
+
+    @Test
+    fun `内嵌里的非链接值被忽略`() {
+        assertNull(
+            HookExtraUrl.pickUrl(
+                mapOf("title" to "GitHub"),
+                listOf(mapOf("desc" to "GitHub - hosizoraru/KeiOS", "empty" to "")),
+            ),
+        )
+    }
+
+    @Test
+    fun `内嵌一层里没有链接就继续看下一个`() {
+        assertEquals(
+            "https://example.com/second",
+            HookExtraUrl.pickUrl(
+                mapOf("title" to "GitHub"),
+                listOf(mapOf("desc" to "无链接"), mapOf("url" to "https://example.com/second")),
+            ),
+        )
+    }
 }

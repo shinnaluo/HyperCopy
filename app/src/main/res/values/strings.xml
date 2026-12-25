@@ -817,6 +817,15 @@
     <string name="diagnostics_link_apps">已开启，%1$d 个应用里的链接会先交给规则</string>
     <string name="diagnostics_link_last">最近一次接管：%1$s</string>
     <string name="diagnostics_link_never">还没接管过链接</string>
+    <string name="diagnostics_link_attempts_title">最近判定（含没接管的）</string>
+    <string name="diagnostics_link_attempt_keys">那次 Intent 的 extras 键：%1$s</string>
+    <string name="diagnostics_link_verdict_ok">已接管</string>
+    <string name="diagnostics_link_verdict_no_url">没认出链接</string>
+    <string name="diagnostics_link_verdict_no_rule">没有规则命中</string>
+    <string name="diagnostics_link_verdict_browser_only">只命中浏览器兜底</string>
+    <string name="diagnostics_link_verdict_policy">被其它判定挡下</string>
+    <string name="diagnostics_link_verdict_excluded">按应用排除放行</string>
+    <string name="diagnostics_link_verdict_unknown">结论未知</string>
     <string name="diagnostics_link_hint">开好之后去名单里的应用点一次链接，再回来刷这一栏：有时间说明 hook 正常，一直没时间就去 LSPosed 里确认本模块已勾选、作用域生效后重启。应用在自己网页里打开的链接（微信点链接就是这样），只有在命中的规则指向某个具体 App 时才接管；只命中浏览器兜底的那类规则不会把它弹出去。</string>
     <string name="diagnostics_fill_probe">验证码填入</string>
     <string name="diagnostics_fill_off">没开启，只写剪贴板并弹通知</string>
