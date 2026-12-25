@@ -802,7 +802,7 @@
     <string name="diagnostics_reset_usage">Reset usage counts</string>
     <string name="diagnostics_reset_usage_summary">%1$d hits recorded; sorting restarts from zero</string>
     <string name="diagnostics_reset_usage_done">Usage counts cleared</string>
-    <string name="events_retention_hint">Jumps and codes are kept for 3 days, up to 100 records (at most 30 codes); SMS is kept for 7 days, up to 200. Older ones are cleaned up automatically</string>
+    <string name="events_retention_hint">Jumps and codes are kept for 3 days, up to 100 records (at most 30 codes); notices are kept for 3 days, up to 300; SMS is kept for 7 days, up to 200. Older ones are cleaned up automatically</string>
     <string name="mail_code_ocr_title">Recognize image codes</string>
     <string name="mail_code_ocr_summary">When the body has no digits, run offline OCR on the email images. Slower; up to 3 images per mail, and skipped whenever the text already yields a code</string>
     <string name="mail_clients_title">Notification listening</string>
