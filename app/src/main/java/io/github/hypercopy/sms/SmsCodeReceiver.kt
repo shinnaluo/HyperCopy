@@ -18,11 +18,14 @@ import io.github.hypercopy.HyperLog
 class SmsCodeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        // 拦截和验证码各有自己的总开关，两个都关着才值得直接退出
-        if (!SmsIntake.wanted(context)) return
         val pending = goAsync()
         Thread {
             try {
+                // 拦截和验证码各有自己的总开关，两个都关着才值得直接退出。
+                // 这个判断要读拦截配置（一份 JSON 文件 + 解析）和 prefs，必须待在子线程里：
+                // 它原来是紧跟在 action 判断后面、goAsync 之前跑的，等于把这条链上唯一的磁盘 IO
+                // 留在了广播主线程上，而纯 CPU 的 PDU 解析反倒挪到了子线程——顺序是反的
+                if (!SmsIntake.wanted(context)) return@Thread
                 val extras = intent.extras ?: return@Thread
                 val pdus = extras.get("pdus") as? Array<*> ?: return@Thread
                 val format = extras.getString("format")
