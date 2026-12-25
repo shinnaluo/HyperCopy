@@ -343,6 +343,10 @@ internal fun buildReportText(
     fillSubmit: Boolean = false,
     fillAt: Long = 0L,
     fillReason: String = "",
+    mailCodeEnabled: Boolean = false,
+    mailImapConfigured: Boolean = false,
+    mailStatus: String = "",
+    mailStatusAt: Long = 0L,
 ): String {
     val sb = StringBuilder()
     // 版本号走 PackageManager 读，工程没开 buildConfig，拿不到 BuildConfig.VERSION_NAME
@@ -383,6 +387,21 @@ internal fun buildReportText(
                 context.getString(fillReasonRes(fillReason)),
             )
             else -> context.getString(R.string.diagnostics_report_fill_never)
+        },
+    )
+    // 邮箱验证码是第三条取码通道（走通知监听 + IMAP 兜底），和填不填得进去是两件事：
+    // 只报短信那条时，用户用邮箱收码却填不进去，报告里一个字都看不出这条链路是关着、
+    // 没配账号，还是授权码已失效——那三种情况的处理办法完全不同。
+    sb.appendLine(
+        when {
+            !mailCodeEnabled -> context.getString(R.string.diagnostics_report_mail_off)
+            !mailImapConfigured -> context.getString(R.string.diagnostics_report_mail_unconfigured)
+            mailStatusAt > 0L -> context.getString(
+                R.string.diagnostics_report_mail_on,
+                AppTimeText.stampSeconds(mailStatusAt),
+                context.getString(mailStatusRes(mailStatus)),
+            )
+            else -> context.getString(R.string.diagnostics_report_mail_never)
         },
     )
     val chosen = report.chosen

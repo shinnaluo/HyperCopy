@@ -853,6 +853,10 @@
     <string name="diagnostics_report_fill_on">验证码填入：开%1$s，最近一次 %2$s（%3$s）</string>
     <string name="diagnostics_report_fill_never">验证码填入：开，还没填过</string>
     <string name="diagnostics_report_fill_submit_suffix">（填完按回车）</string>
+    <string name="diagnostics_report_mail_off">邮箱验证码：关</string>
+    <string name="diagnostics_report_mail_unconfigured">邮箱验证码：开，还没填邮箱账号</string>
+    <string name="diagnostics_report_mail_on">邮箱验证码：开，最近检查 %1$s（%2$s）</string>
+    <string name="diagnostics_report_mail_never">邮箱验证码：开，还没检查过</string>
     <string name="diagnostics_copy_report">复制诊断报告</string>
     <string name="diagnostics_share_report">分享诊断报告</string>
     <string name="diagnostics_report_title">HyperCopy 诊断报告 %1$s</string>

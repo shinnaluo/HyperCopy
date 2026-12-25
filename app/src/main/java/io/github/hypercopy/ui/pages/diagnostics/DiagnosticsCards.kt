@@ -485,6 +485,17 @@ internal fun fillReasonRes(reason: String): Int = when (reason) {
 @Composable
 private fun fillReasonText(reason: String): String = stringResource(fillReasonRes(reason))
 
+/**
+ * IMAP 检查结果 → 文案资源。和邮箱验证码页用的是同一套说法，报告里不能另起一套，
+ * 否则用户在页面上看到「授权失败」，贴出去的报告却写着「未配置」，两边对不上。
+ */
+internal fun mailStatusRes(status: String): Int = when (status) {
+    Config.MAIL_STATUS_OK -> R.string.mail_code_progress_status_ok
+    Config.MAIL_STATUS_AUTH -> R.string.mail_code_progress_status_auth
+    Config.MAIL_STATUS_NETWORK -> R.string.mail_code_progress_status_network
+    else -> R.string.mail_code_progress_status_none
+}
+
 /** 最近一次接管的显示：时间 · 来源 App · 站点。来源和站点缺哪个少哪个。 */
 private fun linkEventText(event: LinkInterceptProbe.Event): String = buildString {
     append(AppTimeText.stampSeconds(event.at))

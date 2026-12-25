@@ -114,6 +114,13 @@ internal fun ResultCard(
                     val fillSubmit = runCatching { settings.readSmsCodeAutoSubmit() }.getOrDefault(false)
                     val fillAt = io.github.hypercopy.sms.SmsCodeFillProbe.lastAt(context)
                     val fillReason = io.github.hypercopy.sms.SmsCodeFillProbe.lastReason(context)
+                    // 邮件取码是第三条通道：开没开、IMAP 配没配齐、上一轮检查是通还是授权失败，
+                    // 报告里各带一句，省得对方只能猜「是不是邮箱那条没生效」
+                    val mailOn = runCatching { settings.readMailCodeEnabled() }.getOrDefault(false)
+                    val mailImap = runCatching { settings.hasMailImapAccount() }.getOrDefault(false)
+                    val mailStatus = runCatching { settings.readMailStatus() }
+                        .getOrDefault(io.github.hypercopy.Config.MAIL_STATUS_NONE)
+                    val mailStatusAt = runCatching { settings.readMailStatusAt() }.getOrDefault(0L)
                     buildReportText(
                         context = context,
                         report = report,
@@ -126,6 +133,10 @@ internal fun ResultCard(
                         fillSubmit = fillSubmit,
                         fillAt = fillAt,
                         fillReason = fillReason,
+                        mailCodeEnabled = mailOn,
+                        mailImapConfigured = mailImap,
+                        mailStatus = mailStatus,
+                        mailStatusAt = mailStatusAt,
                     )
                 }
                 TextButton(

@@ -869,6 +869,10 @@
     <string name="diagnostics_report_fill_on">Code filling: on%1$s, last attempt %2$s (%3$s)</string>
     <string name="diagnostics_report_fill_never">Code filling: on, nothing filled yet</string>
     <string name="diagnostics_report_fill_submit_suffix"> (submits with Enter)</string>
+    <string name="diagnostics_report_mail_off">Mail codes: off</string>
+    <string name="diagnostics_report_mail_unconfigured">Mail codes: on, no mailbox configured yet</string>
+    <string name="diagnostics_report_mail_on">Mail codes: on, last check %1$s (%2$s)</string>
+    <string name="diagnostics_report_mail_never">Mail codes: on, no check yet</string>
     <string name="rule_import_unnamed">Unnamed rule</string>
     <string name="rule_import_duplicate_id">%1$s: duplicate id inside the same file</string>
     <string name="rule_import_missing_name">Missing name</string>
