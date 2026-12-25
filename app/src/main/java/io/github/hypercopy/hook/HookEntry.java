@@ -128,6 +128,22 @@ public class HookEntry extends XposedModule {
     private volatile boolean linkHookInstalled = false;
 
     /**
+     * 「这一次 startActivity 已经在判定中」的线程内标记。
+     *
+     * ATMS 里那三层带 Intent 的方法是一根链条，不是三个入口：`startActivity(...)` 的方法体只有
+     * 一句 `return startActivityAsUser(...)`，`public startActivityAsUser(...)` 又只是转给带
+     * `validateIncomingUser` 的私有重载。三层都有 Intent 形参，于是三层全被下面的循环 hook 上，
+     * 用户点一次链接就要把同一份判定跑三遍：URI 解析、排除项匹配、触发正则各算三份，未命中时
+     * 还往 App 发三条一模一样的探针广播——诊断页「最近判定」只有 6 格，一次点击就占掉 3 格，
+     * 把更早的不同结果挤出去，反而看不出规律。
+     *
+     * 只认最外层那一次：内层重载在 `depth > 0` 时直接放行。Binder 调用与它内部的转手都在
+     * 同一个线程上同步完成，所以线程内的计数就够，不需要跨线程同步。
+     */
+    private static final ThreadLocal<int[]> LINK_INTERCEPT_DEPTH =
+        ThreadLocal.withInitial(() -> new int[1]);
+
+    /**
      * 焦点输入框探针。
      *
      * 用户不要无障碍服务（会掉线，掉线了也察觉不到），所以「现在焦点在哪个输入框」这件事
@@ -457,21 +473,30 @@ public class HookEntry extends XposedModule {
                 logDebug("hook ATMS method: " + method.toGenericString());
                 hook(method).setId("hypercopy_link_" + method.toGenericString()).intercept(chain -> {
                     if (!linkInterceptEnabled) return chain.proceed();
+                    // 内层重载（startActivity → startActivityAsUser → 私有重载）是同一根链条，
+                    // 最外层已经判过了：再判一遍只是重复算正则、重复发探针广播
+                    int[] depth = LINK_INTERCEPT_DEPTH.get();
+                    if (depth[0] > 0) return chain.proceed();
                     Object[] args = chain.getArgs().toArray();
                     if (intentIndex >= args.length) return chain.proceed();
                     Object raw = args[intentIndex];
                     if (!(raw instanceof Intent)) return chain.proceed();
-                    Intent redirect = null;
+                    depth[0]++;
                     try {
-                        redirect = buildLinkRedirectIntent(resolveContext(chain.getThisObject()), (Intent) raw);
-                    } catch (Throwable throwable) {
-                        logWarn("link intercept decision failed", throwable);
+                        Intent redirect = null;
+                        try {
+                            redirect = buildLinkRedirectIntent(resolveContext(chain.getThisObject()), (Intent) raw);
+                        } catch (Throwable throwable) {
+                            logWarn("link intercept decision failed", throwable);
+                        }
+                        if (redirect == null) return chain.proceed();
+                        // 只换参数、不自己起：这条路上 uid 仍是发起方 App，它启动我们导出的透明页
+                        // 就是一次普通的应用间跳转，不需要任何系统权限。
+                        args[intentIndex] = redirect;
+                        return chain.proceed(args);
+                    } finally {
+                        depth[0]--;
                     }
-                    if (redirect == null) return chain.proceed();
-                    // 只换参数、不自己起：这条路上 uid 仍是发起方 App，它启动我们导出的透明页
-                    // 就是一次普通的应用间跳转，不需要任何系统权限。
-                    args[intentIndex] = redirect;
-                    return chain.proceed(args);
                 });
                 hookedCount++;
             }

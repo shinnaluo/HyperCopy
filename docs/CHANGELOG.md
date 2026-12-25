@@ -1,3 +1,23 @@
+## 1.7.10 — 点一次链接不再判三遍：ATMS 三层重载只认最外层
+
+> 重启要求：这一版改的是 `system_server` 里的 hook（`startActivity` 的重入保护），装完**需要重启手机**才生效。
+
+ATMS 里带 `Intent` 的 `startActivity*` 不是三个入口，而是一根链条：
+
+- `startActivity(IApplicationThread, String, String, Intent, ...)` 的方法体只有一句 `return startActivityAsUser(...)`；
+- `public startActivityAsUser(..., int userId)` 又只是转给带 `validateIncomingUser` 的私有重载。
+
+三层都有 `Intent` 形参，于是全被「方法名以 `startActivity` 开头 + 有 Intent 参数」这个循环 hook 上。
+用户点一次链接，同一份判定就跑三遍：URI 解析、排除项匹配、触发正则各三份；未命中时还要往 App 发
+**三条一模一样的探针广播**——诊断页「最近判定」只留 6 条，一次点击占掉一半，把更早的不同结果挤出去，
+反而看不出规律（命中时看不出问题，因为第一层换掉 `args` 后内层的 `data` 已是 null，早早退出了）。
+
+现在用线程内的重入计数只认最外层那一次：`depth > 0` 的内层重载直接 `proceed()`。
+Binder 调用与它内部的转手都在同一线程上同步完成，所以不需要跨线程同步；计数在 `finally` 里减回，
+`proceed()` 抛异常也不会把这一层的判定永久锁死。
+
+另加 3 条源码级单测钉住这个结构（计数存在、内层早退、加减的位置），单测共 1101 条。
+
 ## 1.7.9 — 回执里的排除条数改成按「条」算：一个 App 配两条排除就误报
 
 > 重启要求：这一版改的是 `system_server` 里的 hook（回执里那个数字的口径），装完**需要重启手机**才生效。
