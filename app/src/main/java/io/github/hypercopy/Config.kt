@@ -66,6 +66,14 @@ object Config {
      * 还是命中的只有浏览器兜底——三种都表现为「什么都没发生」。
      */
     const val ACTION_LINK_PROBE = "io.github.hypercopy.action.LINK_PROBE"
+
+    /**
+     * 改道兜底：hook 自己起透明页失败（如从 system_server 起被拒）时，退回让 App 进程去起。
+     *
+     * 多一条通道不是为了好看：`startActivity` 的拒绝理由分成「身份相关」和「组件相关」两类，
+     * 系统进程和本应用进程在这两类上的待遇不一样，两条都试才知道到底卡在哪一边。
+     */
+    const val ACTION_LINK_INTERCEPT_RETRY = "io.github.hypercopy.action.LINK_INTERCEPT_RETRY"
     const val PERMISSION_CLEAR_CLIPBOARD = "io.github.hypercopy.permission.CLEAR_CLIPBOARD"
 
     /**

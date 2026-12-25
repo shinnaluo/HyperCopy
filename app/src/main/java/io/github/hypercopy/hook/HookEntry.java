@@ -951,15 +951,17 @@ public class HookEntry extends XposedModule {
             return true;
         } catch (Throwable throwable) {
             logWarn("link redirect launch failed", throwable);
-            // 异常类型是关键线索：SecurityException / ActivityNotFound / 后台启动被拦，
-            // 三种原因的修法完全不同，不带这一条就只能靠猜。
+            // 异常类型和消息是关键线索：SecurityException / ActivityNotFound / 后台启动被拦，
+            // 三种原因的修法完全不同；`Permission Denial: ...` 那半句才是真正的原因。
             probeLink(
                 redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER),
                 null,
                 redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_URL),
-                java.util.Collections.singletonMap(throwable.getClass().getSimpleName(), ""),
+                java.util.Collections.singletonMap(describeThrowable(throwable), ""),
                 LinkProbeVerdict.LAUNCH_FAILED
             );
+            // 系统进程被拒不代表应用进程也被拒：让 App 自己再起一次，两条路都留痕
+            requestAppLaunch(context, redirect);
             return false;
         }
     }
@@ -991,6 +993,28 @@ public class HookEntry extends XposedModule {
             // 反射会把真正的异常包一层：解开再抛，否则日志里全是 InvocationTargetException
             throw invocation.getCause() == null ? invocation : invocation.getCause();
         }
+    }
+
+    /** 退回让 App 进程起透明页；广播本身失败就只在日志里留一条，用户侧什么都不变。 */
+    private void requestAppLaunch(Context context, Intent redirect) {
+        try {
+            Intent retry = new Intent(Config.ACTION_LINK_INTERCEPT_RETRY);
+            retry.setPackage(Config.APPLICATION_ID);
+            retry.putExtra(Config.EXTRA_LINK_INTERCEPT_URL, redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_URL));
+            retry.putExtra(Config.EXTRA_LINK_INTERCEPT_CALLER, redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER));
+            retry.addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+            context.sendBroadcast(retry);
+        } catch (Throwable throwable) {
+            logWarn("ask app to launch redirect failed", throwable);
+        }
+    }
+
+    /** 「异常名: 消息」，截到 160 字：诊断页一行放得下，又够看清 Permission Denial 的原文。 */
+    private static String describeThrowable(Throwable throwable) {
+        String message = throwable.getMessage();
+        String text = throwable.getClass().getSimpleName()
+            + (message == null || message.isEmpty() ? "" : ": " + message);
+        return text.length() > 160 ? text.substring(0, 159) + "…" : text;
     }
 
     /** 接管真的成了：这一刻才写「已接管」。 */
