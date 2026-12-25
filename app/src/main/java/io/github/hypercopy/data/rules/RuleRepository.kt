@@ -283,15 +283,6 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
-     * 把 groupKey 指向不存在的分组的规则重新归类。
-     *
-     * 只在整包导入后用：v3 之前的备份不带分组段，导进来的规则会挂着几十个空的 groupKey，
-     * 界面上看着像「未分组」，但改分组、按组替换目标这些操作都按 groupKey 精确匹配，
-     * 悬空引用会让它们全部落空。这里按现有分组表重判一次，重判结果写回磁盘。
-     *
-     * 返回改动的条数，0 表示本来就是干净的。
-     */
-    /**
      * 删分组之后收尾：把组内规则的 `groupKey` 清掉，让「移到『其他』」这件事在数据上也成立。
      *
      * 不清理的话这些规则仍挂着指向已删分组的 key，分组一旦被重建（恢复备份/重新导入分组表），
@@ -312,6 +303,15 @@ class RuleRepository(private val context: Context) {
         return changed
     }
 
+    /**
+     * 把 groupKey 指向不存在的分组的规则重新归类。
+     *
+     * 只在整包导入后用：v3 之前的备份不带分组段，导进来的规则会挂着几十个空的 groupKey，
+     * 界面上看着像「未分组」，但改分组、按组替换目标这些操作都按 groupKey 精确匹配，
+     * 悬空引用会让它们全部落空。这里按现有分组表重判一次，重判结果写回磁盘。
+     *
+     * 返回改动的条数，0 表示本来就是干净的。
+     */
     fun realignGroupKeys(knownGroupIds: Set<String>): Int {
         if (knownGroupIds.isEmpty()) return 0
         val rules = readRules()
@@ -370,7 +370,6 @@ class RuleRepository(private val context: Context) {
         return changed
     }
 
-    /** 把选中的规则移动到指定分组（组内顺序为规则表顺序）。 */
     /** 把规则挪到某个分组，返回真正改到的条数（已经在该组的不算）。 */
     fun assignGroup(ruleIds: Set<String>, groupKey: String): Int = mutating(
         label = { context.getString(R.string.undo_label_group) },
@@ -409,23 +408,6 @@ class RuleRepository(private val context: Context) {
         persistCompacted(rules)
     }
 
-    /**
-     * 把网盘类各平台组合并成一条统一优先级链：
-     * 第一层「云取」这类聚合解析 App → 第二层各官方网盘 App → 第三层浏览器兜底。
-     * 合并后组内顺序与原来的「组内退让」等价，只是从「每个 App 一条链」变成「整个网盘类一条链」。
-     *
-     * 只在读规则时顺手迁移一次（见 [loadRules]），没变化就把原列表原样返回，调用方靠 equals 判断。
-     */
-    /**
-     * 把每组的层号按数组顺序压实成 1、2、3…
-     *
-     * 运行时是顺着数组命中第一条就走，priority 只给界面分层用。两者一旦不一致，
-     * 界面标「第三优先级」的那条可能反而是第一个被跳的。这里以数组顺序为准重编号，
-     * 同层连续的多条仍然共用一层（网盘链里云取那几条就是并列候选）。
-     *
-     * 顺带修掉「删掉第一层后整组还叫第二、第三优先级、组标题的首选空着」：
-     * 压实之后第一条自然回到第一优先级。
-     */
     /** 按当前数组顺序压实层号并落盘；没变化不写文件。 */
     private fun persistCompacted(rules: List<RuleConfig>) {
         persistRules(compactPriorities(rules, rules.mapNotNull { it.groupKey }.distinct()))
@@ -510,14 +492,6 @@ class RuleRepository(private val context: Context) {
     }
 
     /**
-     * 落盘改成异步：调用方（多半是 UI 线程）只做一次序列化 + 更新内存缓存就返回，
-     * 写文件、同步 hook 触发索引、发变更事件都放到单线程 IO 队列里按顺序做。
-     *
-     * 顺序很关键：内存里先把新规则当成权威值（[pendingWrites] 计数保证期间的 readRules 不会再读旧文件），
-     * 写完再用真实 mtime/长度复位缓存，这样「读一次刚保存的规则」永远是新的，也不会重复解析。
-     * IO 线程是非 daemon 的，进程退出前会把队列里的写盘做完，不会丢最后几笔改动。
-     */
-    /**
      * 记一次撤销点。
      *
      * 只在「真的改了东西」时记录：拿改动前后的整库比一次，没变就什么都不留。这样调用方
@@ -557,6 +531,14 @@ class RuleRepository(private val context: Context) {
         return snapshot.rules.size
     }
 
+    /**
+     * 落盘改成异步：调用方（多半是 UI 线程）只做一次序列化 + 更新内存缓存就返回，
+     * 写文件、同步 hook 触发索引、发变更事件都放到单线程 IO 队列里按顺序做。
+     *
+     * 顺序很关键：内存里先把新规则当成权威值（[pendingWrites] 计数保证期间的 readRules 不会再读旧文件），
+     * 写完再用真实 mtime/长度复位缓存，这样「读一次刚保存的规则」永远是新的，也不会重复解析。
+     * IO 线程是非 daemon 的，进程退出前会把队列里的写盘做完，不会丢最后几笔改动。
+     */
     fun persistRules(rules: List<RuleConfig>) {
         val snapshot = rules.toList()
         val json = rulesToJson(snapshot)

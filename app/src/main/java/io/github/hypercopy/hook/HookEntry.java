@@ -272,7 +272,6 @@ public class HookEntry extends XposedModule {
         return null;
     }
 
-    /** 是不是本模块自己写进去的验证码（靠 ClipData 的 label 认）。 */
     /**
      * 这次复制是不是本模块自己写进去的（验证码、历史里的链接、诊断报告、占位符）。
      *

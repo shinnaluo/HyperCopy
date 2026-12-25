@@ -97,6 +97,16 @@ class ClipboardTextReceiver : BroadcastReceiver() {
 
     internal companion object {
         /**
+         * 延后 [delayMillis] 再在剪贴板工作线程上跑 [block]。
+         *
+         * 给透明 Activity 那条路用：它要先把窗口退场、稍等一下再处理，但处理本身
+         * （读规则、解 JSON、编译正则、查 PackageManager）不能压在主线程上。
+         */
+        fun postDelayed(delayMillis: Long, block: () -> Unit) {
+            worker.schedule(block, delayMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+
+        /**
          * 处理剪贴板的单条工作线程，进程内共用。
          *
          * 以前是每条广播都新建一个 Thread：连着复制几条就要创建几个线程，而且两条来自
@@ -109,16 +119,6 @@ class ClipboardTextReceiver : BroadcastReceiver() {
          * 这点延迟以前是 `postDelayed` 到主 Looper 上，等于把整段规则匹配压在主线程；
          * 现在同样能延后，但和广播那条路共用这一条工作线程。
          */
-        /**
-         * 延后 [delayMillis] 再在剪贴板工作线程上跑 [block]。
-         *
-         * 给透明 Activity 那条路用：它要先把窗口退场、稍等一下再处理，但处理本身
-         * （读规则、解 JSON、编译正则、查 PackageManager）不能压在主线程上。
-         */
-        fun postDelayed(delayMillis: Long, block: () -> Unit) {
-            worker.schedule(block, delayMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
-        }
-
         val worker: java.util.concurrent.ScheduledExecutorService =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor { runnable ->
                 Thread(runnable, "HyperCopy-ClipboardReceiver").apply { isDaemon = true }

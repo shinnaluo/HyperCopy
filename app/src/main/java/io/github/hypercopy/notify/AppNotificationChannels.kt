@@ -78,10 +78,6 @@ object AppNotificationChannels {
     }
 
     /**
-     * 渠道的显示名资源。别处要指认「是哪一条渠道被关了」时用同一份名字，
-     * 免得首页自己再写一套中文名，改一处忘一处。
-     */
-    /**
      * 发给这条渠道的通知现在能不能落到用户眼前。
      *
      * 权限给了、应用级开关开着、这条渠道没被单独关掉，三者缺一不可——只看
@@ -97,6 +93,10 @@ object AppNotificationChannels {
         return canDeliverNotification(granted, enabled, importance)
     }
 
+    /**
+     * 渠道的显示名资源。别处要指认「是哪一条渠道被关了」时用同一份名字，
+     * 免得首页自己再写一套中文名，改一处忘一处。
+     */
     fun nameRes(id: String): Int {
         return when (id) {
             SMS_CODE -> R.string.sms_code_channel_name

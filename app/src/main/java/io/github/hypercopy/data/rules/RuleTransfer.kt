@@ -1,3 +1,7 @@
+/**
+ * 规则的批量导入导出。导出格式与应用私有 rules.json 完全一致（version + rules），
+ * 因此导出的文件既能发给他处修改，也能原样导回。
+ */
 package io.github.hypercopy.data.rules
 
 import android.content.Context
@@ -31,10 +35,6 @@ data class RuleImportResult(
     val groupsAdded: Int = 0,
 )
 
-/**
- * 规则的批量导入导出。导出格式与应用私有 rules.json 完全一致（version + rules），
- * 因此导出的文件既能发给他处修改，也能原样导回。
- */
 /** 确认框里最多摆几条被跳过的条目：再多就把按钮挤出屏幕。 */
 const val RULE_IMPORT_SKIP_PREVIEW = 5
 

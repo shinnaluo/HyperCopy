@@ -97,12 +97,6 @@ internal fun NotifySettingsCard(
     }
 }
 
-/**
- * 邮箱验证码：自己一张卡，和短信开关完全无关。
- *
- * 以前这一行被 `if (smsCodeEnabled)` 包在短信卡里：关掉短信，邮件验证码就看不到，
- * 只想用邮箱的人根本没有入口。两边本来就是独立的开关，UI 也得是独立的。
- */
 /** [MailCodeSettingsCard] 渲染的每一句文案。加一行设置就把它的标题和说明补进来，设置页搜索靠这张表命中。 */
 internal val MailCardText = intArrayOf(
     R.string.settings_mail_code,
@@ -110,6 +104,12 @@ internal val MailCardText = intArrayOf(
     R.string.settings_mail_code_summary,
 )
 
+/**
+ * 邮箱验证码：自己一张卡，和短信开关完全无关。
+ *
+ * 以前这一行被 `if (smsCodeEnabled)` 包在短信卡里：关掉短信，邮件验证码就看不到，
+ * 只想用邮箱的人根本没有入口。两边本来就是独立的开关，UI 也得是独立的。
+ */
 @Composable
 internal fun MailCodeSettingsCard(
     mailCodeEnabled: Boolean,
