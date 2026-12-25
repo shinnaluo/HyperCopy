@@ -8,6 +8,7 @@ import io.github.hypercopy.data.events.EventLogRepository
 import io.github.hypercopy.data.history.JumpHistoryRepository
 import io.github.hypercopy.data.mail.MailHintStore
 import io.github.hypercopy.data.rules.CloudIgnoreStore
+import io.github.hypercopy.data.rules.CloudVersionStore
 import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.SmsPackStore
@@ -36,15 +37,20 @@ import org.json.JSONObject
  * format 6 再补一段 `mailHints`（邮箱标题判据的三组词）。它同样是 filesDir 里的独立文件，
  * 而且是用户能逐条删改的配置：不进备份的话，换机后回到内置词表，用户自己攒的词全丢。
  *
+ * format 7 补上最后一份还在 filesDir 里的配置：`cloudVersions`（每条云规则装到的是哪一版）。
+ * 它是「已装 / 有新版本」判断的唯一依据，不进备份的话换机后每条云规则都回到「没装过」，
+ * 用户明明备份里带着版本信息，却得自己一条条对。
+ *
  * 格式：
  * ```
- * { "app": ..., "format": 6, "exportedAt": ..., "prefs": {...}, "rules": [...],
+ * { "app": ..., "format": 7, "exportedAt": ..., "prefs": {...}, "rules": [...],
  *   "groups": {...}, "ignored": {...}, "smsPacks": {...},
- *   "block": {...}, "events": [...], "history": [...], "mailHints": {...} }
+ *   "block": {...}, "events": [...], "history": [...], "mailHints": {...},
+ *   "cloudVersions": {...} }
  * ```
  */
 object FullBackup {
-    const val FORMAT_VERSION = 6
+    const val FORMAT_VERSION = 7
     const val MIME_TYPE = "application/json"
 
     /** 内层 prefs 文档自己的格式号，和整包格式分开走，两者版本不联动。 */
@@ -227,6 +233,7 @@ object FullBackup {
         val events = runCatching { EventLogRepository.exportJson(context) }.getOrNull()
         val history = runCatching { JumpHistoryRepository(context).exportJson() }.getOrNull()
         val mailHints = runCatching { MailHintStore(context).toJson() }.getOrNull()
+        val cloudVersions = runCatching { CloudVersionStore(context).toJson() }.getOrNull()
         return JSONObject()
             .put("app", Config.APPLICATION_ID)
             .put("format", FORMAT_VERSION)
@@ -241,6 +248,7 @@ object FullBackup {
             .put("events", events ?: JSONArray())
             .put("history", history ?: JSONArray())
             .put("mailHints", mailHints ?: JSONObject())
+            .put("cloudVersions", cloudVersions ?: JSONObject())
             .toString(2)
     }
 
@@ -338,6 +346,10 @@ object FullBackup {
         val mailHintsRestored = root.optJSONObject("mailHints")?.let {
             runCatching { MailHintStore(context).restore(it) }.getOrDefault(0)
         } ?: 0
+        // 云规则版本名册同理：format 6 及更早的备份没这一段，缺了就不动本地
+        root.optJSONObject("cloudVersions")?.let {
+            runCatching { CloudVersionStore(context).restore(it) }
+        }
 
         return ImportResult(
             prefsApplied = applied,

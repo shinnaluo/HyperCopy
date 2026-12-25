@@ -745,6 +745,9 @@ class SettingsRepository(private val context: Context) {
         // 点链接拦截的开关和名单存在 hook 的内存里：导入备份只写了 prefs，不重推一遍的话
         // 界面显示已经开着，system_server 里那份还是旧的（要等下次冷启动才对上）
         runCatching { io.github.hypercopy.link.LinkInterceptSync.sync(context.applicationContext) }
+        // 剪贴板直达的「按应用名单」也是 hook 侧的一份内存索引：导入备份只写了 prefs，
+        // 不重推的话新名单里的应用要等下次冷启动才会被 hook 认到。
+        runCatching { io.github.hypercopy.data.rules.TriggerIndexSync.sync(context.applicationContext) }
     }
 
     private fun desktopIconComponent() = ComponentName(context.packageName, DESKTOP_ICON_ALIAS)

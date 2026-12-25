@@ -28,10 +28,27 @@ class BackupCompletenessSourceTest {
     private val flow = source("src/main/java/io/github/hypercopy/ui/pages/settings/SettingsBackupFlow.kt")
     private val ignoreStore = source("src/main/java/io/github/hypercopy/data/rules/CloudIgnoreStore.kt")
     private val smsStore = source("src/main/java/io/github/hypercopy/data/rules/SmsPackStore.kt")
+    private val versionStore = source("src/main/java/io/github/hypercopy/data/rules/CloudVersionStore.kt")
+    private val settings = source("src/main/java/io/github/hypercopy/data/settings/SettingsRepository.kt")
 
     @Test
-    fun `整包格式到六`() {
-        assertTrue(backup.contains("const val FORMAT_VERSION = 6"))
+    fun `整包格式到七`() {
+        assertTrue(backup.contains("const val FORMAT_VERSION = 7"))
+    }
+
+    @Test
+    fun `导出要带上云规则版本名册`() {
+        val code = codeLines(backup).joinToString("\n")
+        // 「已装 / 有新版本」的唯一依据，只在 filesDir 里：不带上，换机后每条云规则都算没装过
+        assertTrue(code.contains("CloudVersionStore(context).toJson()"))
+        assertTrue(code.contains("put(\"cloudVersions\""))
+    }
+
+    @Test
+    fun `导入要恢复云规则版本名册且段缺失时不动本地`() {
+        val code = codeLines(backup).joinToString("\n")
+        assertTrue(code.contains("""CloudVersionStore(context).restore(it)"""))
+        assertTrue(code.contains("""root.optJSONObject("cloudVersions")?.let"""))
     }
 
     @Test
@@ -121,6 +138,19 @@ class BackupCompletenessSourceTest {
         assertTrue(smsStore.contains("fun restore(root: JSONObject): Int"))
         assertTrue(ignoreStore.contains("fun toJson(): JSONObject"))
         assertTrue(smsStore.contains("fun toJson(): JSONObject"))
+    }
+
+    @Test
+    fun `云规则版本名册能整份带出与还原`() {
+        assertTrue(versionStore.contains("fun toJson(): JSONObject"))
+        assertTrue(versionStore.contains("fun restore(root: JSONObject): Int"))
+    }
+
+    @Test
+    fun `导入后要把两份 hook 侧配置重新推一遍`() {
+        // 导入只写了 prefs：不重推，界面显示已开、system_server 里还是导入前那份，要等冷启动才对上
+        assertTrue(settings.contains("io.github.hypercopy.link.LinkInterceptSync.sync(context.applicationContext)"))
+        assertTrue(settings.contains("io.github.hypercopy.data.rules.TriggerIndexSync.sync(context.applicationContext)"))
     }
 
     @Test

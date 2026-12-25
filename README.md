@@ -304,7 +304,7 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 需要 JDK 17 和 Android SDK（`compileSdk 37` / `minSdk 33` / `targetSdk 36`）：
 
 ```bash
-gradle testDebugUnitTest   # 1092 条 JVM 单测
+gradle testDebugUnitTest   # 1096 条 JVM 单测
 gradle assembleRelease     # release 走 minify + shrinkResources，只留 arm64-v8a（1.6.0 起不再出 32 位）
 ```
 
@@ -368,6 +368,7 @@ CI 在 `.github/workflows/android-build.yml`，只能手动 dispatch（先 `test
 
 近期版本（完整记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)）：
 
+- **1.7.8**：整包备份补到 7 段——把云规则版本名册（`cloud_versions.json`）也带走，换机后「已装 / 有新版本」不再全部回到未装；导入后把「点链接拦截」开关名单与「剪贴板直达按应用名单」两份 hook 侧配置一起重推，不用等冷启动才生效。单测 1096 条。
 - **1.7.7**：给「点链接拦截」加 hook 侧配置回执——hook 每次应用完配置回一条带开关/名单条数/排除条数的广播，诊断页据此分清「没收到配置（去勾模块或重启）」和「收到了只是还没点过链接」，数字与当前设置对不上会标黄；最近判定每条右侧加「别再拦」，一点就把该站点写进对应应用的排除项并立刻推给 hook。对外组件新增 `LinkInterceptAckReceiver`（已入导出面测试白名单）。单测 1092 条。
 - **1.7.6**：再扫一遍残留——点链接判定改为「开关/名单/排除项各取一次快照」避免同步竞态；删掉探针里的 `target`（早已不显示，却每发一条广播都塞 extra、写 prefs）；删三个零调用的函数（`clearAttempts`、`isConnected`、`isSubmitted`）与一条孤儿 Manifest 注释。无行为变化，单测 1092 条。
 - **1.7.5**：收掉 1.7.4 删代码留下的注释残渣（`probeLink` 头上的三段、`Config` 里错位的「改道兜底」说明）；非网页 scheme（`tbopen://` 等）在取到 scheme 后直接放行，不再为它发探针广播唤醒 App；诊断页判定流水里的「已接管」改为「判定接管」，与「最近一次接管」区分开。单测 1092 条。
