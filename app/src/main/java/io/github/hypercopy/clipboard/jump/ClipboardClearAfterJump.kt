@@ -91,7 +91,18 @@ internal object ClipboardClearAfterJump {
         }
     }
 
-    private fun clearByLsposed(context: Context, expectedText: String): Boolean {
+    /**
+     * 交给 system_server 比对并清空：内容还是 [expectedText] 才清。
+     *
+     * 给「跳转后清空」和「验证码到点过期」共用——两处的比对都只能在那里做，App 在后台
+     * 读剪贴板一律拿到 null。
+     *
+     * 必须在**后台线程**调用：内部同步等回执，最多阻塞 [LSPOSED_TIMEOUT_MILLIS]。
+     *
+     * @return system_server 是否处理了这次请求。**true 不等于「清掉了」**：内容已经换掉时
+     * 它也会回 OK（那是不该清的意思），调用方据此停手即可，别再来第二遍。
+     */
+    internal fun clearByLsposed(context: Context, expectedText: String): Boolean {
         val latch = CountDownLatch(1)
         var cleared = false
         val receiver = object : BroadcastReceiver() {
