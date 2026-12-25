@@ -741,7 +741,7 @@
     <string name="settings_import_unknown">Unrecognized file: neither a full backup nor a rules pack</string>
     <string name="settings_export_center">Export</string>
     <string name="settings_export_center_summary">Full backup, rule pack and logs in one place</string>
-    <string name="export_center_summary">Pick one to save: full backup covers settings, rules, groups, the deleted cloud rule roster and the SMS pack ledger; rule pack has rules and groups only; the log is the recent runtime trace</string>
+    <string name="export_center_summary">Pick one to save: full backup covers settings, rules and groups, SMS packs and block lists, records (jumps, codes, SMS, notices) and mail keywords, plus the deleted cloud rule roster and cloud rule versions; rule pack has rules and groups only; the log is the recent runtime trace</string>
     <string name="export_center_backup">Full backup</string>
     <string name="export_center_rules">Rule pack</string>
     <string name="export_center_logs">Runtime log</string>

@@ -769,7 +769,7 @@
     <string name="settings_import_unknown">认不出这个文件：既不是整机备份，也不是规则包</string>
     <string name="settings_export_center">导出</string>
     <string name="settings_export_center_summary">整机备份、规则包、诊断日志都在这里</string>
-    <string name="export_center_summary">选一样存成文件：整机备份含设置、规则、分组，以及删过的云规则名册和短信包账本；规则包只含规则和分组；日志是最近的运行记录</string>
+    <string name="export_center_summary">选一样存成文件：整机备份含设置、规则与分组、短信包与拦截名单、记录（跳转、验证码、短信、通知）和邮箱词表，以及删过的云规则名册和云端规则版本；规则包只含规则和分组；日志是最近的运行记录</string>
     <string name="export_center_backup">整机备份</string>
     <string name="export_center_rules">规则包</string>
     <string name="export_center_logs">诊断日志</string>
