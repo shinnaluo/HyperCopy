@@ -84,8 +84,17 @@ class MailIntentTest {
     }
 
     @Test
-    fun 只写登录提醒算弱信号() {
+    fun 双重登入代码算强信号() {
+        // Epic 的双重验证邮件：标题只写「你的双重登入代码」，既没有「验证码」也没有英文 code。
+        // 以前只命中弱词「登入」，要占掉每小时 6 次配额里的一个；明写「登入代码」就该直接算强信号
         assertEquals(
+            MailIntent.MailHint.Strong,
+            MailIntent.hintOf("你的双重登入代码", "Epic Games"),
+        )
+    }
+
+    @Test
+    fun 只写登录提醒算弱信号() {        assertEquals(
             MailIntent.MailHint.Weak,
             MailIntent.hintOf("Security alert for your account", "Microsoft"),
         )

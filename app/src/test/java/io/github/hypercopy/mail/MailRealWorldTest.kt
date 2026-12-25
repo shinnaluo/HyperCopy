@@ -116,6 +116,18 @@ class MailRealWorldTest {
     }
 
     @Test
+    fun `Epic 的双重登入代码`() {
+        val text = "你的双重登入代码：\n" +
+            "496932\n" +
+            "祺俊，您好：\n" +
+            "您近期曾尝试从新设备、新浏览器或新地点登陆。\n" +
+            "请使用以上代码完成登陆。了解详情。\n" +
+            "如果发起人不是您本人，请更换您的密码。\n" +
+            "感谢您！"
+        assertEquals("496932", pick(text))
+    }
+
+    @Test
     fun `两位一段的英文码要拼回去`() {
         assertEquals("123456", pick("Your code is 12 34 56. Enter it to continue."))
     }
