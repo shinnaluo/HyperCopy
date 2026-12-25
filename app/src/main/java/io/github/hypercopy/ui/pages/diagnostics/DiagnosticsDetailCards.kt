@@ -116,6 +116,15 @@ internal fun ResultCard(
                     // 带上 hook 的回执：报告里若只写「开着、几个应用、从没接管过」，
                     // 「还没点过链接」和「hook 压根没收到配置」抄出来是同一句话
                     val linkAck = io.github.hypercopy.link.LinkInterceptAck.read(context)
+                    // 拦截会掐断验证码提取：开关状态、规则条数、最近一次拦下的时间，报告要说得清
+                    val blockConfig = runCatching {
+                        io.github.hypercopy.data.block.SmsBlockRepository(context).read()
+                    }.getOrNull()
+                    val blockLastAt = runCatching {
+                        io.github.hypercopy.data.events.EventLogRepository.read(context)
+                            .firstOrNull { it.kind == io.github.hypercopy.data.events.EventKind.Block }
+                            ?.at ?: 0L
+                    }.getOrDefault(0L)
                     val fillOn = runCatching { settings.readSmsCodeAutoFill() }.getOrDefault(false)
                     val fillSubmit = runCatching { settings.readSmsCodeAutoSubmit() }.getOrDefault(false)
                     val fillAt = io.github.hypercopy.sms.SmsCodeFillProbe.lastAt(context)
@@ -140,6 +149,9 @@ internal fun ResultCard(
                         linkAckEnabled = linkAck?.enabled ?: false,
                         linkAckPackages = linkAck?.packages ?: 0,
                         linkAckExclusions = linkAck?.exclusions ?: 0,
+                        smsBlockEnabled = blockConfig?.enabled ?: false,
+                        smsBlockRules = blockConfig?.rules?.size ?: 0,
+                        smsBlockLastAt = blockLastAt,
                         fillEnabled = fillOn,
                         fillSubmit = fillSubmit,
                         fillAt = fillAt,

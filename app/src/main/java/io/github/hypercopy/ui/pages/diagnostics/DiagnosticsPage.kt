@@ -345,6 +345,10 @@ internal fun buildReportText(
     linkAckEnabled: Boolean = false,
     linkAckPackages: Int = 0,
     linkAckExclusions: Int = 0,
+    // 短信拦截会掐断验证码提取，报告必须能看出它开没开、有没有真的拦下过
+    smsBlockEnabled: Boolean = false,
+    smsBlockRules: Int = 0,
+    smsBlockLastAt: Long = 0L,
     fillEnabled: Boolean = false,
     fillSubmit: Boolean = false,
     fillAt: Long = 0L,
@@ -414,6 +418,20 @@ internal fun buildReportText(
             },
         )
     }
+    // 短信拦截排在验证码填入之前：命中「不处理」的规则会把整条链掐断（SmsIntake 直接返回 false，
+    // 验证码不再提取），所以「验证码收不到」的第一嫌疑就是它。报告里以前一个字都没有，
+    // 拿到手只能问「你是不是配了拦截规则」，而报告本来就该回答这个。
+    sb.appendLine(
+        when {
+            !smsBlockEnabled -> context.getString(R.string.diagnostics_report_block_off)
+            smsBlockLastAt > 0L -> context.getString(
+                R.string.diagnostics_report_block_on,
+                smsBlockRules,
+                AppTimeText.stampSeconds(smsBlockLastAt),
+            )
+            else -> context.getString(R.string.diagnostics_report_block_never, smsBlockRules)
+        },
+    )
     // 验证码填入是另一条链路（走输入法服务），同样带一行：没填进去时，
     // 对方能立刻分清是「没开」「没有可填的框」还是「被排除名单挡了」
     sb.appendLine(

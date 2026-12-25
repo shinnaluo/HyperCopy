@@ -867,6 +867,9 @@
     <string name="diagnostics_report_ack_missing">点链接拦截配置回执：hook 还没收到（LSPosed 里没勾选模块、作用域没生效，或改完没重启手机）</string>
     <string name="diagnostics_report_ack_synced">点链接拦截配置回执：hook 已同步（最近回执 %1$s）</string>
     <string name="diagnostics_report_ack_stale">点链接拦截配置回执：hook 手上还是旧的一份（最近回执 %1$s，hook 里打开=%2$s、名单 %3$d 个、排除 %4$d 条）</string>
+    <string name="diagnostics_report_block_off">短信拦截：没开启</string>
+    <string name="diagnostics_report_block_on">短信拦截：已开启，%1$d 条规则 · 最近拦下 %2$s</string>
+    <string name="diagnostics_report_block_never">短信拦截：已开启，%1$d 条规则 · 还没拦下过</string>
     <string name="toast_share_failed">没有可用的分享入口</string>
     <string name="settings_search_hint">搜索设置</string>
     <string name="settings_search_empty">没有匹配的设置项</string>
