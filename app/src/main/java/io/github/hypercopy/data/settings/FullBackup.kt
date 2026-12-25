@@ -283,6 +283,17 @@ object FullBackup {
             )
         }
 
+        // 脱敏名单不是装饰：被跳过的凭据压根不在 prefs 里，而 importSettings 只覆盖出现过的键，
+        // 不清掉的话目标机原来那份授权码会留着——界面显示「已填写」，用的却是上一个账号的凭据。
+        val redactedNames = root.optJSONArray("redacted")?.let { array ->
+            (0 until array.length()).mapNotNull { index ->
+                array.optString(index).takeIf { key -> key.isNotBlank() }
+            }
+        }.orEmpty()
+        if (redactedNames.isNotEmpty()) {
+            runCatching { SettingsRepository(context).clearRedactedSecrets(redactedNames) }
+        }
+
         // 分组要先于规则恢复：规则里的 groupKey 指向分组 id，组不在的话导入完全落成「未分组」
         val groupsRoot = root.optJSONObject("groups")
         val groupsRestored = groupsRoot != null &&

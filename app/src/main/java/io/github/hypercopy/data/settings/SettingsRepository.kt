@@ -711,6 +711,22 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
+     * 把这份备份里「被脱敏、没带过来」的凭据从本机清掉，返回清掉几项。
+     *
+     * 导出时跳过的键不会出现在 `prefs` 里，而 [importSettings] 只覆盖出现过的键、不动其它键，
+     * 于是目标机原本填过的授权码会原地留着：界面继续显示「已填写 · 末四位 XXXX」，
+     * 实际用的是上一个账号的凭据，和导出侧承诺的「导入后未配置」正好相反。
+     * 只清 [SECRET_KEYS] 里的键——脱敏名单本来只会包含它们，也不该让一个手改过的文件
+     * 顺手删掉别的设置。
+     */
+    fun clearRedactedSecrets(names: Collection<String>): Int {
+        val targets = names.filter { it in SECRET_KEYS }
+        if (targets.isEmpty()) return 0
+        preferences().edit { targets.forEach { remove(it) } }
+        return targets.size
+    }
+
+    /**
      * 把「有副作用」的设置按当前值重放一遍。
      *
      * 导入备份只写了 SharedPreferences，而桌面图标、日志级别、邮箱轮询这三项
