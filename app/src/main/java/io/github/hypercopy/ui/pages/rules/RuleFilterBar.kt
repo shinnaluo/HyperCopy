@@ -107,7 +107,12 @@ internal fun RuleFilterBar(
     }
 }
 
-/** 「分类：网盘类 ▾」这样的选择器。展开时箭头朝上，颜色也跟着变深，和选中胶囊同一套语言。 */
+/**
+ * 「分类：网盘类 ▾」这样的选择器。展开时箭头朝上，颜色也跟着变深，和选中胶囊同一套语言。
+ *
+ * [spread] 管宽的时候箭头贴哪：两个并排的选择器（规则页）文字后面紧接箭头就够，[spread] 关着；
+ * 拉到整行宽的时候（设置页的分段）箭头要顶到右端，否则右边空一大片、箭头孤零零杵在文字后面。
+ */
 @Composable
 internal fun FilterSelectChip(
     label: String,
@@ -115,6 +120,7 @@ internal fun FilterSelectChip(
     expanded: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    spread: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -144,7 +150,7 @@ internal fun FilterSelectChip(
             },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = spread),
         )
         Icon(
             imageVector = MiuixIcons.ChevronForward,

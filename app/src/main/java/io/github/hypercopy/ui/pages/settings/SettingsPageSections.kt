@@ -2,6 +2,7 @@ package io.github.hypercopy.ui.pages.settings
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
@@ -12,6 +13,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.framework.IconSizeSm
+import io.github.hypercopy.ui.framework.SpacingMd
 import io.github.hypercopy.ui.pages.rules.FilterSelectChip
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -93,13 +95,21 @@ internal fun SettingsBlockBar(
     expanded: Boolean,
     onToggle: () -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // 左右各让出 12dp：搜索框是自带这层留白的，分段条贴着列表边（12dp）就会比它宽出一截，
+    // 两个头部控件上下摆在一起看着像没对齐。让出这一层以后两者左右边缘齐平。
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SpacingMd),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         FilterSelectChip(
             label = stringResource(R.string.settings_block_chip_label),
             value = currentLabel,
             expanded = expanded,
             onClick = onToggle,
             modifier = Modifier.weight(1f),
+            spread = true,
         )
     }
 }
