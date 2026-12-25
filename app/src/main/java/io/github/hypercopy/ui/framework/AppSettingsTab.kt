@@ -16,8 +16,7 @@ import io.github.hypercopy.mail.setMailCodeEnabled
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.link.LinkInterceptSync
 import io.github.hypercopy.ui.activities.AppListActivity
-import io.github.hypercopy.ui.activities.LinkInterceptAppsActivity
-import io.github.hypercopy.ui.activities.SmsCodeBlockedAppsActivity
+import io.github.hypercopy.ui.activities.PackageToggleActivity
 import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
@@ -194,7 +193,7 @@ internal fun AppSettingsTab(
                 settingsRepository.persistSmsCodePattern(it)
             },
             onOpenBlockedApps = {
-                context.startActivity(Intent(context, SmsCodeBlockedAppsActivity::class.java))
+                context.startActivity(PackageToggleActivity.intent(context, PackageToggleActivity.Mode.SmsCodeBlocked))
             },
             onSmsCodeNotifyMinutesChange = {
                 settingsState.smsCodeNotifyMinutes = it
@@ -231,7 +230,7 @@ internal fun AppSettingsTab(
                 LinkInterceptSync.sync(context)
             },
             onOpenLinkInterceptApps = {
-                context.startActivity(Intent(context, LinkInterceptAppsActivity::class.java))
+                context.startActivity(PackageToggleActivity.intent(context, PackageToggleActivity.Mode.LinkIntercept))
             },
             onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
         ),

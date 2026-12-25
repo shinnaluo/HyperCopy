@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.edit
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
+import io.github.hypercopy.data.rules.SmsPackStore
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.MiuiDevice
 import io.github.hypercopy.data.AppIoScope
@@ -230,49 +231,93 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putBoolean(Config.KEY_SMS_CODE_ISLAND, value) }
     }
 
-    /** 用户追加的关键词原文（逗号 / 换行分隔）；拆词交给 `SmsCodeExtractor.parseKeywords`。 */
+    /**
+     * 取词用的关键词原文（逗号分隔）= 用户自己填的 + 云端短信包追加的。
+     *
+     * 两份分开存的原因见 [SmsKeywordLists]：混在一起时撤包会把用户手敲的同名词一起删掉。
+     */
     fun readSmsCodeKeywords(): String {
-        return preferences().getString(Config.KEY_SMS_CODE_KEYWORDS, "").orEmpty()
-    }
-
-    fun persistSmsCodeKeywords(value: String) {
-        preferences().edit { putString(Config.KEY_SMS_CODE_KEYWORDS, value) }
+        ensureCloudKeywordsSplit()
+        return SmsKeywordLists.combine(readUserKeywords(), readCloudKeywords()).joinToString(",")
     }
 
     /**
-     * 云端「短信」关键词包合并：只追加本地还没有的词，返回实际新增条数。
+     * 编辑框保存。传进来的是合并后的整份清单，这里把云端那份扣掉，只把用户真正新增的词
+     * 写进用户清单——否则云端词会被复制成用户词，之后撤包就撤不掉了。
+     */
+    fun persistSmsCodeKeywords(value: String) {
+        ensureCloudKeywordsSplit()
+        val edited = SmsCodeExtractor.parseKeywords(value)
+        val user = SmsKeywordLists.userPartOf(edited, readCloudKeywords())
+        preferences().edit { putString(Config.KEY_SMS_CODE_KEYWORDS, user.joinToString(",")) }
+    }
+
+    /**
+     * 云端「短信」关键词包合并：只把本地两份里都没有的词追加到云端那份，返回实际新增条数。
      * 用户自己删掉的词下次再下同一个包会回来，但不会重复堆积。
      */
     fun mergeSmsKeywords(extra: List<String>): Int {
-        val existing = SmsCodeExtractor.parseKeywords(readSmsCodeKeywords())
-        val merged = mergeKeywords(existing, extra)
-        val added = merged.size - existing.size
-        if (added > 0) persistSmsCodeKeywords(merged.joinToString(","))
+        ensureCloudKeywordsSplit()
+        val user = readUserKeywords()
+        val cloud = readCloudKeywords()
+        val all = SmsKeywordLists.combine(user, cloud)
+        val nextCloud = SmsKeywordLists.combine(cloud, extra.map { it.trim() }.filter { it.isNotEmpty() })
+        val added = SmsKeywordLists.combine(all, nextCloud).size - all.size
+        if (nextCloud != cloud) {
+            preferences().edit { putString(Config.KEY_SMS_CODE_CLOUD_KEYWORDS, nextCloud.joinToString(",")) }
+        }
         return added
     }
 
-    private fun mergeKeywords(existing: List<String>, extra: List<String>): List<String> {
-        val seen = existing.toMutableSet()
-        val result = existing.toMutableList()
-        extra.forEach { keyword ->
-            val trimmed = keyword.trim()
-            if (trimmed.isNotEmpty() && seen.add(trimmed)) result += trimmed
-        }
-        return result
-    }
-
     /**
-     * 撤掉一个云端关键词包：把包里那些词从本地删掉，返回实际删掉的条数。
-     * 只删自己的词，用户手填的其他关键词不动。
+     * 撤掉一个云端关键词包：只从云端那份里删，用户自己填的同一个词留在原处。
+     * 返回实际删掉的条数。
      */
     fun removeSmsKeywords(targets: List<String>): Int {
         if (targets.isEmpty()) return 0
-        val drop = targets.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        val existing = SmsCodeExtractor.parseKeywords(readSmsCodeKeywords())
-        val remain = existing.filterNot { it in drop }
-        val removed = existing.size - remain.size
-        if (removed > 0) persistSmsCodeKeywords(remain.joinToString(","))
+        ensureCloudKeywordsSplit()
+        val cloud = readCloudKeywords()
+        val remain = SmsKeywordLists.without(cloud, targets.map { it.trim() }.filter { it.isNotEmpty() })
+        val removed = cloud.size - remain.size
+        if (removed > 0) {
+            preferences().edit { putString(Config.KEY_SMS_CODE_CLOUD_KEYWORDS, remain.joinToString(",")) }
+        }
         return removed
+    }
+
+    private fun readUserKeywords(): List<String> {
+        return SmsCodeExtractor.parseKeywords(
+            preferences().getString(Config.KEY_SMS_CODE_KEYWORDS, "").orEmpty(),
+        )
+    }
+
+    private fun readCloudKeywords(): List<String> {
+        return SmsCodeExtractor.parseKeywords(
+            preferences().getString(Config.KEY_SMS_CODE_CLOUD_KEYWORDS, "").orEmpty(),
+        )
+    }
+
+    /**
+     * 老版本把云端词塞进了用户清单。首次读写时按包账本（[SmsPackStore]）把那些词搬过去：
+     * 账本里记着每个包加过哪些词，正好能认出哪些该归云端那份。只在没搬过的时候走一次。
+     */
+    private fun ensureCloudKeywordsSplit() {
+        val prefs = preferences()
+        if (prefs.getBoolean(Config.KEY_SMS_CODE_CLOUD_SPLIT, false)) return
+        val packedWords = runCatching {
+            SmsPackStore(context).read().values.flatMap { pack -> pack.keywords.map { it.trim() } }.toSet()
+        }.getOrDefault(emptySet())
+        val user = readUserKeywords()
+        val moved = if (packedWords.isEmpty()) emptyList() else user.filter { it in packedWords }
+        val remainUser = if (moved.isEmpty()) user else SmsKeywordLists.without(user, moved)
+        prefs.edit {
+            putBoolean(Config.KEY_SMS_CODE_CLOUD_SPLIT, true)
+            if (moved.isNotEmpty()) {
+                val cloud = SmsKeywordLists.combine(readCloudKeywords(), moved)
+                putString(Config.KEY_SMS_CODE_CLOUD_KEYWORDS, cloud.joinToString(","))
+                putString(Config.KEY_SMS_CODE_KEYWORDS, remainUser.joinToString(","))
+            }
+        }
     }
 
     /** 用户自定义的验证码正则原文，空串表示用内置。 */

@@ -132,11 +132,7 @@
             android:exported="false" />
 
         <activity
-            android:name=".ui.activities.LinkInterceptAppsActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".ui.activities.SmsCodeBlockedAppsActivity"
+            android:name=".ui.activities.PackageToggleActivity"
             android:exported="false" />
 
         <activity

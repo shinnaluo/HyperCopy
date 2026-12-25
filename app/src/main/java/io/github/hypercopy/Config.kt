@@ -165,6 +165,17 @@ object Config {
     /** 用户自己追加的关键词，逗号 / 换行分隔，和内置 41 个一起用。 */
     const val KEY_SMS_CODE_KEYWORDS = "sms_code_keywords"
 
+    /**
+     * 云端短信关键词包塞进来的词，单独一份。
+     *
+     * 以前和用户词混在 [KEY_SMS_CODE_KEYWORDS] 里，撤包按值删，会连用户手敲的同名词一起删掉。
+     * 拆开以后撤包只动这一份。
+     */
+    const val KEY_SMS_CODE_CLOUD_KEYWORDS = "sms_code_cloud_keywords"
+
+    /** 上面那份拆过没有：老版本装的包，词还混在用户清单里，首次读写时按包账本搬过去。 */
+    const val KEY_SMS_CODE_CLOUD_SPLIT = "sms_code_cloud_split"
+
     /** 用户自定义的验证码正则；留空用内置那条。 */
     const val KEY_SMS_CODE_PATTERN = "sms_code_pattern"
 

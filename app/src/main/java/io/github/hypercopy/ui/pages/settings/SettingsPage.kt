@@ -117,7 +117,13 @@ internal fun SettingsPage(
 
     // 每段自己带关键词（见 SettingsPageSections.kt）：搜「导入」「延时」这种只出现在说明里的词，
     // 也能把整段拉出来；分段有增删时，关键词和内容在同一个文件里，不容易漏。
-    val lookup: (Int) -> String = { context.getString(it) }
+    // 关键词表一共六十来条 string，每敲一个字都重新 getString 一遍没必要：按 id 记下来复用。
+    // 语言在应用内切换时会重建 Activity，这份缓存跟着 remember 一起没了，不会留下旧语言的串。
+    val lookup: (Int) -> String = remember(context) {
+        val cache = HashMap<Int, String>(64)
+        val resolve: (Int) -> String = { id -> cache.getOrPut(id) { context.getString(id) } }
+        resolve
+    }
     val allBlocks = SettingsBlock.entries
     val visibleBlocks = allBlocks.filter { settingsSectionMatches(it.keywords, query, lookup) }
     val currentBlock = allBlocks.getOrElse(blockIndex) { allBlocks.first() }

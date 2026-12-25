@@ -177,8 +177,6 @@
     <string name="action_share_rule">分享到云规则仓库</string>
     <string name="action_download_rule">下载规则</string>
     <string name="action_update_rule">更新规则</string>
-    <string name="action_request_permission">请求权限</string>
-    <string name="action_battery_settings">打开省电设置</string>
 
     <!-- 规则分类 -->
     <!-- 分组大类（网盘类 / 媒体类 …）：库里按中文存过，界面统一走这几条，英文界面才不会露出中文 -->
@@ -675,7 +673,7 @@
     <string name="settings_sms_code_blocked_summary">已排除 %1$d 个，点进去可增删</string>
     <string name="settings_sms_code_blocked_none">未排除任何应用</string>
     <string name="settings_sms_code_keywords">自定义关键词</string>
-    <string name="settings_sms_code_keywords_summary">内置 41 个之外再补你自己的写法，逗号分隔；云端短信关键词包也追加到这里。单条规则的关键词在规则页的验证码提取里改</string>
+    <string name="settings_sms_code_keywords_summary">内置 41 个之外再补你自己的写法，逗号分隔；云端短信关键词包的词单独记账，撤包只撤它自己加的那些，不动你写的。单条规则的关键词在规则页的验证码提取里改</string>
     <string name="settings_sms_code_keywords_count">已添加 %1$d 个</string>
     <string name="sms_code_keywords_hint">例如：口令，校验值，取件码</string>
     <string name="settings_sms_code_pattern">验证码正则</string>

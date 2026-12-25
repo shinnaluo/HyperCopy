@@ -21,15 +21,16 @@ android {
         applicationId = "io.github.hypercopy"
         minSdk = 33
         targetSdk = 36
-        versionCode = 397
-        versionName = "1.5.1"
+        versionCode = 398
+        versionName = "1.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // 只打手机上的两个 ABI。OCR 的 libmlkit_google_ocr_pipeline.so 一个 ABI 就 11MB，
-        // 带 x86/x86_64 等于白塞 23MB 进去——模块只在真机上跑，模拟器用不到。
+        // 只打 arm64。OCR 的 libmlkit_google_ocr_pipeline.so 一个 ABI 就 11MB，多塞一个
+        // armeabi-v7a 就是 6.8MB 白搭——模块只在真机上跑，现在的真机都是 64 位，
+        // 32 位那份从 1.6.0 起不再出包（要装老机器就单独改这一行重新构建）。
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += listOf("arm64-v8a")
         }
     }
 

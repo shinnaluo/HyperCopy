@@ -25,7 +25,7 @@ import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.link.LinkInterceptProbe
 import io.github.hypercopy.sms.SmsCodeFillProbe
 import io.github.hypercopy.sms.SmsCodeNotifier
-import io.github.hypercopy.ui.activities.LinkInterceptAppsActivity
+import io.github.hypercopy.ui.activities.PackageToggleActivity
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.framework.AppTimeText
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -237,8 +237,10 @@ internal fun LinkInterceptCard() {
                     text = stringResource(R.string.link_intercept_apps),
                     onClick = {
                         context.startActivity(
-                            Intent(context, LinkInterceptAppsActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            PackageToggleActivity.intent(
+                                context,
+                                PackageToggleActivity.Mode.LinkIntercept,
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                         // 从名单页回来时名单可能变了，回来先按旧值显示也没关系：点刷新就对上
                     },
