@@ -300,7 +300,7 @@
     <string name="editor_title_edit">编辑%1$s规则</string>
     <string name="editor_label_name">名称</string>
     <string name="editor_label_trigger_regexes">触发正则</string>
-    <string name="editor_trigger_all_of_hint">想「几个词都要出现」时用 && 连起来，例如「115cdn.com &amp;&amp; 访问码」：顺序不限、按字面量比</string>
+    <string name="editor_trigger_all_of_hint">想「几个词都要出现」时用 &amp;&amp; 连起来，例如「115cdn.com &amp;&amp; 访问码」：顺序不限、按字面量比</string>
     <string name="editor_label_extraction_regexes">提取正则</string>
     <string name="editor_label_target_template">URL 跳转模板</string>
     <string name="editor_label_open_content_template">打开内容模板</string>
