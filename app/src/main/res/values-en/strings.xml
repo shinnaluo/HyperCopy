@@ -620,7 +620,7 @@
     <string name="settings_sms_code_blocked_summary">%1$d app(s) excluded, tap to edit</string>
     <string name="settings_sms_code_blocked_none">No app excluded</string>
     <string name="settings_sms_code_keywords">Custom keywords</string>
-    <string name="settings_sms_code_keywords_summary">Extra keywords on top of the built-in 41, comma separated. Cloud SMS packs keep their own record, so removing one never touches your own words. Per-rule keywords live in the code rules on the rules page</string>
+    <string name="settings_sms_code_keywords_summary">Extra keywords on top of the built-in 51, comma separated. Cloud SMS packs keep their own record, so removing one never touches your own words. Per-rule keywords live in the code rules on the rules page</string>
     <string name="settings_sms_code_keywords_count">%1$d added</string>
     <string name="sms_code_keywords_hint">e.g. passcode, pickup code</string>
     <string name="settings_sms_code_pattern">Code regex</string>
