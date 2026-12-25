@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +28,9 @@ import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -43,6 +47,7 @@ internal fun ResultCard(
     auditIssueCount: Int = 0,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val chosen = report.chosen
     Card {
         Column(
@@ -104,90 +109,100 @@ internal fun ResultCard(
             }
             // 排查问题要贴给别人看，逐条截图太费劲：复制到剪贴板，或直接发到聊天/笔记里
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                val reportText = {
-                    // 报告要能自己说明环境：点链接拦截开没开、名单几个、最近接管的时间
-                    val settings = io.github.hypercopy.data.settings.SettingsRepository(context)
-                    val linkOn = runCatching { settings.readLinkInterceptEnabled() }.getOrDefault(false)
-                    val linkApps = runCatching { settings.readLinkInterceptPackages().size }.getOrDefault(0)
-                    val linkExclusions = runCatching {
-                        settings.readLinkInterceptExclusions().values.sumOf { it.size }
-                    }.getOrDefault(0)
-                    val linkLast = io.github.hypercopy.link.LinkInterceptProbe.read(context)?.at ?: 0L
-                    // 带上 hook 的回执：报告里若只写「开着、几个应用、从没接管过」，
-                    // 「还没点过链接」和「hook 压根没收到配置」抄出来是同一句话
-                    val linkAck = io.github.hypercopy.link.LinkInterceptAck.read(context)
-                    // 拦截会掐断验证码提取：开关状态、规则条数、最近一次拦下的时间，报告要说得清
-                    val blockConfig = runCatching {
-                        io.github.hypercopy.data.block.SmsBlockRepository(context).read()
-                    }.getOrNull()
-                    val blockLastAt = runCatching {
-                        io.github.hypercopy.data.events.EventLogRepository.read(context)
-                            .firstOrNull { it.kind == io.github.hypercopy.data.events.EventKind.Block }
-                            ?.at ?: 0L
-                    }.getOrDefault(0L)
-                    val fillOn = runCatching { settings.readSmsCodeAutoFill() }.getOrDefault(false)
-                    val fillSubmit = runCatching { settings.readSmsCodeAutoSubmit() }.getOrDefault(false)
-                    val fillAt = io.github.hypercopy.sms.SmsCodeFillProbe.lastAt(context)
-                    val fillReason = io.github.hypercopy.sms.SmsCodeFillProbe.lastReason(context)
-                    // 邮件取码是第三条通道：开没开、IMAP 配没配齐、上一轮检查是通还是授权失败，
-                    // 报告里各带一句，省得对方只能猜「是不是邮箱那条没生效」
-                    val mailOn = runCatching { settings.readMailCodeEnabled() }.getOrDefault(false)
-                    val mailImap = runCatching { settings.hasMailImapAccount() }.getOrDefault(false)
-                    val mailStatus = runCatching { settings.readMailStatus() }
-                        .getOrDefault(io.github.hypercopy.Config.MAIL_STATUS_NONE)
-                    val mailStatusAt = runCatching { settings.readMailStatusAt() }.getOrDefault(0L)
-                    buildReportText(
-                        context = context,
-                        report = report,
-                        ruleCount = ruleCount,
-                        auditIssueCount = auditIssueCount,
-                        linkInterceptEnabled = linkOn,
-                        linkInterceptApps = linkApps,
-                        linkInterceptExclusions = linkExclusions,
-                        linkInterceptLastAt = linkLast,
-                        linkAckAt = linkAck?.at ?: 0L,
-                        linkAckEnabled = linkAck?.enabled ?: false,
-                        linkAckPackages = linkAck?.packages ?: 0,
-                        linkAckExclusions = linkAck?.exclusions ?: 0,
-                        smsBlockEnabled = blockConfig?.enabled ?: false,
-                        smsBlockRules = blockConfig?.rules?.size ?: 0,
-                        smsBlockLastAt = blockLastAt,
-                        fillEnabled = fillOn,
-                        fillSubmit = fillSubmit,
-                        fillAt = fillAt,
-                        fillReason = fillReason,
-                        mailCodeEnabled = mailOn,
-                        mailImapConfigured = mailImap,
-                        mailStatus = mailStatus,
-                        mailStatusAt = mailStatusAt,
-                    )
+                // 这份报告要读两整份 JSON（拦截配置、事件记录）外加一串 prefs，点一下按钮
+                // 在主线程上做完就是一次可感的卡顿，所以整段挪到 IO 上算，算完再贴出去。
+                val reportText: suspend () -> String = {
+                    withContext(Dispatchers.IO) {
+                        // 报告要能自己说明环境：点链接拦截开没开、名单几个、最近接管的时间
+                        val settings = io.github.hypercopy.data.settings.SettingsRepository(context)
+                        val linkOn = runCatching { settings.readLinkInterceptEnabled() }.getOrDefault(false)
+                        val linkApps = runCatching { settings.readLinkInterceptPackages().size }.getOrDefault(0)
+                        val linkExclusions = runCatching {
+                            settings.readLinkInterceptExclusions().values.sumOf { it.size }
+                        }.getOrDefault(0)
+                        val linkLast = io.github.hypercopy.link.LinkInterceptProbe.read(context)?.at ?: 0L
+                        // 带上 hook 的回执：报告里若只写「开着、几个应用、从没接管过」，
+                        // 「还没点过链接」和「hook 压根没收到配置」抄出来是同一句话
+                        val linkAck = io.github.hypercopy.link.LinkInterceptAck.read(context)
+                        // 拦截会掐断验证码提取：开关状态、规则条数、最近一次拦下的时间，报告要说得清
+                        val blockConfig = runCatching {
+                            io.github.hypercopy.data.block.SmsBlockRepository(context).read()
+                        }.getOrNull()
+                        val blockLastAt = runCatching {
+                            io.github.hypercopy.data.events.EventLogRepository.read(context)
+                                .firstOrNull { it.kind == io.github.hypercopy.data.events.EventKind.Block }
+                                ?.at ?: 0L
+                        }.getOrDefault(0L)
+                        val fillOn = runCatching { settings.readSmsCodeAutoFill() }.getOrDefault(false)
+                        val fillSubmit = runCatching { settings.readSmsCodeAutoSubmit() }.getOrDefault(false)
+                        val fillAt = io.github.hypercopy.sms.SmsCodeFillProbe.lastAt(context)
+                        val fillReason = io.github.hypercopy.sms.SmsCodeFillProbe.lastReason(context)
+                        // 邮件取码是第三条通道：开没开、IMAP 配没配齐、上一轮检查是通还是授权失败，
+                        // 报告里各带一句，省得对方只能猜「是不是邮箱那条没生效」
+                        val mailOn = runCatching { settings.readMailCodeEnabled() }.getOrDefault(false)
+                        val mailImap = runCatching { settings.hasMailImapAccount() }.getOrDefault(false)
+                        val mailStatus = runCatching { settings.readMailStatus() }
+                            .getOrDefault(io.github.hypercopy.Config.MAIL_STATUS_NONE)
+                        val mailStatusAt = runCatching { settings.readMailStatusAt() }.getOrDefault(0L)
+                        buildReportText(
+                            context = context,
+                            report = report,
+                            ruleCount = ruleCount,
+                            auditIssueCount = auditIssueCount,
+                            linkInterceptEnabled = linkOn,
+                            linkInterceptApps = linkApps,
+                            linkInterceptExclusions = linkExclusions,
+                            linkInterceptLastAt = linkLast,
+                            linkAckAt = linkAck?.at ?: 0L,
+                            linkAckEnabled = linkAck?.enabled ?: false,
+                            linkAckPackages = linkAck?.packages ?: 0,
+                            linkAckExclusions = linkAck?.exclusions ?: 0,
+                            smsBlockEnabled = blockConfig?.enabled ?: false,
+                            smsBlockRules = blockConfig?.rules?.size ?: 0,
+                            smsBlockLastAt = blockLastAt,
+                            fillEnabled = fillOn,
+                            fillSubmit = fillSubmit,
+                            fillAt = fillAt,
+                            fillReason = fillReason,
+                            mailCodeEnabled = mailOn,
+                            mailImapConfigured = mailImap,
+                            mailStatus = mailStatus,
+                            mailStatusAt = mailStatusAt,
+                        )
+                    }
                 }
                 TextButton(
                     text = stringResource(R.string.diagnostics_share_report),
                     onClick = {
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(android.content.Intent.EXTRA_TEXT, reportText())
+                        scope.launch {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, reportText())
+                            }
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent.createChooser(
+                                        send,
+                                        context.getString(R.string.diagnostics_share_report),
+                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }.onFailure { context.toast(context.getString(R.string.toast_share_failed)) }
                         }
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent.createChooser(
-                                    send,
-                                    context.getString(R.string.diagnostics_share_report),
-                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }.onFailure { context.toast(context.getString(R.string.toast_share_failed)) }
                     },
                 )
                 TextButton(
                     text = stringResource(R.string.diagnostics_copy_report),
                     onClick = {
-                        val copied = AppClipboard.copyVerified(context, reportText())
-                        context.toast(
-                            context.getString(
-                                if (copied) R.string.action_copied else R.string.clipboard_copy_failed,
-                            ),
-                        )
+                        scope.launch {
+                            // 写和校验都留在主线程：后台进程读剪贴板一律拿到 null，
+                            // 挪到 IO 上校验会必然失败
+                            val copied = AppClipboard.copyVerified(context, reportText())
+                            context.toast(
+                                context.getString(
+                                    if (copied) R.string.action_copied else R.string.clipboard_copy_failed,
+                                ),
+                            )
+                        }
                     },
                 )
             }
