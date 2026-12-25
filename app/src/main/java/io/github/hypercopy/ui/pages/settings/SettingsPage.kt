@@ -8,15 +8,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import io.github.hypercopy.Config
@@ -26,8 +28,8 @@ import io.github.hypercopy.data.rules.RuleTransfer
 import io.github.hypercopy.data.settings.FullBackup
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
+import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.HyperSearchBar
-import io.github.hypercopy.ui.components.PackagePickerDialog
 import io.github.hypercopy.ui.components.SettingsStatus
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.components.SwitchRow
@@ -65,14 +67,7 @@ internal fun SettingsPage(
     bottomContentPadding: Dp = PageBottomInset,
 ) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     val coroutineScope = rememberCoroutineScope()
-    val versionLabel = remember(context) {
-        runCatching {
-            val info = context.packageManager.getPackageInfo(context.packageName, 0)
-            "${info.versionName} (${info.longVersionCode})"
-        }.getOrDefault("")
-    }
     val logLevelOptions = logLevelOptions()
     val miuiIslandSupported = remember { MiuiDevice.supportsFocusNotification() }
     val jumpNotificationModeOptions = jumpNotificationModeOptions(miuiIslandSupported)
@@ -82,7 +77,6 @@ internal fun SettingsPage(
     val notifyMinutesOptions = smsNotifyMinutesOptions()
     var showKeywordsDialog by remember { mutableStateOf(false) }
     var showPatternDialog by remember { mutableStateOf(false) }
-    var showBlockedPicker by remember { mutableStateOf(false) }
 
     // 备份、导出、导入这一整套流程都在 SettingsBackupFlow 里：页面只负责把 launcher 的回调接到它上面，
     // 读文件、判类型、写盘、提示都由它做（原来是 150 行 IO 逻辑夹在组合函数中间）
@@ -115,18 +109,18 @@ internal fun SettingsPage(
     }
 
     var query by remember { mutableStateOf("") }
+    // 设置项攒到六段以后整页要滑三屏，所以分成「一段一屏」：顶上那个和规则页同款的选择器
+    // 说现在在哪一段，点开一张小卡片换段。搜索时不看分段——搜的是全页，命中哪段就列哪段。
+    var blockIndex by rememberSaveable { mutableIntStateOf(0) }
+    var blockPanelOpen by remember { mutableStateOf(false) }
+    val searching = query.isNotBlank()
 
     // 每段自己带关键词（见 SettingsPageSections.kt）：搜「导入」「延时」这种只出现在说明里的词，
     // 也能把整段拉出来；分段有增删时，关键词和内容在同一个文件里，不容易漏。
     val lookup: (Int) -> String = { context.getString(it) }
-    val visibleSections = listOf(
-        SettingsNotifyKeywords,
-        SettingsSmsKeywords,
-        SettingsJumpKeywords,
-        SettingsAppearanceKeywords,
-        SettingsMaintenanceKeywords,
-        SettingsBackupKeywords,
-    ).filter { settingsSectionMatches(it, query, lookup) }
+    val allBlocks = SettingsBlock.entries
+    val visibleBlocks = allBlocks.filter { settingsSectionMatches(it.keywords, query, lookup) }
+    val currentBlock = allBlocks.getOrElse(blockIndex) { allBlocks.first() }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -136,51 +130,61 @@ internal fun SettingsPage(
         item {
             HyperSearchBar(
                 query = query,
-                onQueryChange = { query = it },
+                onQueryChange = {
+                    query = it
+                    // 一开始打字就把展开的卡片收起来：它压在搜索结果上面，白占半屏
+                    blockPanelOpen = false
+                },
                 label = stringResource(R.string.settings_search_hint),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (visibleSections.isEmpty()) {
+        if (!searching) {
+            item {
+                SettingsBlockBar(
+                    currentLabel = stringResource(currentBlock.titleRes),
+                    expanded = blockPanelOpen,
+                    onToggle = { blockPanelOpen = !blockPanelOpen },
+                )
+            }
+            if (blockPanelOpen) {
+                item {
+                    SettingsBlockPanel(
+                        selectedTitleRes = currentBlock.titleRes,
+                        onSelect = { index ->
+                            blockIndex = index
+                            blockPanelOpen = false
+                        },
+                    )
+                }
+            }
+        }
+        if (visibleBlocks.isEmpty()) {
             item {
                 Card {
                     SettingsStatus(text = stringResource(R.string.settings_search_empty))
                 }
             }
         }
-        if (SettingsNotifyKeywords in visibleSections) {
-            settingsNotifySection(values, callbacks, jumpNotificationModeOptions)
-        }
-        if (SettingsSmsKeywords in visibleSections) {
-            settingsSmsSection(
+        val blocksToRender = if (searching) visibleBlocks else listOf(currentBlock)
+        blocksToRender.forEach { block ->
+            // 搜索时结果可能横跨好几段，每段前面补一行段名，否则用户不知道这条设置属于哪一屏
+            if (searching) {
+                item { GroupHeader(stringResource(block.titleRes)) }
+            }
+            settingsBlockContent(
+                block = block,
                 values = values,
                 callbacks = callbacks,
+                jumpNotificationModeOptions = jumpNotificationModeOptions,
                 miuiIslandSupported = miuiIslandSupported,
                 fillDelayOptions = fillDelayOptions,
                 charDelayOptions = charDelayOptions,
                 notifyMinutesOptions = notifyMinutesOptions,
-                onOpenBlockedPicker = { showBlockedPicker = true },
+                clonedAppUserOptions = clonedAppUserOptions,
+                logLevelOptions = logLevelOptions,
                 onOpenKeywordsDialog = { showKeywordsDialog = true },
                 onOpenPatternDialog = { showPatternDialog = true },
-            )
-        }
-        if (SettingsJumpKeywords in visibleSections) {
-            settingsJumpSection(values, callbacks, clonedAppUserOptions)
-        }
-        if (SettingsAppearanceKeywords in visibleSections) {
-            settingsAppearanceSection(values, callbacks)
-        }
-        if (SettingsMaintenanceKeywords in visibleSections) {
-            settingsMaintenanceSection(
-                values = values,
-                callbacks = callbacks,
-                logLevelOptions = logLevelOptions,
-                versionLabel = versionLabel,
-                onOpenAbout = { uriHandler.openUri(ABOUT_PROJECT_URL) },
-            )
-        }
-        if (SettingsBackupKeywords in visibleSections) {
-            settingsBackupSection(
                 onOpenExportCenter = { backup.showExportCenter = true },
                 onImport = { importLauncher.launch(arrayOf(FullBackup.MIME_TYPE)) },
             )
@@ -211,22 +215,6 @@ internal fun SettingsPage(
         onSave = {
             callbacks.onSmsCodePatternChange(it)
             showPatternDialog = false
-        },
-    )
-    PackagePickerDialog(
-        show = showBlockedPicker,
-        title = stringResource(R.string.sms_code_blocked_pick_title),
-        onDismissRequest = { showBlockedPicker = false },
-        onPick = { packageName ->
-            // 同一个应用再点一次就是取消排除，省一个删除入口
-            callbacks.onSmsCodeBlockedAppsChange(
-                if (values.smsCodeBlockedApps.contains(packageName)) {
-                    values.smsCodeBlockedApps - packageName
-                } else {
-                    values.smsCodeBlockedApps + packageName
-                },
-            )
-            showBlockedPicker = false
         },
     )
     val importing = backup.pendingImport
@@ -467,6 +455,50 @@ private fun importRedactedLine(preview: FullBackup.Preview): String =
         ""
     }
 
+/** 渲染一个功能块的内容：分段模式只渲染当前段，搜索模式把命中的段依次渲染。 */
+private fun LazyListScope.settingsBlockContent(
+    block: SettingsBlock,
+    values: SettingsValues,
+    callbacks: SettingsCallbacks,
+    jumpNotificationModeOptions: List<JumpNotificationModeOption>,
+    miuiIslandSupported: Boolean,
+    fillDelayOptions: List<FillDelayOption>,
+    charDelayOptions: List<FillDelayOption>,
+    notifyMinutesOptions: List<NotifyMinutesOption>,
+    clonedAppUserOptions: List<ClonedAppUserOption>,
+    logLevelOptions: List<LogLevelOption>,
+    onOpenKeywordsDialog: () -> Unit,
+    onOpenPatternDialog: () -> Unit,
+    onOpenExportCenter: () -> Unit,
+    onImport: () -> Unit,
+) {
+    when (block) {
+        SettingsBlock.Notify -> settingsNotifySection(values, callbacks, jumpNotificationModeOptions)
+        SettingsBlock.Sms -> settingsSmsSection(
+            values = values,
+            callbacks = callbacks,
+            miuiIslandSupported = miuiIslandSupported,
+            fillDelayOptions = fillDelayOptions,
+            charDelayOptions = charDelayOptions,
+            notifyMinutesOptions = notifyMinutesOptions,
+            onOpenBlockedApps = callbacks.onOpenBlockedApps,
+            onOpenKeywordsDialog = onOpenKeywordsDialog,
+            onOpenPatternDialog = onOpenPatternDialog,
+        )
+        SettingsBlock.Jump -> settingsJumpSection(values, callbacks, clonedAppUserOptions)
+        SettingsBlock.Appearance -> settingsAppearanceSection(values, callbacks)
+        SettingsBlock.Maintenance -> settingsMaintenanceSection(
+            values = values,
+            callbacks = callbacks,
+            logLevelOptions = logLevelOptions,
+        )
+        SettingsBlock.Backup -> settingsBackupSection(
+            onOpenExportCenter = onOpenExportCenter,
+            onImport = onImport,
+        )
+    }
+}
+
 /**
  * 设置页要显示的三十来个开关值。
  *
@@ -535,7 +567,7 @@ internal data class SettingsCallbacks(
     val onSmsCodeAutoSubmitChange: (Boolean) -> Unit,
     val onSmsCodeKeywordsChange: (String) -> Unit,
     val onSmsCodePatternChange: (String) -> Unit,
-    val onSmsCodeBlockedAppsChange: (Set<String>) -> Unit,
+    val onOpenBlockedApps: () -> Unit,
     val onSmsCodeNotifyMinutesChange: (Int) -> Unit,
     val onRequestSmsCodeNotifyPermission: () -> Unit,
     val onMailCodeEnabledChange: (Boolean) -> Unit,

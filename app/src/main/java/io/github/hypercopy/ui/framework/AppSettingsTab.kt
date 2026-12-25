@@ -17,6 +17,7 @@ import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.link.LinkInterceptSync
 import io.github.hypercopy.ui.activities.AppListActivity
 import io.github.hypercopy.ui.activities.LinkInterceptAppsActivity
+import io.github.hypercopy.ui.activities.SmsCodeBlockedAppsActivity
 import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
 import io.github.hypercopy.ui.activities.ThemeSettingsActivity
@@ -192,9 +193,8 @@ internal fun AppSettingsTab(
                 settingsState.smsCodePattern = it
                 settingsRepository.persistSmsCodePattern(it)
             },
-            onSmsCodeBlockedAppsChange = {
-                settingsState.smsCodeBlockedApps = it
-                settingsRepository.persistSmsCodeBlockedApps(it)
+            onOpenBlockedApps = {
+                context.startActivity(Intent(context, SmsCodeBlockedAppsActivity::class.java))
             },
             onSmsCodeNotifyMinutesChange = {
                 settingsState.smsCodeNotifyMinutes = it

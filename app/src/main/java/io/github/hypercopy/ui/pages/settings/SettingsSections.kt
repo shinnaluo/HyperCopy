@@ -23,7 +23,6 @@ import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.Filter
 import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.icon.extended.HorizontalSplit
-import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.ListView
 import top.yukonga.miuix.kmp.icon.extended.Lock
@@ -205,7 +204,7 @@ internal fun SmsSettingsCard(
     onSmsCodeCharDelayChange: (Int) -> Unit,
     onSmsCodeAutoSubmitChange: (Boolean) -> Unit,
     onSmsCodeNotifyMinutesChange: (Int) -> Unit,
-    onOpenBlockedPicker: () -> Unit,
+    onOpenBlockedApps: () -> Unit,
     onOpenKeywordsDialog: () -> Unit,
     onOpenPatternDialog: () -> Unit,
     onOpenSmsCodeGuard: () -> Unit,
@@ -286,7 +285,7 @@ internal fun SmsSettingsCard(
                     } else {
                         stringResource(R.string.settings_sms_code_blocked_summary, smsCodeBlockedApps.size)
                     },
-                    onClick = onOpenBlockedPicker,
+                    onClick = onOpenBlockedApps,
                 )
             }
             SettingsActionWithArrow(
@@ -496,8 +495,6 @@ internal val MaintenanceCardText = intArrayOf(
     R.string.auto_check_update_summary,
     R.string.log_level,
     R.string.log_level_summary,
-    R.string.settings_about,
-    R.string.settings_about_summary,
     R.string.settings_diagnostics,
     R.string.settings_diagnostics_summary,
 )
@@ -510,8 +507,6 @@ internal fun MaintenanceSettingsCard(
     onLogLevelChange: (Int) -> Unit,
     autoCheckUpdate: Boolean,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
-    versionLabel: String,
-    onOpenAbout: () -> Unit,
 ) {
     Card {
         SettingsActionWithArrow(
@@ -536,11 +531,7 @@ internal fun MaintenanceSettingsCard(
             checked = autoCheckUpdate,
             onCheckedChange = { onAutoCheckUpdateChange(!autoCheckUpdate) },
         )
-        SettingsActionWithArrow(
-            icon = MiuixIcons.Info,
-            title = stringResource(R.string.settings_about),
-            summary = stringResource(R.string.settings_about_summary, versionLabel),
-            onClick = onOpenAbout,
-        )
+        // 「关于」不再单独占一行：版本、原作者、参考项目都在首页那一屏，同一件事摆两处只会
+        // 让设置页更长，还容易两处说得不一样
     }
 }

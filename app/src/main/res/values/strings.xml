@@ -103,6 +103,20 @@
     <string name="open_home_page_summary">GitHub · shinnaluo/HyperCopy</string>
     <string name="original_author_project">原作者项目</string>
     <string name="original_author_project_summary">GitHub · 1812z/HyperCopy</string>
+    <string name="reference_projects">参考项目</string>
+    <string name="reference_projects_summary">%1$d 个，链接中转、链接清洗、验证码、交互各一路</string>
+    <string name="reference_projects_title">参考项目</string>
+    <string name="reference_projects_note">功能取舍、规则模型和实现细节上都参考过这些项目，点一行去 GitHub</string>
+    <string name="reference_tarnhelm">链接清洗：分享前剥掉跟踪参数</string>
+    <string name="reference_linksheet">系统「用什么打开」的选择器</string>
+    <string name="reference_taplus">淘宝 / 天猫分享链接还原</string>
+    <string name="reference_taplus_bridge">淘宝链接跳转的另两种实现</string>
+    <string name="reference_exlink">外链中转还原</string>
+    <string name="reference_ghostshare">分享链接的中转还原</string>
+    <string name="reference_smsforwarder">短信转发与验证码规则包</string>
+    <string name="reference_keios">应用内网页容器的接管思路</string>
+    <string name="reference_hyperportal">拖动交互（目前在用这个模块）</string>
+    <string name="reference_xinyi">验证码与短信拦截的能力来源</string>
     <string name="home_credits">原作者 %1$s　·　当前维护 %2$s</string>
     <string name="requirement_module">模块连接</string>
     <string name="requirement_disconnected">未连接</string>
@@ -660,9 +674,8 @@
     <string name="settings_sms_code_blocked">不自动填入的应用</string>
     <string name="settings_sms_code_blocked_summary">已排除 %1$d 个，点进去可增删</string>
     <string name="settings_sms_code_blocked_none">未排除任何应用</string>
-    <string name="sms_code_blocked_pick_title">选择要排除的应用</string>
     <string name="settings_sms_code_keywords">自定义关键词</string>
-    <string name="settings_sms_code_keywords_summary">内置 41 个关键词之外，再补你自己的写法，逗号分隔</string>
+    <string name="settings_sms_code_keywords_summary">内置 41 个之外再补你自己的写法，逗号分隔；云端短信关键词包也追加到这里。单条规则的关键词在规则页的验证码提取里改</string>
     <string name="settings_sms_code_keywords_count">已添加 %1$d 个</string>
     <string name="sms_code_keywords_hint">例如：口令，校验值，取件码</string>
     <string name="settings_sms_code_pattern">验证码正则</string>
@@ -744,9 +757,12 @@
 
     <!-- 设置页分组 -->
     <string name="settings_section_notify">通知与验证码</string>
+    <string name="settings_section_sms">验证码与邮件</string>
     <string name="settings_section_behaviour">跳转行为</string>
     <string name="settings_section_appearance">界面与外观</string>
     <string name="settings_section_maintenance">维护与诊断</string>
+    <string name="settings_section_backup">备份与迁移</string>
+    <string name="settings_block_chip_label">分段</string>
 
     <!-- 设置备份 -->
     <string name="settings_backup_import">导入备份或规则包</string>
@@ -832,8 +848,6 @@
     <string name="diagnostics_report_link_on">点链接拦截：已开启，%1$d 个应用 · 最近接管 %2$s</string>
     <string name="diagnostics_report_link_never">点链接拦截：已开启，%1$d 个应用 · 还没接管过</string>
     <string name="toast_share_failed">没有可用的分享入口</string>
-    <string name="settings_about">关于</string>
-    <string name="settings_about_summary">版本 %1$s · 原作者 1812z</string>
     <string name="settings_search_hint">搜索设置</string>
     <string name="settings_search_empty">没有匹配的设置项</string>
     <string name="settings_backup_not_ours">这不是 HyperCopy 的备份文件</string>

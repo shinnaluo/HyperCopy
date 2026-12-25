@@ -57,6 +57,14 @@ internal class AppSettingsState(private val repository: SettingsRepository) {
         mailCodeEnabled = repository.readMailCodeEnabled()
     }
 
+    /**
+     * 「不自动填入的应用」这一条同理：名单在独立页面上改，回设置页时那张卡的
+     * 「已排除 N 个」要跟着变，不然刚勾完还是旧数字。
+     */
+    fun syncSmsCodeBlockedApps() {
+        smsCodeBlockedApps = repository.readSmsCodeBlockedApps()
+    }
+
     /** 按磁盘上的值整体重读一遍：导入备份、恢复默认之后用，别让界面停在旧开关上。 */
     fun reload() {
         logLevel = repository.readLogLevel()

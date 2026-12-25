@@ -6,10 +6,14 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,7 +50,10 @@ import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.ui.activities.JumpHistoryActivity
 import io.github.hypercopy.ui.components.eventKindLabel
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
+import io.github.hypercopy.ui.components.SettingsArrow
+import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.framework.AppTimeText
+import io.github.hypercopy.ui.framework.DialogListMaxHeight
 import io.github.hypercopy.ui.framework.PageBottomInset
 import io.github.hypercopy.ui.framework.PagePadding
 import io.github.hypercopy.ui.framework.SpacingMd
@@ -70,6 +77,7 @@ import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun HomePage(
@@ -114,6 +122,7 @@ fun HomePage(
     var latestCode by remember { mutableStateOf<EventEntry?>(null) }
     // 「看得到却没提取出来」的条数：验证码失败本来就是静默的，不摆在首页等于没有
     var missSummary by remember { mutableStateOf(CodeMissSummary(0, 0)) }
+    var showReferenceProjects by remember { mutableStateOf(false) }
 
     fun refreshPermissionStatus(requestCurrentModePermission: Boolean) {
         // 这一批全要问系统：电池白名单、通知开关、AppOps、PackageManager、prefs。
@@ -254,6 +263,13 @@ fun HomePage(
                     summary = stringResource(R.string.original_author_project_summary),
                     onClick = { uriHandler.openUri(ORIGINAL_PROJECT_URL) },
                 )
+                // 参考项目不止一两个，直接铺在首页会把下面几屏全占掉，收进一张表里点开看
+                SettingsActionWithArrow(
+                    icon = MiuixIcons.Community,
+                    title = stringResource(R.string.reference_projects),
+                    summary = stringResource(R.string.reference_projects_summary, REFERENCE_PROJECTS.size),
+                    onClick = { showReferenceProjects = true },
+                )
             }
         }
         item {
@@ -266,6 +282,16 @@ fun HomePage(
             )
         }
     }
+
+    if (showReferenceProjects) {
+        ReferenceProjectsDialog(
+            onDismiss = { showReferenceProjects = false },
+            onOpen = { url ->
+                showReferenceProjects = false
+                uriHandler.openUri(url)
+            },
+        )
+    }
 }
 
 
@@ -273,6 +299,116 @@ private const val HOME_PAGE_URL = "https://github.com/shinnaluo/HyperCopy"
 private const val ORIGINAL_PROJECT_URL = "https://github.com/1812z/HyperCopy"
 private const val ORIGINAL_AUTHOR_NAME = "1812z"
 private const val CURRENT_MAINTAINER_NAME = "shinnaluo"
+
+/**
+ * 参考项目：这几轮对照过的开源实现。
+ *
+ * 放在「原作者项目」下面而不是散在 README 里——真正影响这个模块做法的东西（链接中转还原、
+ * 关键词包、网页容器接管）多半来自这些项目，用户想知道「这个功能学谁的」时抬手就能看到。
+ * 名字与仓库 slug 分开存：slug 直接显示在副标题里，点一行跳过去不用再猜是不是同名仓库。
+ */
+private class ReferenceProject(
+    val name: String,
+    val slug: String,
+    val summaryRes: Int,
+    val url: String,
+)
+
+private val REFERENCE_PROJECTS = listOf(
+    ReferenceProject(
+        name = "Tarnhelm",
+        slug = "lz233/Tarnhelm",
+        summaryRes = R.string.reference_tarnhelm,
+        url = "https://github.com/lz233/Tarnhelm",
+    ),
+    ReferenceProject(
+        name = "LinkSheet",
+        slug = "LinkSheet/LinkSheet",
+        summaryRes = R.string.reference_linksheet,
+        url = "https://github.com/LinkSheet/LinkSheet",
+    ),
+    ReferenceProject(
+        name = "TaplusExtension",
+        slug = "buffcow/TaplusExtension",
+        summaryRes = R.string.reference_taplus,
+        url = "https://github.com/buffcow/TaplusExtension",
+    ),
+    ReferenceProject(
+        name = "TaplusBridge",
+        slug = "shirasakihimechan/TaplusBridge",
+        summaryRes = R.string.reference_taplus_bridge,
+        url = "https://github.com/shirasakihimechan/TaplusBridge",
+    ),
+    ReferenceProject(
+        name = "TaplusBridge",
+        slug = "yudigaga/TaplusBridge",
+        summaryRes = R.string.reference_taplus_bridge,
+        url = "https://github.com/yudigaga/TaplusBridge",
+    ),
+    ReferenceProject(
+        name = "exlinkdev",
+        slug = "SoL01St/exlinkdev",
+        summaryRes = R.string.reference_exlink,
+        url = "https://github.com/SoL01St/exlinkdev",
+    ),
+    ReferenceProject(
+        name = "GhostShare",
+        slug = "BS1388/GhostShare",
+        summaryRes = R.string.reference_ghostshare,
+        url = "https://github.com/BS1388/GhostShare",
+    ),
+    ReferenceProject(
+        name = "SmsForwarder",
+        slug = "pppscn/SmsForwarder",
+        summaryRes = R.string.reference_smsforwarder,
+        url = "https://github.com/pppscn/SmsForwarder",
+    ),
+    ReferenceProject(
+        name = "KeiOS",
+        slug = "hosizoraru/KeiOS",
+        summaryRes = R.string.reference_keios,
+        url = "https://github.com/hosizoraru/KeiOS",
+    ),
+    ReferenceProject(
+        name = "HyperPortal",
+        slug = "Leaf-tk/HyperPortal",
+        summaryRes = R.string.reference_hyperportal,
+        url = "https://github.com/Leaf-tk/HyperPortal",
+    ),
+    ReferenceProject(
+        name = "信驿 Relay",
+        slug = "xinyi-relay",
+        summaryRes = R.string.reference_xinyi,
+        url = "https://gitlab.com/magisk3171/xinyi-relay",
+    ),
+)
+
+/** 参考项目表：一行一个，点开即跳 GitHub / GitLab。 */
+@Composable
+private fun ReferenceProjectsDialog(onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+    WindowDialog(
+        title = stringResource(R.string.reference_projects_title),
+        summary = stringResource(R.string.reference_projects_note),
+        show = true,
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = DialogListMaxHeight)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            REFERENCE_PROJECTS.forEach { project ->
+                SettingsRow(
+                    title = project.name,
+                    summary = stringResource(project.summaryRes) + " · " + project.slug,
+                    onClick = { onOpen(project.url) },
+                    trailing = { SettingsArrow() },
+                )
+            }
+        }
+    }
+}
 
 /** 首页要显示的系统状态，一次问齐：以前散在 ON_RESUME 观察者里逐条调，全跑在主线程。 */
 internal data class HomeStatus(

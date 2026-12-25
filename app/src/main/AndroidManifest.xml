@@ -136,6 +136,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.activities.SmsCodeBlockedAppsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.activities.RuleDiagnosticsActivity"
             android:exported="false" />
 

@@ -93,6 +93,20 @@
     <string name="open_home_page_summary">GitHub · shinnaluo/HyperCopy</string>
     <string name="original_author_project">Original project</string>
     <string name="original_author_project_summary">GitHub · 1812z/HyperCopy</string>
+    <string name="reference_projects">Reference projects</string>
+    <string name="reference_projects_summary">%1$d of them: link relay, link cleanup, codes, interaction</string>
+    <string name="reference_projects_title">Reference projects</string>
+    <string name="reference_projects_note">Ideas, rule models and implementation details borrowed from these; tap a row to open GitHub</string>
+    <string name="reference_tarnhelm">Link cleanup: strip tracking parameters before sharing</string>
+    <string name="reference_linksheet">A picker for the system "open with" chooser</string>
+    <string name="reference_taplus">Restoring Taobao / Tmall share links</string>
+    <string name="reference_taplus_bridge">Two more takes on jumping Taobao links</string>
+    <string name="reference_exlink">Unwrapping link relays</string>
+    <string name="reference_ghostshare">Unwrapping shared links</string>
+    <string name="reference_smsforwarder">SMS forwarding and code rule packs</string>
+    <string name="reference_keios">Taking over an app’s in-app web container</string>
+    <string name="reference_hyperportal">Drag interaction (the module I use for it)</string>
+    <string name="reference_xinyi">Where the code extraction and SMS blocking came from</string>
     <string name="home_credits">Original author %1$s · Maintained by %2$s</string>
     <string name="requirement_module">Module</string>
     <string name="requirement_disconnected">Not connected</string>
@@ -606,9 +620,8 @@
     <string name="settings_sms_code_blocked">Apps without auto fill</string>
     <string name="settings_sms_code_blocked_summary">%1$d app(s) excluded, tap to edit</string>
     <string name="settings_sms_code_blocked_none">No app excluded</string>
-    <string name="sms_code_blocked_pick_title">Pick an app to exclude</string>
     <string name="settings_sms_code_keywords">Custom keywords</string>
-    <string name="settings_sms_code_keywords_summary">Extra keywords on top of the built-in 41, comma separated</string>
+    <string name="settings_sms_code_keywords_summary">Extra keywords on top of the built-in 41, comma separated; cloud SMS keyword packs land here too. Per-rule keywords live in the code rules on the rules page</string>
     <string name="settings_sms_code_keywords_count">%1$d added</string>
     <string name="sms_code_keywords_hint">e.g. passcode, pickup code</string>
     <string name="settings_sms_code_pattern">Code regex</string>
@@ -716,9 +729,12 @@
 
     <!-- Settings sections -->
     <string name="settings_section_notify">Notifications &amp; codes</string>
+    <string name="settings_section_sms">Codes &amp; mail</string>
     <string name="settings_section_behaviour">Jump behaviour</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_maintenance">Maintenance</string>
+    <string name="settings_section_backup">Backup &amp; transfer</string>
+    <string name="settings_block_chip_label">Section</string>
 
     <!-- Settings backup -->
     <string name="settings_backup_import">Import backup or rules</string>
@@ -765,8 +781,6 @@
     <string name="diagnostics_report_link_on">Link interception: on, %1$d app(s) · last takeover %2$s</string>
     <string name="diagnostics_report_link_never">Link interception: on, %1$d app(s) · nothing taken over yet</string>
     <string name="toast_share_failed">No app to share with</string>
-    <string name="settings_about">About</string>
-    <string name="settings_about_summary">Version %1$s · original author 1812z</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No matching settings</string>
     <string name="settings_backup_not_ours">This is not a HyperCopy backup file</string>

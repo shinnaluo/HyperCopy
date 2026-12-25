@@ -1,14 +1,25 @@
 package io.github.hypercopy.ui.pages.settings
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
-import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
+import io.github.hypercopy.ui.components.SettingsRow
+import io.github.hypercopy.ui.framework.IconSizeSm
+import io.github.hypercopy.ui.pages.rules.FilterSelectChip
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.Check
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 设置页的六段内容，以及各自的搜索关键词。
@@ -60,12 +71,74 @@ internal val SettingsMaintenanceKeywords =
 
 internal val SettingsBackupKeywords = BackupCardText
 
+/**
+ * 设置页的六个功能块：分段选择器、搜索命中时的段标题、每段的关键词，全都读这一张表。
+ *
+ * 以前六段一路排在一屏里，加两行就要多滑半屏；现在一段一屏，顶上那个选择器和规则页的
+ * 「分类：网盘类 ▾」同一套交互——点开列出来，选完自动收起。
+ */
+internal enum class SettingsBlock(val titleRes: Int, val keywords: IntArray) {
+    Notify(R.string.settings_section_notify, SettingsNotifyKeywords),
+    Sms(R.string.settings_section_sms, SettingsSmsKeywords),
+    Jump(R.string.settings_section_behaviour, SettingsJumpKeywords),
+    Appearance(R.string.settings_section_appearance, SettingsAppearanceKeywords),
+    Maintenance(R.string.settings_section_maintenance, SettingsMaintenanceKeywords),
+    Backup(R.string.settings_section_backup, SettingsBackupKeywords),
+}
+
+/** 选择器：左边是「分段：验证码与邮件」，点一下在下面展开选项卡片。 */
+@Composable
+internal fun SettingsBlockBar(
+    currentLabel: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        FilterSelectChip(
+            label = stringResource(R.string.settings_block_chip_label),
+            value = currentLabel,
+            expanded = expanded,
+            onClick = onToggle,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** 展开后的分段列表：一行一段，当前段末尾带勾。 */
+@Composable
+internal fun SettingsBlockPanel(
+    selectedTitleRes: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val blocks = SettingsBlock.entries
+    Card(modifier = Modifier.fillMaxWidth()) {
+        blocks.forEachIndexed { index, block ->
+            SettingsRow(
+                title = stringResource(block.titleRes),
+                summary = "",
+                onClick = { onSelect(index) },
+                trailing = if (block.titleRes == selectedTitleRes) {
+                    {
+                        Icon(
+                            imageVector = MiuixIcons.Basic.Check,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(IconSizeSm),
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
 internal fun LazyListScope.settingsNotifySection(
     values: SettingsValues,
     callbacks: SettingsCallbacks,
     jumpNotificationModeOptions: List<JumpNotificationModeOption>,
 ) {
-    item { GroupHeader(stringResource(R.string.settings_section_notify)) }
     item {
         NotifySettingsCard(
             jumpNotificationMode = values.jumpNotificationMode,
@@ -87,7 +160,7 @@ internal fun LazyListScope.settingsSmsSection(
     fillDelayOptions: List<FillDelayOption>,
     charDelayOptions: List<FillDelayOption>,
     notifyMinutesOptions: List<NotifyMinutesOption>,
-    onOpenBlockedPicker: () -> Unit,
+    onOpenBlockedApps: () -> Unit,
     onOpenKeywordsDialog: () -> Unit,
     onOpenPatternDialog: () -> Unit,
 ) {
@@ -123,7 +196,7 @@ internal fun LazyListScope.settingsSmsSection(
             onSmsCodeCharDelayChange = callbacks.onSmsCodeCharDelayChange,
             onSmsCodeAutoSubmitChange = callbacks.onSmsCodeAutoSubmitChange,
             onSmsCodeNotifyMinutesChange = callbacks.onSmsCodeNotifyMinutesChange,
-            onOpenBlockedPicker = onOpenBlockedPicker,
+            onOpenBlockedApps = onOpenBlockedApps,
             onOpenKeywordsDialog = onOpenKeywordsDialog,
             onOpenPatternDialog = onOpenPatternDialog,
             onOpenSmsCodeGuard = callbacks.onOpenSmsCodeGuard,
@@ -144,7 +217,6 @@ internal fun LazyListScope.settingsJumpSection(
     callbacks: SettingsCallbacks,
     clonedAppUserOptions: List<ClonedAppUserOption>,
 ) {
-    item { GroupHeader(stringResource(R.string.settings_section_behaviour)) }
     item {
         JumpSettingsCard(
             stripTrackingParams = values.stripTrackingParams,
@@ -168,7 +240,6 @@ internal fun LazyListScope.settingsAppearanceSection(
     values: SettingsValues,
     callbacks: SettingsCallbacks,
 ) {
-    item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
     item {
         AppearanceSettingsCard(
             onOpenTheme = callbacks.onOpenTheme,
@@ -184,10 +255,7 @@ internal fun LazyListScope.settingsMaintenanceSection(
     values: SettingsValues,
     callbacks: SettingsCallbacks,
     logLevelOptions: List<LogLevelOption>,
-    versionLabel: String,
-    onOpenAbout: () -> Unit,
 ) {
-    item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
     item {
         MaintenanceSettingsCard(
             onOpenDiagnostics = callbacks.onOpenDiagnostics,
@@ -196,8 +264,6 @@ internal fun LazyListScope.settingsMaintenanceSection(
             onLogLevelChange = callbacks.onLogLevelChange,
             autoCheckUpdate = values.autoCheckUpdate,
             onAutoCheckUpdateChange = callbacks.onAutoCheckUpdateChange,
-            versionLabel = versionLabel,
-            onOpenAbout = onOpenAbout,
         )
     }
 }

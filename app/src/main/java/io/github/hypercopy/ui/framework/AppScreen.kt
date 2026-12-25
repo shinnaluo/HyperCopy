@@ -132,6 +132,7 @@ fun AppScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 smsCodeNotifyGranted = smsCodeNotifyAllowed(context)
                 settingsState.syncMailCodeEnabled()
+                settingsState.syncSmsCodeBlockedApps()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
