@@ -50,10 +50,7 @@ class ManifestExportSurfaceTest {
      *
      * `LinkProbeReceiver` 是点链接判定的诊断落点：广播由 system_server 里的 hook 发出，
      * 系统进程不持本应用自定义权限，签名级权限挡不住伪造也挡不住它，所以只能导出。
-     * 它只往诊断流水里写一条记录（结论、来源包、站点、extras 键名），不触发任何动作。
-     *
-     * `LinkInterceptRetryReceiver` 是改道的兜底通道：hook 从 system_server 起透明页被拒时，
-     * 退回让本应用进程起。它只接受一个 http/https 链接和一个来源包名，交回同一条透明页链路。
+     * 它只往诊断流水里写一条记录（结论、来源包、站点），不触发任何动作。
      */
     private val expectedExported = setOf(
         ".ui.framework.MainActivity",
@@ -64,7 +61,6 @@ class ManifestExportSurfaceTest {
         ".sms.SmsCodeReceiver",
         ".startup.BootReceiver",
         ".link.LinkProbeReceiver",
-        ".link.LinkInterceptRetryReceiver",
     )
 
     @Test

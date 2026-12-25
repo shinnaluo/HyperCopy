@@ -104,7 +104,7 @@
     <string name="reference_exlink">Unwrapping link relays</string>
     <string name="reference_ghostshare">Unwrapping shared links</string>
     <string name="reference_smsforwarder">SMS forwarding and code rule packs</string>
-    <string name="reference_keios">Taking over an app’s in-app web container</string>
+    <string name="reference_keios">UI alignment and interaction reference</string>
     <string name="reference_hyperportal">Drag interaction (the module I use for it)</string>
     <string name="reference_xinyi">Where the code extraction and SMS blocking came from</string>
     <string name="home_credits">Original author %1$s · Maintained by %2$s</string>
@@ -834,16 +834,12 @@
     <string name="diagnostics_link_last">Last takeover: %1$s</string>
     <string name="diagnostics_link_never">No link taken over yet</string>
     <string name="diagnostics_link_attempts_title">Recent decisions (including skipped)</string>
-    <string name="diagnostics_link_attempt_detail">Detail: %1$s</string>
-    <string name="diagnostics_link_verdict_launch_failed">takeover failed (overlay did not open)</string>
     <string name="diagnostics_link_verdict_ok">taken over</string>
-    <string name="diagnostics_link_verdict_no_url">no link found</string>
     <string name="diagnostics_link_verdict_no_rule">no rule matched</string>
-    <string name="diagnostics_link_verdict_browser_only">only browser fallback matched</string>
     <string name="diagnostics_link_verdict_policy">blocked by another check</string>
     <string name="diagnostics_link_verdict_excluded">allowed by per-app exclusion</string>
     <string name="diagnostics_link_verdict_unknown">unknown verdict</string>
-    <string name="diagnostics_link_hint">After enabling it, tap a link in one of the selected apps, then refresh this card. A timestamp means the hook is running; if it never appears, confirm in LSPosed that this module is enabled, then reboot the scope. Links an app opens in its own web view (like links tapped in WeChat) are taken over only when the matched rule points at a specific app; a browser fallback rule will not pop them out.</string>
+    <string name="diagnostics_link_hint">After enabling it, tap a link in one of the selected apps, then refresh this card. A timestamp means the hook is running; if it never appears, confirm in LSPosed that this module is enabled, then reboot the scope. Only links an app hands to the system (ACTION_VIEW) are taken over; links opened inside an app\'s own web view are left alone.</string>
     <string name="diagnostics_fill_probe">Code filling</string>
     <string name="diagnostics_fill_off">Off — codes only go to the clipboard and a notification</string>
     <string name="diagnostics_fill_on">On — incoming codes are typed into the focused field</string>
@@ -904,7 +900,7 @@
     <string name="event_detail_target_disabled">Target app is disabled: %1$s → %2$s</string>
     <string name="quick_entry_empty">Nothing to handle</string>
     <string name="link_intercept">Intercept link taps</string>
-    <string name="link_intercept_summary">When you tap a web link in a selected app, rules get the first chance; unmatched links open as usual. Pages an app opens in its own browser (like links tapped in WeChat) are taken over only when a rule points at a specific app</string>
+    <string name="link_intercept_summary">When you tap a web link in a selected app, rules get the first chance; unmatched links open as usual. Only links an app hands to the system are taken over — pages an app opens in its own browser (like links tapped in WeChat) are left alone.</string>
     <string name="link_intercept_apps">Intercept in which apps</string>
     <string name="link_intercept_apps_summary">Only links tapped in these apps are taken over. Leave it empty to intercept nothing</string>
     <string name="link_intercept_exclusions">Exclusions per app</string>

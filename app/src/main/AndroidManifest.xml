@@ -213,14 +213,6 @@
              没有可用签名权限（系统进程不持本应用自定义权限），只靠动作名 + 结论非空挡一下；
              写进去的只是诊断流水，最坏情况是伪造几条无用记录。 -->
         <receiver
-            android:name=".link.LinkInterceptRetryReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="io.github.hypercopy.action.LINK_INTERCEPT_RETRY" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
             android:name=".link.LinkProbeReceiver"
             android:exported="true">
             <intent-filter>

@@ -52,18 +52,6 @@ class HookTriggerIndexTest {
     }
 
     @Test
-    fun `只有具体 App 那份索引认得，才算接管理由`() {
-        // 两份索引的分工：全量那份给「扔给系统」的跳转，具体 App 那份给「应用自己的网页容器」。
-        // 浏览器兜底那条 `https?://` 只会出现在前者里。
-        val all = HookTriggerIndex.compile(listOf("https?://.*", "github\\.com"))
-        val specific = HookTriggerIndex.compile(listOf("github\\.com"))
-        val page = "https://mp.weixin.qq.com/s/abc"
-        assertTrue(all.matches(page))
-        assertFalse(specific.matches(page))
-        assertTrue(specific.matches("https://github.com/hosizoraru/KeiOS"))
-    }
-
-    @Test
     fun `组合条件要几段都在才算命中`() {
         // App 侧按 `&&` 判「都出现」，hook 侧粗筛必须同口径：否则 App 里测试能命中、
         // 实际复制却因为粗筛没放过而不跳

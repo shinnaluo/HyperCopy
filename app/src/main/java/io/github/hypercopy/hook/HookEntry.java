@@ -35,7 +35,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -48,26 +47,10 @@ public class HookEntry extends XposedModule {
     private static final String CLIPBOARD_SERVICE_CLASS = "com.android.server.clipboard.ClipboardService";
     private static final String ATMS_CLASS = "com.android.server.wm.ActivityTaskManagerService";
     private static final String LINK_INTERCEPT_ACTIVITY_CLASS = "io.github.hypercopy.clipboard.handling.LinkInterceptActivity";
-    private static final String WEBVIEW_CLASS = "android.webkit.WebView";
-    /** 推迟安装 WebView 观察者的时间：避开目标应用的首屏。 */
-    private static final long WEBVIEW_OBSERVER_DELAY_MILLIS = 3000L;
     /** 输入法服务：拿当前焦点输入框的 `EditorInfo`，用来判断「现在能不能填、要不要替你提交」。 */
     private static final String IMMS_CLASS = "com.android.server.inputmethod.InputMethodManagerService";
     /** ATMS 起来得比剪贴板服务晚一些，点链接拦截单独给一份重试预算。 */
     private static final int LINK_HOOK_RETRY_LIMIT = 30;
-    /**
-     * 从 Intent extras 里找链接时最多展开多少个键。
-     *
-     * 这条路只在「应用开自己的网页容器」上走，extras 通常就几个键；设个上限是为了不去拆
-     * 那些顺手塞了整篇聊天记录的分享 Intent。已知键名（rawUrl / url 等）优先，排在前面的不会漏。
-     */
-    private static final int MAX_LINK_EXTRA_KEYS = 24;
-
-    /** 内嵌 Bundle 最多看几个：正常 App 也就一两个参数包，再多就不是「这次要打开的网页」了。 */
-    private static final int MAX_NESTED_BUNDLES = 3;
-
-    /** 探针里最多带几个键名：诊断页一行放不下更多，也够了。 */
-    private static final int MAX_PROBE_KEYS = 16;
     private static final String RECEIVER_CLASS = "io.github.hypercopy.clipboard.handling.ClipboardTextReceiver";
     private static final String SMS_BRIDGE_RECEIVER_CLASS = "io.github.hypercopy.sms.SmsCodeBridgeReceiver";
     private static final String SMS_RECEIVED_ACTION = "android.provider.Telephony.SMS_RECEIVED";
@@ -104,7 +87,6 @@ public class HookEntry extends XposedModule {
     private boolean hooksInstalled = false;
     private boolean clearReceiverRegistered = false;
     private boolean replaceReceiverRegistered = false;
-    private boolean webViewObserverInstalled = false;
     private boolean smsReceiverRegistered = false;
     private boolean deleteSmsRegistered = false;
     private boolean writeClipboardRegistered = false;
@@ -124,13 +106,6 @@ public class HookEntry extends XposedModule {
     }
     /** 触发索引：App 同步过来的启用规则触发正则，先在系统进程里粗筛。 */
     private volatile HookTriggerIndex triggerIndex = HookTriggerIndex.EMPTY;
-    /**
-     * 上面那份触发索引的子集：只含**指向具体 App** 的规则（目标不是通用浏览器）。
-     *
-     * 只服务「应用开自己的网页容器」这一条路：那里只有「用户想直接去某个 App」才算接管理由。
-     * 拿全量索引去判会把浏览器兜底也算命中，微信里每个网页都会被弹出去。
-     */
-    private volatile HookTriggerIndex appTriggerIndex = HookTriggerIndex.EMPTY;
     private volatile boolean triggerMatchAll = true;
     private boolean triggerReceiverRegistered = false;
     /** 上一次装载的触发索引指纹：内容没变就不重新编译几十条正则。 */
@@ -206,98 +181,6 @@ public class HookEntry extends XposedModule {
         installEditorProbeWithRetry(param.getClassLoader(), "onSystemServerStarting", 0);
     }
 
-    /**
-     * 被 hook 的应用进程（不是 system_server）加载完时的入口：给 WebView 装一个观察者。
-     *
-     * 为什么需要它：`ActivityTaskManagerService.startActivity` 只看得到「要跳出去」的那一下。
-     * 微信里点公众号文章、QQ 里点商品卡片，很多是在同进程的 WebView 里换页面，根本不走
-     * startActivity，system_server 那边一无所知。要在 App 自己的进程里装 hook 才看得见。
-     *
-     * 判不判的依据是随包内置的分享域名表（[WebViewLinkPolicy]），不读任何配置——
-     * 这个进程读不到我们的规则配置（LSPosed 的远程 prefs 只对 system_server 放行），
-     * 与其去猜一个读不到的名单，不如只截「本来就是要跳 App」的那批域名。
-     *
-     * 前置条件：用户把这个应用加进 LSPosed 作用域。没加就根本不会走到这里。
-     */
-    @Override
-    public void onPackageLoaded(@NonNull PackageLoadedParam param) {
-        try {
-            String packageName = param.getPackageName();
-            if (packageName == null || Config.APPLICATION_ID.equals(packageName)) return;
-            // 推迟一点再装：这个回调发生在应用冷启动的早期，装 hook 不该抢在首屏前面
-            new Handler(Looper.getMainLooper()).postDelayed(
-                () -> installWebViewObserver(packageName),
-                WEBVIEW_OBSERVER_DELAY_MILLIS
-            );
-        } catch (Throwable throwable) {
-            logWarn("webview observer setup failed", throwable);
-        }
-    }
-
-    private void installWebViewObserver(String packageName) {
-        if (webViewObserverInstalled) return;
-        try {
-            Class<?> webViewClass = Class.forName(WEBVIEW_CLASS, false, classLoaderOf());
-            int hookedCount = 0;
-            for (Method method : webViewClass.getDeclaredMethods()) {
-                if (!"loadUrl".equals(method.getName())) continue;
-                Class<?>[] parameterTypes = method.getParameterTypes();
-                if (parameterTypes.length == 0 || parameterTypes[0] != String.class) continue;
-                // 只认 loadUrl(String) 与 loadUrl(String, Map)：其余重载（byte[] 之类）不是网页地址
-                if (parameterTypes.length > 2) continue;
-                method.setAccessible(true);
-                logDebug("hook WebView method: " + method.toGenericString());
-                hook(method).setId("hypercopy_webview_" + method.toGenericString()).intercept(chain -> {
-                    String url = null;
-                    try {
-                        Object raw = chain.getArgs().get(0);
-                        if (raw instanceof String) url = (String) raw;
-                    } catch (Throwable ignored) {
-                    }
-                    if (!io.github.hypercopy.link.WebViewLinkPolicy.INSTANCE.shouldTakeOver(url)) {
-                        return chain.proceed();
-                    }
-                    openInterceptPage(packageName, url);
-                    // 不往下走：原来的 loadUrl 会把页面装进 App 自己的 WebView，
-                    // 用户会看到「链接在微信里打开了一半，又跳到目标 App」，两边都动过
-                    return null;
-                });
-                hookedCount++;
-            }
-            webViewObserverInstalled = hookedCount > 0;
-            logDebug("webview observer installed for " + packageName + ": " + hookedCount);
-        } catch (Throwable throwable) {
-            logWarn("install webview observer failed for " + packageName, throwable);
-        }
-    }
-
-    /** 这个进程里 `WebView` 由 boot classloader 加载，用哪个 loader 都能拿到同一个 Class。 */
-    private ClassLoader classLoaderOf() {
-        ClassLoader loader = HookEntry.class.getClassLoader();
-        return loader != null ? loader : ClassLoader.getSystemClassLoader();
-    }
-
-    /** 把这一跳交给透明页，走和「点链接」完全相同的处理链路。 */
-    private void openInterceptPage(String callerPackage, String url) {
-        try {
-            Context context = hostAppContext();
-            if (context == null) return;
-            Intent redirect = new Intent(Intent.ACTION_VIEW);
-            redirect.setClassName(Config.APPLICATION_ID, LINK_INTERCEPT_ACTIVITY_CLASS);
-            redirect.putExtra(Config.EXTRA_LINK_INTERCEPT_URL, url);
-            redirect.putExtra(Config.EXTRA_LINK_INTERCEPT_CALLER, callerPackage);
-            redirect.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(redirect);
-            logDebug("webview redirect: caller=" + callerPackage + ", url=" + url);
-        } catch (Throwable throwable) {
-            logWarn("webview redirect failed", throwable);
-        }
-    }
-
-    /** 被 hook 的应用进程里拿自己的 Context（反射那套统一在 HookAppContext，这里只做转手）。 */
-    private static Context hostAppContext() {
-        return HookAppContext.current();
-    }
 
     private void installClipboardHooksWithRetry(ClassLoader classLoader, String source, int attempt) {
         if (hooksInstalled) return;
@@ -586,13 +469,10 @@ public class HookEntry extends XposedModule {
                         logWarn("link intercept decision failed", throwable);
                     }
                     if (redirect == null) return chain.proceed();
-                    // 不把改道塞回调用方的参数：那条路上任何一次启动失败都会原样抛回第三方
-                    // App，表现为「点了链接，App 直接闪退」（微信真机上就是这么挂的）。
-                    // 改成我们自己起，起不来就退回原调用——最坏是没接管，绝不会让别人的 App 崩。
-                    if (launchRedirect(resolveContext(chain.getThisObject()), redirect)) {
-                        return defaultReturn(method.getReturnType());
-                    }
-                    return chain.proceed();
+                    // 只换参数、不自己起：这条路上 uid 仍是发起方 App，它启动我们导出的透明页
+                    // 就是一次普通的应用间跳转，不需要任何系统权限。
+                    args[intentIndex] = redirect;
+                    return chain.proceed(args);
                 });
                 hookedCount++;
             }
@@ -733,19 +613,16 @@ public class HookEntry extends XposedModule {
     /**
      * 判定这条 `startActivity` 要不要改道；要改就返回我们的透明页 Intent，不要就返回 null。
      *
-     * 这里只做取值与构造，所有「该不该拦」的口径都在 [LinkInterceptPolicy] 里，那边有单测。
+     * 只认一种路径：`Intent.getData()` 有值的 `ACTION_VIEW`——App 把链接扔给系统，由外面挑谁来开。
      *
-     * 取值有两种来源，对应两条完全不同的点链接路径：
-     *
-     * 1. `Intent.getData()` 有值——App 把链接扔给系统（`ACTION_VIEW`），交由外面挑谁来开；
-     * 2. `getData()` 为空、组件指向 App 自己——它在开自己的网页容器，地址塞在 extras 里
-     *    （微信点聊天里链接就是这样，1.4.0 之前这条路完全拦不到）。
+     * 曾经还接过第二种「应用开自己的网页容器」（组件指向自己、地址塞在 extras 里，微信点聊天里的
+     * 链接就是这种）。1.7.4 去掉了：同一件事所有成熟实现（LinkChoice、AntiWebView）都是 hook
+     * 来源应用自己的进程做的，系统级这条路上既拿不到干净的链接语义，也会破坏「这次启动要拿结果」
+     * 的契约（真机上表现为微信闪退），而 system_server 以 uid 1000 去起别人的 Activity 本身就被拦。
      */
     private Intent buildLinkRedirectIntent(Context context, Intent intent) {
         if (context == null || intent == null) return null;
-        // 便宜的闸门先走一遍：这条回调在**每一条** startActivity 上都会跑，
-        // 后面「摊平 extras」那一步会真的去解包 Bundle，不能让它落在无关的应用上。
-        // 判定口径不在这里定（都在 LinkInterceptPolicy 里），这只是同一组条件的提前短路。
+        // 便宜的闸门先走一遍：这条回调在**每一条** startActivity 上都会跑
         if (!linkInterceptEnabled) return null;
         Set<String> packages = linkInterceptPackages;
         if (packages.isEmpty()) return null;
@@ -759,46 +636,22 @@ public class HookEntry extends XposedModule {
         ComponentName component = intent.getComponent();
         String targetPackage = component == null ? null : component.getPackageName();
         android.net.Uri data = intent.getData();
-        // 组件指向发起方自己 = 它在开自己的网页容器。这条路上 Intent 可能带 data（`ACTION_VIEW`
-        // 指向自己的浏览器页），也可能什么都不带、地址只放在 extras 里（微信用的是后者）。
-        boolean selfContainer = targetPackage != null
-            && !callerPackage.isEmpty()
-            && targetPackage.equals(callerPackage);
-
-        String url;
-        String scheme;
-        if (data != null) {
-            url = data.toString();
-            scheme = data.getScheme();
-        } else {
-            // 没有 data 又不是「开自己的容器」：那更可能是分享、收藏、埋点，不该当成一次点链接
-            if (!selfContainer) return null;
-            Map<String, String> extras = stringExtrasOf(intent);
-            List<Map<String, String>> nested = nestedStringExtrasOf(intent);
-            url = HookExtraUrl.pickUrl(extras, nested);
-            if (url == null) {
-                // 最有价值的一条失败现场：说明这个 App 确实在开自己的容器，但我们没认出地址。
-                // 带上 extras 键名（不带值）就能看出它是换了键名，还是把地址放进了内嵌 Bundle。
-                probeLink(callerPackage, targetPackage, null, extras, LinkProbeVerdict.NO_URL);
-                return null;
-            }
-            scheme = url.regionMatches(true, 0, "https:", 0, 6) ? "https" : "http";
-        }
+        if (data == null) return null;
+        String url = data.toString();
+        String scheme = data.getScheme();
         if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) {
-            probeLink(callerPackage, targetPackage, null, null, LinkProbeVerdict.POLICY);
+            probeLink(callerPackage, targetPackage, null, LinkProbeVerdict.POLICY);
             return null;
         }
         // 「这个 App 里这条链接别管」：排除项比规则命中更贴近用户意图，先判掉，连粗筛都不用跑
         if (io.github.hypercopy.link.LinkInterceptExclusions.INSTANCE.excludedFor(
             linkInterceptExclusions, callerPackage, url)) {
             logDebug("link intercept skipped by exclusion: caller=" + callerPackage + ", url=" + url);
-            probeLink(callerPackage, targetPackage, url, null, LinkProbeVerdict.EXCLUDED);
+            probeLink(callerPackage, targetPackage, url, LinkProbeVerdict.EXCLUDED);
             return null;
         }
-        // 有没有规则认得这条链接：hook 手里只有触发正则，够回答「认不认识」。
-        // 自家的网页容器还多问一句「是不是去某个具体 App」，浏览器兜底不参与（见 LinkInterceptPolicy）。
+        // 有没有规则认得这条链接：hook 手里只有触发正则，够回答「认不认识」
         boolean triggerMatched = matchesAnyTrigger(url);
-        boolean appTargetMatched = selfContainer && matchesAppTrigger(url);
         boolean intercept = io.github.hypercopy.link.LinkInterceptPolicy.INSTANCE.shouldIntercept(
             linkInterceptEnabled,
             linkInterceptPackages,
@@ -809,8 +662,6 @@ public class HookEntry extends XposedModule {
             targetPackage,
             url,
             triggerMatched,
-            selfContainer,
-            appTargetMatched,
             // 排除项在上面已经先判过了（连粗筛都没跑），这里传 false
             false
         );
@@ -819,12 +670,7 @@ public class HookEntry extends XposedModule {
                 callerPackage,
                 targetPackage,
                 url,
-                null,
-                !triggerMatched
-                    ? LinkProbeVerdict.NO_RULE
-                    : (selfContainer && !appTargetMatched
-                        ? LinkProbeVerdict.BROWSER_ONLY
-                        : LinkProbeVerdict.POLICY)
+                triggerMatched ? LinkProbeVerdict.POLICY : LinkProbeVerdict.NO_RULE
             );
             return null;
         }
@@ -837,211 +683,14 @@ public class HookEntry extends XposedModule {
         if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0) {
             redirect.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
-        logDebug("link intercepted: caller=" + callerPackage + ", url=" + url
-            + ", selfContainer=" + selfContainer);
+        logDebug("link intercepted: caller=" + callerPackage + ", url=" + url);
+        probeLink(callerPackage, targetPackage, url, LinkProbeVerdict.OK);
         return redirect;
     }
 
-    /**
-     * 把 Intent 里「键 → 字符串值」的 extras 摊平。
-     *
-     * 先按已知键名直接取（`rawUrl` / `url` …），再扫其余键、最多 [MAX_LINK_EXTRA_KEYS] 个：
-     * 只取字符串、只取前若干个，这个方法在每条「应用开自己容器」的 startActivity 上都会跑，
-     * 没必要为了几个 Bitmap、Parcelable 把整个 Bundle 拆到底。
-     */
-    private java.util.Map<String, String> stringExtrasOf(Intent intent) {
-        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
-        android.os.Bundle extras;
-        try {
-            extras = intent.getExtras();
-        } catch (Throwable throwable) {
-            return values;
-        }
-        if (extras == null) return values;
-        // 已知键名先取：extras 里键一多，靠遍历顺序去撞很可能正好错过真正那个
-        for (String key : HookExtraUrl.PREFERRED_KEYS) {
-            try {
-                String value = extras.getString(key);
-                if (value != null) values.put(key, value);
-            } catch (Throwable ignored) {
-            }
-        }
-        try {
-            for (String key : extras.keySet()) {
-                if (values.size() >= MAX_LINK_EXTRA_KEYS) break;
-                if (values.containsKey(key)) continue;
-                Object value;
-                try {
-                    value = extras.get(key);
-                } catch (Throwable ignored) {
-                    continue;
-                }
-                if (value instanceof String) values.put(key, (String) value);
-            }
-        } catch (Throwable throwable) {
-            logWarn("read link extras failed", throwable);
-        }
-        return values;
-    }
-
-    /**
-     * 再摊平一层内嵌 Bundle。
-     *
-     * 有些客户端不把地址平铺在 Intent extras 里，而是 `putExtra(name, bundle)`。
-     * 只扫顶层等于完全不认这种写法，而表现和「没拿到地址」一模一样。
-     * 上限同样是「最多几个 Bundle、每个几项」：这条路在每条「开自己容器」的 startActivity 上都会跑。
-     */
-    private List<Map<String, String>> nestedStringExtrasOf(Intent intent) {
-        List<Map<String, String>> bundles = new ArrayList<>();
-        android.os.Bundle extras;
-        try {
-            extras = intent.getExtras();
-        } catch (Throwable throwable) {
-            return bundles;
-        }
-        if (extras == null) return bundles;
-        try {
-            for (String key : extras.keySet()) {
-                if (bundles.size() >= MAX_NESTED_BUNDLES) break;
-                Object value;
-                try {
-                    value = extras.get(key);
-                } catch (Throwable ignored) {
-                    continue;
-                }
-                if (!(value instanceof android.os.Bundle)) continue;
-                android.os.Bundle bundle = (android.os.Bundle) value;
-                Map<String, String> flat = new java.util.LinkedHashMap<>();
-                try {
-                    for (String innerKey : bundle.keySet()) {
-                        if (flat.size() >= MAX_LINK_EXTRA_KEYS) break;
-                        Object inner;
-                        try {
-                            inner = bundle.get(innerKey);
-                        } catch (Throwable ignored) {
-                            continue;
-                        }
-                        if (inner instanceof String) flat.put(innerKey, (String) inner);
-                    }
-                } catch (Throwable ignored) {
-                }
-                if (!flat.isEmpty()) bundles.add(flat);
-            }
-        } catch (Throwable throwable) {
-            logWarn("read nested link extras failed", throwable);
-        }
-        return bundles;
-    }
-
-    /**
-     * 由我们自己把透明页起起来，而不是改调用方的 Intent 参数。
-     *
-     * 改参数的做法把「启动失败」的后果留给了第三方 App：ATMS 抛什么，它就在
-     * `startActivity` 里接住什么，未捕获就是闪退。这里自己起，失败只是「没接管」。
-     *
-     * NEW_TASK 是必须的：system_server 不是 Activity，没这个标志系统直接拒。
-     * 透明页本身 `noHistory` + 独立 taskAffinity，一闪即走，不会留在最近任务里。
-     */
-    private boolean launchRedirect(Context context, Intent redirect) {
-        if (context == null || redirect == null) return false;
-        Intent copy = new Intent(redirect).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivityAsUserCompat(context, copy);
-            probeRedirectLaunched(redirect);
-            return true;
-        } catch (Throwable throwable) {
-            logWarn("link redirect launch failed", throwable);
-            // 异常类型和消息是关键线索：SecurityException / ActivityNotFound / 后台启动被拦，
-            // 三种原因的修法完全不同；`Permission Denial: ...` 那半句才是真正的原因。
-            probeLink(
-                redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER),
-                null,
-                redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_URL),
-                java.util.Collections.singletonMap(describeThrowable(throwable), ""),
-                LinkProbeVerdict.LAUNCH_FAILED
-            );
-            // 系统进程被拒不代表应用进程也被拒：让 App 自己再起一次，两条路都留痕
-            requestAppLaunch(context, redirect);
-            return false;
-        }
-    }
-
-    /**
-     * 以「发起方所在的用户」启动透明页。
-     *
-     * `startActivityAsUser` 和 `UserHandle` 的取用户方法都是 SystemApi，编译用的公开 SDK 里没有，
-     * 只能反射；反射不成就退回普通 `startActivity`（单用户机器上等价）。
-     * 分身场景不能直接用 system 上下文那句：那会开在用户 0，而发起方在 999，用户看到的是空白。
-     */
-    private static void startActivityAsUserCompat(Context context, Intent intent) throws Throwable {
-        java.lang.reflect.Method startAsUser = null;
-        Object user = null;
-        try {
-            Class<?> userHandle = Class.forName("android.os.UserHandle");
-            user = userHandle.getMethod("getUserHandleForUid", int.class).invoke(null, Binder.getCallingUid());
-            startAsUser = Context.class.getMethod("startActivityAsUser", Intent.class, userHandle);
-        } catch (Throwable ignored) {
-            // 拿不到 SystemApi 就当单用户处理，下面退回普通启动
-        }
-        if (startAsUser == null || user == null) {
-            context.startActivity(intent);
-            return;
-        }
-        try {
-            startAsUser.invoke(context, intent, user);
-        } catch (java.lang.reflect.InvocationTargetException invocation) {
-            // 反射会把真正的异常包一层：解开再抛，否则日志里全是 InvocationTargetException
-            throw invocation.getCause() == null ? invocation : invocation.getCause();
-        }
-    }
-
     /** 退回让 App 进程起透明页；广播本身失败就只在日志里留一条，用户侧什么都不变。 */
-    private void requestAppLaunch(Context context, Intent redirect) {
-        try {
-            Intent retry = new Intent(Config.ACTION_LINK_INTERCEPT_RETRY);
-            retry.setPackage(Config.APPLICATION_ID);
-            retry.putExtra(Config.EXTRA_LINK_INTERCEPT_URL, redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_URL));
-            retry.putExtra(Config.EXTRA_LINK_INTERCEPT_CALLER, redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER));
-            retry.addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
-            context.sendBroadcast(retry);
-        } catch (Throwable throwable) {
-            logWarn("ask app to launch redirect failed", throwable);
-        }
-    }
-
     /** 「异常名: 消息」，截到 160 字：诊断页一行放得下，又够看清 Permission Denial 的原文。 */
-    private static String describeThrowable(Throwable throwable) {
-        String message = throwable.getMessage();
-        String text = throwable.getClass().getSimpleName()
-            + (message == null || message.isEmpty() ? "" : ": " + message);
-        return text.length() > 160 ? text.substring(0, 159) + "…" : text;
-    }
-
     /** 接管真的成了：这一刻才写「已接管」。 */
-    private void probeRedirectLaunched(Intent redirect) {
-        probeLink(
-            redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_CALLER),
-            null,
-            redirect.getStringExtra(Config.EXTRA_LINK_INTERCEPT_URL),
-            null,
-            LinkProbeVerdict.OK
-        );
-    }
-
-    /**
-     * 吞掉这次调用时要还给调用方的返回值。
-     *
-     * 返回类型对不上比不接管更糟：`startActivityAsUser` 返回 int，塞 null 过去调用方
-     * 拆箱就 NPE，等于换个地方再崩一次。0 是 `START_SUCCESS`。
-     */
-    private static Object defaultReturn(Class<?> returnType) {
-        if (returnType == null || returnType == void.class || returnType == Void.class) return null;
-        if (returnType == int.class || returnType == Integer.class) return 0;
-        if (returnType == boolean.class || returnType == Boolean.class) return Boolean.TRUE;
-        if (returnType == long.class || returnType == Long.class) return 0L;
-        return null;
-    }
-
     /**
      * 把这次判定推给 App，落进诊断页的「点链接」卡片。
      *
@@ -1052,7 +701,6 @@ public class HookEntry extends XposedModule {
         String callerPackage,
         String targetPackage,
         String url,
-        Map<String, String> extras,
         String verdict
     ) {
         try {
@@ -1067,30 +715,11 @@ public class HookEntry extends XposedModule {
                 probe.putExtra(Config.EXTRA_LINK_PROBE_URL, url.length() > 256 ? url.substring(0, 256) : url);
                 probe.putExtra(Config.EXTRA_LINK_PROBE_HOST, hostOf(url));
             }
-            if (extras != null && !extras.isEmpty()) {
-                probe.putExtra(Config.EXTRA_LINK_PROBE_KEYS, joinKeys(extras.keySet()));
-            }
             probe.addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
             app.sendBroadcast(probe);
         } catch (Throwable throwable) {
             logWarn("link probe broadcast failed", throwable);
         }
-    }
-
-    /** extras 键名拼一串：只看键不看值，既不泄露内容，又足以判断「它换了哪个键」。 */
-    private static String joinKeys(Set<String> keys) {
-        StringBuilder builder = new StringBuilder();
-        int count = 0;
-        for (String key : keys) {
-            if (count >= MAX_PROBE_KEYS) {
-                builder.append(",…");
-                break;
-            }
-            if (count > 0) builder.append(',');
-            builder.append(key);
-            count++;
-        }
-        return builder.toString();
     }
 
     /** 只取站点，不取整条路径：诊断页显示用，也顺手省掉长 URL。 */
@@ -1127,16 +756,6 @@ public class HookEntry extends XposedModule {
      */
     private boolean matchesAnyTrigger(String value) {
         return triggerIndex.matches(value);
-    }
-
-    /**
-     * 这条链接有没有被「指向具体 App」的规则认出来。
-     *
-     * 只给「应用开自己的网页容器」用：那里必须区分「用户要直接去某个 App」（GitHub、淘宝）
-     * 和「只是被浏览器兜底规则认领」。后者接管等于把应用里每个网页都弹出去。
-     */
-    private boolean matchesAppTrigger(String value) {
-        return appTriggerIndex.matches(value);
     }
 
     /**
@@ -1235,28 +854,21 @@ public class HookEntry extends XposedModule {
                 public void onReceive(Context ctx, Intent intent) {
                     if (!Config.ACTION_SYNC_TRIGGERS.equals(intent.getAction())) return;
                     java.util.ArrayList<String> rawPatterns = intent.getStringArrayListExtra(Config.EXTRA_TRIGGER_PATTERNS);
-                    java.util.ArrayList<String> rawAppPatterns =
-                        intent.getStringArrayListExtra(Config.EXTRA_APP_TRIGGER_PATTERNS);
                     boolean matchAll = intent.getBooleanExtra(Config.EXTRA_TRIGGER_MATCH_ALL, true);
                     // 同一份触发列表在「连续复制几次」时会被反复下发（App 每次冷启动都同步一遍）。
                     // 先算指纹，一样就直接返回，省掉几十次 Pattern.compile 和一条大合并正则的编译。
-                    // 指纹要把「具体 App」那一份也算进去：规则只改了目标 App（浏览器 → GitHub）时，
-                    // 触发正则一个字都没变，漏算就会让旧的索引一直停在「谁都不算具体」。
-                    long fingerprint = fingerprintOf(rawPatterns, matchAll, rawAppPatterns);
+                    long fingerprint = fingerprintOf(rawPatterns, matchAll);
                     if (triggerIndexLoaded && fingerprint == triggerFingerprint) {
                         logDebug("trigger index unchanged, reuse compiled patterns");
                         return;
                     }
                     HookTriggerIndex updated = HookTriggerIndex.compile(rawPatterns);
-                    HookTriggerIndex updatedApp = HookTriggerIndex.compile(rawAppPatterns);
                     // 规则全空或一条都编译不出来时退回全量转发，宁可多唤醒也不漏跳
                     triggerMatchAll = updated.size == 0 || matchAll;
                     triggerIndex = updated;
-                    appTriggerIndex = updatedApp;
                     triggerFingerprint = fingerprint;
                     triggerIndexLoaded = true;
                     logDebug("trigger index synced, patterns=" + updated.size
-                        + ", appTarget=" + updatedApp.size
                         + ", matchAll=" + triggerMatchAll);
                 }
             }, filter, Config.PERMISSION_SYNC_TRIGGERS, null, Context.RECEIVER_EXPORTED);
@@ -1929,7 +1541,6 @@ public class HookEntry extends XposedModule {
         }
     }
 
-    
     /** 与 App 侧同构的轻量指纹：顺序敏感，只用来判断「这次下发和上次是不是同一份」。 */
     private static long fingerprintOf(java.util.List<String> rawPatterns, boolean matchAll) {
         long hash = 17L;
@@ -1939,20 +1550,6 @@ public class HookEntry extends XposedModule {
             }
         }
         return hash * 31L + (matchAll ? 1L : 0L);
-    }
-
-    private static long fingerprintOf(
-        java.util.List<String> rawPatterns,
-        boolean matchAll,
-        java.util.List<String> rawAppPatterns
-    ) {
-        long hash = fingerprintOf(rawPatterns, matchAll);
-        if (rawAppPatterns != null) {
-            for (String raw : rawAppPatterns) {
-                hash = hash * 31L + (raw == null ? 0 : raw.hashCode());
-            }
-        }
-        return hash;
     }
 
     /** 粗筛：没有一条触发正则命中就不必唤醒 App，直接丢掉本次剪贴板事件。 */

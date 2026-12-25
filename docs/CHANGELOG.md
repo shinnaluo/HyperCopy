@@ -1,3 +1,25 @@
+## 1.7.4 — 去掉「应用内网页容器接管」，点链接回到只认 ACTION_VIEW
+
+1.4.0 加的那条「应用开自己的网页容器时也接管」（微信点聊天里的链接）三轮都没做成：
+1.7.1 换掉调用方参数导致微信闪退，1.7.2 改用 system_server 自己起透明页，微信不崩了但
+每次都被 `SecurityException` 拒掉。对照同类实现（LinkChoice、AntiWebView、tg-x-link-opener）
+看，这条路**没有一个是系统级做的**，全是在来源应用进程里 hook；而 system_server 里既拿不到
+干净的链接语义，也破坏「这次启动要拿结果」的契约。这条能力整段撤回，不再留半套。
+
+- **判定回到只认 `ACTION_VIEW`**：`LinkInterceptPolicy` 去掉 selfContainer / appTargetMatched 两个口径。
+- **改道回到「只换参数」**：命中后把透明页 Intent 替换进调用方的参数里继续走原调用，uid 仍是发起方，
+  起我们的导出 Activity 不需要任何系统权限；1.7.2 的自启动与吞调用（`launchRedirect`、
+  `startActivityAsUser` 反射、返回值适配）整体删除。
+- **兜底通道撤回**：`LinkInterceptRetryReceiver` 与 `ACTION_LINK_INTERCEPT_RETRY` 删除，导出组件回到 7 个。
+- **同步索引瘦身**：不再下发「指向具体 App」的那份触发正则（`EXTRA_APP_TRIGGER_PATTERNS`）。
+- **诊断页收口**：判定结论只剩 已接管 / 没有规则命中 / 被其它判定挡下 / 按应用排除放行；
+  「详情：extras 键名」一行随 extras 读取一起删掉。
+- 设置页与诊断页提示改成「只接管 App 交给系统的网页链接，应用在自己网页里打开的链接不接管」。
+- 删掉的代码：`HookExtraUrl`、`WebViewLinkPolicy`、`HookAppContext`、WebView 观察者
+  （`onPackageLoaded` 里装 `WebView.loadUrl` 钩子的那套）及对应单测。
+
+单测 1092 条全绿（原 1118 条，删掉的 26 条全部属于上面这些被撤掉的能力）。
+
 ## 1.7.3 — 接管失败记下原文、并退回应用进程再起一次
 
 1.7.2 在真机上把闪退治好了，但接管仍然没成：诊断页显示

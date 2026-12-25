@@ -21,11 +21,9 @@ package io.github.hypercopy.link
  * 7. 这次点击没有被「按应用排除」（[LinkInterceptExclusions]）放行。这一条最后才判，
  *    因为排除的是「用户在这个 App 里就想让它自己开」的那几类地址，它比规则命中更贴近意图。
  *
- * 第 5 条有一个例外，也是 1.4.0 补上的一类：**应用把自己的网页容器打开**
- * （`targetPackage == callerPackage`，微信点聊天里的链接就是这种——它不发 `ACTION_VIEW`，
- * 而是直接起自己的 WebView 页面，url 塞在 extras 里）。这种「本来要在它内部打开」的情况，
- * 只有命中**指向具体 App** 的规则才接管；只命中浏览器兜底（规则包里那条 `https?://`）就放行。
- * 差别很实际：前者是「用户就是想直接去那个 App」，后者接管等于把应用里每个网页都弹去浏览器。
+ * 只覆盖 App 把链接交给系统的 `ACTION_VIEW`。应用开自己网页容器那条路（微信点聊天里的
+ * 链接）1.7.4 去掉了：它不走 `ACTION_VIEW`、地址塞在 extras 里，所有成熟实现都是在来源应用
+ * 进程里 hook 才做成的，放在 system_server 里既判定不准也会破坏启动结果契约。
  */
 object LinkInterceptPolicy {
 
@@ -42,15 +40,6 @@ object LinkInterceptPolicy {
         url: String?,
         triggerMatched: Boolean,
         /**
-         * 发起方是不是在开自己的网页容器（`targetPackage == callerPackage`）。
-         *
-         * 这条路上 Intent 通常没有 action（组件直接指向它自己的浏览器页），url 也不在 data 里，
-         * 判定和计数规则交给下面两个参数。
-         */
-        selfContainer: Boolean = false,
-        /** 命中的规则是不是指向某个具体 App（目标不是通用浏览器）。 */
-        appTargetMatched: Boolean = false,
-        /**
          * 这次点击被「按应用排除」放行（[LinkInterceptExclusions]）。
          *
          * 放在最后当一票否决：排除项的语义就是「在这个 App 里这条链接别管」，
@@ -65,14 +54,10 @@ object LinkInterceptPolicy {
         if (callerPackage == selfPackage) return false
         if (callerPackage !in packages) return false
         if (excluded) return false
-        if (action != ACTION_VIEW && !(selfContainer && action == null)) return false
+        if (action != ACTION_VIEW) return false
         if (!isWebScheme(scheme)) return false
         if (targetPackage != null && targetPackage == selfPackage) return false
         if (url.isNullOrBlank()) return false
-        if (selfContainer) {
-            // 自家的网页容器：只有「去某个具体 App」才算接管理由，浏览器兜底不参与
-            return appTargetMatched
-        }
         return triggerMatched
     }
 

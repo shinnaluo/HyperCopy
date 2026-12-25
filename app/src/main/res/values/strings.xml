@@ -114,7 +114,7 @@
     <string name="reference_exlink">外链中转还原</string>
     <string name="reference_ghostshare">分享链接的中转还原</string>
     <string name="reference_smsforwarder">短信转发与验证码规则包</string>
-    <string name="reference_keios">应用内网页容器的接管思路</string>
+    <string name="reference_keios">界面对齐与交互参考</string>
     <string name="reference_hyperportal">拖动交互（目前在用这个模块）</string>
     <string name="reference_xinyi">验证码与短信拦截的能力来源</string>
     <string name="home_credits">原作者 %1$s　·　当前维护 %2$s</string>
@@ -818,16 +818,12 @@
     <string name="diagnostics_link_last">最近一次接管：%1$s</string>
     <string name="diagnostics_link_never">还没接管过链接</string>
     <string name="diagnostics_link_attempts_title">最近判定（含没接管的）</string>
-    <string name="diagnostics_link_attempt_detail">详情：%1$s</string>
-    <string name="diagnostics_link_verdict_launch_failed">接管失败（透明页没起来）</string>
     <string name="diagnostics_link_verdict_ok">已接管</string>
-    <string name="diagnostics_link_verdict_no_url">没认出链接</string>
     <string name="diagnostics_link_verdict_no_rule">没有规则命中</string>
-    <string name="diagnostics_link_verdict_browser_only">只命中浏览器兜底</string>
     <string name="diagnostics_link_verdict_policy">被其它判定挡下</string>
     <string name="diagnostics_link_verdict_excluded">按应用排除放行</string>
     <string name="diagnostics_link_verdict_unknown">结论未知</string>
-    <string name="diagnostics_link_hint">开好之后去名单里的应用点一次链接，再回来刷这一栏：有时间说明 hook 正常，一直没时间就去 LSPosed 里确认本模块已勾选、作用域生效后重启。应用在自己网页里打开的链接（微信点链接就是这样），只有在命中的规则指向某个具体 App 时才接管；只命中浏览器兜底的那类规则不会把它弹出去。</string>
+    <string name="diagnostics_link_hint">开好之后去名单里的应用点一次链接，再回来刷这一栏：有时间说明 hook 正常，一直没时间就去 LSPosed 里确认本模块已勾选、作用域生效后重启。只接管 App 交给系统的网页链接（ACTION_VIEW）；应用在自己网页里打开的链接不接管。</string>
     <string name="diagnostics_fill_probe">验证码填入</string>
     <string name="diagnostics_fill_off">没开启，只写剪贴板并弹通知</string>
     <string name="diagnostics_fill_on">已开启，收到验证码会直接打进当前输入框</string>
@@ -934,7 +930,7 @@
     <string name="event_detail_target_disabled">目标 App 已停用（冻结）：%1$s → %2$s</string>
     <string name="quick_entry_empty">没有可处理的文字</string>
     <string name="link_intercept">点链接拦截</string>
-    <string name="link_intercept_summary">在选定应用里点网页链接时，先按规则处理这一次；没命中规则照旧直接打开。应用自己开的网页（微信里点链接）只在命中「指向具体 App」的规则时才接管</string>
+    <string name="link_intercept_summary">在选定应用里点网页链接时，先按规则处理这一次；没命中规则照旧直接打开。只接管 App 交给系统的网页链接，应用在自己网页里打开的链接（微信里点链接）不接管</string>
     <string name="link_intercept_apps">拦截哪些应用</string>
     <string name="link_intercept_apps_summary">只有名单里的应用点链接才会被接管，一个都不选就不拦</string>
     <string name="link_intercept_exclusions">按应用排除</string>

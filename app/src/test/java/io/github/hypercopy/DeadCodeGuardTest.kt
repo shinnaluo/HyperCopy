@@ -153,16 +153,4 @@ class DeadCodeGuardTest {
             )
         }
     }
-
-    @Test
-    fun `当前进程的 Application 只有一处反射`() {
-        // 入口、cue、气泡、探针四处各抄过一遍 ActivityThread.currentApplication()；
-        // 只有一份会缓存，另外几份不缓存，行为就会悄悄不一致。收成 HookAppContext 一处。
-        val dir = File("src/main/java/io/github/hypercopy/hook")
-        val holders = (dir.listFiles() ?: emptyArray())
-            .filter { it.name.endsWith(".kt") || it.name.endsWith(".java") }
-            .filter { it.readText().contains("currentApplication") }
-            .map { it.name }
-        assertEquals("只允许 HookAppContext 反射 currentApplication", listOf("HookAppContext.java"), holders)
-    }
 }

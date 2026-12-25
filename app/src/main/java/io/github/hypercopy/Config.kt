@@ -73,7 +73,6 @@ object Config {
      * 多一条通道不是为了好看：`startActivity` 的拒绝理由分成「身份相关」和「组件相关」两类，
      * 系统进程和本应用进程在这两类上的待遇不一样，两条都试才知道到底卡在哪一边。
      */
-    const val ACTION_LINK_INTERCEPT_RETRY = "io.github.hypercopy.action.LINK_INTERCEPT_RETRY"
     const val PERMISSION_CLEAR_CLIPBOARD = "io.github.hypercopy.permission.CLEAR_CLIPBOARD"
 
     /**
@@ -98,14 +97,6 @@ object Config {
     const val EXTRA_TRIGGER_PATTERNS = "io.github.hypercopy.extra.TRIGGER_PATTERNS"
     const val EXTRA_TRIGGER_MATCH_ALL = "io.github.hypercopy.extra.TRIGGER_MATCH_ALL"
 
-    /**
-     * 触发正则的一个子集：只含**指向具体 App** 的规则（目标不是通用浏览器）。
-     *
-     * 点链接拦截要靠它区分两种情况：链接是 App 明确扔给别人的（`ACTION_VIEW`，随便什么规则命中都能接管），
-     * 还是 App 自己要塞进自家网页容器里看（组件指向它自己）。后者只有命中「去某个具体 App」的规则才接管——
-     * 否则规则包里那条 `https?://` 的浏览器兜底会把微信里每一个网页都弹到浏览器去。
-     */
-    const val EXTRA_APP_TRIGGER_PATTERNS = "io.github.hypercopy.extra.APP_TRIGGER_PATTERNS"
     const val EXTRA_LINK_INTERCEPT_ENABLED = "io.github.hypercopy.extra.LINK_INTERCEPT_ENABLED"
     const val EXTRA_LINK_INTERCEPT_PACKAGES = "io.github.hypercopy.extra.LINK_INTERCEPT_PACKAGES"
     const val EXTRA_LINK_INTERCEPT_EXCLUSIONS = "io.github.hypercopy.extra.LINK_INTERCEPT_EXCLUSIONS"
@@ -119,7 +110,6 @@ object Config {
     const val EXTRA_LINK_PROBE_CALLER = "io.github.hypercopy.extra.LINK_PROBE_CALLER"
     const val EXTRA_LINK_PROBE_TARGET = "io.github.hypercopy.extra.LINK_PROBE_TARGET"
     const val EXTRA_LINK_PROBE_HOST = "io.github.hypercopy.extra.LINK_PROBE_HOST"
-    const val EXTRA_LINK_PROBE_KEYS = "io.github.hypercopy.extra.LINK_PROBE_KEYS"
     const val EXTRA_LINK_PROBE_URL = "io.github.hypercopy.extra.LINK_PROBE_URL"
 
     const val LOG_LEVEL_OFF = 0

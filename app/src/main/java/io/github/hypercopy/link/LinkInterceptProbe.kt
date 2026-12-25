@@ -27,7 +27,6 @@ object LinkInterceptProbe {
     private const val KEY_HOST = "host"
     private const val KEY_VERDICT = "verdict"
     private const val KEY_TARGET = "target"
-    private const val KEY_KEYS = "keys"
 
     /** 来源包名和链接主机名都可能很长，诊断页一行放不下，超出的截掉。 */
     private const val MAX_TEXT = 48
@@ -40,8 +39,7 @@ object LinkInterceptProbe {
     /**
      * 一次判定（成功也算）。
      *
-     * [verdict] 用 [LinkProbeVerdict] 的取值；[keys] 是那次 Intent extras 的键名，
-     * 只在没认出地址时才带——它就是判断「客户端换了键名」的直接证据。
+     * [verdict] 用 [LinkProbeVerdict] 的取值。
      */
     data class Attempt(
         val at: Long,
@@ -49,7 +47,6 @@ object LinkInterceptProbe {
         val source: String,
         val target: String,
         val host: String,
-        val keys: String,
     )
 
     fun record(context: Context, source: String, url: String) {
@@ -75,8 +72,7 @@ object LinkInterceptProbe {
                         .put(KEY_VERDICT, item.verdict)
                         .put(KEY_SOURCE, clamp(item.source))
                         .put(KEY_TARGET, clamp(item.target))
-                        .put(KEY_HOST, clamp(item.host))
-                        .put(KEY_KEYS, clamp(item.keys)),
+                        .put(KEY_HOST, clamp(item.host)),
                 )
             }
             prefs(context).edit().putString(Config.KEY_LINK_PROBE_ATTEMPTS, array.toString()).apply()
@@ -96,7 +92,6 @@ object LinkInterceptProbe {
                     source = item.optString(KEY_SOURCE, ""),
                     target = item.optString(KEY_TARGET, ""),
                     host = item.optString(KEY_HOST, ""),
-                    keys = item.optString(KEY_KEYS, ""),
                 ),
             )
         }

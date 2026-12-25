@@ -70,7 +70,7 @@
 <td width="50%">
 
 ### 🔗 点链接拦截
-在选定应用里点网页链接时先交给规则：微信这类把网页装在自己容器里打开的，只要命中的规则指向具体 App（GitHub、淘宝），就直接跳过去，不再留在内置浏览器。
+在选定应用里点网页链接时先交给规则：命中的规则指向哪个 App（GitHub、淘宝、某个浏览器）就跳去哪个，不弹系统选择框。只接管 App 交给系统的网页链接；应用在自己网页里打开的链接（微信点聊天里的链接）不接管。
 
 </td>
 </tr>
@@ -304,7 +304,7 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 需要 JDK 17 和 Android SDK（`compileSdk 37` / `minSdk 33` / `targetSdk 36`）：
 
 ```bash
-gradle testDebugUnitTest   # 1118 条 JVM 单测
+gradle testDebugUnitTest   # 1092 条 JVM 单测
 gradle assembleRelease     # release 走 minify + shrinkResources，只留 arm64-v8a（1.6.0 起不再出 32 位）
 ```
 
@@ -368,6 +368,7 @@ CI 在 `.github/workflows/android-build.yml`，只能手动 dispatch（先 `test
 
 近期版本（完整记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)）：
 
+- **1.7.4**：撤掉「应用内网页容器接管」（微信点聊天里的链接那条路）：系统级做不成，三轮都把时间花在它上面。判定回到只认 `ACTION_VIEW`，改道回到「只换调用方参数」，1.7.2 的自启动与兜底接收器一并删除；设置页和诊断页的说明改成「只接管交给系统的链接」。单测 1092 条。
 - **1.7.3**：接管失败时把异常原文（`SecurityException: Permission Denial: …`）记进诊断页；并在 system_server 起不来时退回应用进程再起一次（多一条通道，静默失败不会让第三方 App 崩）。
 - **1.7.2**：点链接改道改由模块自己启动透明页，不再把「启动失败」的异常抛回第三方 App（修 1.7.1 里微信点链接闪退）；失败原因记进诊断页；启动按发起方所在用户，微信分身不再开成空白。
 - **1.7.1**：诊断页「点链接」卡片新增「最近判定」，hook 每判一次（接管和放行都算）都显示结论、来源应用、站点，并提示那次 Intent 的 extras 键名；地址提取放宽一层，地址塞在内嵌 Bundle 里也能取到。判定口径未变。单测 1118 条。
