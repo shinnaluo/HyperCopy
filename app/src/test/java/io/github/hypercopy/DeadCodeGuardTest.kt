@@ -151,4 +151,18 @@ class DeadCodeGuardTest {
             )
         }
     }
+
+    @Test
+    fun `应用选择器不再算一个没人读的 isSystem`() {
+        val text = source("src/main/java/io/github/hypercopy/ui/components/PackagePickerDialog.kt") ?: return
+        assertFalse(
+            "PickableApp.isSystem 构造时查了一次 FLAG_SYSTEM，但全仓没有任何地方读它：列表只按 label 排序，"
+                + "也没有「系统应用」标记。要标记就真的用起来，别在读一遍应用列表时白算一遍",
+            text.contains("isSystem"),
+        )
+        assertFalse(
+            "字段删掉后 ApplicationInfo 这个 import 也随之无用",
+            text.contains("import android.content.pm.ApplicationInfo"),
+        )
+    }
 }

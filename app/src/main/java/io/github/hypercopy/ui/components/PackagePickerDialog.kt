@@ -1,7 +1,6 @@
 package io.github.hypercopy.ui.components
 
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +39,6 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 internal data class PickableApp(
     val label: String,
     val packageName: String,
-    val isSystem: Boolean,
 )
 
 /** 读取可启动应用列表，供「选择跳转应用」使用。 */
@@ -52,12 +50,10 @@ internal fun loadPickableApps(packageManager: PackageManager): List<PickableApp>
         .filter { it.activityInfo?.packageName?.isNotBlank() == true }
         .distinctBy { it.activityInfo.packageName }
         .map { info ->
-            val appInfo = info.activityInfo.applicationInfo
             PickableApp(
                 label = runCatching { info.loadLabel(packageManager).toString() }
                     .getOrDefault(info.activityInfo.packageName),
                 packageName = info.activityInfo.packageName,
-                isSystem = appInfo != null && (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
             )
         }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, PickableApp::label))
