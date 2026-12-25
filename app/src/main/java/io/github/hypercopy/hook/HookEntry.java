@@ -830,7 +830,7 @@ public class HookEntry extends XposedModule {
                     linkInterceptEnabled = intent.getBooleanExtra(Config.EXTRA_LINK_INTERCEPT_ENABLED, false);
                     logDebug("link intercept synced: enabled=" + linkInterceptEnabled
                         + ", packages=" + updated.size()
-                        + ", excluded=" + linkInterceptExclusions.size());
+                        + ", excluded=" + exclusionPatternCount());
                     // 配置已经落到 hook 的内存里，回执告诉 App「这份收到了」：
                     // 没有它，「推出去但没人接」和「接住了只是还没点过链接」在界面上分不开
                     sendLinkInterceptAck();
@@ -857,12 +857,28 @@ public class HookEntry extends XposedModule {
             ack.setPackage(Config.APPLICATION_ID);
             ack.putExtra(Config.EXTRA_LINK_ACK_ENABLED, linkInterceptEnabled);
             ack.putExtra(Config.EXTRA_LINK_ACK_PACKAGES, linkInterceptPackages.size());
-            ack.putExtra(Config.EXTRA_LINK_ACK_EXCLUSIONS, linkInterceptExclusions.size());
+            ack.putExtra(Config.EXTRA_LINK_ACK_EXCLUSIONS, exclusionPatternCount());
             ack.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
             app.sendBroadcast(ack);
         } catch (Throwable throwable) {
             logWarn("link intercept ack failed", throwable);
         }
+    }
+
+    /**
+     * 排除项总条数（按「条」算，不是按 App 个数算）。
+     *
+     * 诊断页拿回执跟自己那份设置比，它算的是 `values.sumOf { it.size }`；这里原来直接取
+     * `linkInterceptExclusions.size()`（map 的键数 = App 个数），一个 App 配两条排除就对不上，
+     * 界面会误报「hook 收到的是旧的一份」。两边统一按条数口径。
+     */
+    private int exclusionPatternCount() {
+        int total = 0;
+        for (Map.Entry<String, List<String>> entry : linkInterceptExclusions.entrySet()) {
+            List<String> patterns = entry.getValue();
+            if (patterns != null) total += patterns.size();
+        }
+        return total;
     }
 
     /** 注册触发索引同步接收器，让 App 把启用规则的触发正则推给 system_server。 */
