@@ -109,7 +109,13 @@ internal fun ResultCard(
                     val settings = io.github.hypercopy.data.settings.SettingsRepository(context)
                     val linkOn = runCatching { settings.readLinkInterceptEnabled() }.getOrDefault(false)
                     val linkApps = runCatching { settings.readLinkInterceptPackages().size }.getOrDefault(0)
+                    val linkExclusions = runCatching {
+                        settings.readLinkInterceptExclusions().values.sumOf { it.size }
+                    }.getOrDefault(0)
                     val linkLast = io.github.hypercopy.link.LinkInterceptProbe.read(context)?.at ?: 0L
+                    // 带上 hook 的回执：报告里若只写「开着、几个应用、从没接管过」，
+                    // 「还没点过链接」和「hook 压根没收到配置」抄出来是同一句话
+                    val linkAck = io.github.hypercopy.link.LinkInterceptAck.read(context)
                     val fillOn = runCatching { settings.readSmsCodeAutoFill() }.getOrDefault(false)
                     val fillSubmit = runCatching { settings.readSmsCodeAutoSubmit() }.getOrDefault(false)
                     val fillAt = io.github.hypercopy.sms.SmsCodeFillProbe.lastAt(context)
@@ -128,7 +134,12 @@ internal fun ResultCard(
                         auditIssueCount = auditIssueCount,
                         linkInterceptEnabled = linkOn,
                         linkInterceptApps = linkApps,
+                        linkInterceptExclusions = linkExclusions,
                         linkInterceptLastAt = linkLast,
+                        linkAckAt = linkAck?.at ?: 0L,
+                        linkAckEnabled = linkAck?.enabled ?: false,
+                        linkAckPackages = linkAck?.packages ?: 0,
+                        linkAckExclusions = linkAck?.exclusions ?: 0,
                         fillEnabled = fillOn,
                         fillSubmit = fillSubmit,
                         fillAt = fillAt,

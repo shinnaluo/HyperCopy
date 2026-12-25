@@ -779,6 +779,9 @@
     <string name="diagnostics_report_link_off">Link interception: off</string>
     <string name="diagnostics_report_link_on">Link interception: on, %1$d app(s) · last takeover %2$s</string>
     <string name="diagnostics_report_link_never">Link interception: on, %1$d app(s) · nothing taken over yet</string>
+    <string name="diagnostics_report_ack_missing">Link intercept config ack: the hook hasn\'t received it (module not enabled in LSPosed, scope not applied, or no reboot after changes)</string>
+    <string name="diagnostics_report_ack_synced">Link intercept config ack: hook is synced (last ack %1$s)</string>
+    <string name="diagnostics_report_ack_stale">Link intercept config ack: the hook still holds an older copy (last ack %1$s, hook enabled=%2$s, %3$d apps, %4$d exclusions)</string>
     <string name="toast_share_failed">No app to share with</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No matching settings</string>

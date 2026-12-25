@@ -338,7 +338,13 @@ internal fun buildReportText(
     auditIssueCount: Int = 0,
     linkInterceptEnabled: Boolean = false,
     linkInterceptApps: Int = 0,
+    linkInterceptExclusions: Int = 0,
     linkInterceptLastAt: Long = 0L,
+    // hook 最近一条配置回执。at=0 表示从没收到过——那本身就是结论，不能用「还没接管过链接」含糊过去
+    linkAckAt: Long = 0L,
+    linkAckEnabled: Boolean = false,
+    linkAckPackages: Int = 0,
+    linkAckExclusions: Int = 0,
     fillEnabled: Boolean = false,
     fillSubmit: Boolean = false,
     fillAt: Long = 0L,
@@ -375,6 +381,36 @@ internal fun buildReportText(
             else -> context.getString(R.string.diagnostics_report_link_never, linkInterceptApps)
         },
     )
+    // 配置到底进没进 hook，是这条链路唯一一个「不点链接也能查」的事实：
+    // 诊断卡上写着，报告里却漏了，于是同一份状态「开着的」和「hook 压根没收到、等重启」
+    // 抄出来一模一样，拿到报告的人只能让对方再点一次链接试——那正是这张卡想省掉的动作
+    if (linkInterceptEnabled) {
+        sb.appendLine(
+            when {
+                linkAckAt <= 0L -> context.getString(R.string.diagnostics_report_ack_missing)
+                linkAckEnabled != linkInterceptEnabled ||
+                    linkAckPackages != linkInterceptApps ||
+                    linkAckExclusions != linkInterceptExclusions ->
+                    context.getString(
+                        R.string.diagnostics_report_ack_stale,
+                        AppTimeText.stampSeconds(linkAckAt),
+                        context.getString(
+                            if (linkAckEnabled) {
+                                R.string.diagnostics_link_ack_on
+                            } else {
+                                R.string.diagnostics_link_ack_off
+                            },
+                        ),
+                        linkAckPackages,
+                        linkAckExclusions,
+                    )
+                else -> context.getString(
+                    R.string.diagnostics_report_ack_synced,
+                    AppTimeText.stampSeconds(linkAckAt),
+                )
+            },
+        )
+    }
     // 验证码填入是另一条链路（走输入法服务），同样带一行：没填进去时，
     // 对方能立刻分清是「没开」「没有可填的框」还是「被排除名单挡了」
     sb.appendLine(
