@@ -57,10 +57,12 @@ fun AppListPage(
     var searchQuery by remember { mutableStateOf("") }
     var apps by remember { mutableStateOf(emptyList<InstalledApp>()) }
     var isLoading by remember { mutableStateOf(true) }
-    val filteredApps by remember(apps, searchQuery) {
+    // 已启用的置顶（组内仍按名称）：名单动辄几百个应用，勾完还要往下翻三大页才能在原位置
+    // 找到它有没有生效。搜索时同样先排已选中的，方便在同一屏里核对自己打开的那几个。
+    val filteredApps by remember(apps, searchQuery, selectedPackages) {
         derivedStateOf {
             val query = searchQuery.trim()
-            if (query.isEmpty()) {
+            val matches = if (query.isEmpty()) {
                 apps
             } else {
                 apps.filter {
@@ -68,6 +70,11 @@ fun AppListPage(
                         it.packageName.contains(query, ignoreCase = true)
                 }
             }
+            AppListOrder.bySelection(
+                items = matches,
+                isSelected = { it.packageName in selectedPackages },
+                label = { it.label },
+            )
         }
     }
 

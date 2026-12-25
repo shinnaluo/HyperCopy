@@ -14,12 +14,16 @@ package io.github.hypercopy.link
  * 3. 不是我们自己发起的（否则接住链接后自己再 startActivity 会被反复接住）；
  * 4. 是 `ACTION_VIEW` 且 scheme 是 http/https——只碰网页链接，`tbopen://`、
  *    `weixin://` 这类专属 scheme 一律放行，那本来就是它该去的地方；
- * 5. 目标不是我们自己的界面，也不是发起方自己——发起方显式跳向自己的 Activity，
- *    说明这条链接它自己就能处理（微信点自己的文章、微博点自己的微博页），接管过去只会变成
- *    「点了一下，什么也没发生」；
- * 6. 这条链接**命中现有规则的触发条件**。没命中就原样放行——用户点了个我们根本不认识的
+ * 5. 目标不是我们自己的界面；
+ * 6. 这条链接**命中规则的触发条件**。没命中就原样放行——用户点了个我们根本不认识的
  *    链接，凭什么把它接走？这一条也让「点链接拦截」天然复用已有规则的优先级，
  *    不需要另起一套「用哪个 App 打开」的判断。
+ *
+ * 第 5 条有一个例外，也是 1.4.0 补上的一类：**应用把自己的网页容器打开**
+ * （`targetPackage == callerPackage`，微信点聊天里的链接就是这种——它不发 `ACTION_VIEW`，
+ * 而是直接起自己的 WebView 页面，url 塞在 extras 里）。这种「本来要在它内部打开」的情况，
+ * 只有命中**指向具体 App** 的规则才接管；只命中浏览器兜底（规则包里那条 `https?://`）就放行。
+ * 差别很实际：前者是「用户就是想直接去那个 App」，后者接管等于把应用里每个网页都弹去浏览器。
  */
 object LinkInterceptPolicy {
 
@@ -35,6 +39,15 @@ object LinkInterceptPolicy {
         targetPackage: String?,
         url: String?,
         triggerMatched: Boolean,
+        /**
+         * 发起方是不是在开自己的网页容器（`targetPackage == callerPackage`）。
+         *
+         * 这条路上 Intent 通常没有 action（组件直接指向它自己的浏览器页），url 也不在 data 里，
+         * 判定和计数规则交给下面两个参数。
+         */
+        selfContainer: Boolean = false,
+        /** 命中的规则是不是指向某个具体 App（目标不是通用浏览器）。 */
+        appTargetMatched: Boolean = false,
     ): Boolean {
         if (!enabled) return false
         if (packages.isEmpty()) return false
@@ -42,12 +55,14 @@ object LinkInterceptPolicy {
         // 自己发出去的不再拦：改道后的第二跳（真正打开目标 App）必须能走通
         if (callerPackage == selfPackage) return false
         if (callerPackage !in packages) return false
-        if (action != ACTION_VIEW) return false
+        if (action != ACTION_VIEW && !(selfContainer && action == null)) return false
         if (!isWebScheme(scheme)) return false
         if (targetPackage != null && targetPackage == selfPackage) return false
-        // 显式跳向发起方自己（App 内的 WebView 容器）：本来就该在它内部打开，接管是纯粹的误伤
-        if (targetPackage != null && targetPackage == callerPackage) return false
         if (url.isNullOrBlank()) return false
+        if (selfContainer) {
+            // 自家的网页容器：只有「去某个具体 App」才算接管理由，浏览器兜底不参与
+            return appTargetMatched
+        }
         return triggerMatched
     }
 

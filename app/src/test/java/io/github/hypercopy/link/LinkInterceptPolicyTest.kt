@@ -23,6 +23,8 @@ class LinkInterceptPolicyTest {
         target: String? = "com.android.browser",
         url: String? = "https://m.tb.cn/h.abc",
         triggerMatched: Boolean = true,
+        selfContainer: Boolean = false,
+        appTargetMatched: Boolean = false,
     ): Boolean = LinkInterceptPolicy.shouldIntercept(
         enabled = enabled,
         packages = packages,
@@ -33,6 +35,8 @@ class LinkInterceptPolicyTest {
         targetPackage = target,
         url = url,
         triggerMatched = triggerMatched,
+        selfContainer = selfContainer,
+        appTargetMatched = appTargetMatched,
     )
 
     @Test
@@ -73,10 +77,74 @@ class LinkInterceptPolicyTest {
     }
 
     @Test
-    fun ignoresLinksTheCallerHandlesItself() {
-        // 微信点自己的文章、微博点自己的微博页：Intent 显式指向发起方自己的 WebView，
-        // 接管过去会变成「点了一下什么都没发生」，所以放行
-        assertFalse(shouldIntercept(caller = "com.tencent.mm", target = "com.tencent.mm"))
+    fun `自家网页容器只认具体 App 的规则`() {
+        // 微信点聊天里的链接走的是它自己的网页容器（组件指向自己、url 在 extras 里，没有 action）。
+        // 这时只有「命中指向具体 App 的规则」才算接管理由：浏览器兜底规则一旦也算数，
+        // 微信里每个网页都会被弹去浏览器，等于把微信的浏览功能拆了。
+        val wechat = "com.tencent.mm"
+        assertFalse(
+            shouldIntercept(
+                caller = wechat,
+                target = wechat,
+                url = "https://mp.weixin.qq.com/s/abc",
+                action = null,
+                triggerMatched = true,
+                selfContainer = true,
+                appTargetMatched = false,
+            ),
+        )
+        assertTrue(
+            shouldIntercept(
+                caller = wechat,
+                target = wechat,
+                url = "https://github.com/hosizoraru/KeiOS",
+                action = null,
+                triggerMatched = true,
+                selfContainer = true,
+                appTargetMatched = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `自家网页容器没命中任何规则时照旧在应用内打开`() {
+        assertFalse(
+            shouldIntercept(
+                caller = "com.tencent.mm",
+                target = "com.tencent.mm",
+                url = "https://mp.weixin.qq.com/s/abc",
+                action = null,
+                triggerMatched = false,
+                selfContainer = true,
+                appTargetMatched = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `自家网页容器要真的抓到链接才拦`() {
+        assertFalse(
+            shouldIntercept(
+                caller = "com.tencent.mm",
+                target = "com.tencent.mm",
+                url = null,
+                action = null,
+                selfContainer = true,
+                appTargetMatched = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `跨 App 的跳转仍按全量触发判断`() {
+        // QQ 点链接丢给系统、通知里 openUrl、服务里 startActivity：规则认得就接管，
+        // 不看目标是不是具体 App——这条口径从 1.2.0 起就是这样，别被「自家容器」那条改坏
+        val qq = setOf("com.tencent.mobileqq")
+        assertTrue(shouldIntercept(caller = "com.tencent.mobileqq", packages = qq, target = null))
+        // 反过来说，自家容器那套（action 为空 + 只有浏览器兜底）也不能漏到跨 App 上
+        assertFalse(
+            shouldIntercept(caller = "com.tencent.mobileqq", packages = qq, target = null, action = null),
+        )
     }
 
     @Test

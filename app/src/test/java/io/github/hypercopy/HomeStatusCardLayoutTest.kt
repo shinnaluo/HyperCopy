@@ -3,20 +3,25 @@ package io.github.hypercopy
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.StatCardHeight
-import io.github.hypercopy.ui.framework.StatusWatermarkOffsetX
-import io.github.hypercopy.ui.framework.StatusWatermarkOffsetY
+import io.github.hypercopy.ui.framework.StatusWatermarkMaxShare
 import io.github.hypercopy.ui.framework.StatusWatermarkSize
+import io.github.hypercopy.ui.framework.statusWatermarkOffsetX
+import io.github.hypercopy.ui.framework.statusWatermarkOffsetY
+import io.github.hypercopy.ui.framework.statusWatermarkWidth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * 首页状态卡右下角那个「出界水印」的守卫。
+ * 首页两张卡（状态卡 + 规则卡）的布局守卫。
  *
- * 三个数值原本是裸写在布局里的 `offset(34.dp, 38.dp)` + `size(136.dp)`：改图标大小时不知道该动哪个，
- * 也没人说得清 34/38 是怎么来的。收进 AppDimens 之后，这里守住两件事——布局里不许再出现裸数字，
- * 常量本身也不许被改成互相打架的比例。
+ * 两件事在这里钉住：
+ *
+ * 1. **左右对称**：两张卡一直是同一行、等宽并排。以前窄屏是各占整行上下排，
+ *    规则卡只有两行字却和状态卡一样高，看着像空了一大块；
+ * 2. **水印会跟着卡宽收**：并排之后卡只有半屏宽，136dp 的水印会盖住大半个卡，
+ *    所以宽度按卡宽的上限比例算，推出量再由宽度推出来。
  */
 class HomeStatusCardLayoutTest {
 
@@ -27,74 +32,70 @@ class HomeStatusCardLayoutTest {
     fun `状态卡水印尺寸只从 AppDimens 取`() {
         assertTrue("不再裸写 offset(34.dp, 38.dp)", !home.contains("offset(34.dp, 38.dp)"))
         assertTrue("不再裸写 size(136.dp)", !home.contains("size(136.dp)"))
-        assertTrue(home.contains("StatusWatermarkSize"))
-        assertTrue(home.contains("StatusWatermarkOffsetX"))
-        assertTrue(home.contains("StatusWatermarkOffsetY"))
+        assertTrue(home.contains("statusWatermarkWidth("))
+        assertTrue(home.contains("statusWatermarkOffsetX("))
+        assertTrue(home.contains("statusWatermarkOffsetY("))
     }
 
     @Test
-    fun `水印只有一个自由变量，两个偏移由它推出来`() {
+    fun `水印只有一个自由变量，偏移由实际宽度推出来`() {
         // 以前 136 / 34 / 38 是三个独立的裸数，改尺寸得人肉算新的两个、还容易忘了比例。
-        // 现在只留 StatusWatermarkSize，另两个是表达式；比例一变水印就成压在字上的色块
+        // 现在只留「最大尺寸 + 占卡宽比例」，另两个是表达式；比例一变水印就成压在字上的色块
         assertTrue(dimens.contains("val StatusWatermarkSize = 136.dp"))
-        assertTrue(
-            "横向推出量应由尺寸推出来",
-            dimens.contains("val StatusWatermarkOffsetX = StatusWatermarkSize / 4"),
-        )
+        assertTrue(dimens.contains("const val StatusWatermarkMaxShare = 0.55f"))
+        assertTrue(dimens.contains("fun statusWatermarkOffsetX(width: Dp): Dp = width / 4"))
         assertTrue(
             "纵向推出量应由横向偏移 + SpacingXs 推出来",
-            dimens.contains("val StatusWatermarkOffsetY = StatusWatermarkOffsetX + SpacingXs"),
+            dimens.contains("fun statusWatermarkOffsetY(width: Dp): Dp = statusWatermarkOffsetX(width) + SpacingXs"),
         )
     }
 
     @Test
-    fun `推导出来的数仍是 34 和 38，不带视觉变化`() {
+    fun `卡够宽用满尺寸，窄卡按比例收`() {
         assertEquals(136f, StatusWatermarkSize.value, 0.001f)
-        assertEquals(34f, StatusWatermarkOffsetX.value, 0.001f)
-        assertEquals(38f, StatusWatermarkOffsetY.value, 0.001f)
-        assertEquals(StatusWatermarkSize / 4, StatusWatermarkOffsetX)
-        assertEquals(StatusWatermarkOffsetX + SpacingXs, StatusWatermarkOffsetY)
-        assertEquals(4f, SpacingXs.value, 0.001f)
+        // 360dp 宽的单卡：360 * 0.55 = 198，仍以 136 封顶
+        assertEquals(StatusWatermarkSize, statusWatermarkWidth(360.dp))
+        // 半屏卡（首页两张并排）：175 * 0.55 = 96.25，否则 136 会盖住整张卡
+        assertEquals(96.25f, statusWatermarkWidth(175.dp).value, 0.01f)
+        assertTrue(StatusWatermarkMaxShare in 0.3f..0.8f)
+    }
+
+    @Test
+    fun `偏移仍沿对角线推出`() {
+        val width = 96.dp
+        assertEquals(24f, statusWatermarkOffsetX(width).value, 0.001f)
+        assertEquals(SpacingXs, statusWatermarkOffsetY(width) - statusWatermarkOffsetX(width))
+        // 纵向推出量必须大于横向：两者相等时图标底边会沿着卡片下沿露出一条直边
+        assertTrue(statusWatermarkOffsetY(width) > statusWatermarkOffsetX(width))
         assertEquals(112f, StatCardHeight.value, 0.001f)
     }
 
     @Test
-    fun `纵向比横向多让一个 SpacingXs，沿对角线推出`() {
-        assertEquals(SpacingXs, StatusWatermarkOffsetY - StatusWatermarkOffsetX)
-        // 纵向推出量必须大于横向：两者相等时图标底边会沿着卡片下沿露出一条直边
-        assertTrue(StatusWatermarkOffsetY > StatusWatermarkOffsetX)
-    }
-
-    @Test
     fun `水印高度显式等于卡片行高，不再靠父约束夹`() {
-        // 以前 size(136.dp) 是被父约束把 136 夹成 112 才刚好铺满卡片高，
-        // 代码里看不出这是有意的；现在写成 width = 尺寸上限、height = 卡片行高
-        assertTrue(home.contains(".size(width = StatusWatermarkSize, height = StatCardHeight)"))
-        assertTrue("不该再写单参数 size(StatusWatermarkSize)", !home.contains(".size(StatusWatermarkSize)"))
+        assertTrue(home.contains(".size(width = watermarkWidth, height = StatCardHeight)"))
+        assertTrue("不该再写单参数 size(", !home.contains(".size(StatusWatermarkSize)"))
     }
 
     @Test
     fun `水印只锚右下角一次`() {
-        // 原来套了两层：外层 fillMaxSize 再整体 offset，里层 bottomEnd 对齐。
-        // 现在应当只有一层 align(BottomEnd) + offset，别再有人补回中间那层
         assertTrue(home.contains(".align(Alignment.BottomEnd)"))
         assertTrue("不应再有 fillMaxSize().offset(", !home.contains("fillMaxSize().offset("))
     }
 
     @Test
-    fun `三张首页卡各定义一次，两个分支只决定排列`() {
-        // 宽屏/窄屏两个分支以前各把三张卡的参数抄一遍：给状态卡加一个参数要改两处，
-        // 漏一处就是同一个首页在平板和手机上长得不一样，而且这种差异不会报错
+    fun `两张卡各定义一次，一左一右等宽并排`() {
+        // 以前宽屏/窄屏两个分支各把参数抄一遍：给状态卡加一个参数要改两处，
+        // 漏一处就是同一个首页在平板和手机上长得不一样
         assertEquals("MainStatusCard 只应被调用一次", 2, home.split("MainStatusCard(").size - 1)
         listOf("statusCard(", "ruleCountCard(").forEach { call ->
-            assertEquals("$call 应在两个分支各出现一次", 2, home.split(call).size - 1)
+            assertEquals("$call 应只出现一次", 1, home.split(call).size - 1)
         }
+        assertTrue(home.contains("statusCard(Modifier.weight(1f))"))
+        assertTrue(home.contains("ruleCountCard(Modifier.weight(1f))"))
     }
 
     @Test
     fun `卡片行高由卡片自己带，调用方不再各传一遍`() {
-        // 原来六处调用各自追加 .height(StatCardHeight)，新增一张卡忘了传就比旁边矮一截。
-        // 现在只有 MainStatusCard 和 StatCard 各自内部带一次
         val heights = home.split(".height(StatCardHeight)").size - 1
         assertEquals("行高应只在两张卡内部各出现一次", 2, heights)
         assertTrue("调用方不该再传行高", !home.contains("Modifier.weight(1f).height("))

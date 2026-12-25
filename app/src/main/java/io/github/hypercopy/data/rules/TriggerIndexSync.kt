@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.core.content.edit
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
+import io.github.hypercopy.clipboard.handling.SystemLinkHandler
 import io.github.hypercopy.withinWindow
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -65,6 +66,8 @@ object TriggerIndexSync {
         runCatching {
             val rules = RuleRepository(appContext).readRules().filter { it.enabled }
             val patterns = ArrayList<String>()
+            // 指向具体 App 的那批单独留一份：hook 用它判断「应用自己的网页容器里点开的链接」该不该接管
+            val appTargetPatterns = ArrayList<String>()
             var matchAll = rules.isEmpty()
             for (rule in rules) {
                 val triggers = (if (rule.triggerRegexes.isNotEmpty()) rule.triggerRegexes else listOf(rule.matchRegex))
@@ -73,12 +76,18 @@ object TriggerIndexSync {
                     // 没有触发条件的规则永远命中，粗筛必须放行全部
                     matchAll = true
                 } else {
-                    triggers.forEach { patterns.add(trimTriggerWildcards(it)) }
+                    val specificTarget = isSpecificAppTarget(appContext, rule)
+                    triggers.forEach {
+                        val pattern = trimTriggerWildcards(it)
+                        patterns.add(pattern)
+                        if (specificTarget) appTargetPatterns.add(pattern)
+                    }
                 }
             }
             // 去重：多条规则常共用同一个域名，重复下发只会让 system_server 多编译几遍
             val uniquePatterns = ArrayList(LinkedHashSet(patterns))
-            val fingerprint = fingerprintOf(uniquePatterns, matchAll)
+            val uniqueAppPatterns = ArrayList(LinkedHashSet(appTargetPatterns))
+            val fingerprint = fingerprintOf(uniquePatterns, matchAll, uniqueAppPatterns)
             val prefs = appContext.getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE)
             val now = System.currentTimeMillis()
             val lastSyncedAt = prefs.getLong(KEY_TRIGGER_SYNCED_AT, 0L)
@@ -90,6 +99,7 @@ object TriggerIndexSync {
             }
             val intent = Intent(Config.ACTION_SYNC_TRIGGERS)
                 .putStringArrayListExtra(Config.EXTRA_TRIGGER_PATTERNS, uniquePatterns)
+                .putStringArrayListExtra(Config.EXTRA_APP_TRIGGER_PATTERNS, uniqueAppPatterns)
                 .putExtra(Config.EXTRA_TRIGGER_MATCH_ALL, matchAll)
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             appContext.sendBroadcast(intent, Config.PERMISSION_SYNC_TRIGGERS)
@@ -97,16 +107,35 @@ object TriggerIndexSync {
                 putInt(KEY_TRIGGER_FINGERPRINT, fingerprint)
                 putLong(KEY_TRIGGER_SYNCED_AT, now)
             }
-            HyperLog.d(TAG, "sync trigger index: patterns=${uniquePatterns.size}, matchAll=$matchAll")
+            HyperLog.d(
+                TAG,
+                "sync trigger index: patterns=${uniquePatterns.size}, appTarget=${uniqueAppPatterns.size}, matchAll=$matchAll",
+            )
         }.onFailure { throwable ->
             HyperLog.d(TAG, "sync trigger index failed", throwable)
         }
     }
 
+    /**
+     * 这条规则的落点是「某个具体 App」还是「通用浏览器」。
+     *
+     * 只有前者值得从应用自己的网页容器里抢：用户配了一条「github.com → GitHub」，
+     * 在微信里点 GitHub 链接要跳去 GitHub；而规则包里那条 `https?://` 的浏览器兜底
+     * 一旦也算数，微信里每个网页都会被弹出去，等于把这个功能变成「微信不能看网页」。
+     *
+     * 没有目标包名的规则（只填了模板）按「不具体」处理，宁可少抢一次。
+     */
+    private fun isSpecificAppTarget(context: Context, rule: RuleConfig): Boolean {
+        val packageName = rule.target.packageName
+        if (packageName.isBlank()) return false
+        return !SystemLinkHandler.isGenericWebPackage(context, packageName)
+    }
+
     /** 与顺序有关的轻量指纹：同样的正则列表 + matchAll 一定算出同样的值。 */
-    private fun fingerprintOf(patterns: List<String>, matchAll: Boolean): Int {
+    private fun fingerprintOf(patterns: List<String>, matchAll: Boolean, appTargetPatterns: List<String>): Int {
         var hash = 17
         patterns.forEach { pattern -> hash = hash * 31 + pattern.hashCode() }
+        appTargetPatterns.forEach { pattern -> hash = hash * 31 + pattern.hashCode() }
         return hash * 31 + if (matchAll) 1 else 0
     }
 }

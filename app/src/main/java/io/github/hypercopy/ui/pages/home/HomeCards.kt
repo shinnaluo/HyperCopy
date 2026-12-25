@@ -39,10 +39,9 @@ import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
 import io.github.hypercopy.ui.framework.StatCardHeight
 import io.github.hypercopy.ui.framework.StatusColors
-import io.github.hypercopy.ui.framework.StatusWatermarkOffsetX
-import io.github.hypercopy.ui.framework.StatusWatermarkOffsetY
-import io.github.hypercopy.ui.framework.StatusWatermarkSize
-import io.github.hypercopy.ui.framework.WideLayoutBreakpoint
+import io.github.hypercopy.ui.framework.statusWatermarkOffsetX
+import io.github.hypercopy.ui.framework.statusWatermarkOffsetY
+import io.github.hypercopy.ui.framework.statusWatermarkWidth
 import io.github.hypercopy.ui.pages.settings.jumpNotificationModeLabel
 import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.libxposed.service.XposedService
@@ -69,12 +68,11 @@ internal fun StatusCard(
     batteryUnrestricted: Boolean,
     enabledRuleCount: Int,
 ) {
-    // 三张卡各定义一次，宽屏/窄屏只决定怎么排。
+    // 两张卡各定义一次，下面只决定怎么排。
     //
-    // 以前两个分支把三张卡的参数各抄一遍：`active` / `moduleConnected` / `batteryUnrestricted`
-    // 各出现两次、两段文案各出现两次、行高在六处调用点各传一遍。给状态卡加一个参数
-    // 就得记着改两处，漏一处的结果是同一个首页在平板和手机上长得不一样 —— 这种差异不会报错，
-    // 只会等用户来截图。
+    // 以前宽屏/窄屏两个分支把每张卡的参数各抄一遍：`active` / `moduleConnected` /
+    // `batteryUnrestricted` 各出现两次、两段文案各出现两次。给状态卡加一个参数就得记着改两处，
+    // 漏一处的结果是同一个首页在平板和手机上长得不一样 —— 这种差异不会报错，只会等用户来截图。
     val statusCard: @Composable (Modifier) -> Unit = { cardModifier ->
         MainStatusCard(
             active = active,
@@ -90,26 +88,15 @@ internal fun StatusCard(
             modifier = cardModifier,
         )
     }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        if (maxWidth >= WideLayoutBreakpoint) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SpacingMd),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                statusCard(Modifier.weight(1f))
-                ruleCountCard(Modifier.weight(1f))
-            }
-        } else {
-            // 窄屏以前是「左边一张正方形状态卡、右边两张各占一半」：正方形意味着卡片高度由屏幕宽度
-            // 决定，折叠屏展开到 580dp 时状态卡会长到 270dp 高，里面只有两行字；字号放大时右边那两张
-            // 各只有一半高度，反而装不下。现在三张卡都用同一个 StatCardHeight，状态卡独占一行，
-            // 两张数字格并排放在下面 —— 高度和宽屏一致，不再跟着宽度走。
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingMd)) {
-                statusCard(Modifier.fillMaxWidth())
-                ruleCountCard(Modifier.fillMaxWidth())
-            }
-        }
+    // 两张卡一直是一左一右、等宽对称：单独一行各占满宽时，规则卡只有「规则 / 已启用 N 条」
+    // 两行字却和状态卡一样高，看上去像空了一大块。并排之后高度一致、信息密度对称。
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(SpacingMd),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        statusCard(Modifier.weight(1f))
+        ruleCountCard(Modifier.weight(1f))
     }
 }
 
@@ -139,20 +126,24 @@ internal fun MainStatusCard(
         modifier = modifier.height(StatCardHeight),
         colors = CardDefaults.defaultColors(color = statusBackground),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        // 量一次卡宽：水印宽度按卡宽收窄（首页两张并排时只有半屏，136dp 会压掉文字），
+        // 推出量跟着宽度一起缩，比例不变。
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val watermarkWidth = statusWatermarkWidth(maxWidth)
             // 直接锚右下角再推出去，省掉中间那层「填满父容器再对齐」的 Box：
             // 原来那一层的唯一作用就是把 offset 和 bottomEnd 拆成两处写，读起来像是
             // 先铺满再整体平移，实际上等价于「图标右下角 = 卡片右下角 + 偏移」。
             //
             // 高度显式写成卡片行高：以前只给一个 136dp 的方形尺寸，靠父约束把 136 夹成 112，
-            // 读代码只看到「要一个 136 的图标」，看不出「纵向刚好铺满卡片高」是有意的，
-            // 换个人把 136 调成 200 就会莫名变高。宽度仍留上限、由父约束收窄，
-            // 这样窄卡（宽屏三卡并排时更窄）不会溢出。
+            // 读代码只看到「要一个 136 的图标」，看不出「纵向刚好铺满卡片高」是有意的。
             Icon(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .offset(StatusWatermarkOffsetX, StatusWatermarkOffsetY)
-                    .size(width = StatusWatermarkSize, height = StatCardHeight),
+                    .offset(
+                        statusWatermarkOffsetX(watermarkWidth),
+                        statusWatermarkOffsetY(watermarkWidth),
+                    )
+                    .size(width = watermarkWidth, height = StatCardHeight),
                 imageVector = MiuixIcons.Copy,
                 contentDescription = null,
                 tint = statusColor.copy(alpha = 0.78f),

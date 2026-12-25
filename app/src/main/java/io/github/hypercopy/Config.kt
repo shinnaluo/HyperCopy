@@ -74,6 +74,15 @@ object Config {
     const val EXTRA_PENDING_JUMP_CHOICE = "io.github.hypercopy.extra.PENDING_JUMP_CHOICE"
     const val EXTRA_TRIGGER_PATTERNS = "io.github.hypercopy.extra.TRIGGER_PATTERNS"
     const val EXTRA_TRIGGER_MATCH_ALL = "io.github.hypercopy.extra.TRIGGER_MATCH_ALL"
+
+    /**
+     * 触发正则的一个子集：只含**指向具体 App** 的规则（目标不是通用浏览器）。
+     *
+     * 点链接拦截要靠它区分两种情况：链接是 App 明确扔给别人的（`ACTION_VIEW`，随便什么规则命中都能接管），
+     * 还是 App 自己要塞进自家网页容器里看（组件指向它自己）。后者只有命中「去某个具体 App」的规则才接管——
+     * 否则规则包里那条 `https?://` 的浏览器兜底会把微信里每一个网页都弹到浏览器去。
+     */
+    const val EXTRA_APP_TRIGGER_PATTERNS = "io.github.hypercopy.extra.APP_TRIGGER_PATTERNS"
     const val EXTRA_LINK_INTERCEPT_ENABLED = "io.github.hypercopy.extra.LINK_INTERCEPT_ENABLED"
     const val EXTRA_LINK_INTERCEPT_PACKAGES = "io.github.hypercopy.extra.LINK_INTERCEPT_PACKAGES"
 

@@ -53,6 +53,13 @@ public class HookEntry extends XposedModule {
     private static final String IMMS_CLASS = "com.android.server.inputmethod.InputMethodManagerService";
     /** ATMS 起来得比剪贴板服务晚一些，点链接拦截单独给一份重试预算。 */
     private static final int LINK_HOOK_RETRY_LIMIT = 30;
+    /**
+     * 从 Intent extras 里找链接时最多展开多少个键。
+     *
+     * 这条路只在「应用开自己的网页容器」上走，extras 通常就几个键；设个上限是为了不去拆
+     * 那些顺手塞了整篇聊天记录的分享 Intent。已知键名（rawUrl / url 等）优先，排在前面的不会漏。
+     */
+    private static final int MAX_LINK_EXTRA_KEYS = 24;
     private static final String RECEIVER_CLASS = "io.github.hypercopy.clipboard.handling.ClipboardTextReceiver";
     private static final String SMS_BRIDGE_RECEIVER_CLASS = "io.github.hypercopy.sms.SmsCodeBridgeReceiver";
     private static final String SMS_RECEIVED_ACTION = "android.provider.Telephony.SMS_RECEIVED";
@@ -108,12 +115,14 @@ public class HookEntry extends XposedModule {
         return injectHandler;
     }
     /** 触发索引：App 同步过来的启用规则触发正则，先在系统进程里粗筛。 */
-    private final java.util.concurrent.CopyOnWriteArrayList<java.util.regex.Pattern> triggerPatterns =
-        new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** 不带锚的触发正则合并成一条，一次扫描代替最多几十次 find()。 */
-    private volatile java.util.regex.Pattern combinedTrigger;
-    /** 少量带 ^ $ 锚的触发正则无法合并，单独保留。 */
-    private volatile java.util.regex.Pattern[] anchoredTriggers = new java.util.regex.Pattern[0];
+    private volatile HookTriggerIndex triggerIndex = HookTriggerIndex.EMPTY;
+    /**
+     * 上面那份触发索引的子集：只含**指向具体 App** 的规则（目标不是通用浏览器）。
+     *
+     * 只服务「应用开自己的网页容器」这一条路：那里只有「用户想直接去某个 App」才算接管理由。
+     * 拿全量索引去判会把浏览器兜底也算命中，微信里每个网页都会被弹出去。
+     */
+    private volatile HookTriggerIndex appTriggerIndex = HookTriggerIndex.EMPTY;
     private volatile boolean triggerMatchAll = true;
     private boolean triggerReceiverRegistered = false;
     /** 上一次装载的触发索引指纹：内容没变就不重新编译几十条正则。 */
@@ -688,29 +697,66 @@ public class HookEntry extends XposedModule {
      * 判定这条 `startActivity` 要不要改道；要改就返回我们的透明页 Intent，不要就返回 null。
      *
      * 这里只做取值与构造，所有「该不该拦」的口径都在 [LinkInterceptPolicy] 里，那边有单测。
+     *
+     * 取值有两种来源，对应两条完全不同的点链接路径：
+     *
+     * 1. `Intent.getData()` 有值——App 把链接扔给系统（`ACTION_VIEW`），交由外面挑谁来开；
+     * 2. `getData()` 为空、组件指向 App 自己——它在开自己的网页容器，地址塞在 extras 里
+     *    （微信点聊天里链接就是这样，1.4.0 之前这条路完全拦不到）。
      */
     private Intent buildLinkRedirectIntent(Context context, Intent intent) {
         if (context == null || intent == null) return null;
-        if (!Intent.ACTION_VIEW.equals(intent.getAction())) return null;
-        android.net.Uri data = intent.getData();
-        if (data == null) return null;
-        String url = data.toString();
-        if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) return null;
+        // 便宜的闸门先走一遍：这条回调在**每一条** startActivity 上都会跑，
+        // 后面「摊平 extras」那一步会真的去解包 Bundle，不能让它落在无关的应用上。
+        // 判定口径不在这里定（都在 LinkInterceptPolicy 里），这只是同一组条件的提前短路。
+        if (!linkInterceptEnabled) return null;
+        Set<String> packages = linkInterceptPackages;
+        if (packages.isEmpty()) return null;
+        String callerPackage = callerPackageOf(context);
+        if (callerPackage.isEmpty()
+            || callerPackage.equals(Config.APPLICATION_ID)
+            || !packages.contains(callerPackage)) {
+            return null;
+        }
+        String action = intent.getAction();
         ComponentName component = intent.getComponent();
         String targetPackage = component == null ? null : component.getPackageName();
-        String callerPackage = callerPackageOf(context);
-        // 有没有规则认得这条链接：hook 手里只有触发正则，够回答「认不认识」
+        android.net.Uri data = intent.getData();
+        // 组件指向发起方自己 = 它在开自己的网页容器。这条路上 Intent 可能带 data（`ACTION_VIEW`
+        // 指向自己的浏览器页），也可能什么都不带、地址只放在 extras 里（微信用的是后者）。
+        boolean selfContainer = targetPackage != null
+            && !callerPackage.isEmpty()
+            && targetPackage.equals(callerPackage);
+
+        String url;
+        String scheme;
+        if (data != null) {
+            url = data.toString();
+            scheme = data.getScheme();
+        } else {
+            // 没有 data 又不是「开自己的容器」：那更可能是分享、收藏、埋点，不该当成一次点链接
+            if (!selfContainer) return null;
+            url = HookExtraUrl.pickUrl(stringExtrasOf(intent));
+            if (url == null) return null;
+            scheme = url.regionMatches(true, 0, "https:", 0, 6) ? "https" : "http";
+        }
+        if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) return null;
+        // 有没有规则认得这条链接：hook 手里只有触发正则，够回答「认不认识」。
+        // 自家的网页容器还多问一句「是不是去某个具体 App」，浏览器兜底不参与（见 LinkInterceptPolicy）。
         boolean triggerMatched = matchesAnyTrigger(url);
+        boolean appTargetMatched = selfContainer && matchesAppTrigger(url);
         boolean intercept = io.github.hypercopy.link.LinkInterceptPolicy.INSTANCE.shouldIntercept(
             linkInterceptEnabled,
             linkInterceptPackages,
             callerPackage,
             Config.APPLICATION_ID,
-            intent.getAction(),
-            data.getScheme(),
+            action,
+            scheme,
             targetPackage,
             url,
-            triggerMatched
+            triggerMatched,
+            selfContainer,
+            appTargetMatched
         );
         if (!intercept) return null;
         Intent redirect = new Intent(Intent.ACTION_VIEW);
@@ -722,8 +768,51 @@ public class HookEntry extends XposedModule {
         if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0) {
             redirect.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
-        logDebug("link intercepted: caller=" + callerPackage + ", url=" + url);
+        logDebug("link intercepted: caller=" + callerPackage + ", url=" + url
+            + ", selfContainer=" + selfContainer);
         return redirect;
+    }
+
+    /**
+     * 把 Intent 里「键 → 字符串值」的 extras 摊平。
+     *
+     * 先按已知键名直接取（`rawUrl` / `url` …），再扫其余键、最多 [MAX_LINK_EXTRA_KEYS] 个：
+     * 只取字符串、只取前若干个，这个方法在每条「应用开自己容器」的 startActivity 上都会跑，
+     * 没必要为了几个 Bitmap、Parcelable 把整个 Bundle 拆到底。
+     */
+    private java.util.Map<String, String> stringExtrasOf(Intent intent) {
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        android.os.Bundle extras;
+        try {
+            extras = intent.getExtras();
+        } catch (Throwable throwable) {
+            return values;
+        }
+        if (extras == null) return values;
+        // 已知键名先取：extras 里键一多，靠遍历顺序去撞很可能正好错过真正那个
+        for (String key : HookExtraUrl.PREFERRED_KEYS) {
+            try {
+                String value = extras.getString(key);
+                if (value != null) values.put(key, value);
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            for (String key : extras.keySet()) {
+                if (values.size() >= MAX_LINK_EXTRA_KEYS) break;
+                if (values.containsKey(key)) continue;
+                Object value;
+                try {
+                    value = extras.get(key);
+                } catch (Throwable ignored) {
+                    continue;
+                }
+                if (value instanceof String) values.put(key, (String) value);
+            }
+        } catch (Throwable throwable) {
+            logWarn("read link extras failed", throwable);
+        }
+        return values;
     }
 
     /** 发起这次 startActivity 的包名；取不到（uid 查不出包名）就返回空串，判定会因此放弃拦截。 */
@@ -744,18 +833,17 @@ public class HookEntry extends XposedModule {
      * 这里必须**真的有正则命中**——否则等于「所有网页链接都拦」，那不是一个该默认发生的事。
      */
     private boolean matchesAnyTrigger(String value) {
-        if (value == null || value.isEmpty()) return false;
-        java.util.regex.Pattern combined = combinedTrigger;
-        java.util.regex.Pattern[] anchored = anchoredTriggers;
-        if (combined == null && anchored.length == 0) return false;
-        try {
-            if (combined != null && combined.matcher(value).find()) return true;
-            for (java.util.regex.Pattern pattern : anchored) {
-                if (pattern.matcher(value).find()) return true;
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
+        return triggerIndex.matches(value);
+    }
+
+    /**
+     * 这条链接有没有被「指向具体 App」的规则认出来。
+     *
+     * 只给「应用开自己的网页容器」用：那里必须区分「用户要直接去某个 App」（GitHub、淘宝）
+     * 和「只是被浏览器兜底规则认领」。后者接管等于把应用里每个网页都弹出去。
+     */
+    private boolean matchesAppTrigger(String value) {
+        return appTriggerIndex.matches(value);
     }
 
     /**
@@ -851,51 +939,29 @@ public class HookEntry extends XposedModule {
                 public void onReceive(Context ctx, Intent intent) {
                     if (!Config.ACTION_SYNC_TRIGGERS.equals(intent.getAction())) return;
                     java.util.ArrayList<String> rawPatterns = intent.getStringArrayListExtra(Config.EXTRA_TRIGGER_PATTERNS);
+                    java.util.ArrayList<String> rawAppPatterns =
+                        intent.getStringArrayListExtra(Config.EXTRA_APP_TRIGGER_PATTERNS);
                     boolean matchAll = intent.getBooleanExtra(Config.EXTRA_TRIGGER_MATCH_ALL, true);
                     // 同一份触发列表在「连续复制几次」时会被反复下发（App 每次冷启动都同步一遍）。
                     // 先算指纹，一样就直接返回，省掉几十次 Pattern.compile 和一条大合并正则的编译。
-                    long fingerprint = fingerprintOf(rawPatterns, matchAll);
+                    // 指纹要把「具体 App」那一份也算进去：规则只改了目标 App（浏览器 → GitHub）时，
+                    // 触发正则一个字都没变，漏算就会让旧的索引一直停在「谁都不算具体」。
+                    long fingerprint = fingerprintOf(rawPatterns, matchAll, rawAppPatterns);
                     if (triggerIndexLoaded && fingerprint == triggerFingerprint) {
                         logDebug("trigger index unchanged, reuse compiled patterns");
                         return;
                     }
-                    java.util.List<java.util.regex.Pattern> compiled = new java.util.ArrayList<>();
-                    java.util.List<java.util.regex.Pattern> anchored = new java.util.ArrayList<>();
-                    StringBuilder union = new StringBuilder();
-                    int invalid = 0;
-                    if (rawPatterns != null) {
-                        for (String raw : rawPatterns) {
-                            if (raw == null || raw.trim().isEmpty()) continue;
-                            String pattern = trimWildcards(raw);
-                            try {
-                                java.util.regex.Pattern item = java.util.regex.Pattern.compile(pattern);
-                                compiled.add(item);
-                                if (pattern.indexOf('^') >= 0 || pattern.indexOf('$') >= 0) {
-                                    anchored.add(item);
-                                } else {
-                                    // 无锚正则合并成一条 alternation，一次 find 扫完
-                                    if (union.length() > 0) union.append('|');
-                                    union.append("(?:").append(pattern).append(')');
-                                }
-                            } catch (Throwable throwable) {
-                                invalid++;
-                            }
-                        }
-                    }
-                    if (compiled.isEmpty()) {
-                        // 规则全空或一条都编译不出来时退回全量转发，宁可多唤醒也不漏跳
-                        triggerMatchAll = true;
-                    } else {
-                        triggerMatchAll = matchAll;
-                    }
-                    combinedTrigger = union.length() > 0 ? java.util.regex.Pattern.compile(union.toString()) : null;
-                    anchoredTriggers = anchored.toArray(new java.util.regex.Pattern[0]);
-                    triggerPatterns.clear();
-                    triggerPatterns.addAll(compiled);
+                    HookTriggerIndex updated = HookTriggerIndex.compile(rawPatterns);
+                    HookTriggerIndex updatedApp = HookTriggerIndex.compile(rawAppPatterns);
+                    // 规则全空或一条都编译不出来时退回全量转发，宁可多唤醒也不漏跳
+                    triggerMatchAll = updated.size == 0 || matchAll;
+                    triggerIndex = updated;
+                    appTriggerIndex = updatedApp;
                     triggerFingerprint = fingerprint;
                     triggerIndexLoaded = true;
-                    logDebug("trigger index synced, patterns=" + compiled.size()
-                        + ", matchAll=" + triggerMatchAll + ", invalid=" + invalid);
+                    logDebug("trigger index synced, patterns=" + updated.size
+                        + ", appTarget=" + updatedApp.size
+                        + ", matchAll=" + triggerMatchAll);
                 }
             }, filter, Config.PERMISSION_SYNC_TRIGGERS, null, Context.RECEIVER_EXPORTED);
             triggerReceiverRegistered = true;
@@ -1567,15 +1633,7 @@ public class HookEntry extends XposedModule {
         }
     }
 
-    /** 去掉等价的首尾 .*（find 本来就允许任意位置），减少系统进程里的回溯开销。 */
-    private static String trimWildcards(String pattern) {
-        if (pattern.isEmpty() || pattern.indexOf('^') >= 0 || pattern.indexOf('$') >= 0) return pattern;
-        String trimmed = pattern;
-        if (trimmed.startsWith(".*")) trimmed = trimmed.substring(2);
-        if (trimmed.endsWith(".*")) trimmed = trimmed.substring(0, trimmed.length() - 2);
-        return trimmed.isEmpty() ? pattern : trimmed;
-    }
-
+    
     /** 与 App 侧同构的轻量指纹：顺序敏感，只用来判断「这次下发和上次是不是同一份」。 */
     private static long fingerprintOf(java.util.List<String> rawPatterns, boolean matchAll) {
         long hash = 17L;
@@ -1587,21 +1645,27 @@ public class HookEntry extends XposedModule {
         return hash * 31L + (matchAll ? 1L : 0L);
     }
 
+    private static long fingerprintOf(
+        java.util.List<String> rawPatterns,
+        boolean matchAll,
+        java.util.List<String> rawAppPatterns
+    ) {
+        long hash = fingerprintOf(rawPatterns, matchAll);
+        if (rawAppPatterns != null) {
+            for (String raw : rawAppPatterns) {
+                hash = hash * 31L + (raw == null ? 0 : raw.hashCode());
+            }
+        }
+        return hash;
+    }
+
     /** 粗筛：没有一条触发正则命中就不必唤醒 App，直接丢掉本次剪贴板事件。 */
     private boolean shouldForwardText(String value) {
         if (triggerMatchAll) return true;
-        java.util.regex.Pattern combined = combinedTrigger;
-        java.util.regex.Pattern[] anchored = anchoredTriggers;
-        if (combined == null && anchored.length == 0) return true;
-        try {
-            // 合并后通常只需一次 find()，替代过去最多几十次逐条匹配
-            if (combined != null && combined.matcher(value).find()) return true;
-            for (java.util.regex.Pattern pattern : anchored) {
-                if (pattern.matcher(value).find()) return true;
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
+        HookTriggerIndex index = triggerIndex;
+        // 索引空着（从没同步过、或规则全被删掉）时退回全量转发：宁可多唤醒一次，也别漏跳
+        if (index.size == 0) return true;
+        return index.matches(value);
     }
 
     private void sendTextIfNeeded(Context context, ClipData clipData, Object[] args, int callingUid) {

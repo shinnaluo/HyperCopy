@@ -143,7 +143,7 @@ val DockContentGap = 14.dp
  */
 val DockInset = SpacingSm + DockHeight + SpacingMd + DockContentGap
 
-/** 首页大状态卡的固定行高：宽屏三卡并排、窄屏状态卡独占一行 + 两张数字格并排，三处都按这个高度排。 */
+/** 首页大状态卡的固定行高：状态卡与规则卡并排时都按这个高度排。 */
 val StatCardHeight = 112.dp
 
 /**
@@ -152,25 +152,30 @@ val StatCardHeight = 112.dp
  * 一套数只有一个自由变量：图标本身 136dp，锚在卡片右下角后再往右下各推一截，
  * 让它在卡片边缘被裁掉一角，看起来像水印而不是贴图。推出量原本是 34 / 38 两个裸数，
  * 改尺寸时得人肉算出新的两个、还得记住「大约四分之一」这个比例；现在两个偏移都由
- * [StatusWatermarkSize] 推出来，改尺寸只动一个数，比例自然保持。
+ * 实际宽度推出来，改尺寸只动一个数，比例自然保持。
  *
  * 纵向比横向多 [SpacingXs]：右下角要沿对角线推出，正下方只推 34 会让图标底边
  * 沿着卡片下沿露一条直边，看起来像是没对齐的控件而不是被裁掉的水印。
  */
 val StatusWatermarkSize = 136.dp
 
-/** 推出量 = 尺寸的四分之一（136/4 = 34），横向与纵向都从这个比例起步。 */
-val StatusWatermarkOffsetX = StatusWatermarkSize / 4
-
-/** 纵向再让 [SpacingXs]，让水印沿对角线出去（34 + 4 = 38）。 */
-val StatusWatermarkOffsetY = StatusWatermarkOffsetX + SpacingXs
-
 /**
- * 首页改用宽屏布局的宽度断点。
+ * 水印宽度占卡片宽度的上限比例。
  *
- * 以前是 HomePage 里一个裸 `600.dp`，别处想跟着变（平板、分屏）只能再猜一次。
+ * 状态卡和规则卡一左一右各占半屏之后，卡片只有原来一半宽，136dp 的水印会盖住大半个卡、
+ * 直接把文字压掉。这里给一条上限：卡够宽就用满 [StatusWatermarkSize]，不够宽就按比例收。
  */
-val WideLayoutBreakpoint = 600.dp
+const val StatusWatermarkMaxShare = 0.55f
+
+/** 一张卡上水印的实际宽度：够宽用满尺寸，窄卡按 [StatusWatermarkMaxShare] 收窄。 */
+fun statusWatermarkWidth(cardWidth: Dp): Dp =
+    minOf(StatusWatermarkSize, cardWidth * StatusWatermarkMaxShare)
+
+/** 横向推出量 = 宽度的四分之一，和水印尺寸同比例缩放。 */
+fun statusWatermarkOffsetX(width: Dp): Dp = width / 4
+
+/** 纵向再让 [SpacingXs]，让水印沿对角线出去。 */
+fun statusWatermarkOffsetY(width: Dp): Dp = statusWatermarkOffsetX(width) + SpacingXs
 
 /**
  * 列表型弹窗（可滚动的选择列表）的最大高度。

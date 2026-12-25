@@ -65,6 +65,12 @@ When cloned app instances are detected, HyperCopy can show a dialog and let you 
 Adapts to the system link invocation service and supports quick configuration of the default link handling method.
 
 </td>
+<td width="50%">
+
+### Link Interception
+Tapping a web link inside a selected app goes through your rules first. Apps that open pages in their own web view (WeChat, for one) are taken over as soon as a rule points at a concrete app such as GitHub or Taobao, so the page no longer stays inside the built-in browser.
+
+</td>
 </tr>
 
 <tr>
@@ -322,6 +328,9 @@ Upstream has been inactive for a long time, so this repository is maintained ind
 
 Recent releases (full history in [docs/CHANGELOG.md](docs/CHANGELOG.md)):
 
+- **1.4.0**: Pages an app opens inside its own web view can be taken over — tapping a link in a WeChat chat no longer has to stay in WeChat's built-in browser, as long as the matched rule points at a concrete app (browser-fallback-only matches still stay in-app, otherwise every page would be thrown out); the home status card and rule-count card sit side by side at equal width, with the watermark scaled to the card; selected apps float to the top of the interception list. 1086 unit tests.
+- **1.3.1**: Clears the four leftovers of the Shizuku removal (retired event types, the stale config key, three dead strings, an empty test).
+- **1.3.0**: The whole Shizuku path is gone, leaving LSPosed as the only listener; a code that fails to fill is kept on the clipboard; pseudo-codes (order number, member number and the like) are blocked in one place.
 - **1.382 ~ 1.373**: The rules page grows from "jump rules only" into four tabs — Copy & jump / Code extraction / SMS blocking / Mail extraction. Category and status stop being two rows of chips: each collapses into a rounded selector that opens a small card in place and closes once you pick, and the cloud page keeps a single "Type" selector plus two direct buttons, so the first screen is no longer eaten by rows of pills. Mail title hints move to a cloud word list you can trim word by word or replace wholesale from the page.
 - **1.372 ~ 1.368**: Full backup becomes truly full (blocking config, five record types, jump history, mail hints, the deleted-cloud-rule roster, joined SMS packs); "delete the SMS after a code is taken" and "mute the SMS notification while blocking" go from placeholders to actually working; the code-rule library gains four gates — enable/disable leaves a recoverable record, and blocking is no longer tied to the code master switch; mail intent splits into three tiers (the subject decides, the sender no longer vouches, weak signals are rate-limited), night is no longer a separate tier, and version numbers drop the `v` prefix.
 - **1.367 ~ 1.360**: Notification records show what apps pushed; the blocking page's blacklist, keyword white/blacklists and switches actually read and write; the code-rule library recognizes codes by institution and records the hit; the records page splits by type with counts and an "unrecognized" filter.
