@@ -300,6 +300,7 @@
     <string name="editor_title_edit">编辑%1$s规则</string>
     <string name="editor_label_name">名称</string>
     <string name="editor_label_trigger_regexes">触发正则</string>
+    <string name="editor_trigger_all_of_hint">想「几个词都要出现」时用 && 连起来，例如「115cdn.com &amp;&amp; 访问码」：顺序不限、按字面量比</string>
     <string name="editor_label_extraction_regexes">提取正则</string>
     <string name="editor_label_target_template">URL 跳转模板</string>
     <string name="editor_label_open_content_template">打开内容模板</string>
@@ -926,6 +927,14 @@
     <string name="link_intercept_summary">在选定应用里点网页链接时，先按规则处理这一次；没命中规则照旧直接打开。应用自己开的网页（微信里点链接）只在命中「指向具体 App」的规则时才接管</string>
     <string name="link_intercept_apps">拦截哪些应用</string>
     <string name="link_intercept_apps_summary">只有名单里的应用点链接才会被接管，一个都不选就不拦</string>
+    <string name="link_intercept_exclusions">按应用排除</string>
+    <string name="link_intercept_exclusions_summary">名单里的应用，点开这些地址不接管，仍由它自己打开；复制不受影响</string>
+    <string name="link_intercept_exclusions_none">未设置</string>
+    <string name="link_intercept_exclusions_count">已排除 %1$d 条</string>
+    <string name="link_intercept_exclusions_hint">域名或关键词，一行一条。域名（如 115.com）连子域名一起排除，其余按包含匹配</string>
+    <string name="link_intercept_exclusions_placeholder">例如 115.com / 访问码</string>
+    <string name="link_intercept_exclusions_empty">拦截名单还是空的</string>
+    <string name="link_intercept_exclusions_empty_summary">先在「拦截哪些应用」里挑几个应用，再回来配排除项</string>
     <string name="frozen_target_channel_name">目标应用被冻结</string>
     <string name="frozen_target_channel_description">规则命中、但目标应用被冻结时的提醒，可直接解冻并打开</string>
     <string name="frozen_target_title">%1$s 已被冻结</string>

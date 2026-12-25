@@ -21,12 +21,19 @@ object LinkInterceptSync {
             val repository = SettingsRepository(appContext)
             val enabled = repository.readLinkInterceptEnabled()
             val packages = ArrayList(repository.readLinkInterceptPackages())
+            // 排除项跟名单一起走同一条广播：hook 侧两件事必须同一个版本，分两次推会出现
+            // 「名单已生效、排除还没到」的窗口，那一下正好把该放行的链接接管走
+            val exclusions = ArrayList(LinkInterceptExclusions.flatten(repository.readLinkInterceptExclusions()))
             val intent = Intent(Config.ACTION_SYNC_LINK_INTERCEPT)
                 .putExtra(Config.EXTRA_LINK_INTERCEPT_ENABLED, enabled)
                 .putStringArrayListExtra(Config.EXTRA_LINK_INTERCEPT_PACKAGES, packages)
+                .putStringArrayListExtra(Config.EXTRA_LINK_INTERCEPT_EXCLUSIONS, exclusions)
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             appContext.sendBroadcast(intent, Config.PERMISSION_SYNC_TRIGGERS)
-            HyperLog.d(HyperLog.TAG, "sync link intercept: enabled=$enabled, packages=${packages.size}")
+            HyperLog.d(
+                HyperLog.TAG,
+                "sync link intercept: enabled=$enabled, packages=${packages.size}, exclusions=${exclusions.size}",
+            )
         }.onFailure { throwable ->
             HyperLog.d(HyperLog.TAG, "sync link intercept failed", throwable)
         }

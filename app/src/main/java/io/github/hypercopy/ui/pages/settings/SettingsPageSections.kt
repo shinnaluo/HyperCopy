@@ -236,6 +236,7 @@ internal fun LazyListScope.settingsJumpSection(
             linkInterceptEnabled = values.linkInterceptEnabled,
             onLinkInterceptEnabledChange = callbacks.onLinkInterceptEnabledChange,
             onOpenLinkInterceptApps = callbacks.onOpenLinkInterceptApps,
+            onOpenLinkInterceptExclusions = callbacks.onOpenLinkInterceptExclusions,
             detectClonedApp = values.detectClonedApp,
             onDetectClonedAppChange = callbacks.onDetectClonedAppChange,
             clonedAppUserId = values.clonedAppUserId,

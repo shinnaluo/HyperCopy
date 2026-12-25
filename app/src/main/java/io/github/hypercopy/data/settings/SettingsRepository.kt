@@ -556,6 +556,41 @@ class SettingsRepository(private val context: Context) {
         preferences().edit { putStringSet(Config.KEY_LINK_INTERCEPT_PACKAGES, value) }
     }
 
+    /**
+     * 「按应用排除」：某个 App 里点开的哪些地址不要接管。
+     *
+     * 存成一个小 JSON（`{"包名":["115.com","访问码"]}`）而不是「包名␟规则」的一串行：这里要按 App
+     * 整体替换，JSON 读写都是原子的，省得在字符串里手工拼转义。
+     */
+    fun readLinkInterceptExclusions(): Map<String, List<String>> {
+        val raw = preferences().getString(Config.KEY_LINK_INTERCEPT_EXCLUSIONS, null)
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val root = JSONObject(raw)
+            val result = LinkedHashMap<String, List<String>>()
+            root.keys().forEach { packageName ->
+                val array = root.optJSONArray(packageName) ?: return@forEach
+                val patterns = ArrayList<String>(array.length())
+                for (index in 0 until array.length()) {
+                    val pattern = array.optString(index).trim()
+                    if (pattern.isNotEmpty()) patterns += pattern
+                }
+                if (patterns.isNotEmpty()) result[packageName] = patterns
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
+    fun persistLinkInterceptExclusions(value: Map<String, List<String>>) {
+        val root = JSONObject()
+        value.forEach { (packageName, patterns) ->
+            if (packageName.isBlank() || patterns.isEmpty()) return@forEach
+            root.put(packageName, JSONArray(patterns))
+        }
+        val text = if (root.length() == 0) "" else root.toString()
+        preferences().edit { putString(Config.KEY_LINK_INTERCEPT_EXCLUSIONS, text) }
+    }
+
     fun readDesktopIconHidden(): Boolean {
         val prefs = preferences()
         if (!prefs.contains(Config.KEY_HIDE_DESKTOP_ICON)) {

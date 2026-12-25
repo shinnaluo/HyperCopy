@@ -215,6 +215,12 @@ private fun RuleEditorForm(
                         onAdd = { triggerRegexes += "" },
                         onRemove = { index -> if (triggerRegexes.size > 1) triggerRegexes.removeAt(index) },
                     )
+                    Text(
+                        text = stringResource(R.string.editor_trigger_all_of_hint),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     if (usesExtraction) {
                         RegexListEditor(
                             title = stringResource(R.string.editor_label_extraction_regexes),

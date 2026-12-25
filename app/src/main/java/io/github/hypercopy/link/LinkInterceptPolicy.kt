@@ -17,7 +17,9 @@ package io.github.hypercopy.link
  * 5. 目标不是我们自己的界面；
  * 6. 这条链接**命中规则的触发条件**。没命中就原样放行——用户点了个我们根本不认识的
  *    链接，凭什么把它接走？这一条也让「点链接拦截」天然复用已有规则的优先级，
- *    不需要另起一套「用哪个 App 打开」的判断。
+ *    不需要另起一套「用哪个 App 打开」的判断；
+ * 7. 这次点击没有被「按应用排除」（[LinkInterceptExclusions]）放行。这一条最后才判，
+ *    因为排除的是「用户在这个 App 里就想让它自己开」的那几类地址，它比规则命中更贴近意图。
  *
  * 第 5 条有一个例外，也是 1.4.0 补上的一类：**应用把自己的网页容器打开**
  * （`targetPackage == callerPackage`，微信点聊天里的链接就是这种——它不发 `ACTION_VIEW`，
@@ -48,6 +50,13 @@ object LinkInterceptPolicy {
         selfContainer: Boolean = false,
         /** 命中的规则是不是指向某个具体 App（目标不是通用浏览器）。 */
         appTargetMatched: Boolean = false,
+        /**
+         * 这次点击被「按应用排除」放行（[LinkInterceptExclusions]）。
+         *
+         * 放在最后当一票否决：排除项的语义就是「在这个 App 里这条链接别管」，
+         * 它比规则命中更接近用户意图，所以不看 triggerMatched 是什么。
+         */
+        excluded: Boolean = false,
     ): Boolean {
         if (!enabled) return false
         if (packages.isEmpty()) return false
@@ -55,6 +64,7 @@ object LinkInterceptPolicy {
         // 自己发出去的不再拦：改道后的第二跳（真正打开目标 App）必须能走通
         if (callerPackage == selfPackage) return false
         if (callerPackage !in packages) return false
+        if (excluded) return false
         if (action != ACTION_VIEW && !(selfContainer && action == null)) return false
         if (!isWebScheme(scheme)) return false
         if (targetPackage != null && targetPackage == selfPackage) return false

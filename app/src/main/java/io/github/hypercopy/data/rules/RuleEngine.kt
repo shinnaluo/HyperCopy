@@ -22,13 +22,13 @@ data class ResolvedRule(val rule: RuleConfig, val match: RuleMatch?)
 internal class CompiledRule(
     val rule: RuleConfig,
     /** 与 triggerPatterns() 一一对应，编译失败的位置是 null（该条永不命中）。 */
-    val triggers: List<Regex?>,
+    val triggers: List<TriggerMatcher?>,
     /** 与 extractionPatterns() 一一对应，null 表示该条编译失败，跳过但保留序号。 */
     val extractions: List<Regex?>,
 ) {
     fun matches(text: String): Boolean {
         if (triggers.isEmpty()) return true
-        return triggers.any { it != null && it.containsMatchIn(text) }
+        return triggers.any { it != null && it.matches(text) }
     }
 
     fun extract(text: String): Map<String, String> = extractParameters(text, extractions)
@@ -75,7 +75,7 @@ private fun compileRule(rule: RuleConfig): CompiledRule {
     synchronized(compiledByRule) { compiledByRule[rule]?.let { return it } }
     val compiled = CompiledRule(
         rule = rule,
-        triggers = rule.triggerPatterns().map { cachedRegex(trimTriggerWildcards(it)) },
+        triggers = rule.triggerPatterns().map(::compileTriggerMatcher),
         extractions = rule.extractionPatterns().map(::cachedRegex),
     )
     synchronized(compiledByRule) {
@@ -286,7 +286,56 @@ fun RuleConfig.parseIntent(text: String, requireMatch: Boolean = true, extraPara
 fun RuleConfig.matchesInput(text: String): Boolean {
     val patterns = triggerPatterns()
     if (patterns.isEmpty()) return true
-    return patterns.any { pattern -> cachedRegex(trimTriggerWildcards(pattern))?.containsMatchIn(text) ?: false }
+    return patterns.any { pattern -> compileTriggerMatcher(pattern)?.matches(text) ?: false }
+}
+
+/**
+ * 一条触发条件的匹配器。
+ *
+ * 以前触发条件只有「正则」一种写法，遇到「分享文案里既有链接又有访问码」只能硬写一条长正则，
+ * 顺序一换、中间多一句话就漏。现在多了一种：用 `&&` 把几段串起来，表示**都出现**、顺序不限。
+ */
+internal sealed interface TriggerMatcher {
+    fun matches(text: String): Boolean
+}
+
+/** 普通正则（已裁过首尾的 `.*`）。 */
+internal class RegexTriggerMatcher(private val regex: Regex) : TriggerMatcher {
+    override fun matches(text: String): Boolean = regex.containsMatchIn(text)
+}
+
+/**
+ * `a && b`：每段都要出现，顺序不限、大小写不敏感。
+ *
+ * 各段当**字面量**看（不是正则）：写 `115cdn.com && 访问码` 就是「两个词都在」，
+ * 段里的 `.` 不会变成「任意字符」。这样故意——拼给人看的条件不需要正则的复杂度。
+ */
+internal class AllOfTriggerMatcher(private val terms: List<String>) : TriggerMatcher {
+    override fun matches(text: String): Boolean = terms.all { text.contains(it, ignoreCase = true) }
+}
+
+/**
+ * 编译一条触发条件：含 `&&` 走「全部出现」，否则按正则。
+ *
+ * 正则写坏返回 null（该条永不命中），与老行为一致。
+ */
+internal fun compileTriggerMatcher(pattern: String): TriggerMatcher? {
+    val terms = allOfTerms(pattern)
+    if (terms != null) return AllOfTriggerMatcher(terms)
+    return cachedRegex(trimTriggerWildcards(pattern))?.let(::RegexTriggerMatcher)
+}
+
+/**
+ * 拆 `a && b` 的各段；不含 `&&` 返回 null（交给正则那条路）。
+ *
+ * 每段先裁一次首尾 `.*`，让 `.*115.com.* && 访问码` 这种照规则包习惯写的也能用。
+ */
+internal fun allOfTerms(pattern: String): List<String>? {
+    if (!pattern.contains("&&")) return null
+    val terms = pattern.split("&&")
+        .map { trimTriggerWildcards(it.trim()) }
+        .filter { it.isNotEmpty() }
+    return terms.ifEmpty { null }
 }
 
 /**

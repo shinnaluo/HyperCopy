@@ -25,6 +25,7 @@ class LinkInterceptPolicyTest {
         triggerMatched: Boolean = true,
         selfContainer: Boolean = false,
         appTargetMatched: Boolean = false,
+        excluded: Boolean = false,
     ): Boolean = LinkInterceptPolicy.shouldIntercept(
         enabled = enabled,
         packages = packages,
@@ -37,6 +38,7 @@ class LinkInterceptPolicyTest {
         triggerMatched = triggerMatched,
         selfContainer = selfContainer,
         appTargetMatched = appTargetMatched,
+        excluded = excluded,
     )
 
     @Test
@@ -179,6 +181,14 @@ class LinkInterceptPolicyTest {
     fun componentlessIntentStillWorks() {
         // 没有指定组件（交给系统挑浏览器）的链接同样要能拦
         assertTrue(shouldIntercept(target = null))
+    }
+
+    @Test
+    fun excludedLinkIsLeftToTheApp() {
+        // 「按应用排除」是一票否决：规则命中、目标明确也不接管，让它自己在应用里打开
+        assertFalse(shouldIntercept(excluded = true))
+        assertFalse(shouldIntercept(selfContainer = true, appTargetMatched = true, excluded = true))
+        assertTrue(shouldIntercept(excluded = false))
     }
 
     @Test

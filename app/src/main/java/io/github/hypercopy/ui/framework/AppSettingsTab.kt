@@ -16,6 +16,7 @@ import io.github.hypercopy.mail.setMailCodeEnabled
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.link.LinkInterceptSync
 import io.github.hypercopy.ui.activities.AppListActivity
+import io.github.hypercopy.ui.activities.LinkInterceptExclusionsActivity
 import io.github.hypercopy.ui.activities.PackageToggleActivity
 import io.github.hypercopy.ui.activities.MailCodeActivity
 import io.github.hypercopy.ui.activities.RuleDiagnosticsActivity
@@ -231,6 +232,9 @@ internal fun AppSettingsTab(
             },
             onOpenLinkInterceptApps = {
                 context.startActivity(PackageToggleActivity.intent(context, PackageToggleActivity.Mode.LinkIntercept))
+            },
+            onOpenLinkInterceptExclusions = {
+                context.startActivity(LinkInterceptExclusionsActivity.intent(context))
             },
             onOpenAppList = { context.startActivity(Intent(context, AppListActivity::class.java)) },
         ),

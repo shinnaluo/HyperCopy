@@ -34,6 +34,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -137,6 +138,11 @@ public class HookEntry extends XposedModule {
      */
     private volatile boolean linkInterceptEnabled = false;
     private volatile Set<String> linkInterceptPackages = java.util.Collections.emptySet();
+    /**
+     * 「按应用排除」：包名 → 域名/关键词。只在点链接拦截里生效，复制那条路不看它。
+     * 和名单一样由 App 推送（[LinkInterceptSync]），没收到过就是空表 = 什么都不排除。
+     */
+    private volatile Map<String, List<String>> linkInterceptExclusions = java.util.Collections.emptyMap();
     private boolean linkInterceptReceiverRegistered = false;
     private volatile boolean linkHookInstalled = false;
 
@@ -375,6 +381,25 @@ public class HookEntry extends XposedModule {
             if (description == null) return false;
             CharSequence label = description.getLabel();
             return label != null && label.toString().startsWith(Config.CLIP_LABEL_SELF_PREFIX);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * 这次复制有没有被标成「敏感内容」。
+     *
+     * Android 13 起 `ClipDescription.getExtras()` 里带 `android.content.extra.IS_SENSITIVE`，
+     * 密码管理器、部分安全键盘都会打这个标。取不到（老系统、没 extras）就当不敏感，
+     * 不能因为读不到标记把功能关掉。
+     */
+    private static boolean isSensitiveClip(ClipData clipData) {
+        try {
+            ClipDescription description = clipData.getDescription();
+            if (description == null) return false;
+            android.os.PersistableBundle extras = description.getExtras();
+            if (extras == null) return false;
+            return extras.getBoolean(Config.EXTRA_CLIP_IS_SENSITIVE, false);
         } catch (Throwable ignored) {
             return false;
         }
@@ -741,6 +766,12 @@ public class HookEntry extends XposedModule {
             scheme = url.regionMatches(true, 0, "https:", 0, 6) ? "https" : "http";
         }
         if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) return null;
+        // 「这个 App 里这条链接别管」：排除项比规则命中更贴近用户意图，先判掉，连粗筛都不用跑
+        if (io.github.hypercopy.link.LinkInterceptExclusions.INSTANCE.excludedFor(
+            linkInterceptExclusions, callerPackage, url)) {
+            logDebug("link intercept skipped by exclusion: caller=" + callerPackage + ", url=" + url);
+            return null;
+        }
         // 有没有规则认得这条链接：hook 手里只有触发正则，够回答「认不认识」。
         // 自家的网页容器还多问一句「是不是去某个具体 App」，浏览器兜底不参与（见 LinkInterceptPolicy）。
         boolean triggerMatched = matchesAnyTrigger(url);
@@ -756,7 +787,9 @@ public class HookEntry extends XposedModule {
             url,
             triggerMatched,
             selfContainer,
-            appTargetMatched
+            appTargetMatched,
+            // 排除项在上面已经先判过了（连粗筛都没跑），这里传 false
+            false
         );
         if (!intercept) return null;
         Intent redirect = new Intent(Intent.ACTION_VIEW);
@@ -918,9 +951,12 @@ public class HookEntry extends XposedModule {
                         ? java.util.Collections.<String>emptySet()
                         : new HashSet<>(packages);
                     linkInterceptPackages = updated;
+                    linkInterceptExclusions = io.github.hypercopy.link.LinkInterceptExclusions.INSTANCE.inflate(
+                        intent.getStringArrayListExtra(Config.EXTRA_LINK_INTERCEPT_EXCLUSIONS));
                     linkInterceptEnabled = intent.getBooleanExtra(Config.EXTRA_LINK_INTERCEPT_ENABLED, false);
                     logDebug("link intercept synced: enabled=" + linkInterceptEnabled
-                        + ", packages=" + updated.size());
+                        + ", packages=" + updated.size()
+                        + ", excluded=" + linkInterceptExclusions.size());
                 }
             }, filter, Config.PERMISSION_SYNC_TRIGGERS, null, Context.RECEIVER_EXPORTED);
             linkInterceptReceiverRegistered = true;
@@ -1672,6 +1708,11 @@ public class HookEntry extends XposedModule {
         if (context == null || clipData == null || clipData.getItemCount() == 0) return;
         // 自家写入不回流：验证码、历史里的链接、诊断报告、规则占位符都不算「用户复制」
         if (isSelfOriginatedClip(clipData)) return;
+        // 打了「敏感内容」标记的复制（密码管理器普遍这么标）一律不碰：不进粗筛、不发广播、不留痕
+        if (isSensitiveClip(clipData)) {
+            logDebug("sensitive clip skipped");
+            return;
+        }
         CharSequence text = extractPlainText(context, clipData);
         if (text == null) return;
 

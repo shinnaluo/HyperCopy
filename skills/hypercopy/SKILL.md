@@ -9,7 +9,7 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 
 - 仓库：`shinnaluo/HyperCopy`（fork 自 `1812z/HyperCopy`，独立维护）
 - 包名：`io.github.hypercopy`；`minSdk 33` / `targetSdk 36` / `compileSdk 37`；Kotlin + Compose（miuix 组件）
-- 当前版本：v1.6.0（`versionCode 398`），JVM 单测 1094 条
+- 当前版本：v1.7.0（`versionCode 399`），JVM 单测 1114 条
 
 ## 什么时候读哪份
 
@@ -36,6 +36,13 @@ description: HyperCopy（io.github.hypercopy）Android LSPosed 模块的开发�
 - **单测环境**：纯 JVM，没有 Android 运行时。纯逻辑用 `java.util.Base64`（`android.util.Base64` 在单测里返回 null）；位图相关只能测抽出来的纯函数。
 - **位图归属**：传入的位图不 recycle（可能属于通知对象），自己 `createScaledBitmap` / `copy` 出来的必须回收。
 - **精简优先**：能合并成一行摘要的，不再加一行；能一个入口的，不开第二个入口。
+- **触发条件两条路，口径必须一致**：`a && b` 表示「都出现、顺序不限、按字面量」。App 侧
+  `compileTriggerMatcher` / `allOfTerms`（`data/rules/RuleEngine.kt`）与 hook 侧
+  `HookTriggerIndex.allOfTerms` 是同一套语义，改一边必须改另一边，否则表现是「App 里测试能命中、
+  实际复制不跳」。
+- **「按应用排除」只管点链接**：数据在 `SettingsRepository.read/persistLinkInterceptExclusions`，
+  判定在 `link/LinkInterceptExclusions.kt`（纯函数，跑在 system_server），随拦截名单用同一条广播
+  推给 hook。复制那条链路不看它。
 
 ## 构建与发布（摘要）
 

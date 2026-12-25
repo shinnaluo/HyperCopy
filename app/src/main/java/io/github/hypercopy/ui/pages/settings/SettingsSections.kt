@@ -372,6 +372,8 @@ internal val JumpCardText = intArrayOf(
     R.string.link_intercept_summary,
     R.string.link_intercept_apps,
     R.string.link_intercept_apps_summary,
+    R.string.link_intercept_exclusions,
+    R.string.link_intercept_exclusions_summary,
 )
 
 @Composable
@@ -383,6 +385,7 @@ internal fun JumpSettingsCard(
     linkInterceptEnabled: Boolean,
     onLinkInterceptEnabledChange: (Boolean) -> Unit,
     onOpenLinkInterceptApps: () -> Unit,
+    onOpenLinkInterceptExclusions: () -> Unit,
     detectClonedApp: Boolean,
     onDetectClonedAppChange: (Boolean) -> Unit,
     clonedAppUserId: Int,
@@ -418,6 +421,12 @@ internal fun JumpSettingsCard(
                 title = stringResource(R.string.link_intercept_apps),
                 summary = stringResource(R.string.link_intercept_apps_summary),
                 onClick = onOpenLinkInterceptApps,
+            )
+            SettingsActionWithArrow(
+                icon = MiuixIcons.Blocklist,
+                title = stringResource(R.string.link_intercept_exclusions),
+                summary = stringResource(R.string.link_intercept_exclusions_summary),
+                onClick = onOpenLinkInterceptExclusions,
             )
         }
         SwitchAction(

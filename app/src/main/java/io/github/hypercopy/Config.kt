@@ -32,6 +32,9 @@ object Config {
     const val KEY_LINK_INTERCEPT_ENABLED = "link_intercept_enabled"
     const val KEY_LINK_INTERCEPT_PACKAGES = "link_intercept_packages"
 
+    /** 「按应用排除」：{包名: [域名/关键词…]}，JSON 存。只在点链接拦截里生效。 */
+    const val KEY_LINK_INTERCEPT_EXCLUSIONS = "link_intercept_exclusions"
+
 
     const val ACTION_HANDLE_CLIPBOARD_TEXT = "io.github.hypercopy.action.HANDLE_CLIPBOARD_TEXT"
     const val ACTION_CLEAR_CLIPBOARD = "io.github.hypercopy.action.CLEAR_CLIPBOARD"
@@ -85,6 +88,7 @@ object Config {
     const val EXTRA_APP_TRIGGER_PATTERNS = "io.github.hypercopy.extra.APP_TRIGGER_PATTERNS"
     const val EXTRA_LINK_INTERCEPT_ENABLED = "io.github.hypercopy.extra.LINK_INTERCEPT_ENABLED"
     const val EXTRA_LINK_INTERCEPT_PACKAGES = "io.github.hypercopy.extra.LINK_INTERCEPT_PACKAGES"
+    const val EXTRA_LINK_INTERCEPT_EXCLUSIONS = "io.github.hypercopy.extra.LINK_INTERCEPT_EXCLUSIONS"
 
     /** 点链接拦截转到自己那一屏时带的链接与来源包名。 */
     const val EXTRA_LINK_INTERCEPT_URL = "io.github.hypercopy.extra.LINK_INTERCEPT_URL"
@@ -447,6 +451,14 @@ object Config {
      * 又弹一次岛，规则命中次数也被自己刷高。
      */
     const val CLIP_LABEL_SELF_PREFIX = "hypercopy:"
+
+    /**
+     * 剪贴板里「这是敏感内容」的标记键（`ClipDescription.getExtras()` 里读）。
+     *
+     * 密码管理器、少数安全键盘复制密码时都会带上它。我们不认识这类文本，也不该把它记进活动记录，
+     * 所以在 hook 侧直接丢掉，比事后靠规则判断更干净。
+     */
+    const val EXTRA_CLIP_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
 
     /** 普通文本复制的标签；同一份文本不再到处写 `"HyperCopy"` / 空串。 */
     const val CLIP_LABEL_TEXT = "hypercopy:self"

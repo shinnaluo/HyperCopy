@@ -90,7 +90,7 @@ private fun diagnoseSingle(
 
     val patterns = rule.triggerPatterns()
     val hitPattern = patterns.firstOrNull { pattern ->
-        cachedRegex(trimTriggerWildcards(pattern))?.containsMatchIn(text) == true
+        compileTriggerMatcher(pattern)?.matches(text) == true
     }
     if (hitPattern == null) {
         return RuleDiagnosis(rule, tier, RuleVerdict.TriggerMiss, hits = hits)

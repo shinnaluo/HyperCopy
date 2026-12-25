@@ -282,6 +282,7 @@
     <string name="editor_title_edit">Edit %1$s rule</string>
     <string name="editor_label_name">Name</string>
     <string name="editor_label_trigger_regexes">Trigger regexes</string>
+    <string name="editor_trigger_all_of_hint">To require several terms at once, join them with &amp;&amp;, e.g. “115cdn.com &amp;&amp; access code”: any order, matched literally</string>
     <string name="editor_label_extraction_regexes">Extraction regexes</string>
     <string name="editor_label_target_template">URL jump template</string>
     <string name="editor_label_open_content_template">Open content template</string>
@@ -896,6 +897,14 @@
     <string name="link_intercept_summary">When you tap a web link in a selected app, rules get the first chance; unmatched links open as usual. Pages an app opens in its own browser (like links tapped in WeChat) are taken over only when a rule points at a specific app</string>
     <string name="link_intercept_apps">Intercept in which apps</string>
     <string name="link_intercept_apps_summary">Only links tapped in these apps are taken over. Leave it empty to intercept nothing</string>
+    <string name="link_intercept_exclusions">Exclusions per app</string>
+    <string name="link_intercept_exclusions_summary">In these apps, the listed addresses are left alone and open inside the app. Copying is unaffected</string>
+    <string name="link_intercept_exclusions_none">Not set</string>
+    <string name="link_intercept_exclusions_count">%1$d excluded</string>
+    <string name="link_intercept_exclusions_hint">A domain or keyword per line. A domain such as 115.com also covers its subdomains; everything else matches by substring</string>
+    <string name="link_intercept_exclusions_placeholder">e.g. 115.com / access code</string>
+    <string name="link_intercept_exclusions_empty">The intercept list is empty</string>
+    <string name="link_intercept_exclusions_empty_summary">Pick some apps under “Intercept in which apps” first, then come back to add exclusions</string>
     <string name="frozen_target_channel_name">Target app frozen</string>
     <string name="frozen_target_channel_description">Warns when a rule matches but the target app is frozen; can unfreeze and open it</string>
     <string name="frozen_target_title">%1$s is frozen</string>

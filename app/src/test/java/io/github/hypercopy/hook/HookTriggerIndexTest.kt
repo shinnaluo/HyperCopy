@@ -62,4 +62,15 @@ class HookTriggerIndexTest {
         assertFalse(specific.matches(page))
         assertTrue(specific.matches("https://github.com/hosizoraru/KeiOS"))
     }
+
+    @Test
+    fun `组合条件要几段都在才算命中`() {
+        // App 侧按 `&&` 判「都出现」，hook 侧粗筛必须同口径：否则 App 里测试能命中、
+        // 实际复制却因为粗筛没放过而不跳
+        val index = HookTriggerIndex.compile(listOf("115cdn.com && 访问码", "m\\.tb\\.cn"))
+        assertTrue(index.matches("【115cdn.com】分享，访问码 ab12"))
+        assertTrue(index.matches("访问码 ab12 https://115cdn.com/s/x"))
+        assertFalse(index.matches("https://115cdn.com/s/x"))
+        assertTrue(index.matches("https://m.tb.cn/h.abc"))
+    }
 }

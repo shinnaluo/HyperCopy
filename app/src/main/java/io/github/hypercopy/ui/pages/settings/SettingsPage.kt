@@ -561,6 +561,7 @@ internal data class SettingsCallbacks(
     val onUsageOrderingChange: (Boolean) -> Unit,
     val onLinkInterceptEnabledChange: (Boolean) -> Unit,
     val onOpenLinkInterceptApps: () -> Unit,
+    val onOpenLinkInterceptExclusions: () -> Unit,
     val onSmsCodeEnabledChange: (Boolean) -> Unit,
     val onSmsCodeAutoFillChange: (Boolean) -> Unit,
     val onSmsCodeClipboardChange: (Boolean) -> Unit,
