@@ -9,7 +9,6 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.SharedPreferences;
 import android.content.ClipboardManager;
 import android.app.Activity;
 import android.database.Cursor;
@@ -637,8 +636,10 @@ public class HookEntry extends XposedModule {
         String targetPackage = component == null ? null : component.getPackageName();
         android.net.Uri data = intent.getData();
         if (data == null) return null;
-        String url = data.toString();
         String scheme = data.getScheme();
+        // 非网页 scheme（tbopen://、weixin:// …）本来就不该拦，也别为它发一次广播唤醒 App
+        if (!io.github.hypercopy.link.LinkInterceptPolicy.INSTANCE.isWebScheme(scheme)) return null;
+        String url = data.toString();
         if (url.length() > Config.CLIPBOARD_TEXT_MAX_LENGTH) {
             probeLink(callerPackage, targetPackage, null, LinkProbeVerdict.POLICY);
             return null;
@@ -688,9 +689,6 @@ public class HookEntry extends XposedModule {
         return redirect;
     }
 
-    /** 退回让 App 进程起透明页；广播本身失败就只在日志里留一条，用户侧什么都不变。 */
-    /** 「异常名: 消息」，截到 160 字：诊断页一行放得下，又够看清 Permission Denial 的原文。 */
-    /** 接管真的成了：这一刻才写「已接管」。 */
     /**
      * 把这次判定推给 App，落进诊断页的「点链接」卡片。
      *
@@ -846,7 +844,8 @@ public class HookEntry extends XposedModule {
     }
 
     /** 注册触发索引同步接收器，让 App 把启用规则的触发正则推给 system_server。 */
-    private void registerTriggerReceiver(Context context) {        if (triggerReceiverRegistered) return;
+    private void registerTriggerReceiver(Context context) {
+        if (triggerReceiverRegistered) return;
         try {
             IntentFilter filter = new IntentFilter(Config.ACTION_SYNC_TRIGGERS);
             context.registerReceiver(new BroadcastReceiver() {

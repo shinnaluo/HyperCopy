@@ -62,17 +62,12 @@ object Config {
      * 点链接判定探针：hook 每次判定完（包括「没接管」）把这个结果推给 App。
      *
      * 为什么要它：判定发生在 system_server 里，App 只能看见「接管成功」的那一刻。
-     * 用户说「微信里点了链接还是没接管」，光看落点记录分不清是没拿到 URL、URL 没命中规则，
-     * 还是命中的只有浏览器兜底——三种都表现为「什么都没发生」。
+     * 用户说「点了链接还是没接管」，光看落点记录分不清是没命中规则、被排除项放行，
+     * 还是被 scheme / 超长之类的口径挡下——都表现为「什么都没发生」。
      */
     const val ACTION_LINK_PROBE = "io.github.hypercopy.action.LINK_PROBE"
 
-    /**
-     * 改道兜底：hook 自己起透明页失败（如从 system_server 起被拒）时，退回让 App 进程去起。
-     *
-     * 多一条通道不是为了好看：`startActivity` 的拒绝理由分成「身份相关」和「组件相关」两类，
-     * 系统进程和本应用进程在这两类上的待遇不一样，两条都试才知道到底卡在哪一边。
-     */
+    /** 跳转成功后清空剪贴板：hook 侧持有系统权限，这一步由它代做。 */
     const val PERMISSION_CLEAR_CLIPBOARD = "io.github.hypercopy.permission.CLEAR_CLIPBOARD"
 
     /**
@@ -105,7 +100,7 @@ object Config {
     const val EXTRA_LINK_INTERCEPT_URL = "io.github.hypercopy.extra.LINK_INTERCEPT_URL"
     const val EXTRA_LINK_INTERCEPT_CALLER = "io.github.hypercopy.extra.LINK_INTERCEPT_CALLER"
 
-    /** 探针字段：判定结论、来源包、目标组件、站点、extras 键名。 */
+    /** 探针字段：判定结论、来源包、目标组件、站点。 */
     const val EXTRA_LINK_PROBE_VERDICT = "io.github.hypercopy.extra.LINK_PROBE_VERDICT"
     const val EXTRA_LINK_PROBE_CALLER = "io.github.hypercopy.extra.LINK_PROBE_CALLER"
     const val EXTRA_LINK_PROBE_TARGET = "io.github.hypercopy.extra.LINK_PROBE_TARGET"

@@ -834,7 +834,7 @@
     <string name="diagnostics_link_last">Last takeover: %1$s</string>
     <string name="diagnostics_link_never">No link taken over yet</string>
     <string name="diagnostics_link_attempts_title">Recent decisions (including skipped)</string>
-    <string name="diagnostics_link_verdict_ok">taken over</string>
+    <string name="diagnostics_link_verdict_ok">decision: take over</string>
     <string name="diagnostics_link_verdict_no_rule">no rule matched</string>
     <string name="diagnostics_link_verdict_policy">blocked by another check</string>
     <string name="diagnostics_link_verdict_excluded">allowed by per-app exclusion</string>

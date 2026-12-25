@@ -818,7 +818,7 @@
     <string name="diagnostics_link_last">最近一次接管：%1$s</string>
     <string name="diagnostics_link_never">还没接管过链接</string>
     <string name="diagnostics_link_attempts_title">最近判定（含没接管的）</string>
-    <string name="diagnostics_link_verdict_ok">已接管</string>
+    <string name="diagnostics_link_verdict_ok">判定接管</string>
     <string name="diagnostics_link_verdict_no_rule">没有规则命中</string>
     <string name="diagnostics_link_verdict_policy">被其它判定挡下</string>
     <string name="diagnostics_link_verdict_excluded">按应用排除放行</string>
