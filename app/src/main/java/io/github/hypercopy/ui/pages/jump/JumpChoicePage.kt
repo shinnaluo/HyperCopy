@@ -49,36 +49,42 @@ fun JumpChoicePage(
         return
     }
 
+    val sections = splitJumpChoices(choices)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = pageContentPadding(top = topContentPadding, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(SpacingMd),
     ) {
-        item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.jump_choice_header)) }
-        item {
-            Card {
-                Column {
-                    choices.forEach { choice ->
-                        val primary = choice.userId == null && choice.index == 0
-                        SettingsRow(
-                            // 主标题留给应用名：一排包名和规则名并列时，先认出是谁家 App 才知道要不要它
-                            title = choice.appLabel.ifBlank { choice.packageName },
-                            // 副标题写规则名 + 包名：同名规则（比如网盘和网盘里的「云取」）只有这一行能区分开；
-                            // 分身行的规则名位置换成了「主用户 / 分身名」，一眼能看出这一行是切用户不是切目标
-                            summary = buildString {
-                                if (choice.title.isNotBlank()) append(choice.title).append(" · ")
-                                append(choice.packageName)
-                                if (primary) append(" · ").append(stringResource(R.string.rule_priority_current))
-                            },
-                            leading = {
-                                PackageIcon(
-                                    packageName = choice.packageName,
-                                    modifier = Modifier.padding(end = SpacingMd).size(AppIconSize),
-                                )
-                            },
-                            onClick = { onChoice(choice) },
-                            trailing = { SettingsArrow() },
-                        )
+        // 两段分开摆：上面那段是「这次命中了几条规则」，按优先级排；下面那段不是规则，
+        // 是同一个 App 装在几个用户里（主用户 / 分身）。以前两者塞在同一张卡里，
+        // 卡头写着「命中的规则，按优先级排列」，分身那几行既不是规则也没有优先级，
+        // 看着像是又命中了几个 App。分卡片之后，卡头的说法对每张卡都成立。
+        if (sections.rules.isNotEmpty()) {
+            item { GroupHeader(topPadding = 0.dp, text = stringResource(R.string.jump_choice_header)) }
+            item {
+                Card {
+                    Column {
+                        sections.rules.forEach { choice ->
+                            JumpChoiceRow(
+                                choice = choice,
+                                // 主标题留给应用名：一排包名和规则名并列时，先认出是谁家 App 才知道要不要它
+                                // 首选就是优先级最高的那条，也就是直接点岛体会走的那条
+                                primary = choice.index == 0,
+                                onChoice = onChoice,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (sections.users.isNotEmpty()) {
+            item { GroupHeader(text = stringResource(R.string.jump_choice_users_header)) }
+            item {
+                Card {
+                    Column {
+                        sections.users.forEach { choice ->
+                            JumpChoiceRow(choice = choice, primary = false, onChoice = onChoice)
+                        }
                     }
                 }
             }
@@ -86,3 +92,47 @@ fun JumpChoicePage(
         item { GroupHeader(text = stringResource(R.string.jump_choice_hint)) }
     }
 }
+
+@Composable
+private fun JumpChoiceRow(
+    choice: PendingJumpCoordinator.JumpChoiceInfo,
+    primary: Boolean,
+    onChoice: (PendingJumpCoordinator.JumpChoiceInfo) -> Unit,
+) {
+    SettingsRow(
+        // 主标题留给应用名：一排包名和规则名并列时，先认出是谁家 App 才知道要不要它
+        title = choice.appLabel.ifBlank { choice.packageName },
+        // 副标题写规则名 + 包名：同名规则（比如网盘和网盘里的「云取」）只有这一行能区分开；
+        // 分身行的规则名位置换成了「主用户 / 分身名」，一眼能看出这一行是切用户不是切目标
+        summary = buildString {
+            if (choice.title.isNotBlank()) append(choice.title).append(" · ")
+            append(choice.packageName)
+            if (primary) append(" · ").append(stringResource(R.string.rule_priority_current))
+        },
+        leading = {
+            PackageIcon(
+                packageName = choice.packageName,
+                modifier = Modifier.padding(end = SpacingMd).size(AppIconSize),
+            )
+        },
+        onClick = { onChoice(choice) },
+        trailing = { SettingsArrow() },
+    )
+}
+
+/**
+ * 候选行分两段：命中规则的（`userId == null`）和同一个 App 的其它用户（`userId != null`）。
+ *
+ * 纯切分，顺序按原样保留：规则那段的第 0 行就是「首选」，用户那段按用户表顺序。
+ */
+internal data class JumpChoiceSections(
+    val rules: List<PendingJumpCoordinator.JumpChoiceInfo>,
+    val users: List<PendingJumpCoordinator.JumpChoiceInfo>,
+)
+
+internal fun splitJumpChoices(
+    choices: List<PendingJumpCoordinator.JumpChoiceInfo>,
+): JumpChoiceSections = JumpChoiceSections(
+    rules = choices.filter { it.userId == null },
+    users = choices.filter { it.userId != null },
+)
