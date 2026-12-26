@@ -44,12 +44,27 @@ internal fun planJumpActions(
     if (detectClonedApp) {
         val candidateUsers = if (configuredUserId == autoUserId) users else users.filter { it == 0 || it == configuredUserId }
         val available = candidateUsers.filter { it in availableUserIds }
-        if (available.size > 1) return available.map { JumpActionTarget.User(it) }
+        if (available.size > 1) {
+            // 岛上只有两个按钮的位置（候选那条分支也是按这个上限截的）：主用户 + 应用双开
+            // 之外还装着一份（手机分身 / 访客 / 儿童空间）时就是三个用户，第三个按钮摆不进去。
+            // 这里只给前两个——默认落点排第一，其余按用户表顺序；没进按钮的那个用户在候选页
+            // （点岛体）里照旧一行一个，能力不少。
+            val ordered = available.sortedBy { if (it == defaultUserId) 0 else 1 }
+            return ordered.take(MAX_ISLAND_ACTIONS).map { JumpActionTarget.User(it) }
+        }
         if (available.size == 1 && available.first() != defaultUserId) {
             return listOf(JumpActionTarget.User(available.first()))
         }
     }
-    val limited = choices.take(2)
+    val limited = choices.take(MAX_ISLAND_ACTIONS)
     if (limited.size > 1) return limited.indices.map { JumpActionTarget.Choice(it) }
     return listOf(JumpActionTarget.Plain)
 }
+
+/**
+ * 岛/通知上最多挂几个动作按钮。
+ *
+ * 小米岛的 textButton 只放得下两项，候选那条分支一直是按这个数截的；分身那条以前没截，
+ * 多一套用户空间装着同一个 App 就会摆出第三个按钮。
+ */
+private const val MAX_ISLAND_ACTIONS = 2

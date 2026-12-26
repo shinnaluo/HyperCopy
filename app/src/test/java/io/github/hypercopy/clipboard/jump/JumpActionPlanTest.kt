@@ -54,6 +54,35 @@ class JumpActionPlanTest {
     }
 
     @Test
+    fun threeUsersWithTheAppKeepOnlyTwoButtonsAndDefaultGoesFirst() {
+        // 主用户 + 应用双开 + 手机分身都装着同一个 App：岛只有两个位置，
+        // 默认落点（这里是主用户）必须排在第一个，超出的那个用户在候选页里仍有单独一行
+        assertEquals(
+            listOf(JumpActionTarget.User(0), JumpActionTarget.User(5)),
+            plan(
+                detectClonedApp = true,
+                users = listOf(0, 5, 10),
+                availableUserIds = setOf(0, 5, 10),
+                defaultUserId = 0,
+            ),
+        )
+    }
+
+    @Test
+    fun defaultUserKeptFirstEvenWhenItIsNotTheFirstUserInTheTable() {
+        // 规则指向分身 5：三个用户都在时，第一个按钮得是 5，不然两个按钮都是「别的用户」
+        assertEquals(
+            listOf(JumpActionTarget.User(5), JumpActionTarget.User(0)),
+            plan(
+                detectClonedApp = true,
+                users = listOf(0, 5, 10),
+                availableUserIds = setOf(0, 5, 10),
+                defaultUserId = 5,
+            ),
+        )
+    }
+
+    @Test
     fun singleChoiceFallsBackToPlainJump() {
         assertEquals(listOf(JumpActionTarget.Plain), plan(choices = listOf(jump("com.a"))))
     }
