@@ -231,12 +231,18 @@ object PendingJumpCoordinator {
         handler.removeCallbacks(entry.expireRunnable)
         // 选了次级候选就用那条候选的落点，规则名、包名、结果记录都跟着它走
         val jump = entry.jumpAt(choice)
+        // 预加载是按「命中的那条」的链接与目标应用起的解析（url + packageName 都在 Preload 里写死）。
+        // 用户改选了别的候选还把它传下去，打开的是 A 的页面、记录写的却是 B——候选页挑 B 进了 A。
+        // 所以只有仍走命中那条时才复用这份预加载，其余情况现解析，并把这份没用的取消掉，
+        // 免得它继续占着全局唯一的 WebView 池（池子被占着，后面的解析只能退回裸链接）。
+        val preload = if (jump === entry.jump) entry.preload else null
+        if (jump !== entry.jump) entry.preload?.cancel()
         // 从候选页点一条时没有指定用户，就沿用设置里的「默认分身用户」——
         // 和直接跳转那条路一致。以前这里传空就是主用户，用户明明设了默认分身，
         // 从候选页挑一条却跳进主用户，同一个链接换个入口就换了登录态。
         val userId = resolveLaunchUserId(selectedUserId, selectedClonedAppUserId(appContext))
         HyperLog.d(TAG, "confirm choice=$choice target=${jump.packageName} user=$userId")
-        dispatchJump(appContext, jump, entry.clearClipboardAfterJump, entry.sourceText, userId, entry.preload)
+        dispatchJump(appContext, jump, entry.clearClipboardAfterJump, entry.sourceText, userId, preload)
     }
 
     /**

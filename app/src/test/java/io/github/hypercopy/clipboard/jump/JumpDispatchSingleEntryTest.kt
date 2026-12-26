@@ -39,7 +39,7 @@ class JumpDispatchSingleEntryTest {
     @Test
     fun `两条入口都走 dispatchJump`() {
         val text = source() ?: return
-        assertTrue("confirm 应走 dispatchJump", text.contains("entry.sourceText, userId, entry.preload)"))
+        assertTrue("confirm 应走 dispatchJump", text.contains("entry.sourceText, userId, preload)"))
         val launchBody = text.substringAfter("private fun launch(").substringBefore("private fun dispatchJump(")
         assertTrue("直接跳也应走 dispatchJump", launchBody.contains("dispatchJump(context, jump"))
     }
@@ -49,5 +49,25 @@ class JumpDispatchSingleEntryTest {
         val text = source() ?: return
         val dispatch = text.substringAfter("private fun dispatchJump(").substringBefore("private fun postNotification(")
         assertTrue("系统链接分支必须查 isPackageInstalledForUser", dispatch.contains("isPackageInstalledForUser("))
+    }
+
+    @Test
+    fun `改选候选时不沿用命中那条的预加载`() {
+        // Preload 里的 url 和 packageName 是 submit 那一刻按「命中的那条」写死的：
+        // 用户从候选页挑了别的应用，还传这份预加载下去，打开的是 A 的页面、记录写成 B。
+        val text = source() ?: return
+        val confirmBody = text.substringAfter("fun confirm(").substringBefore("private fun openTargetAppOnly(")
+        assertTrue(
+            "预加载只该在仍走命中那条时复用",
+            confirmBody.contains("if (jump === entry.jump) entry.preload else null"),
+        )
+        assertTrue(
+            "改选候选后要把用不上的预加载取消掉，别占着唯一的 WebView 池",
+            confirmBody.contains("if (jump !== entry.jump) entry.preload?.cancel()"),
+        )
+        assertTrue(
+            "传给 dispatchJump 的必须是筛过的那份",
+            confirmBody.contains("entry.sourceText, userId, preload)"),
+        )
     }
 }
