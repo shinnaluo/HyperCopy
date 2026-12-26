@@ -17,3 +17,21 @@ internal fun detachGroupKey(rules: List<RuleConfig>, groupId: String): List<Rule
     if (groupId.isBlank()) return rules
     return rules.map { rule -> if (rule.groupKey == groupId) rule.copy(groupKey = null) else rule }
 }
+
+/**
+ * 一条规则该挂回哪个分组：整包恢复后重判悬空 `groupKey` 时用。
+ *
+ * [DefaultRuleGroups.inferGroupKey] 只认内置表，吐出来的是内置 id；用户的分组表可能
+ * 早就不是内置那份了：
+ * - 推断出来的组还在表里 → 就用它；
+ * - 组被删掉、又用别的 id 重建了同名组 → 认名字挂回去，别让这条规则凭空「未分组」；
+ * - 表里连同名组都没有 → 返回 `null`。宁可留空也不写一条新的悬空引用：
+ *   悬空 key 在界面上同样是「未分组」，可那个组日后一旦被重建（恢复备份、重新导入分组表），
+ *   这些规则会自己跳回去——这正是 [detachGroupKey] 要防的事。
+ */
+internal fun realignGroupKey(rule: RuleConfig, groups: List<RuleGroupDef>): String? {
+    val inferred = DefaultRuleGroups.inferGroupKey(rule)
+    if (groups.any { it.id == inferred }) return inferred
+    val name = DefaultRuleGroups.builtinNameOf(inferred) ?: return null
+    return groups.firstOrNull { it.id.isNotBlank() && it.name.trim().equals(name.trim(), ignoreCase = true) }?.id
+}

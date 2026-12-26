@@ -310,19 +310,24 @@ class RuleRepository(private val context: Context) {
      * 界面上看着像「未分组」，但改分组、按组替换目标这些操作都按 groupKey 精确匹配，
      * 悬空引用会让它们全部落空。这里按现有分组表重判一次，重判结果写回磁盘。
      *
+     * 重判的结果一定落在已知分组里（见 [realignGroupKey]）：推断出来的组不在本地表里
+     * （用户删过这个组）时宁可留空，也不留一条新的悬空引用——那正是「删掉的组日后重建、
+     * 规则自己跳回去」的成因。
+     *
      * 返回改动的条数，0 表示本来就是干净的。
      */
-    fun realignGroupKeys(knownGroupIds: Set<String>): Int {
-        if (knownGroupIds.isEmpty()) return 0
+    fun realignGroupKeys(groups: List<RuleGroupDef>): Int {
+        if (groups.isEmpty()) return 0
+        val known = groups.map { it.id }.toSet()
         val rules = readRules()
         var changed = 0
         val realigned = rules.map { rule ->
             val key = rule.groupKey
-            if (key.isNullOrBlank() || key in knownGroupIds) {
+            if (key.isNullOrBlank() || key in known) {
                 rule
             } else {
                 changed++
-                rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
+                rule.copy(groupKey = realignGroupKey(rule, groups))
             }
         }
         if (changed > 0) persistRules(realigned)

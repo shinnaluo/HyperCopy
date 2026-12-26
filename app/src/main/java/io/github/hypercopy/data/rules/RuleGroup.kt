@@ -234,6 +234,13 @@ object DefaultRuleGroups {
         return UNGROUPED
     }
 
+    /**
+     * 内置 id → 内置组名。只用来「按名字认回用户自己那份分组表里同名的组」：
+     * 用户把组删掉又新建过一个同名组时，id 会换掉，[inferGroupKey] 吐出来的老 id 就对不上了。
+     */
+    fun builtinNameOf(groupKey: String): String? =
+        patterns.firstOrNull { chainGroupOf(it.id) == groupKey }?.name?.takeIf { it.isNotBlank() }
+
     /** 网盘各平台不再各占一组，统一并到 NETDISK_CHAIN 下按优先级分层。 */
     private fun chainGroupOf(patternId: String): String =
         if (patternId.startsWith("netdisk.")) NETDISK_CHAIN else patternId

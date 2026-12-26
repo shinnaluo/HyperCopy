@@ -327,8 +327,7 @@ object FullBackup {
         // 这里按当前分组表重判一次，让它们落到真实存在的组里。
         if (!groupsRestored) {
             runCatching {
-                val known = RuleGroupRepository(context).read().groups.map { it.id }.toSet()
-                RuleRepository(context).realignGroupKeys(known)
+                RuleRepository(context).realignGroupKeys(RuleGroupRepository(context).read().groups)
             }
         }
 
