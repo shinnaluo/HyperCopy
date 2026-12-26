@@ -196,6 +196,17 @@ fun auditRules(rules: List<RuleConfig>, installed: Set<String>): List<RuleAuditI
             continue
         }
 
+        // 提取正则和参数正则走的是另一条路：触发还能命中，但捕获组拿不到，
+        // 表现成「点了没反应」或者跳到首页——以前只有导入时会查这两条，库里已经存在的
+        // 坏正则一直没人报，体检看着是「全部正常」。
+        val brokenPattern = (rule.extractionRegexes + rule.parameterRegex)
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() && runCatching { Regex(it) }.isFailure }
+        if (brokenPattern != null) {
+            issues += RuleAuditIssue(rule.id, rule.name, RuleAuditKind.PatternInvalid, brokenPattern)
+            continue
+        }
+
         // 组数取所有触发器里最宽的那条：多触发器允许写法不同，只要有够用的就不算错
         val groupCount = triggers.mapNotNull { pattern -> captureGroupCountOrNull(pattern) }
             .maxOrNull() ?: 0

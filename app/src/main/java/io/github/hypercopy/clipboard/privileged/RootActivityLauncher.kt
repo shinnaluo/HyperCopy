@@ -10,8 +10,29 @@ import java.util.concurrent.TimeUnit
 object RootActivityLauncher {
     private const val TIMEOUT_SECONDS = 5L
 
-    fun launch(intent: Intent, userId: Int = 0, smallWindow: Boolean = false): Boolean {
-        val command = IntentAmStartCommand.build(intent, userId, smallWindow)
+    fun launch(
+        intent: Intent,
+        userId: Int = 0,
+        smallWindow: Boolean = false,
+        bounds: FreeformBounds.Box? = null,
+    ): Boolean {
+        if (smallWindow && bounds != null) {
+            // 带尺寸先试；个别 ROM 的 am 不认 --bounds，会当场报错，
+            // 这时退回「只带窗口模式」——小窗还是小窗，只是尺寸回到系统默认，
+            // 总比因为一个尺寸参数把整条小窗路走丢好
+            if (start(intent, userId, smallWindow = true, bounds = bounds)) return true
+            HyperLog.d(TAG, "am --bounds rejected, retry without bounds")
+        }
+        return start(intent, userId, smallWindow, bounds = null)
+    }
+
+    private fun start(
+        intent: Intent,
+        userId: Int,
+        smallWindow: Boolean,
+        bounds: FreeformBounds.Box?,
+    ): Boolean {
+        val command = IntentAmStartCommand.build(intent, userId, smallWindow, bounds)
         return runCatching {
             HyperLog.d(TAG, "root start activity")
             val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()

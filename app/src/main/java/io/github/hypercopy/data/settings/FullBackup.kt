@@ -212,7 +212,8 @@ object FullBackup {
         if (format > FORMAT_VERSION) return Verdict.TOO_NEW
         val hasSection = root.has("prefs") || root.has("rules") || root.has("groups") ||
             root.has("ignored") || root.has("smsPacks") ||
-            root.has("block") || root.has("events") || root.has("history") || root.has("mailHints")
+            root.has("block") || root.has("events") || root.has("history") || root.has("mailHints") ||
+            root.has("cloudVersions")
         return if (hasSection) Verdict.OK else Verdict.NOT_BACKUP
     }
 

@@ -25,6 +25,7 @@ class SmallWindowRuleSourceTest {
     private val amCommand by lazy { read("src/main/java/io/github/hypercopy/clipboard/privileged/IntentAmStartCommand.kt") }
     private val strategy by lazy { read("src/main/java/io/github/hypercopy/clipboard/privileged/ActivityLaunchStrategy.kt") }
     private val editor by lazy { read("src/main/java/io/github/hypercopy/ui/pages/rules/RuleEditorPage.kt") }
+    private val rootLauncher by lazy { read("src/main/java/io/github/hypercopy/clipboard/privileged/RootActivityLauncher.kt") }
 
     @Test
     fun `规则里带小窗开关且默认全屏`() {
@@ -55,6 +56,19 @@ class SmallWindowRuleSourceTest {
         // @hide 的 setLaunchWindowingMode 只能反射，编译期碰不到
         assertFalse("别直接用 @hide 常量", strategy.contains("ActivityOptions.WINDOWING_MODE_FREEFORM"))
         assertTrue(strategy.contains("setLaunchWindowingMode"))
+    }
+
+    @Test
+    fun `小窗两条路都要带上落位尺寸`() {
+        if (amCommand.isEmpty() || strategy.isEmpty() || rootLauncher.isEmpty()) return
+        // 只给窗口模式时尺寸由系统记着，HyperOS 默认约屏宽三分之一；两条路都得自带 bounds
+        assertTrue("am 命令要能带 --bounds", amCommand.contains("--bounds"))
+        assertTrue("ActivityOptions 要反射 setLaunchBounds", strategy.contains("setLaunchBounds"))
+        assertTrue("落位要按可用区算", strategy.contains("FreeformBounds.forContext("))
+        // 尺寸那个 @hide 方法单独兜底：拿不到尺寸也不能把小窗丢了
+        assertTrue("setLaunchBounds 失败要单独兜住", strategy.contains("keep system default size"))
+        // 个别 ROM 的 am 不认 --bounds，要退回只带窗口模式
+        assertTrue("am --bounds 被拒要重试", rootLauncher.contains("retry without bounds"))
     }
 
     @Test
