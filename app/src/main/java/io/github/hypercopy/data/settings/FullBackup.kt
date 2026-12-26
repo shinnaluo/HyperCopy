@@ -374,9 +374,13 @@ object FullBackup {
             runCatching { MailHintStore(context).restore(it) }.getOrDefault(0)
         } ?: 0
         // 云规则版本名册同理：format 6 及更早的备份没这一段，缺了就不动本地
-        root.optJSONObject("cloudVersions")?.let {
-            runCatching { CloudVersionStore(context).restore(it) }
-        }
+        // 条数要接着往下算：这一段在、却没落盘，和记录/历史那几段一样得报出来，
+        // 否则导入回执说「都好了」，换机后列表上每条云规则都是「没装过 / 有新版本」
+        val cloudVersionsRoot = root.optJSONObject("cloudVersions")
+        val cloudVersionsInBackup = cloudVersionsRoot?.length() ?: 0
+        val cloudVersionsRestored = cloudVersionsRoot?.let {
+            runCatching { CloudVersionStore(context).restore(it) }.getOrDefault(0)
+        } ?: 0
 
         // 段在、备份里也确实有内容，可一条都没恢复进来——这一段多半是坏的。
         // 不数出来的话提示照样写「已恢复」，用户要到换机之后才发现记录/历史/词表全没了。
@@ -390,6 +394,7 @@ object FullBackup {
             sectionFailed(root.has("events"), root.optJSONArray("events")?.length() ?: 0, eventsRestored),
             sectionFailed(root.has("history"), root.optJSONArray("history")?.length() ?: 0, historyRestored),
             sectionFailed(root.has("mailHints"), mailHintsInBackup, mailHintsRestored),
+            sectionFailed(root.has("cloudVersions"), cloudVersionsInBackup, cloudVersionsRestored),
             groupsFailed,
         ).count { it }
 

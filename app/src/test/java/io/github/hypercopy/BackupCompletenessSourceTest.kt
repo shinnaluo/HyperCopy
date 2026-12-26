@@ -48,7 +48,9 @@ class BackupCompletenessSourceTest {
     fun `导入要恢复云规则版本名册且段缺失时不动本地`() {
         val code = codeLines(backup).joinToString("\n")
         assertTrue(code.contains("""CloudVersionStore(context).restore(it)"""))
-        assertTrue(code.contains("""root.optJSONObject("cloudVersions")?.let"""))
+        // 段缺失就不动本地：先取出来再 ?.let，取不到（老备份没这一段）就一条都不写
+        assertTrue(code.contains("""val cloudVersionsRoot = root.optJSONObject("cloudVersions")"""))
+        assertTrue(code.contains("""cloudVersionsRoot?.let"""))
     }
 
     @Test
