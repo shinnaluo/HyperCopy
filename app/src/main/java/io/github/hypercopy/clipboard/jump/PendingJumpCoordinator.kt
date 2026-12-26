@@ -813,8 +813,12 @@ object PendingJumpCoordinator {
             users.filter { it.id == 0 || it.id == configuredUserId }
         }
         val availableUsers = candidateUsers.filter { repository.isPackageInstalledForUser(it.id, jump.packageName) }
-        // 只有真正的分身歧义才补行：单个用户时岛上的按钮本来就能正常跳
-        if (availableUsers.size <= 1) return emptyList()
+        // 判据必须和岛上那排按钮同一套（[needsUserRows] 与 planJumpActions 对齐）：
+        // 以前这里是「不唯一就不补行」，可岛上在「只装在一个非默认用户里」时是会给一个
+        // 分身按钮的。于是那种机子上从岛点进来能看到分身按钮，从这一页反而选不到那个用户，
+        // 点「首选」还会按默认用户启动、落在没装这个 App 的那一边。
+        val defaultUserId = (jump as? PendingJump.SystemLinkJump)?.userId ?: 0
+        if (!needsUserRows(availableUsers.map { it.id }, defaultUserId)) return emptyList()
         return availableUsers.map { user ->
             JumpChoiceInfo(
                 index = 0,

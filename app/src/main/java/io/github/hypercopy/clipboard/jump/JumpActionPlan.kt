@@ -68,3 +68,20 @@ internal fun planJumpActions(
  * 多一套用户空间装着同一个 App 就会摆出第三个按钮。
  */
 private const val MAX_ISLAND_ACTIONS = 2
+
+/**
+ * 候选页要不要补「主用户 / 分身」那几行。
+ *
+ * 候选页是岛上那排按钮的完整版：岛上只有两个位置，第三个人摆不进去，剩下的在这一页补。
+ * 所以判据不能自己另立一套——[planJumpActions] 给得出用户按钮的情形，这一页就得有一行
+ * 对应的，否则同一个链接从岛上点得进分身、从这一页反而选不到那个用户。
+ *
+ * 具体说：多个用户都装着才有得选；只装在一个非默认用户里时，岛上也给一个「分身」按钮
+ * （默认用户那边点下去本来就打不开），这一页同样要给这一行。
+ *
+ * @param availableUserIds 目标 App 实际装着的用户，已按设置里的「默认分身用户」筛过
+ * @param defaultUserId 这条规则本来就指向的用户
+ */
+internal fun needsUserRows(availableUserIds: List<Int>, defaultUserId: Int): Boolean =
+    availableUserIds.size > 1 ||
+        (availableUserIds.size == 1 && availableUserIds.first() != defaultUserId)
