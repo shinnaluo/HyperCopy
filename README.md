@@ -304,7 +304,7 @@ QQ 邮箱的通知里带码就直接取，通知取不到才走 IMAP 兜底：�
 需要 JDK 17 和 Android SDK（`compileSdk 37` / `minSdk 33` / `targetSdk 36`）：
 
 ```bash
-gradle testDebugUnitTest   # 1101 条 JVM 单测
+gradle testDebugUnitTest   # 1136 条 JVM 单测
 gradle assembleRelease     # release 走 minify + shrinkResources，只留 arm64-v8a（1.6.0 起不再出 32 位）
 ```
 
@@ -368,6 +368,7 @@ CI 在 `.github/workflows/android-build.yml`，只能手动 dispatch（先 `test
 
 近期版本（完整记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)）：
 
+- **1.7.11**：邮件验证码认「登录代码 / 登入代码」——Epic 那封「你的双重登入代码：496932」全文没有「验证码」三个字，关键词表一条都不命中就直接 return，邮件被取下来、UID 游标照样往前走，这封再也不会被看第二眼；补齐简体「登录」整组词（关键词从 51 条到 57 条）并把这类标题算强信号。另给跳转加规则级「用小窗打开」（默认全屏，系统不接受时退回全屏）——超级岛的按钮只能投递点击，拿不到长按。单测 1136 条。
 - **1.7.10**：点一次链接不再判三遍——ATMS 里 `startActivity` 只是转手给 `startActivityAsUser` 再转给私有重载，三层都被 hook 上，未命中时同一次点击会往诊断页灌三条一模一样的记录、把更早的结果挤掉；现在用线程内重入计数只认最外层那一次。单测 1101 条。
 - **1.7.9**：修回执里排除条数的口径——App 侧数「条」、hook 侧原来数「App 个数」，一个 App 配两条排除就永远对不上，诊断页白白标黄让人重推重启；两边统一按条数算。单测 1098 条。
 - **1.7.8**：整包备份补到 7 段——把云规则版本名册（`cloud_versions.json`）也带走，换机后「已装 / 有新版本」不再全部回到未装；导入后把「点链接拦截」开关名单与「剪贴板直达按应用名单」两份 hook 侧配置一起重推，不用等冷启动才生效。单测 1096 条。
