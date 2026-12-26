@@ -224,8 +224,15 @@ internal class SettingsBackupFlow(
                 } else {
                     ""
                 }
+                // 备份带着分组、可这一段坏了：主文案不能再套「这份备份不含分组」那句，
+                // 得说清是分组没恢复、规则已按现有分组重新归类
+                val groupsLine = if (result.groupsFailed) {
+                    "\n" + context.getString(R.string.settings_backup_import_groups_failed)
+                } else {
+                    ""
+                }
                 context.toastLong(
-                    (if (result.groupsRestored) {
+                    (if (result.groupsRestored || result.groupsFailed) {
                         context.getString(
                             if (result.snapshotSaved) {
                                 R.string.settings_backup_import_done_undoable
@@ -243,7 +250,7 @@ internal class SettingsBackupFlow(
                             result.rulesWritten,
                             result.rulesRemoved,
                         )
-                    }) + sideLine + rosterLine + failLine,
+                    }) + sideLine + rosterLine + groupsLine + failLine,
                 )
             }
         }

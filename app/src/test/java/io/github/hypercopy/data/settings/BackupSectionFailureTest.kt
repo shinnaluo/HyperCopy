@@ -58,5 +58,33 @@ class BackupSectionFailureTest {
         listOf("ignored", "smsPacks", "block", "events", "history", "mailHints").forEach { section ->
             assertTrue("$section 段没参与失败判定", body.contains("""sectionFailed(root.has("$section")"""))
         }
+        // 分组段同理：带着组却没恢复进来，也要算一段
+        assertTrue("分组段没参与失败判定", body.contains("groupsFailed,"))
+    }
+
+    @Test
+    fun `带着分组却没恢复进来才算分组段坏了`() {
+        assertTrue(groupsSectionFailed(present = true, inBackup = 6, restored = false))
+        assertFalse(groupsSectionFailed(present = true, inBackup = 6, restored = true))
+        // 老备份压根没有分组段：是「本来就没有」，不是坏了
+        assertFalse(groupsSectionFailed(present = false, inBackup = 0, restored = false))
+        // 段在、备份那一刻分组表就是空的：同理不算坏
+        assertFalse(groupsSectionFailed(present = true, inBackup = 0, restored = false))
+    }
+
+    @Test
+    fun `分组恢复失败不再套备份没带分组那句`() {
+        val flow = java.io.File("src/main/java/io/github/hypercopy/ui/pages/settings/SettingsBackupFlow.kt")
+            .readText()
+        assertTrue(
+            "分组段坏了还在用「备份不含分组」的文案，说的不是事实",
+            flow.contains("result.groupsRestored || result.groupsFailed") &&
+                flow.contains("R.string.settings_backup_import_groups_failed"),
+        )
+        val zh = java.io.File("src/main/res/values/strings.xml").readText()
+        val en = java.io.File("src/main/res/values-en/strings.xml").readText()
+        listOf(zh, en).forEach { res ->
+            assertTrue("缺 settings_backup_import_groups_failed", res.contains("settings_backup_import_groups_failed"))
+        }
     }
 }

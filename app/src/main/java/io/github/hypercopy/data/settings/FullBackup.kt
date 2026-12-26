@@ -117,6 +117,13 @@ object FullBackup {
          * 用户换机之后才发现记录没了——这里让调用方至少能说一句。
          */
         val failedSections: Int = 0,
+        /**
+         * 备份里明明带着分组、却没恢复进来（解析失败或写盘失败）。
+         *
+         * 以前这种情况和「老备份没有分组段」共用一个 false，提示统一写「这份备份不含分组」——
+         * 说的不是事实，用户也就想不到换一份备份重来，只会以为分组是自己弄丢的。
+         */
+        val groupsFailed: Boolean = false,
     ) {
         val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesWritten
     }
@@ -303,8 +310,11 @@ object FullBackup {
 
         // 分组要先于规则恢复：规则里的 groupKey 指向分组 id，组不在的话导入完全落成「未分组」
         val groupsRoot = root.optJSONObject("groups")
+        val groupsInBackup = groupsRoot?.optJSONArray("groups")?.length() ?: 0
         val groupsRestored = groupsRoot != null &&
             runCatching { RuleGroupRepository(context).importText(groupsRoot.toString()) }.getOrDefault(false)
+        // 段在、备份里确实有组、却没恢复进来：这一段是坏的，不是「备份没带分组」
+        val groupsFailed = groupsSectionFailed(groupsRoot != null, groupsInBackup, groupsRestored)
 
         val rulesArray = root.optJSONArray("rules")
         val rules = if (rulesArray == null) {
@@ -380,6 +390,7 @@ object FullBackup {
             sectionFailed(root.has("events"), root.optJSONArray("events")?.length() ?: 0, eventsRestored),
             sectionFailed(root.has("history"), root.optJSONArray("history")?.length() ?: 0, historyRestored),
             sectionFailed(root.has("mailHints"), mailHintsInBackup, mailHintsRestored),
+            groupsFailed,
         ).count { it }
 
         return ImportResult(
@@ -395,6 +406,7 @@ object FullBackup {
             historyRestored = historyRestored,
             mailHintsRestored = mailHintsRestored,
             failedSections = failedSections,
+            groupsFailed = groupsFailed,
         )
     }
 }
@@ -407,6 +419,17 @@ object FullBackup {
  */
 internal fun sectionFailed(present: Boolean, expected: Int, restored: Int): Boolean =
     present && expected > 0 && restored == 0
+
+/**
+ * 分组段是不是「带着组却没恢复进来」。
+ *
+ * [RuleGroupRepository.importText] 对「段是空的」和「段解析不了」都返回 false，
+ * 而这两种情况给用户的话完全不同：前者是备份那一刻本来就没有分组（老备份），
+ * 后者是这一段坏了。混成一种说法，提示就会告诉用户「这份备份不含分组」，
+ * 可文件里明明有——用户不会想到换一份备份，只会以为分组是自己弄丢的。
+ */
+internal fun groupsSectionFailed(present: Boolean, inBackup: Int, restored: Boolean): Boolean =
+    present && inBackup > 0 && !restored
 
 /**
  * 导入后会从本地消失几条：按 id 求差，和 [RuleRepository.replaceAll] 的删法同一口径。
