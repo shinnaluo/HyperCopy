@@ -787,6 +787,9 @@
     <string name="diagnostics_report_title">HyperCopy diagnostics %1$s</string>
     <string name="diagnostics_report_stats">%1$d rules · %2$d matched · %3$d issues</string>
     <string name="diagnostics_report_link_off">Link interception: off</string>
+    <string name="diagnostics_report_sms_off">SMS code extraction: off (codes are not read at all)</string>
+    <string name="diagnostics_report_sms_no_permission">SMS code extraction: on but SMS permission is missing, nothing arrives</string>
+    <string name="diagnostics_report_sms_on">SMS code extraction: on</string>
     <string name="diagnostics_report_link_on">Link interception: on, %1$d app(s) · last takeover %2$s</string>
     <string name="diagnostics_report_link_never">Link interception: on, %1$d app(s) · nothing taken over yet</string>
     <string name="diagnostics_report_ack_missing">Link intercept config ack: the hook hasn\'t received it (module not enabled in LSPosed, scope not applied, or no reboot after changes)</string>

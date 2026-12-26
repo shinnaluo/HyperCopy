@@ -873,6 +873,9 @@
     <string name="diagnostics_report_title">HyperCopy 诊断报告 %1$s</string>
     <string name="diagnostics_report_stats">规则库 %1$d 条 · 命中 %2$d 条 · 静态问题 %3$d 项</string>
     <string name="diagnostics_report_link_off">点链接拦截：没开启</string>
+    <string name="diagnostics_report_sms_off">短信验证码提取：没开启（收到短信也不会取码）</string>
+    <string name="diagnostics_report_sms_no_permission">短信验证码提取：开着但没拿到短信权限，收不到</string>
+    <string name="diagnostics_report_sms_on">短信验证码提取：开着</string>
     <string name="diagnostics_report_link_on">点链接拦截：已开启，%1$d 个应用 · 最近接管 %2$s</string>
     <string name="diagnostics_report_link_never">点链接拦截：已开启，%1$d 个应用 · 还没接管过</string>
     <string name="diagnostics_report_ack_missing">点链接拦截配置回执：hook 还没收到（LSPosed 里没勾选模块、作用域没生效，或改完没重启手机）</string>

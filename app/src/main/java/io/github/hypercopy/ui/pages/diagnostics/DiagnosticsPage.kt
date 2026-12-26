@@ -357,6 +357,10 @@ internal fun buildReportText(
     mailImapConfigured: Boolean = false,
     mailStatus: String = "",
     mailStatusAt: Long = 0L,
+    // 短信验证码提取的总开关与短信权限：关掉或没权限时后面几条链路全都白搭，
+    // 报告里必须先说这一句，不然「收不到验证码」只能靠反问
+    smsCodeEnabled: Boolean = false,
+    smsPermissionGranted: Boolean = true,
 ): String {
     val sb = StringBuilder()
     // 版本号走 PackageManager 读，工程没开 buildConfig，拿不到 BuildConfig.VERSION_NAME
@@ -371,6 +375,16 @@ internal fun buildReportText(
             report.items.count { it.verdict == RuleVerdict.Matched },
             auditIssueCount,
         ),
+    )
+    // 短信验证码提取的总开关排在最前面：关着的时候拦截、填入、规则库统统无关，
+    // 后面几行写得再清楚也是在解释一件根本没发生的事。权限单列一句——开关开着、
+    // 权限没给，症状和关掉一模一样，但处理办法完全不同（去设置里授权）
+    sb.appendLine(
+        when {
+            !smsCodeEnabled -> context.getString(R.string.diagnostics_report_sms_off)
+            !smsPermissionGranted -> context.getString(R.string.diagnostics_report_sms_no_permission)
+            else -> context.getString(R.string.diagnostics_report_sms_on)
+        },
     )
     // 点链接拦截是另一条链路（跑在 system_server 里），报告里带一行，对方一眼能看出
     // 「这条链接为什么不归 HyperCopy 管」是没开，还是开了但队列里一个应用都没有

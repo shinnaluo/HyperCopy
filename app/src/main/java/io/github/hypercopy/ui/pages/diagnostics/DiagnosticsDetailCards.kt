@@ -24,6 +24,7 @@ import io.github.hypercopy.R
 import io.github.hypercopy.ui.framework.SpacingSm
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.SpacingXxs
+import io.github.hypercopy.ui.framework.isPermissionGranted
 import io.github.hypercopy.ui.framework.toast
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
@@ -144,6 +145,12 @@ internal fun ResultCard(
                         val mailStatus = runCatching { settings.readMailStatus() }
                             .getOrDefault(io.github.hypercopy.Config.MAIL_STATUS_NONE)
                         val mailStatusAt = runCatching { settings.readMailStatusAt() }.getOrDefault(0L)
+                        // 短信提取的总开关和短信权限：关着或没授权时，拦截/填入/规则库全都无关，
+                        // 报告第一句就该是这件事
+                        val smsOn = runCatching { settings.readSmsCodeEnabled() }.getOrDefault(false)
+                        val smsPermission = runCatching {
+                            isPermissionGranted(context, android.Manifest.permission.RECEIVE_SMS)
+                        }.getOrDefault(false)
                         buildReportText(
                             context = context,
                             report = report,
@@ -168,6 +175,8 @@ internal fun ResultCard(
                             mailImapConfigured = mailImap,
                             mailStatus = mailStatus,
                             mailStatusAt = mailStatusAt,
+                            smsCodeEnabled = smsOn,
+                            smsPermissionGranted = smsPermission,
                         )
                     }
                 }
