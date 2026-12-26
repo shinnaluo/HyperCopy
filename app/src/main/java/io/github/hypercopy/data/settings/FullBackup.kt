@@ -128,6 +128,17 @@ object FullBackup {
         val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesWritten
     }
 
+    /**
+     * 导出的结果：正文 + 这一次没读出来的段名。
+     *
+     * [`export`] 里每一段都是 `runCatching{}.getOrNull()`，读不出来会把 null 换成空对象照写进
+     * 文件——文件是完整的 JSON、导出也报成功，只是那一段的内容是空的。换机导入时才发现，
+     * 那时候原机往往已经不在了，备份里没有就是没有。所以把失败的段名带出来，由调用方说一句。
+     */
+    data class ExportResult(val text: String, val missingSections: List<String>) {
+        val complete: Boolean get() = missingSections.isEmpty()
+    }
+
     fun defaultFileName(now: Long = System.currentTimeMillis()): String =
         FileStamp.fileName("hypercopy-backup", "json", now)
 
@@ -235,20 +246,25 @@ object FullBackup {
      *   所以默认 true——备份文件由用户自己选位置（系统文件选择器），脱敏只在用户
      *   主动关掉这个开关时生效。关掉后 `redacted` 会列出被跳过的键，导入后对应项是未配置状态。
      */
-    fun export(context: Context, includeSecrets: Boolean = true): String {
-        val settings = runCatching {
+    fun export(context: Context, includeSecrets: Boolean = true): ExportResult {
+        // 读失败不能悄悄换成空段：备份看起来导出来了，其实是缺料的
+        val missing = mutableListOf<String>()
+        fun <T> part(name: String, read: () -> T): T? =
+            runCatching(read).getOrNull().also { if (it == null) missing += name }
+
+        val settings = part("prefs") {
             JSONObject(SettingsRepository(context).exportSettings(includeSecrets))
-        }.getOrNull()
-        val rules = runCatching { JSONObject(rulesToJson(RuleRepository(context).readRules())) }.getOrNull()
-        val groups = runCatching { JSONObject(RuleGroupRepository(context).exportText()) }.getOrNull()
-        val ignored = runCatching { CloudIgnoreStore(context).toJson() }.getOrNull()
-        val smsPacks = runCatching { SmsPackStore(context).toJson() }.getOrNull()
-        val block = runCatching { SmsBlockRepository(context).exportJson() }.getOrNull()
-        val events = runCatching { EventLogRepository.exportJson(context) }.getOrNull()
-        val history = runCatching { JumpHistoryRepository(context).exportJson() }.getOrNull()
-        val mailHints = runCatching { MailHintStore(context).toJson() }.getOrNull()
-        val cloudVersions = runCatching { CloudVersionStore(context).toJson() }.getOrNull()
-        return JSONObject()
+        }
+        val rules = part("rules") { JSONObject(rulesToJson(RuleRepository(context).readRules())) }
+        val groups = part("groups") { JSONObject(RuleGroupRepository(context).exportText()) }
+        val ignored = part("ignored") { CloudIgnoreStore(context).toJson() }
+        val smsPacks = part("smsPacks") { SmsPackStore(context).toJson() }
+        val block = part("block") { SmsBlockRepository(context).exportJson() }
+        val events = part("events") { EventLogRepository.exportJson(context) }
+        val history = part("history") { JumpHistoryRepository(context).exportJson() }
+        val mailHints = part("mailHints") { MailHintStore(context).toJson() }
+        val cloudVersions = part("cloudVersions") { CloudVersionStore(context).toJson() }
+        val text = JSONObject()
             .put("app", Config.APPLICATION_ID)
             .put("format", FORMAT_VERSION)
             .put("exportedAt", System.currentTimeMillis())
@@ -264,6 +280,7 @@ object FullBackup {
             .put("mailHints", mailHints ?: JSONObject())
             .put("cloudVersions", cloudVersions ?: JSONObject())
             .toString(2)
+        return ExportResult(text, missing)
     }
 
     /**

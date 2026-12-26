@@ -46,16 +46,31 @@ internal class SettingsBackupFlow(
     var exportSecrets by mutableStateOf(true)
     var showExportCenter by mutableStateOf(false)
 
-    /** 整机备份导出（可选带授权码）。 */
+    /**
+     * 整机备份导出（可选带授权码）。
+     *
+     * 文件写成了才叫导出成功；但「写成了」不等于「内容齐了」——某一段读失败时
+     * [`FullBackup.export`] 会拿空段顶上，文件照样是合法 JSON。所以这里分三种收尾：
+     * 写不进去按失败说，缺段要说清缺了几段，全须全尾才报「已导出」。
+     */
     fun exportBackup(uri: Uri) {
         scope.launch {
-            val ok = withContext(Dispatchers.IO) {
+            // -1 写盘失败；0 完整；>0 缺了几段
+            val missing = withContext(Dispatchers.IO) {
                 runCatching {
-                    val text = FullBackup.export(context, includeSecrets = exportSecrets)
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null
-                }.getOrDefault(false)
+                    val exported = FullBackup.export(context, includeSecrets = exportSecrets)
+                    val written =
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(exported.text.toByteArray()) } != null
+                    if (written) exported.missingSections.size else -1
+                }.getOrDefault(-1)
             }
-            context.toast(if (ok) R.string.settings_backup_export_done else R.string.settings_backup_failed)
+            when {
+                missing < 0 -> context.toast(R.string.settings_backup_failed)
+                missing == 0 -> context.toast(R.string.settings_backup_export_done)
+                else -> context.toastLong(
+                    context.getString(R.string.settings_backup_export_incomplete, missing),
+                )
+            }
         }
     }
 
@@ -182,7 +197,11 @@ internal class SettingsBackupFlow(
             val result = withContext(Dispatchers.IO) {
                 runCatching { FullBackup.import(context, text) }.getOrNull()
             }
-            if (result == null || result.prefsApplied == FullBackup.REJECT_NOT_BACKUP) {
+            if (result == null) {
+                // 抛异常 = 读写中途出错（磁盘满、文件损坏）。以前这一支和「不是本 App 的备份」
+                // 共用一句提示，等于告诉用户「你这份文件不对」——他很可能就此把一份好好的备份删了
+                context.toast(R.string.settings_backup_failed)
+            } else if (result.prefsApplied == FullBackup.REJECT_NOT_BACKUP) {
                 context.toast(R.string.settings_backup_not_ours)
             } else if (result.prefsApplied == FullBackup.REJECT_TOO_NEW) {
                 context.toast(R.string.settings_backup_too_new)

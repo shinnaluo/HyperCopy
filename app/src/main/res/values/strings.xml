@@ -779,6 +779,7 @@
     <string name="export_center_rules">规则包</string>
     <string name="export_center_logs">诊断日志</string>
     <string name="settings_backup_export_done">设置已导出</string>
+    <string name="settings_backup_export_incomplete">备份已导出，但其中 %1$d 段内容没读出来（这几段在文件里是空的），这份备份不完整</string>
     <string name="settings_backup_import_legacy">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；这份备份不含分组，规则已按现有分组重新归类</string>
     <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条</string>
     <string name="settings_backup_import_done_undoable">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；导入前的规则已存快照，可在规则页「更多」里恢复</string>

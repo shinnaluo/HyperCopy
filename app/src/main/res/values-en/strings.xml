@@ -751,6 +751,7 @@
     <string name="export_center_rules">Rule pack</string>
     <string name="export_center_logs">Runtime log</string>
     <string name="settings_backup_export_done">Settings exported</string>
+    <string name="settings_backup_export_incomplete">Backup saved, but %1$d sections could not be read and are empty in the file — this backup is incomplete</string>
     <string name="settings_backup_import_legacy">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have; this backup has no groups, so rules were re-grouped by name</string>
     <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have</string>
     <string name="settings_backup_import_done_undoable">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have; the previous rules were snapshotted and can be restored from More in the rules page</string>
