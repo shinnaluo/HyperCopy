@@ -1,5 +1,6 @@
 package io.github.hypercopy.ui.pages.settings
 
+import io.github.hypercopy.R
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,6 +41,12 @@ class SettingsBlockCardGuardTest {
         assertTrue("没有 lookup 参数", body.contains("lookup: (Int) -> String"))
         assertTrue("短信卡没按自己的关键词过滤", body.contains("settingsSectionMatches(SmsCardText, query, lookup)"))
         assertTrue("邮箱卡没按自己的关键词过滤", body.contains("settingsSectionMatches(MailCardText, query, lookup)"))
+        assertTrue(
+            "段名单独命中没兜住：搜「验证码提取」会剩一行段名、底下空白",
+            body.contains("settingsSectionNameHit(SettingsSmsTitleKeywords, query, lookup)"),
+        )
+        // 段名的放宽只到段这一层：搜「邮箱」时段名不命中，邮箱卡之外的短信卡照旧被挡掉
+        assertTrue("两张卡里只有邮箱卡该带段名兜底", !body.contains("settingsSectionNameHit(MailCardText"))
     }
 
     @Test
@@ -48,8 +55,58 @@ class SettingsBlockCardGuardTest {
         if (source.isEmpty()) return
         val body = source.substringAfter("fun LazyListScope.settingsGeneralSection(", "")
             .substringBefore("fun LazyListScope.settingsNotifySection(")
+        for (keywords in listOf(
+            "SettingsNotifyKeywords",
+            "SettingsAppearanceKeywords",
+            "SettingsMaintenanceKeywords",
+            "SettingsBackupKeywords",
+        )) {
+            assertTrue("$keywords 那一段的搜索守卫不见了", body.contains("shows($keywords)"))
+        }
         val guards = Regex("settingsSectionMatches\\(").findAll(body).count()
-        assertEquals("通用设置的四段守卫被合并了，搜一个词会铺一整屏", 4, guards)
+        assertEquals("四段守卫被合并成一处，搜一个词会铺一整屏", 1, guards)
+        assertTrue(
+            "段名单独命中没兜住：搜「通用设置」会剩一行段名、底下空白",
+            body.contains("settingsSectionNameHit(SettingsGeneralTitleKeywords, query, lookup)"),
+        )
+    }
+
+    @Test
+    fun `段名命中算整段命中，卡文案命中不算`() {
+        val general = R.string.settings_section_general
+        val lookup: (Int) -> String = { if (it == general) "通用设置" else "别的文案" }
+        assertTrue(settingsSectionNameHit(SettingsGeneralTitleKeywords, "通用设置", lookup))
+        assertTrue("前后空格要去掉", settingsSectionNameHit(SettingsGeneralTitleKeywords, "  通用设置 ", lookup))
+        assertTrue(
+            "空搜索不该当成「整段命中」，否则分段模式会把三块全铺出来",
+            !settingsSectionNameHit(SettingsGeneralTitleKeywords, "", lookup),
+        )
+        assertTrue(
+            "卡文案命中不等于段名命中",
+            !settingsSectionNameHit(SettingsGeneralTitleKeywords, "别的文案", lookup),
+        )
+    }
+
+    @Test
+    fun `段名里的字确实不出现在该段的卡文案里`() {
+        val source = File("src/main/res/values/strings.xml").takeIf { it.exists() }?.readText().orEmpty()
+        if (source.isEmpty()) return
+        val strings = Regex("<string name=\"([^\"]+)\"[^>]*>(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
+            .findAll(source)
+            .associate { it.groupValues[1] to it.groupValues[2] }
+        val section = strings["settings_section_general"].orEmpty()
+        assertTrue("段名没读到", section.isNotEmpty())
+        val cardKeys = listOf(
+            "settings_section_notify",
+            "settings_section_appearance",
+            "settings_section_maintenance",
+            "settings_section_backup",
+        )
+        val hit = cardKeys.filter { key -> strings[key].orEmpty().contains(section, ignoreCase = true) }
+        assertTrue(
+            "「$section」已经出现在 $hit 的文案里，段名兜底这层可以撤了",
+            hit.isEmpty(),
+        )
     }
 
     @Test

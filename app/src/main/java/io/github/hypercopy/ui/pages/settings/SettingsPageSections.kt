@@ -76,6 +76,31 @@ internal val SettingsMaintenanceKeywords =
 internal val SettingsBackupKeywords = BackupCardText
 
 /**
+ * 段名本身。搜索时会单独拿它比一次，见 [settingsSectionNameHit]。
+ *
+ * 「通用设置」这四个字只出现在段名里：段里四张卡的文案一句都不含，只按卡过滤的话，
+ * 用户照分段选择器上写的那样搜「通用设置」，回来是一行段名、底下空白——像坏了。
+ */
+internal val SettingsGeneralTitleKeywords = intArrayOf(R.string.settings_section_general)
+
+internal val SettingsSmsTitleKeywords = intArrayOf(R.string.settings_section_sms)
+
+/**
+ * 搜索词打在段名上，说明用户要找的就是这一整段：这时段里每张卡都算命中。
+ *
+ * 反过来不能省：段名和卡文案是两套词，卡上「短信验证码」、段名「验证码提取」，
+ * 搜后三个字命中段名却命中不了任何一张卡。
+ *
+ * 只在段名这一层放宽：`Sms` 段里搜「邮箱」时「验证码提取」不命中，两张卡照旧各按各的过滤，
+ * 三十多行短信设置不会因为段名通过就被铺出来。
+ */
+internal fun settingsSectionNameHit(
+    titleKeywords: IntArray,
+    query: String,
+    lookup: (Int) -> String,
+): Boolean = query.isNotBlank() && settingsSectionMatches(titleKeywords, query, lookup)
+
+/**
  * 通用设置 = 通知、外观、维护、备份四段合起来。
  *
  * 这四段都是「装完就不用再动」的设置，原来各自占一屏，分段选择器里排了六项，
@@ -167,6 +192,9 @@ internal fun SettingsBlockPanel(
  *
  * 搜索时每段还要按自己的关键词再过一遍：合成一段之前搜「导入」只出备份那一段，合成之后
  * 只按合集过滤，只要合集里有一句命中就把四段全铺出来——搜一个词回来一整屏，等于没搜。
+ *
+ * 例外是段名自己：搜「通用设置」时四张卡的文案都不含这四个字，逐张过滤会剩一行段名、
+ * 底下什么都没有，所以段名命中就整段都出（见 [settingsSectionNameHit]）。
  */
 internal fun LazyListScope.settingsGeneralSection(
     values: SettingsValues,
@@ -179,19 +207,22 @@ internal fun LazyListScope.settingsGeneralSection(
     lookup: (Int) -> String,
 ) {
     val searching = query.isNotBlank()
-    if (!searching || settingsSectionMatches(SettingsNotifyKeywords, query, lookup)) {
+    val wholeSection = settingsSectionNameHit(SettingsGeneralTitleKeywords, query, lookup)
+    fun shows(keywords: IntArray): Boolean =
+        !searching || wholeSection || settingsSectionMatches(keywords, query, lookup)
+    if (shows(SettingsNotifyKeywords)) {
         item { GroupHeader(stringResource(R.string.settings_section_notify)) }
         settingsNotifySection(values, callbacks, jumpNotificationModeOptions)
     }
-    if (!searching || settingsSectionMatches(SettingsAppearanceKeywords, query, lookup)) {
+    if (shows(SettingsAppearanceKeywords)) {
         item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
         settingsAppearanceSection(values, callbacks)
     }
-    if (!searching || settingsSectionMatches(SettingsMaintenanceKeywords, query, lookup)) {
+    if (shows(SettingsMaintenanceKeywords)) {
         item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
         settingsMaintenanceSection(values, callbacks, logLevelOptions)
     }
-    if (!searching || settingsSectionMatches(SettingsBackupKeywords, query, lookup)) {
+    if (shows(SettingsBackupKeywords)) {
         item { GroupHeader(stringResource(R.string.settings_section_backup)) }
         settingsBackupSection(onOpenExportCenter = onOpenExportCenter, onImport = onImport)
     }
@@ -237,7 +268,9 @@ internal fun LazyListScope.settingsSmsSection(
     lookup: (Int) -> String,
 ) {
     val searching = query.isNotBlank()
-    if (!searching || settingsSectionMatches(SmsCardText, query, lookup)) {
+    // 搜段名本身（「验证码提取」）时两张卡都出：段名里的字卡文案未必有，逐张过滤会剩个空壳
+    val wholeSection = settingsSectionNameHit(SettingsSmsTitleKeywords, query, lookup)
+    if (!searching || wholeSection || settingsSectionMatches(SmsCardText, query, lookup)) {
         item {
             SmsSettingsCard(
                 smsCodeEnabled = values.smsCodeEnabled,

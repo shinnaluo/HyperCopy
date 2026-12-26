@@ -115,9 +115,10 @@ class SettingsSearchCoverageTest {
             "SettingsMaintenanceKeywords",
             "SettingsBackupKeywords",
         ).forEach {
+            // 每段走 `shows(...)`，里面才是 settingsSectionMatches；写成直接调用也算过
             assertTrue(
                 "通用设置里 $it 那一段没按自己的关键词过滤，搜索会把整屏都铺出来",
-                body.contains("settingsSectionMatches($it"),
+                body.contains("shows($it)") || body.contains("settingsSectionMatches($it"),
             )
         }
     }
