@@ -680,7 +680,7 @@
     <string name="settings_sms_code_keywords_count">已添加 %1$d 个</string>
     <string name="sms_code_keywords_hint">例如：口令，校验值，取件码</string>
     <string name="settings_sms_code_pattern">验证码正则</string>
-    <string name="settings_sms_code_pattern_summary">留空用内置的 4–8 位规则；填错会自动退回内置，不影响提取</string>
+    <string name="settings_sms_code_pattern_summary">留空用内置的 4–8 位规则；写了捕获组就取第一组；填错会自动退回内置，不影响提取</string>
     <string name="sms_code_pattern_hint">例如：\\d{6}</string>
     <string name="sms_code_test_hit">识别到：%1$s</string>
     <string name="sms_code_test_miss">没有识别到验证码</string>

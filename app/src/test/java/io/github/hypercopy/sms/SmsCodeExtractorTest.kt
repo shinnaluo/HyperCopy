@@ -352,4 +352,63 @@ class SmsCodeExtractorTest {
         assertEquals("123456", SmsCodeExtractor.extract("【XX商城】验证码 123456，会员号 668899，5 分钟内有效"))
     }
 
+    @Test
+    fun `自定义正则带前缀时只取捕获组，不要把前缀当码`() {
+        // 用户把正则写成「验证码(\\d{6})」，整段匹配是「验证码123456」。
+        // 以前直接拿整段当码写剪贴板、填输入框，粘进去永远错。
+        assertEquals(
+            "123456",
+            SmsCodeExtractor.extract(
+                "【某银行】验证码123456，5 分钟内有效，请勿泄露",
+                customPattern = Regex("验证码(\\d{6})"),
+            ),
+        )
+    }
+
+    @Test
+    fun `自定义正则取小写字母码，不被内置的全大写判据挡住`() {
+        // 内置形状判据要求纯字母码必须全大写（避免把英文单词当码），
+        // 但用户自己写了正则，就等于明说了这一段是码，不该再套那条判据
+        assertEquals(
+            "abcdef",
+            SmsCodeExtractor.extract(
+                "您的验证码是 abcdef，5 分钟内有效",
+                customPattern = Regex("验证码是\\s*([a-z]{6})"),
+            ),
+        )
+    }
+
+    @Test
+    fun `自定义正则命中日期时跳过，接着找下一个`() {
+        // 宽松写法（只写 \d{6,8}）第一个匹到的是有效期里的日期，跳过它取后面的真码
+        assertEquals(
+            "482913",
+            SmsCodeExtractor.extract(
+                "验证码将在 20241210 前有效，本次验证码 482913",
+                customPattern = Regex("(\\d{6,8})"),
+            ),
+        )
+    }
+
+    @Test
+    fun `自定义正则只匹到日期时宁可不给`() {
+        // 只有日期、没有真码：给一个日期当验证码，比什么都不给更糟
+        assertNull(
+            SmsCodeExtractor.extract(
+                "验证码将在 20241210 前有效，请注意查收",
+                customPattern = Regex("(\\d{8})"),
+            ),
+        )
+    }
+
+    @Test
+    fun `自定义正则遇到空捕获组继续往下找`() {
+        assertEquals(
+            "888999",
+            SmsCodeExtractor.extract(
+                "验证码：，备用验证码：888999",
+                customPattern = Regex("验证码：(\\d*)"),
+            ),
+        )
+    }
 }

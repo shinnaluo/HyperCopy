@@ -290,8 +290,8 @@ object SmsCodeExtractor {
         if (customPattern != null) {
             // 自定义正则不区分中英文，原文本、去空白各试一次；紧邻规则不掺和——
             // 用户既然自己写了正则，就按他的意思取第一个能匹上的
-            pick(text, keyword, customPattern, digitsOnly)?.let { return it }
-            return pick(stripSpaces(text), keyword, customPattern, digitsOnly)
+            pickCustom(text, customPattern, digitsOnly)?.let { return it }
+            return pickCustom(stripSpaces(text), customPattern, digitsOnly)
         }
         val compact = stripSpaces(text)
         val chinese = HAS_CHINESE.containsMatchIn(text)
@@ -487,6 +487,31 @@ object SmsCodeExtractor {
             }
         }
         return best
+    }
+
+    /**
+     * 走用户自定义正则时挑码：第一个能匹上、又不是日期的就算。
+     *
+     * 原来这一段是直接复用 [pick] 的，等于把内置那套「猜哪个像码」的判据全套在用户的正则上，
+     * 三处都会出错：
+     * 1. [pick] 拿的是整段匹配，用户写成 `验证码(\d{6})` 时取到的是「验证码123456」，
+     *    写进剪贴板、填进输入框，粘过去永远提示错误；
+     * 2. 形状分级要求纯字母码必须全大写（那是为了不把英文单词当码），用户写明 `[a-z]{6}` 也被丢掉；
+     * 3. 促销语境、短哈希、打码尾号这些判据同样是「猜」，用户已经明说了取什么，不该再猜。
+     *
+     * 只留一条全局判据：日期形状（`20241210`）不是验证码——用户在设置里手抖写成 `\d{8}`
+     * 时，第一个能匹上的往往正是「有效期至 20241210」，那种码给出去还不如不给。
+     * 有捕获组就取第一组，空匹配跳过继续往下找。
+     */
+    private fun pickCustom(text: String, pattern: Regex, digitsOnly: Boolean): String? {
+        for (match in pattern.findAll(text)) {
+            val value = if (match.groupValues.size > 1) match.groupValues[1] else match.value
+            if (value.isBlank()) continue
+            if (digitsOnly && !value.all { it.isDigit() }) continue
+            if (isDateLike(value)) continue
+            return value
+        }
+        return null
     }
 
     /** 在给定文本里挑一个候选：先按邻近窗口过滤，再按匹配度、距离、前后顺序排名。 */
