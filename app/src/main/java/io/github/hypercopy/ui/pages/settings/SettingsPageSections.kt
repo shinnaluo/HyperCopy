@@ -216,6 +216,13 @@ internal fun LazyListScope.settingsNotifySection(
     }
 }
 
+/**
+ * 「验证码与邮件」这一屏是两张卡：短信验证码三十多行、邮箱验证码三行。
+ *
+ * 搜索必须按卡过滤，不能按段过滤：段关键词是两张卡的合集，搜「邮箱」这一屏会命中，
+ * 然后把上面三十多行短信设置原样铺下来，真正想看的那张卡在屏幕外——等于没搜。
+ * 通用设置那四段早就是这么各管各的（见 [settingsGeneralSection]），这里对齐。
+ */
 internal fun LazyListScope.settingsSmsSection(
     values: SettingsValues,
     callbacks: SettingsCallbacks,
@@ -226,52 +233,59 @@ internal fun LazyListScope.settingsSmsSection(
     onOpenBlockedApps: () -> Unit,
     onOpenKeywordsDialog: () -> Unit,
     onOpenPatternDialog: () -> Unit,
+    query: String,
+    lookup: (Int) -> String,
 ) {
-    item {
-        SmsSettingsCard(
-            smsCodeEnabled = values.smsCodeEnabled,
-            smsCodeNotifyGranted = values.smsCodeNotifyGranted,
-            smsCodeClipboard = values.smsCodeClipboard,
-            smsCodeIsland = values.smsCodeIsland,
-            miuiIslandSupported = miuiIslandSupported,
-            smsCodeAutoFill = values.smsCodeAutoFill,
-            smsCodeFillDelay = values.smsCodeFillDelay,
-            fillDelayOptions = fillDelayOptions,
-            smsCodeCharDelay = values.smsCodeCharDelay,
-            charDelayOptions = charDelayOptions,
-            smsCodeAutoSubmit = values.smsCodeAutoSubmit,
-            smsCodeBlockedApps = values.smsCodeBlockedApps,
-            smsCodeKeywords = values.smsCodeKeywords,
-            smsCodeNotifyMinutes = values.smsCodeNotifyMinutes,
-            smsDeleteAfterCode = values.smsDeleteAfterCode,
-            smsSuppressNotification = values.smsSuppressNotification,
-            noticeRecord = values.noticeRecord,
-            notifyMinutesOptions = notifyMinutesOptions,
-            onSmsCodeEnabledChange = callbacks.onSmsCodeEnabledChange,
-            onRequestSmsCodeNotifyPermission = callbacks.onRequestSmsCodeNotifyPermission,
-            onSmsCodeClipboardChange = callbacks.onSmsCodeClipboardChange,
-            onSmsCodeIslandChange = callbacks.onSmsCodeIslandChange,
-            onSmsDeleteAfterCodeChange = callbacks.onSmsDeleteAfterCodeChange,
-            onSmsSuppressNotificationChange = callbacks.onSmsSuppressNotificationChange,
-            onNoticeRecordChange = callbacks.onNoticeRecordChange,
-            onSmsCodeAutoFillChange = callbacks.onSmsCodeAutoFillChange,
-            onSmsCodeFillDelayChange = callbacks.onSmsCodeFillDelayChange,
-            onSmsCodeCharDelayChange = callbacks.onSmsCodeCharDelayChange,
-            onSmsCodeAutoSubmitChange = callbacks.onSmsCodeAutoSubmitChange,
-            onSmsCodeNotifyMinutesChange = callbacks.onSmsCodeNotifyMinutesChange,
-            onOpenBlockedApps = onOpenBlockedApps,
-            onOpenKeywordsDialog = onOpenKeywordsDialog,
-            onOpenPatternDialog = onOpenPatternDialog,
-            onOpenSmsCodeGuard = callbacks.onOpenSmsCodeGuard,
-        )
+    val searching = query.isNotBlank()
+    if (!searching || settingsSectionMatches(SmsCardText, query, lookup)) {
+        item {
+            SmsSettingsCard(
+                smsCodeEnabled = values.smsCodeEnabled,
+                smsCodeNotifyGranted = values.smsCodeNotifyGranted,
+                smsCodeClipboard = values.smsCodeClipboard,
+                smsCodeIsland = values.smsCodeIsland,
+                miuiIslandSupported = miuiIslandSupported,
+                smsCodeAutoFill = values.smsCodeAutoFill,
+                smsCodeFillDelay = values.smsCodeFillDelay,
+                fillDelayOptions = fillDelayOptions,
+                smsCodeCharDelay = values.smsCodeCharDelay,
+                charDelayOptions = charDelayOptions,
+                smsCodeAutoSubmit = values.smsCodeAutoSubmit,
+                smsCodeBlockedApps = values.smsCodeBlockedApps,
+                smsCodeKeywords = values.smsCodeKeywords,
+                smsCodeNotifyMinutes = values.smsCodeNotifyMinutes,
+                smsDeleteAfterCode = values.smsDeleteAfterCode,
+                smsSuppressNotification = values.smsSuppressNotification,
+                noticeRecord = values.noticeRecord,
+                notifyMinutesOptions = notifyMinutesOptions,
+                onSmsCodeEnabledChange = callbacks.onSmsCodeEnabledChange,
+                onRequestSmsCodeNotifyPermission = callbacks.onRequestSmsCodeNotifyPermission,
+                onSmsCodeClipboardChange = callbacks.onSmsCodeClipboardChange,
+                onSmsCodeIslandChange = callbacks.onSmsCodeIslandChange,
+                onSmsDeleteAfterCodeChange = callbacks.onSmsDeleteAfterCodeChange,
+                onSmsSuppressNotificationChange = callbacks.onSmsSuppressNotificationChange,
+                onNoticeRecordChange = callbacks.onNoticeRecordChange,
+                onSmsCodeAutoFillChange = callbacks.onSmsCodeAutoFillChange,
+                onSmsCodeFillDelayChange = callbacks.onSmsCodeFillDelayChange,
+                onSmsCodeCharDelayChange = callbacks.onSmsCodeCharDelayChange,
+                onSmsCodeAutoSubmitChange = callbacks.onSmsCodeAutoSubmitChange,
+                onSmsCodeNotifyMinutesChange = callbacks.onSmsCodeNotifyMinutesChange,
+                onOpenBlockedApps = onOpenBlockedApps,
+                onOpenKeywordsDialog = onOpenKeywordsDialog,
+                onOpenPatternDialog = onOpenPatternDialog,
+                onOpenSmsCodeGuard = callbacks.onOpenSmsCodeGuard,
+            )
+        }
     }
     // 邮箱验证码：独立卡片，短信关着也在
-    item {
-        MailCodeSettingsCard(
-            mailCodeEnabled = values.mailCodeEnabled,
-            onMailCodeEnabledChange = callbacks.onMailCodeEnabledChange,
-            onOpenMailCode = callbacks.onOpenMailCode,
-        )
+    if (!searching || settingsSectionMatches(MailCardText, query, lookup)) {
+        item {
+            MailCodeSettingsCard(
+                mailCodeEnabled = values.mailCodeEnabled,
+                onMailCodeEnabledChange = callbacks.onMailCodeEnabledChange,
+                onOpenMailCode = callbacks.onOpenMailCode,
+            )
+        }
     }
 }
 

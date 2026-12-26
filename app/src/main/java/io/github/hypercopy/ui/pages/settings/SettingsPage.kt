@@ -505,6 +505,10 @@ private fun LazyListScope.settingsBlockContent(
             onOpenBlockedApps = callbacks.onOpenBlockedApps,
             onOpenKeywordsDialog = onOpenKeywordsDialog,
             onOpenPatternDialog = onOpenPatternDialog,
+            // 这一屏是两张卡（短信 / 邮箱），搜索得按卡过滤：否则搜「邮箱」会把
+            // 上面三十多行短信设置一起铺下来，命中的那张卡留在屏幕外
+            query = query,
+            lookup = lookup,
         )
         SettingsBlock.Jump -> settingsJumpSection(values, callbacks, clonedAppUserOptions)
     }
