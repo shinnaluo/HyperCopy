@@ -575,7 +575,17 @@ object PendingJumpCoordinator {
         val targets = planJumpActions(
             choices = entry.choices,
             detectClonedApp = detectClonedApp,
-            configuredUserId = if (detectClonedApp) settingsRepository.readClonedAppUserId() else Config.CLONED_APP_USER_AUTO,
+            configuredUserId = if (detectClonedApp) {
+                // 设置里那个用户可能早被删了：下拉框里 indexOfFirst 找不到它，界面显示成「自动」，
+                // 这里要是还按旧号过滤，就会出现「界面说自动、实际只认主用户」。过一道统一口径。
+                effectiveConfiguredUserId(
+                    settingsRepository.readClonedAppUserId(),
+                    users.toSet(),
+                    Config.CLONED_APP_USER_AUTO,
+                )
+            } else {
+                Config.CLONED_APP_USER_AUTO
+            },
             users = users,
             availableUserIds = availableUserIds,
             defaultUserId = defaultUserId,
@@ -806,7 +816,13 @@ object PendingJumpCoordinator {
         if (!settingsRepository.readDetectClonedApp()) return emptyList()
         val repository = SystemLinkRepository(context)
         val users = repository.readUsers()
-        val configuredUserId = settingsRepository.readClonedAppUserId()
+        // 与岛上那排按钮读同一个设置、过同一道校验：设置里那个分身被删掉之后，下拉框显示的是
+        // 「自动」，这一页也就该按自动处理，而不是按一个已经不存在的用户号把分身行全筛掉。
+        val configuredUserId = effectiveConfiguredUserId(
+            settingsRepository.readClonedAppUserId(),
+            users.map { it.id }.toSet(),
+            Config.CLONED_APP_USER_AUTO,
+        )
         val candidateUsers = if (configuredUserId == Config.CLONED_APP_USER_AUTO) {
             users
         } else {
@@ -1026,3 +1042,20 @@ internal fun resolveClonedAppUserId(configured: Int, existingUserIds: Set<Int>):
     configured in existingUserIds -> configured
     else -> null
 }
+
+/**
+ * 拿设置里那个「双开用户」去筛用户之前，先按用户表核一遍。
+ *
+ * 设置页那个下拉框是从当前用户表拼出来的：配过的分身被删掉之后 `indexOfFirst` 找不到它，
+ * 界面就退回显示「自动」。可跳转那两条路（岛上的按钮、候选页的分身行）以前还在用读到的
+ * 旧用户号过滤，于是界面说「自动」、实际只认主用户——分身按钮和分身行一起消失，用户只
+ * 觉得「开了检测却选不到分身」。
+ *
+ * 旧号不在用户表里就当没设置过（退回 [auto]），和下拉框显示的口径对齐。真要用某个分身时
+ * 设置页会重新写一遍，不靠这条遗留值。
+ */
+internal fun effectiveConfiguredUserId(
+    configured: Int,
+    existingUserIds: Set<Int>,
+    auto: Int,
+): Int = if (configured == auto) auto else (resolveClonedAppUserId(configured, existingUserIds) ?: auto)
