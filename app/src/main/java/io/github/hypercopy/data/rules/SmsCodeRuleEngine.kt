@@ -158,11 +158,23 @@ object SmsCodeRuleEngine {
         return false
     }
 
+    /**
+     * 按用户写的正则取码。
+     *
+     * 除了「用户明说了取什么」之外只留两条判据，和老提取器的 `pickCustom` 一模一样：
+     * 空匹配往下找、日期形状跳过。以前这里只 `find` 一次就返回，第一个能匹上的往往是
+     * 「有效期至 20261210」——`\d{8}` 这种手抖写法在派发链路给出日期，兜底链路却给出真正的码，
+     * 同一条规则两条链路两个结果。
+     */
     private fun matchByRegex(text: String, regex: Regex): String? {
-        val result = regex.find(text) ?: return null
-        // 有分组就取第一组：用户写 `(?<=code:)\s*(\d{6})` 时想要的是捕获到的码，不是整段匹配
-        val value = if (result.groupValues.size > 1) result.groupValues[1] else result.value
-        return value.takeIf { it.isNotBlank() }
+        for (result in regex.findAll(text)) {
+            // 有分组就取第一组：用户写 `(?<=code:)\s*(\d{6})` 时想要的是捕获到的码，不是整段匹配
+            val value = if (result.groupValues.size > 1) result.groupValues[1] else result.value
+            if (value.isBlank()) continue
+            if (looksLikeDate(value)) continue
+            return value
+        }
+        return null
     }
 
     /** 全角数字转半角：少数国产模板会把码写成 `１２３４５６`。 */

@@ -231,6 +231,47 @@ class SmsCodeRuleEngineTest {
         assertNull(match(text))
     }
 
+    // ---- v1.7.15 之后：自定义正则与老提取器 pickCustom 口径对齐 ----
+
+    private fun regexRule(pattern: String) = SmsCodeRule(
+        id = "custom.regex.align",
+        name = "正则规则",
+        keywords = emptyList(),
+        shapes = setOf(CodeShape.Digits),
+        minLength = 4,
+        maxLength = 8,
+        regex = pattern,
+        priority = 300,
+        builtin = false,
+    )
+
+    @Test
+    fun `正则规则第一个匹配是日期时继续往下找`() {
+        // 手抖写成 `\d{8}` 的经典场景：第一条能匹上的是有效期。以前 find 一次就返回，
+        // 派发链路拿到日期，兜底链路（pickCustom 跳过日期）拿到真码，两条链路两个结果
+        val result = SmsCodeRuleEngine.match(
+            "有效期至 20261210，您的验证码 482913",
+            listOf(regexRule("""\d{6,8}""")),
+        )
+        assertEquals("482913", result?.code)
+    }
+
+    @Test
+    fun `正则规则第一个匹配是空捕获组时继续往下找`() {
+        // `code:\s*(\d{0,6})` 在第二段没写码时会先匹到一个空组；空匹配不能把整条规则作废
+        val result = SmsCodeRuleEngine.match(
+            "code: , code: 482913",
+            listOf(regexRule("""code:\s*(\d{0,6})""")),
+        )
+        assertEquals("482913", result?.code)
+    }
+
+    @Test
+    fun `正则规则全是日期形状时宁可不给码`() {
+        // 与 pickCustom 一致：跳过以后没有候选就返回 null，不把日期塞给剪贴板
+        assertNull(SmsCodeRuleEngine.match("有效期至 20261210", listOf(regexRule("""\d{8}"""))))
+    }
+
     @Test
     fun `短哈希形状的候选一律不算码`() {
         assertTrue(SmsCodeGuards.looksLikeShortHash("03716b4"))
