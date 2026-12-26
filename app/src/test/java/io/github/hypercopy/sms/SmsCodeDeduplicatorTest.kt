@@ -147,4 +147,63 @@ class SmsCodeDeduplicatorTest {
         assertTrue(SmsCodeDeduplicator.acceptMiss("106900", 1_000_000))
         assertTrue(SmsCodeDeduplicator.acceptMiss("106900", 900_000))
     }
+
+    @Test
+    fun twoSitesMailingAtOnceStillBlockTheRereadOfTheFirst() {
+        // 换机登录时两个站点的验证码邮件前后脚到：先到的那个码不能因为「已经不是最近一条」就失忆。
+        // IMAP 一会儿把先到那封再翻一遍，正文和通知摘要不一样，只有「码相同」这一条能挡住
+        assertTrue(SmsCodeDeduplicator.accept("【甲】验证码 123456", "QQ邮箱", "123456", 1_000, fromMail = true))
+        assertTrue(SmsCodeDeduplicator.accept("【乙】验证码 654321", "QQ邮箱", "654321", 6_000, fromMail = true))
+        assertFalse(
+            SmsCodeDeduplicator.accept(
+                "您的验证码是 123456，10 分钟内有效。【甲】",
+                "QQ邮箱",
+                "123456",
+                1_000 + 90_000L,
+                fromMail = true,
+            ),
+        )
+    }
+
+    @Test
+    fun twoSitesMailingAtOnceStillBlockTheSmsOfTheFirst() {
+        // 同上，跨通道也不能只看「最后一条邮件」：乙站邮件把甲站顶掉之后，甲站那条同码短信照样该被挡
+        assertTrue(SmsCodeDeduplicator.accept("【甲】验证码 123456", "QQ邮箱", "123456", 1_000, fromMail = true))
+        assertTrue(SmsCodeDeduplicator.accept("【乙】验证码 654321", "QQ邮箱", "654321", 6_000, fromMail = true))
+        assertFalse(SmsCodeDeduplicator.accept("【甲】验证码 123456", "106900", "123456", 40_000))
+    }
+
+    @Test
+    fun codeSeenLongAgoDoesNotBlockForever() {
+        // 记的是一串码，但每个码只在窗口内有效：过了 15 分钟同一个码再来（用户重新走了一遍登录）得放过去
+        assertTrue(SmsCodeDeduplicator.accept("【甲】验证码 123456", "QQ邮箱", "123456", 1_000, fromMail = true))
+        assertTrue(SmsCodeDeduplicator.accept("【乙】验证码 654321", "QQ邮箱", "654321", 6_000, fromMail = true))
+        assertTrue(
+            SmsCodeDeduplicator.accept(
+                "【甲】验证码 123456",
+                "QQ邮箱",
+                "123456",
+                1_000 + 20 * 60_000L,
+                fromMail = true,
+            ),
+        )
+    }
+
+    @Test
+    fun manyDistinctCodesDoNotRememberBeyondTheCap() {
+        // 连着来一打不同的码：只记最近几个，最早的被挤出去，不会让表一直涨
+        repeat(12) { index ->
+            assertTrue(
+                SmsCodeDeduplicator.accept(
+                    "验证码 ${100000 + index}",
+                    "QQ邮箱",
+                    "${100000 + index}",
+                    index * 1_000L,
+                    fromMail = true,
+                ),
+            )
+        }
+        // 最早那个码已经被挤出记忆：它再来一次不会被当成重复（宁可多写一次，也不让表无上限地涨）
+        assertTrue(SmsCodeDeduplicator.accept("验证码 100000", "QQ邮箱", "100000", 12_000))
+    }
 }

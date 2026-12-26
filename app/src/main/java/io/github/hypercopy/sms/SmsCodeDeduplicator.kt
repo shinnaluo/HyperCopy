@@ -45,16 +45,24 @@ object SmsCodeDeduplicator {
 
     private const val MISS_MAX_SENDERS = 32
 
+    /**
+     * 每条通道记住最近几个码。
+     *
+     * 原来只记「最近一个」。两个站点的验证码邮件前后脚到（换机登录很常见），邮件侧就只剩后一个码，
+     * 先到那封被 IMAP 再翻一遍时窗口里已经查不到它了——剪贴板被同一个码写两遍、通知叠两条。
+     * 跨通道同理：短信来了，最后一条邮件是另一个码，前面那条同码邮件就挡不住。
+     * 只记窗口内的几个码就够，上限 [SEEN_MAX_CODES] 兜底，不让表无限长。
+     */
+    private const val SEEN_MAX_CODES = 8
+
     private var lastCode = ""
     private var lastSender = ""
     private var lastBody = ""
     private var lastAt = 0L
 
-    /** 两条通道各自最近一次的码，用来挡「同一封验证码既走短信又走邮件」。 */
-    private var lastSmsCode = ""
-    private var lastSmsAt = 0L
-    private var lastMailCode = ""
-    private var lastMailAt = 0L
+    /** 两条通道各自最近几个码，用来挡「同一封验证码既走短信又走邮件」。 */
+    private val smsSeen = LinkedHashMap<String, Long>()
+    private val mailSeen = LinkedHashMap<String, Long>()
 
     private val missedAt = HashMap<String, Long>()
 
@@ -65,13 +73,12 @@ object SmsCodeDeduplicator {
             ((sender == lastSender && code == lastCode) || body == lastBody)
         if (duplicated) return false
         // 邮件：通知监听和 IMAP 轮询会各处理同一封，窗口必须比 30 秒长得多
-        if (fromMail && code.isNotEmpty() && code == lastMailCode && withinWindow(now, lastMailAt, MAIL_REPEAT_WINDOW_MILLIS)) {
+        if (fromMail && code.isNotEmpty() && seenWithin(mailSeen, code, now, MAIL_REPEAT_WINDOW_MILLIS)) {
             return false
         }
-        // 跨通道：同一个码刚从另一边来过，就没必要再来一遍
-        val otherCode = if (fromMail) lastSmsCode else lastMailCode
-        val otherAt = if (fromMail) lastSmsAt else lastMailAt
-        if (code.isNotEmpty() && code == otherCode && withinWindow(now, otherAt, CROSS_CHANNEL_WINDOW_MILLIS)) {
+        // 跨通道：同一个码刚从另一边来过，就没必要再来一遍（两边都按码查，不只看最后一条）
+        val other = if (fromMail) smsSeen else mailSeen
+        if (code.isNotEmpty() && seenWithin(other, code, now, CROSS_CHANNEL_WINDOW_MILLIS)) {
             return false
         }
 
@@ -79,14 +86,25 @@ object SmsCodeDeduplicator {
         lastSender = sender
         lastBody = body
         lastAt = now
-        if (fromMail) {
-            lastMailCode = code
-            lastMailAt = now
-        } else {
-            lastSmsCode = code
-            lastSmsAt = now
-        }
+        if (code.isNotEmpty()) remember(if (fromMail) mailSeen else smsSeen, code, now)
         return true
+    }
+
+    /** [seen] 里这个码是不是还在 [window] 内。过期的条目顺手清掉，表不会一直涨。 */
+    private fun seenWithin(seen: LinkedHashMap<String, Long>, code: String, now: Long, window: Long): Boolean {
+        seen.keys.removeAll { !withinWindow(now, seen.getValue(it), MAIL_REPEAT_WINDOW_MILLIS) }
+        val at = seen[code] ?: return false
+        return withinWindow(now, at, window)
+    }
+
+    /** 记下这个码；超出 [SEEN_MAX_CODES] 就丢最早记的那个。 */
+    private fun remember(seen: LinkedHashMap<String, Long>, code: String, now: Long) {
+        seen[code] = now
+        seen.keys.removeAll { !withinWindow(now, seen.getValue(it), MAIL_REPEAT_WINDOW_MILLIS) }
+        while (seen.size > SEEN_MAX_CODES) {
+            val oldest = seen.keys.firstOrNull() ?: break
+            seen.remove(oldest)
+        }
     }
 
     /**
@@ -113,10 +131,8 @@ object SmsCodeDeduplicator {
         lastSender = ""
         lastBody = ""
         lastAt = 0L
-        lastSmsCode = ""
-        lastSmsAt = 0L
-        lastMailCode = ""
-        lastMailAt = 0L
+        smsSeen.clear()
+        mailSeen.clear()
         missedAt.clear()
     }
 }
