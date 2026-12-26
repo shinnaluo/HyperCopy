@@ -76,36 +76,37 @@ class CloudIgnoreStore(context: Context) {
     }
 
     /**
-     * 用备份里的名册整本替换（不是合并），返回恢复的条数。
+     * 用备份里的名册整本替换（不是合并），返回**真正落盘**的条数。
      *
      * 备份里写的是 `{}` 就落一本空名册：那份备份当时确实一条都没删过，
      * 恢复后不该把新机上原有的名册留下来。
+     *
+     * 写盘失败必须报 0：编不进来还报条数，导入回执里「已恢复 N 条」是假的，
+     * 用户下次「下载全部」照样把删过的规则一条条装回来，找不着原因。
      */
     fun restore(root: JSONObject): Int {
-        val entries = buildMap {
-            root.keys().forEach { key ->
-                if (key.isNotBlank()) put(key, root.optString(key))
-            }
+        val raw = buildMap {
+            root.keys().forEach { key -> put(key, root.optString(key)) }
         }
-        write(entries)
-        return entries.size
+        val entries = cloudIgnoreRestoreEntries(raw)
+        return cloudIgnoreRestoreCount(entries, write(entries))
     }
 
-    /** 「恢复已忽略」：整本清空，返回清掉了几条。 */
+    /** 「恢复已忽略」：整本清空，返回真正清掉了几条。 */
     fun clear(): Int {
         val current = read()
         if (current.isEmpty()) return 0
-        write(emptyMap())
-        return current.size
+        return if (write(emptyMap())) current.size else 0
     }
 
-    private fun write(entries: Map<String, String>) {
-        runCatching {
+    private fun write(entries: Map<String, String>): Boolean {
+        return runCatching {
             val json = JSONObject()
             entries.forEach { (id, name) -> json.put(id, name) }
             // 空名册直接落一个 {}，别留上一版的内容
             AtomicWrite.write(file, json.toString())
         }.onFailure { HyperLog.e(TAG, "write ignored cloud rules failed", it) }
+            .getOrDefault(false)
     }
 
     companion object {
@@ -113,6 +114,23 @@ class CloudIgnoreStore(context: Context) {
         const val FILE_NAME = "cloud_ignored.json"
     }
 }
+
+/**
+ * 备份里那段名册里真正能用的条目：空 id 不要（空 id 写进去是一条谁都匹配不上的死记录）。
+ *
+ * 抽成纯函数是为了能单测：真正读写文件的那段要 Context，取舍规则不用。
+ */
+internal fun cloudIgnoreRestoreEntries(raw: Map<String, String>): Map<String, String> =
+    raw.filterKeys { it.isNotBlank() }
+
+/**
+ * 这一段算不算真的恢复进来了。
+ *
+ * 写盘失败时必须是 0：导入回执按条数判断「这一段是不是坏了」（见 FullBackup.sectionFailed），
+ * 报回来了却一个字节都没落盘，用户下次「下载全部」照样把删过的规则装回来。
+ */
+internal fun cloudIgnoreRestoreCount(entries: Map<String, String>, written: Boolean): Int =
+    if (written) entries.size else 0
 
 /** 云端下发的规则 id 前缀；自建规则的 id 是随机 UUID，删了不该记名册。 */
 internal const val CLOUD_RULE_ID_PREFIX = "cloud_"

@@ -68,9 +68,12 @@ class SmsPackStore(context: Context) {
     }
 
     /**
-     * 用备份里的账本整本替换，返回恢复的份数。
+     * 用备份里的账本整本替换，返回**真正落盘**的份数。
      *
      * 备份里是 `{}` 就落一本空账本：那时确实一个包都没加过。
+     *
+     * 写盘失败必须报 0：编不进来还报份数，导入回执里「已恢复 N 份」是假的，
+     * 云规则页上那些包又变回「加入」，用户手上却拿不到一个能解释的原因。
      */
     fun restore(root: JSONObject): Int {
         val packs = buildList {
@@ -87,8 +90,7 @@ class SmsPackStore(context: Context) {
                 add(SmsPack(stableId = id, name = item.optString("name"), keywords = keywords))
             }
         }
-        write(packs)
-        return packs.size
+        return smsPackRestoreCount(packs.size, write(packs))
     }
 
     private fun packJson(pack: SmsPack): JSONObject = JSONObject().apply {
@@ -96,12 +98,13 @@ class SmsPackStore(context: Context) {
         put("keywords", JSONArray(pack.keywords))
     }
 
-    private fun write(packs: Collection<SmsPack>) {
-        runCatching {
+    private fun write(packs: Collection<SmsPack>): Boolean {
+        return runCatching {
             val root = JSONObject()
             packs.forEach { pack -> root.put(pack.stableId, packJson(pack)) }
             AtomicWrite.write(file, root.toString())
         }.onFailure { HyperLog.e(TAG, "write failed", it) }
+            .getOrDefault(false)
     }
 
     companion object {
@@ -109,3 +112,10 @@ class SmsPackStore(context: Context) {
         const val FILE_NAME = "sms_packs.json"
     }
 }
+
+/**
+ * 这一段算不算真的恢复进来了：写盘失败一律算 0。
+ *
+ * 抽成纯函数是为了能单测：读写文件要 Context，判断口径不用。
+ */
+internal fun smsPackRestoreCount(count: Int, written: Boolean): Int = if (written) count else 0
