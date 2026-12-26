@@ -478,8 +478,18 @@ private fun JumpRulesPage(
         }
     }
 
-    /** 需要拿改动结果的入口（「已设为第一优先级」「换了 3 条」这类提示）用这个：结果和回读一起回主线程。 */
-    fun <T> mutateRulesFor(block: () -> T, onError: (Throwable) -> Unit = {}, after: (T) -> Unit) {
+    /**
+     * 需要拿改动结果的入口（「已设为第一优先级」「换了 3 条」这类提示）用这个：结果和回读一起回主线程。
+     *
+     * [onError] 不传就用通用提示：写盘失败必须出声。这里的默认值原来是空实现，于是批量换应用、
+     * 删除/清空规则、点格子设首选这几个入口在写盘失败时一声不响——列表回读成旧值，用户只看到
+     * 「点了没反应」，而同一条工具条上的「移动分组」「批量启停」已经会报「保存失败」。
+     */
+    fun <T> mutateRulesFor(
+        block: () -> T,
+        onError: ((Throwable) -> Unit)? = null,
+        after: (T) -> Unit,
+    ) {
         scope.launch {
             val outcome = withContext(Dispatchers.IO) { runCatching { block() } }
             rules = withContext(Dispatchers.IO) { repository.readRules() }
@@ -487,7 +497,7 @@ private fun JumpRulesPage(
                 .onSuccess(after)
                 .onFailure {
                     HyperLog.d(RulesLogTag, "mutate rules failed", it)
-                    onError(it)
+                    (onError ?: { context.toast(R.string.rule_toast_save_failed) })(it)
                 }
         }
     }
@@ -570,8 +580,11 @@ private fun JumpRulesPage(
     // 页面外的小流程（导入）走这两个入口，和页面自己的改动同一条路
     val ruleMutator = object : RuleMutator {
         override fun mutate(block: () -> Unit) = mutateRules(block)
-        override fun <T> mutateFor(block: () -> T, onError: (Throwable) -> Unit, after: (T) -> Unit) =
-            mutateRulesFor(block, onError, after)
+        override fun <T> mutateFor(
+            block: () -> T,
+            onError: ((Throwable) -> Unit)?,
+            after: (T) -> Unit,
+        ) = mutateRulesFor(block, onError, after)
     }
     val importFlow = remember { RuleImportFlow(context.applicationContext, scope, repository, ruleMutator) }
     // 分享/打开文件送进来的内容只负责填框，是否导入仍然由用户自己点

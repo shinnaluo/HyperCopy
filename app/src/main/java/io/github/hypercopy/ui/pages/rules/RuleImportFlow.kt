@@ -28,7 +28,19 @@ import kotlinx.coroutines.withContext
  */
 internal interface RuleMutator {
     fun mutate(block: () -> Unit)
-    fun <T> mutateFor(block: () -> T, onError: (Throwable) -> Unit = {}, after: (T) -> Unit)
+
+    /**
+     * [onError] 传 null 表示「这个入口没什么专门话要说」，由实现兜底弹一句「保存失败」。
+     *
+     * 以前这里的默认值是空实现，写盘失败就彻底安静：批量换应用、删除规则、点格子设首选
+     * 这几个入口点了没反应，用户只能反复点——同一条工具条上的「移动分组」「批量启停」
+     * 却会报「保存失败」，同一类失败两种反馈。
+     */
+    fun <T> mutateFor(
+        block: () -> T,
+        onError: ((Throwable) -> Unit)? = null,
+        after: (T) -> Unit,
+    )
 }
 
 /**
