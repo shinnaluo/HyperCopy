@@ -99,4 +99,26 @@ class SettingsSearchCoverageTest {
         assertEquals("通用设置的来源是四段", 4, merged.size)
         merged.forEach { assertTrue("通用设置要把 $it 合进来，否则这一段搜不到", general.contains(it)) }
     }
+
+    @Test
+    fun generalSectionFiltersEachSubsectionByItsOwnKeywords() {
+        // 通用设置是四段并成一屏的：搜索时只按合集过滤会把四段全铺出来，
+        // 搜「导入」要连着看到通知、外观、维护三张不相关的卡，等于白搜。
+        // 每一小段都得单独再过一次自己的关键词表。
+        val page = read("SettingsPageSections.kt") ?: return
+        val body = page.substringAfter("internal fun LazyListScope.settingsGeneralSection(")
+            .substringBefore("internal fun LazyListScope.settingsNotifySection(")
+        assertTrue("没找到 settingsGeneralSection 的函数体，测试需要跟着改", body.isNotBlank())
+        listOf(
+            "SettingsNotifyKeywords",
+            "SettingsAppearanceKeywords",
+            "SettingsMaintenanceKeywords",
+            "SettingsBackupKeywords",
+        ).forEach {
+            assertTrue(
+                "通用设置里 $it 那一段没按自己的关键词过滤，搜索会把整屏都铺出来",
+                body.contains("settingsSectionMatches($it"),
+            )
+        }
+    }
 }

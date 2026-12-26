@@ -164,6 +164,9 @@ internal fun SettingsBlockPanel(
  *
  * 合成一段后每段原来由分段选择器代劳的「现在看的是哪一块」没了，所以每段头上补一行段名，
  * 否则四张卡片连着排下来，用户不知道「隐藏最近任务」和「导入备份」已经不在一类里。
+ *
+ * 搜索时每段还要按自己的关键词再过一遍：合成一段之前搜「导入」只出备份那一段，合成之后
+ * 只按合集过滤，只要合集里有一句命中就把四段全铺出来——搜一个词回来一整屏，等于没搜。
  */
 internal fun LazyListScope.settingsGeneralSection(
     values: SettingsValues,
@@ -172,15 +175,26 @@ internal fun LazyListScope.settingsGeneralSection(
     logLevelOptions: List<LogLevelOption>,
     onOpenExportCenter: () -> Unit,
     onImport: () -> Unit,
+    query: String,
+    lookup: (Int) -> String,
 ) {
-    item { GroupHeader(stringResource(R.string.settings_section_notify)) }
-    settingsNotifySection(values, callbacks, jumpNotificationModeOptions)
-    item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
-    settingsAppearanceSection(values, callbacks)
-    item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
-    settingsMaintenanceSection(values, callbacks, logLevelOptions)
-    item { GroupHeader(stringResource(R.string.settings_section_backup)) }
-    settingsBackupSection(onOpenExportCenter = onOpenExportCenter, onImport = onImport)
+    val searching = query.isNotBlank()
+    if (!searching || settingsSectionMatches(SettingsNotifyKeywords, query, lookup)) {
+        item { GroupHeader(stringResource(R.string.settings_section_notify)) }
+        settingsNotifySection(values, callbacks, jumpNotificationModeOptions)
+    }
+    if (!searching || settingsSectionMatches(SettingsAppearanceKeywords, query, lookup)) {
+        item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
+        settingsAppearanceSection(values, callbacks)
+    }
+    if (!searching || settingsSectionMatches(SettingsMaintenanceKeywords, query, lookup)) {
+        item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
+        settingsMaintenanceSection(values, callbacks, logLevelOptions)
+    }
+    if (!searching || settingsSectionMatches(SettingsBackupKeywords, query, lookup)) {
+        item { GroupHeader(stringResource(R.string.settings_section_backup)) }
+        settingsBackupSection(onOpenExportCenter = onOpenExportCenter, onImport = onImport)
+    }
 }
 
 internal fun LazyListScope.settingsNotifySection(

@@ -194,6 +194,8 @@ internal fun SettingsPage(
                 onOpenPatternDialog = { showPatternDialog = true },
                 onOpenExportCenter = { backup.showExportCenter = true },
                 onImport = { importLauncher.launch(arrayOf(FullBackup.MIME_TYPE)) },
+                query = query,
+                lookup = lookup,
             )
         }
     }
@@ -478,6 +480,8 @@ private fun LazyListScope.settingsBlockContent(
     onOpenPatternDialog: () -> Unit,
     onOpenExportCenter: () -> Unit,
     onImport: () -> Unit,
+    query: String,
+    lookup: (Int) -> String,
 ) {
     when (block) {
         SettingsBlock.General -> settingsGeneralSection(
@@ -487,6 +491,8 @@ private fun LazyListScope.settingsBlockContent(
             logLevelOptions = logLevelOptions,
             onOpenExportCenter = onOpenExportCenter,
             onImport = onImport,
+            query = query,
+            lookup = lookup,
         )
 
         SettingsBlock.Sms -> settingsSmsSection(
