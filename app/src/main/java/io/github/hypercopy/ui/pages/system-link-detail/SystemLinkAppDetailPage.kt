@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.data.systemlink.SystemLinkApp
 import io.github.hypercopy.data.systemlink.SystemLinkDomain
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
+import io.github.hypercopy.data.systemlink.systemLinkStateLabelRes
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
 import io.github.hypercopy.ui.components.LoadingPage
@@ -201,7 +202,9 @@ private fun AppLinkAllowedCard(
             }
             Switch(
                 checked = app.linkHandlingAllowed,
-                onCheckedChange = { onEnabledChange(!app.linkHandlingAllowed) },
+                // 用开关给的新值，不用「取反当前状态」：连点两下时后者两次都拿同一份已经
+                // 过期的状态算，第二下等于把第一下又写回去一遍，看着像点了没反应
+                onCheckedChange = { onEnabledChange(it) },
             )
         }
     }
@@ -223,7 +226,9 @@ private fun DomainCard(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingXs)) {
                 Text(text = domain.host, style = MiuixTheme.textStyles.headline1)
                 Text(
-                    text = domain.state,
+                    // 系统状态是原样的小写英文，认得出来的翻成中文，认不出来才显示原文
+                    text = systemLinkStateLabelRes(domain.state)
+                        ?.let { stringResource(it) } ?: domain.state,
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -231,8 +236,8 @@ private fun DomainCard(
             Switch(
                 checked = if (isVerified) true else domain.enabled,
                 enabled = !isVerified,
-                onCheckedChange = {
-                    if (!isVerified) onEnabledChange(!domain.enabled)
+                onCheckedChange = { enabled ->
+                    if (!isVerified) onEnabledChange(enabled)
                 },
             )
         }

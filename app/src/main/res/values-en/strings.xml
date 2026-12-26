@@ -922,6 +922,10 @@
 <string name="rule_toast_already_disabled_all">All selected rules are already disabled</string>
 <string name="rule_toast_save_failed">Save failed</string>
     <string name="system_link_app_unavailable_title">App unavailable</string>
+    <string name="system_link_state_verified">Verified</string>
+    <string name="system_link_state_selected">Enabled</string>
+    <string name="system_link_state_disabled">Disabled</string>
+    <string name="system_link_state_none">Not verified</string>
     <string name="jump_result_expired">Not handled (island collapsed)</string>
     <string name="event_source_unknown">Unknown source</string>
     <string name="event_detail_target_missing">Target app not installed: %1$s → %2$s</string>

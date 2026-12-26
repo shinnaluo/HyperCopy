@@ -953,6 +953,10 @@
 <string name="rule_toast_already_disabled_all">选中的规则都已经是停用状态</string>
 <string name="rule_toast_save_failed">保存失败</string>
     <string name="system_link_app_unavailable_title">应用不可用</string>
+    <string name="system_link_state_verified">已验证</string>
+    <string name="system_link_state_selected">已启用</string>
+    <string name="system_link_state_disabled">已停用</string>
+    <string name="system_link_state_none">未验证</string>
     <string name="jump_result_expired">未处理（岛已收起）</string>
     <string name="event_source_unknown">来源未知</string>
     <string name="event_detail_target_missing">目标 App 未安装：%1$s → %2$s</string>
