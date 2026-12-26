@@ -20,6 +20,8 @@ import io.github.hypercopy.data.rules.directIntent
 import io.github.hypercopy.data.rules.resolveRuleCandidates
 import io.github.hypercopy.data.rules.RuleActionMode
 import io.github.hypercopy.data.rules.RuleRepository
+import io.github.hypercopy.data.rules.SmsCodeRuleEngine
+import io.github.hypercopy.data.rules.SmsCodeRuleRepository
 import io.github.hypercopy.clipboard.handling.SystemLinkHandler
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
 import io.github.hypercopy.ErrorSummary
@@ -101,6 +103,16 @@ internal fun RuleTestSection(
 
     fun judgeSms(value: String): String {
         return runCatching {
+            // 和派发侧同一个顺序（SmsCodeDispatcher.handle）：先走验证码规则库，认不出再退回
+            // 关键词 + 自定义正则。只调 SmsCodeExtractor 的时候，规则库认得出、关键词认不出的
+            // 短信（「【铁路12306】您正在登录，口令 726451」）在这里被判成「没有识别到验证码」，
+            // 用户照着这条结论去补关键词，其实运行时早就把码复制走了。
+            val byRules = runCatching {
+                SmsCodeRuleEngine.match(value, SmsCodeRuleRepository(context).rules())
+            }.getOrNull()
+            if (byRules != null) {
+                return context.getString(R.string.sms_code_test_hit_by_rule, byRules.code, byRules.rule.name)
+            }
             val code = SmsCodeExtractor.test(value, smsKeywords, smsPattern)
             if (code != null) {
                 context.getString(R.string.sms_code_test_hit, code)

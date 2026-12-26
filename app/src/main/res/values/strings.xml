@@ -685,6 +685,8 @@
     <string name="settings_sms_code_pattern_summary">留空用内置的 4–8 位规则；写了捕获组就取第一组；填错会自动退回内置，不影响提取</string>
     <string name="sms_code_pattern_hint">例如：\\d{6}</string>
     <string name="sms_code_test_hit">识别到：%1$s</string>
+    <!-- 规则库认出来的：和派发侧同一顺序，先把是哪条规则认出来的说清楚 -->
+    <string name="sms_code_test_hit_by_rule">识别到：%1$s（%2$s）</string>
     <string name="sms_code_test_miss">没有识别到验证码</string>
     <string name="settings_sms_code_notify_minutes">通知保留</string>
     <string name="settings_sms_code_notify_minutes_summary">没填进去时那条通知在通知栏留多久</string>

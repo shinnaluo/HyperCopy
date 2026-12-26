@@ -631,6 +631,7 @@
     <string name="settings_sms_code_pattern_summary">Leave empty for the built-in 4-8 char rule; the first capture group is used when present; an invalid one falls back automatically</string>
     <string name="sms_code_pattern_hint">e.g. \\d{6}</string>
     <string name="sms_code_test_hit">Detected: %1$s</string>
+    <string name="sms_code_test_hit_by_rule">Detected: %1$s (rule: %2$s)</string>
     <string name="sms_code_test_miss">No code detected</string>
     <string name="settings_sms_code_notify_minutes">Notification lifetime</string>
     <string name="settings_sms_code_notify_minutes_summary">How long the fill notification stays when nothing was filled</string>
