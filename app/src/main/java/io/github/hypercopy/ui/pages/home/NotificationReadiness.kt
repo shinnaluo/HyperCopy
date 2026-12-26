@@ -23,6 +23,11 @@ internal const val CHANNEL_IMPORTANCE_NONE = 0
  *
  * 提醒方式选「不提醒」时跳转那条渠道根本不出现，也就不该拿它的状态去报警；
  * 短信、邮箱各自开关关着时同理。
+ *
+ * 「目标应用被冻结」那条没有开关，只要命中的目标被停用就会发（`FrozenTargetNotice`），
+ * 所以它永远算在用；而且发不出去时那条通知是**静默丢掉**的（`canDeliver` 不过就 return，
+ * 连 Toast 都没有），用户只会觉得「复制了没反应」——这正是这一行要提前说清的那种情况。
+ * 排最后：它最不常命中，前面几条才是天天用的提醒。
  */
 internal fun inUseNotificationChannels(
     jumpChannelId: String?,
@@ -32,6 +37,7 @@ internal fun inUseNotificationChannels(
     jumpChannelId?.let { add(it) }
     if (smsCodeEnabled) add(AppNotificationChannels.SMS_CODE)
     if (mailCodeEnabled) add(AppNotificationChannels.MAIL_CODE)
+    add(AppNotificationChannels.FROZEN_TARGET)
 }
 
 /**
