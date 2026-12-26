@@ -256,17 +256,46 @@ object DefaultRuleGroups {
  *
  * 分组表里能少掉这个组有两条路：分组管理里可以删任何一组（包括「其他」），
  * 以及从别的设备导入一份当初就这么丢过的分组表。两条都在读的时候补回来，比事后修数据稳。
+ *
+ * 顺带把「大类认不出来」的分组也挪回兜底大类（[remapUnknownCategories]）：
+ * 两个毛病都是「表里的指向不存在，渲染时整批不显示」。
  */
 internal fun ensureFallbackGroup(config: RuleGroupConfig): RuleGroupConfig {
-    if (config.groups.any { it.id == DefaultRuleGroups.UNGROUPED }) return config
+    val fixed = remapUnknownCategories(config)
+    if (fixed.groups.any { it.id == DefaultRuleGroups.UNGROUPED }) return fixed
     // 大类跟着分组表走：正常都有「其他」这一大类，万一没有就落到第一个大类，总比挂一个不存在的大类强
-    val categoryId = config.categories.firstOrNull { it.id == DefaultRuleGroups.UNGROUPED }?.id
+    val categoryId = fallbackCategoryOf(fixed)
+    val sort = (fixed.groups.filter { it.categoryId == categoryId }.maxOfOrNull { it.sort } ?: 0) + 10
+    val name = DefaultRuleGroups.builtinNameOf(DefaultRuleGroups.UNGROUPED) ?: "其他"
+    return fixed.copy(
+        groups = fixed.groups + RuleGroupDef(DefaultRuleGroups.UNGROUPED, name, categoryId, sort),
+    )
+}
+
+/** 认不出来的大类落到哪儿：优先「其他」大类，其次排在最前的大类。 */
+private fun fallbackCategoryOf(config: RuleGroupConfig): String =
+    config.categories.firstOrNull { it.id == DefaultRuleGroups.UNGROUPED }?.id
         ?: config.categories.minByOrNull { it.sort }?.id
         ?: DefaultRuleGroups.UNGROUPED
-    val sort = (config.groups.filter { it.categoryId == categoryId }.maxOfOrNull { it.sort } ?: 0) + 10
-    val name = DefaultRuleGroups.builtinNameOf(DefaultRuleGroups.UNGROUPED) ?: "其他"
+
+/**
+ * 分组挂的大类不存在时，把它挪到兜底大类。
+ *
+ * 和上一处的「其他」是同一类毛病，只是高一层：列表是「大类 → 分组」两层遍历渲染的，
+ * 分组的大类认不出来，这一整组连同组里的规则就一起不显示了——库里还在、运行时照旧生效。
+ * 走到这里的两条路都是外来数据：整包导入一份别处来的分组表（`importText` 整份覆盖，不做校验），
+ * 或者手工改过 `rule_groups.json`。规则包那条路早在 [RuleGroupRepository.merge] 里做过同样的兜底，
+ * 这里补齐整包恢复这一侧。
+ */
+internal fun remapUnknownCategories(config: RuleGroupConfig): RuleGroupConfig {
+    val known = config.categories.map { it.id }.toSet()
+    if (known.isEmpty() || config.groups.all { it.categoryId in known }) return config
+    val fallback = fallbackCategoryOf(config)
+    if (fallback !in known) return config
     return config.copy(
-        groups = config.groups + RuleGroupDef(DefaultRuleGroups.UNGROUPED, name, categoryId, sort),
+        groups = config.groups.map { group ->
+            if (group.categoryId in known) group else group.copy(categoryId = fallback)
+        },
     )
 }
 

@@ -61,6 +61,48 @@ class FallbackGroupTest {
     }
 
     @Test
+    fun `分组挂的大类不在表里时挪到兜底大类`() {
+        // 渲染是「大类 → 分组」两层遍历，大类认不出来这一整组（连同组里的规则）就不显示了
+        val config = RuleGroupConfig(
+            categories = categories,
+            groups = listOf(group("netdisk", "videos", sort = 0), group("other", "other", 10)),
+        )
+        val healed = remapUnknownCategories(config)
+        assertEquals("other", healed.groups.first { it.id == "netdisk" }.categoryId)
+        // 认得出来的不动
+        assertEquals("other", healed.groups.first { it.id == "other" }.categoryId)
+    }
+
+    @Test
+    fun `没有其他大类时挪到排在最前的大类`() {
+        val config = RuleGroupConfig(
+            categories = listOf(RuleCategoryDef("tool", "工具类", 20), RuleCategoryDef("netdisk", "网盘类", 10)),
+            groups = listOf(group("gone", "deleted", sort = 0)),
+        )
+        // sort 小的当兜底，和补「其他」组时的选法保持一致
+        assertEquals("netdisk", remapUnknownCategories(config).groups.single().categoryId)
+    }
+
+    @Test
+    fun `大类都在表里就原样返回`() {
+        val config = RuleGroupConfig(
+            categories = categories,
+            groups = listOf(group("netdisk"), group("other", "other", 10)),
+        )
+        assertSame(config, remapUnknownCategories(config))
+    }
+
+    @Test
+    fun `补其他组之前先把大类修对，免得补出来的组自己也看不见`() {
+        val config = RuleGroupConfig(
+            categories = listOf(RuleCategoryDef("netdisk", "网盘类", 10)),
+            groups = listOf(group("netdisk", "videos", sort = 0)),
+        )
+        val healed = ensureFallbackGroup(config)
+        assertEquals(listOf("netdisk", "netdisk"), healed.groups.map { it.categoryId })
+    }
+
+    @Test
     fun `读分组表时一定过一遍兜底修复`() {
         // read() 要 Context 与 filesDir，跑不了真读；这里守源码形状：
         // 两条返回路径（文件不存在 / 文件解析为空）都要走 ensureFallbackGroup，
