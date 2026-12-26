@@ -75,8 +75,47 @@ class JumpChoiceSectionsTest {
             Regex("""\bCard \{""").findAll(source).count(),
         )
         // 人群段那次 Card 必须包在 users.isNotEmpty() 的判断里，空段不能留一张空卡
-        val usersBlock = source.substringAfter("if (sections.users.isNotEmpty())").substringBefore("item { GroupHeader(text = stringResource(R.string.jump_choice_hint)) }")
+        val usersBlock = source.substringAfter("if (sections.users.isNotEmpty())").substringBefore("item { GroupHeader(text = stringResource(hintRes)) }")
         assertTrue("用户段的卡必须在这里面", usersBlock.contains("Card {"))
+    }
+
+    /**
+     * 页尾那句指路是给这一页当导航用的，说错地方比不说更糟。
+     *
+     * 以前只有一句「想固定用哪个，去规则里调优先级」：写的是应用那条路，可这一页补出分身行
+     * 之后还有「用哪个用户」这件事，而它固定在设置里的「双开用户」，规则里根本没有这一项。
+     */
+    @Test
+    fun `页尾指路按这一页实际有什么分开说`() {
+        val source = readSource("src/main/java/io/github/hypercopy/ui/pages/jump/JumpChoicePage.kt")
+        assertTrue("没有分身行时不提用户", source.contains("R.string.jump_choice_hint\n"))
+        assertTrue("有分身行时换成带用户的那句", source.contains("R.string.jump_choice_hint_users"))
+        assertTrue(
+            "页尾那行要用上面选出来的键",
+            source.contains("item { GroupHeader(text = stringResource(hintRes)) }"),
+        )
+        val zh = strings("values")
+        val en = strings("values-en")
+        assertTrue("两种语言都要有带用户的那句", zh.containsKey("jump_choice_hint_users") && en.containsKey("jump_choice_hint_users"))
+        // 指路必须指向真的存在的那一项设置名，改设置名忘了改提示就会被这里拦下
+        assertTrue(
+            "中文提示要写对设置项名「${zh["cloned_app_user"]}」",
+            zh["jump_choice_hint_users"].orEmpty().contains(zh["cloned_app_user"].orEmpty()),
+        )
+        assertTrue(
+            "英文提示要写对设置项名「${en["cloned_app_user"]}」",
+            en["jump_choice_hint_users"].orEmpty().contains(en["cloned_app_user"].orEmpty()),
+        )
+        assertTrue(
+            "不带用户的那句不能提用户，它出现的场合没有用户行",
+            !zh["jump_choice_hint"].orEmpty().contains("用户"),
+        )
+    }
+
+    private fun strings(dir: String): Map<String, String> = readSource("src/main/res/$dir/strings.xml").let { xml ->
+        Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(xml)
+            .associate { it.groupValues[1] to it.groupValues[2] }
     }
 
     private fun readSource(path: String): String =

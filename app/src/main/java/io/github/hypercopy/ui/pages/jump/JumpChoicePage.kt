@@ -50,6 +50,14 @@ fun JumpChoicePage(
     }
 
     val sections = splitJumpChoices(choices)
+    // 页尾那句指路要跟着这一页实际有什么走：只有应用候选时说「固定应用去改规则优先级」，
+    // 补出了分身行才多提一句用户。以前只有一句「想固定用哪个，去规则里调优先级」，
+    // 可分身那几行是系统用户、不是规则，用户照着这句话去规则里翻，翻不到任何「用哪个用户」。
+    val hintRes = if (sections.users.isEmpty()) {
+        R.string.jump_choice_hint
+    } else {
+        R.string.jump_choice_hint_users
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = pageContentPadding(top = topContentPadding, bottom = bottomContentPadding),
@@ -89,7 +97,7 @@ fun JumpChoicePage(
                 }
             }
         }
-        item { GroupHeader(text = stringResource(R.string.jump_choice_hint)) }
+        item { GroupHeader(text = stringResource(hintRes)) }
     }
 }
 

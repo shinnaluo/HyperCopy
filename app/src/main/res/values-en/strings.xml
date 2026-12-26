@@ -129,7 +129,8 @@
     <string name="jump_choice_title">Choose a target</string>
     <string name="jump_choice_header">Rules matched by this copy, in priority order</string>
     <string name="jump_choice_users_header">Other users of the same app</string>
-    <string name="jump_choice_hint">Tap one to jump. To always use a target, change the rule priority.</string>
+    <string name="jump_choice_hint">Tap one to jump. To always use the same app, change the rule priority.</string>
+    <string name="jump_choice_hint_users">Tap one to jump. To always use the same app, change the rule priority; to always use the same user, change \"Clone user\" in settings.</string>
     <string name="jump_choice_empty">The choices for this link have expired</string>
     <string name="jump_choice_empty_summary">Choices only stay in the notification for a short while. Copy the link again to pick another target.</string>
     <string name="action_jump_main_user">Main user</string>
