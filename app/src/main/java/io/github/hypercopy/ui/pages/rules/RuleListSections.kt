@@ -198,7 +198,10 @@ internal fun LazyListScope.groupedRuleItems(
                                 // 编号按「同层第几个候选」走：每进一个新优先级层就从 1 重新起，
                                 // 否则备选里的第一条会是 2，用户看不出这一层才是这一层的首选
                                 val tierOrdinals = mutableMapOf<Int, Int>()
-                                cells.forEach { cell ->
+                                val expandedOf = { target: RuleAppCell ->
+                                    expandedCellKey == groupCellKey(group.id, target)
+                                }
+                                cells.forEachIndexed { cellIndex, cell ->
                                     val tier = cell.tier
                                     val positionInTier = (tierOrdinals[tier] ?: 0) + 1
                                     tierOrdinals[tier] = positionInTier
@@ -231,7 +234,23 @@ internal fun LazyListScope.groupedRuleItems(
                                         },
                                         batchMode = batchMode,
                                         selectedIds = selectedRuleIds,
-                                        expanded = expandedCellKey == groupCellKey(group.id, cell),
+                                        expanded = expandedOf(cell),
+                                        // 一张卡里的行是紧贴着的：上下邻居也选中时接缝要削平，
+                                        // 否则多选时相邻两行各带一个圆角，接缝处又是一排小凹口
+                                        previousSelected = adjacentRowSelected(
+                                            cells = cells,
+                                            index = cellIndex,
+                                            step = -1,
+                                            selectedIds = selectedRuleIds,
+                                            isExpanded = expandedOf,
+                                        ),
+                                        nextSelected = adjacentRowSelected(
+                                            cells = cells,
+                                            index = cellIndex,
+                                            step = 1,
+                                            selectedIds = selectedRuleIds,
+                                            isExpanded = expandedOf,
+                                        ),
                                         onToggleSelection = { ids ->
                                             callbacks.onSelectionChange(toggleSelection(selectedRuleIds, ids))
                                         },

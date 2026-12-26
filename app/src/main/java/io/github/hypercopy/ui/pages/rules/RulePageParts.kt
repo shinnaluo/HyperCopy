@@ -67,6 +67,46 @@ internal fun selectionCorners(previousSelected: Boolean, nextSelected: Boolean):
     SelectionCorners(top = !previousSelected, bottom = !nextSelected)
 
 /**
+ * 合并行自己的两个角。
+ *
+ * 合并行下面是它的子规则（展开时）或者同一张卡里的下一条候选（折叠时），两者只会取一个：
+ * 展开时看第一条子规则选没选中，折叠时看下一条候选选没选中。
+ */
+internal fun mergedRowCorners(
+    previousSelected: Boolean,
+    nextSelected: Boolean,
+    expanded: Boolean,
+    firstChildSelected: Boolean,
+): SelectionCorners = SelectionCorners(
+    top = !previousSelected,
+    bottom = !(if (expanded) firstChildSelected else nextSelected),
+)
+
+/**
+ * 同一张卡片里，紧挨着 [index] 这一行的上（`step = -1`）或下（`step = 1`）一行是否也选中。
+ *
+ * 卡片内部的行是紧贴着的，两行都选中时接缝处会冒出两个圆角，所以要把整段串起来。有两种情况
+ * 不算「挨着」：跨到别的优先级层（中间隔着「第二优先级」这种小标题），以及已经走到卡片边上。
+ * 往上看时，如果上一条候选是展开的合并行，真正紧贴在它下面的其实是它最后一条子规则。
+ */
+internal fun adjacentRowSelected(
+    cells: List<RuleAppCell>,
+    index: Int,
+    step: Int,
+    selectedIds: Set<String>,
+    isExpanded: (RuleAppCell) -> Boolean,
+): Boolean {
+    val neighbourIndex = index + step
+    if (neighbourIndex !in cells.indices || index !in cells.indices) return false
+    val neighbour = cells[neighbourIndex]
+    if (neighbour.tier != cells[index].tier) return false
+    if (step < 0 && neighbour.rules.size > 1 && isExpanded(neighbour)) {
+        return neighbour.rules.last().id in selectedIds
+    }
+    return neighbour.rules.any { it.id in selectedIds }
+}
+
+/**
  * 分组视图里的一行（可能代表同一 App 的多条规则）。
  *
  * 优先级链和「单 App 分组」卡片共用这一个实现，两种容器的行长得完全一样，
@@ -81,6 +121,10 @@ internal fun GroupCellRow(
     batchMode: Boolean,
     selectedIds: Set<String>,
     expanded: Boolean,
+    /** 同一张卡片里紧挨着的上一条候选是否也选中（跨层、卡边都算 false）。 */
+    previousSelected: Boolean,
+    /** 同一张卡片里紧挨着的下一条候选是否也选中（跨层、卡边都算 false）。 */
+    nextSelected: Boolean,
     onToggleSelection: (Set<String>) -> Unit,
     onToggleExpand: () -> Unit,
     onOpenRule: (RuleConfig) -> Unit,
@@ -93,6 +137,12 @@ internal fun GroupCellRow(
     val selectedCount = cell.rules.count { it.id in selectedIds }
     // 展开后子行紧跟在下面：整段一起选中时，合并行只有上角是圆的
     val childSelected = cell.rules.map { it.id in selectedIds }
+    val corners = mergedRowCorners(
+        previousSelected = previousSelected,
+        nextSelected = nextSelected,
+        expanded = expanded,
+        firstChildSelected = childSelected.firstOrNull() == true,
+    )
     Column(modifier = Modifier.fillMaxWidth()) {
         RuleTocRow(
             numberLabel = ordinal.toString(),
@@ -113,8 +163,8 @@ internal fun GroupCellRow(
             selected = selectedCount > 0,
             selectionMode = batchMode,
             partiallySelected = isPartiallySelected(selectedCount, cell.rules.size),
-            selectedTopRounded = true,
-            selectedBottomRounded = !(expanded && childSelected.firstOrNull() == true),
+            selectedTopRounded = corners.top,
+            selectedBottomRounded = corners.bottom,
             expandable = cell.rules.size > 1,
             expanded = expanded,
             onClick = {
@@ -129,7 +179,8 @@ internal fun GroupCellRow(
             cell.rules.forEachIndexed { index, child ->
                 val corners = selectionCorners(
                     previousSelected = if (index == 0) selectedCount > 0 else childSelected[index - 1],
-                    nextSelected = childSelected.getOrNull(index + 1) ?: false,
+                    // 末条子规则下面紧贴着的是同一张卡里的下一条候选（有的话），不是卡片边
+                    nextSelected = childSelected.getOrNull(index + 1) ?: nextSelected,
                 )
                 RuleTocRow(
                     numberLabel = "$ordinal.${index + 1}",
