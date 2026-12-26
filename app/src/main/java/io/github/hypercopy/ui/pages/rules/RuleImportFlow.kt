@@ -36,10 +36,15 @@ internal interface RuleMutator {
  * 顺序不能反。规则导入时会给自己没分组的条目按名称/包名推断一个新组，
  * 先把包里带的分组建好，这些 rule 的 `groupKey` 就已经能落到名字正确的组上；
  * 反过来则会先造出一批推断组，再跟包里那份分成两组。
+ *
+ * 补完分组再读一次分组表做一次换算：本地已经有同名组（id 不同）时，`merge` 不会再建一份，
+ * 但规则挂的还是包里那个 id，换算之后才会落到用户自己的那个组上，而不是「未分组」。
  */
 internal fun applyRulePlan(context: Context, plan: RuleImportPlan): RuleImportResult {
-    val groupsAdded = RuleGroupRepository(context.applicationContext).merge(plan.groups)
-    return RuleRepository(context.applicationContext).importRules(plan.rules).copy(groupsAdded = groupsAdded)
+    val groups = RuleGroupRepository(context.applicationContext)
+    val groupsAdded = groups.merge(plan.groups)
+    val rules = RuleTransfer.remapGroupKeys(plan.rules, plan.groups, groups.read().groups)
+    return RuleRepository(context.applicationContext).importRules(rules).copy(groupsAdded = groupsAdded)
 }
 
 /**

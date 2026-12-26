@@ -81,4 +81,83 @@ class RulePackGroupsTest {
         assertEquals(0, result.updated)
         assertEquals(1, result.groupsAdded)
     }
+
+    @Test
+    fun `两台设备各自建过同名组时规则要落到本地那个组上`() {
+        // 用户在自己机器上也建了一个「我的网盘」，id 是随机的，跟包里那个对不上。
+        // merge 认为同名算已有、不再建组，规则身上的 groupKey 却还指着包里那个 id
+        val pack = listOf(RuleGroupDef(id = "g_pack_1", name = "我的网盘", categoryId = "netdisk"))
+        val local = listOf(RuleGroupDef(id = "g_local_9", name = "我的网盘", categoryId = "netdisk"))
+        val rules = RuleTransfer.remapGroupKeys(listOf(rule("a", "g_pack_1")), pack, local)
+        assertEquals(listOf("g_local_9"), rules.map { it.groupKey })
+    }
+
+    @Test
+    fun `组名大小写与首尾空格不影响认组`() {
+        val pack = listOf(RuleGroupDef(id = "g_pack_1", name = "  MyDisk ", categoryId = "netdisk"))
+        val local = listOf(RuleGroupDef(id = "g_local_9", name = "mydisk", categoryId = "netdisk"))
+        val rules = RuleTransfer.remapGroupKeys(listOf(rule("a", "g_pack_1")), pack, local)
+        assertEquals(listOf("g_local_9"), rules.map { it.groupKey })
+    }
+
+    @Test
+    fun `本地已有同 id 的组就不用换算`() {
+        val pack = listOf(RuleGroupDef(id = "netdisk", name = "百度网盘", categoryId = "netdisk"))
+        val local = listOf(RuleGroupDef(id = "netdisk", name = "网盘（改过名）", categoryId = "netdisk"))
+        val rules = RuleTransfer.remapGroupKeys(listOf(rule("a", "netdisk")), pack, local)
+        assertEquals(listOf("netdisk"), rules.map { it.groupKey })
+    }
+
+    @Test
+    fun `本地没有同名组时规则原样带过去`() {
+        // 这种情况 merge 会把这个组建出来（id 一致），groupKey 本来就对得上，不该动
+        val pack = listOf(RuleGroupDef(id = "zhihu", name = "知乎", categoryId = "social"))
+        val local = listOf(netdisk)
+        val rules = RuleTransfer.remapGroupKeys(listOf(rule("a", "zhihu")), pack, local)
+        assertEquals(listOf("zhihu"), rules.map { it.groupKey })
+    }
+
+    @Test
+    fun `只换算指向包内分组的 key，别的不动`() {
+        val pack = listOf(RuleGroupDef(id = "g_pack_1", name = "我的网盘", categoryId = "netdisk"))
+        val local = listOf(
+            RuleGroupDef(id = "g_local_9", name = "我的网盘", categoryId = "netdisk"),
+            RuleGroupDef(id = "g_mine", name = "自留地", categoryId = "social"),
+        )
+        val rules = RuleTransfer.remapGroupKeys(
+            listOf(rule("a", "g_pack_1"), rule("b", "g_mine"), rule("c", null), rule("d", "")),
+            pack,
+            local,
+        )
+        assertEquals(listOf("g_local_9", "g_mine", null, ""), rules.map { it.groupKey })
+    }
+
+    @Test
+    fun `预判按换算后的组算，别把没变化的算成覆盖`() {
+        // 本地已经有这条规则、挂在本地同名组下；包里是同一条，但 key 是包里那个 id
+        val local = listOf(RuleGroupDef(id = "g_local_9", name = "我的网盘", categoryId = "netdisk"))
+        val pack = listOf(RuleGroupDef(id = "g_pack_1", name = "我的网盘", categoryId = "netdisk"))
+        val existing = rule("a", "g_local_9")
+        val plan = RuleImportPlan(rules = listOf(rule("a", "g_pack_1")), skipped = emptyList(), groups = pack)
+        val result = RuleTransfer.countImport(plan, listOf(existing), local)
+        assertEquals(0, result.added)
+        assertEquals(0, result.updated)
+        assertEquals(1, result.unchanged)
+        assertEquals(0, result.groupsAdded)
+    }
+
+    @Test
+    fun `落盘路径在补完分组之后才换算 groupKey`() {
+        // 换算要用「补完分组之后」的本地分组表，顺序反了会把刚建出来的组算错；
+        // 这条只能做源码守卫：applyRulePlan 需要 Context
+        val source = java.io.File("src/main/java/io/github/hypercopy/ui/pages/rules/RuleImportFlow.kt")
+        assertTrue("找不到 RuleImportFlow.kt", source.exists())
+        val body = source.readText().substringAfter("internal fun applyRulePlan(").substringBefore("internal fun ruleImportSummary(")
+        val mergeAt = body.indexOf(".merge(plan.groups)")
+        val remapAt = body.indexOf("RuleTransfer.remapGroupKeys(")
+        assertTrue("落盘前没做 groupKey 换算", remapAt > 0)
+        assertTrue("换算必须排在补分组之后", mergeAt in 0 until remapAt)
+        assertTrue("换算要基于补完分组后的分组表", body.contains("groups.read().groups"))
+        assertTrue("规则要传换算后的那份", body.contains("importRules(rules)"))
+    }
 }

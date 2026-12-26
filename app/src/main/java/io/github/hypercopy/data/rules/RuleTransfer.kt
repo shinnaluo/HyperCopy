@@ -113,6 +113,49 @@ object RuleTransfer {
         }
 
     /**
+     * 规则身上的 `groupKey` 指向的是「导出那台设备」的分组 id。
+     *
+     * 两台设备各自建过同名组时（用户在两台机器上都建了「我的网盘」），
+     * [pendingGroups] 会因为「同名算已有」不再建这一组，而规则挂的还是包里那个 id ——
+     * 组明明能对上却没对上，导进来全落「未分组」，本地那个同名组空着。
+     *
+     * 这里给出「包里 id → 本地 id」的换算表：本地已有同 id 的不动（本来就对），
+     * 本地没有这个 id、但有同名组的，改成挂到本地那个组。
+     */
+    internal fun groupKeyRemap(
+        packGroups: List<RuleGroupDef>,
+        localGroups: List<RuleGroupDef>,
+    ): Map<String, String> {
+        if (packGroups.isEmpty() || localGroups.isEmpty()) return emptyMap()
+        val localIds = localGroups.map { it.id }.toSet()
+        val remap = mutableMapOf<String, String>()
+        for (pack in packGroups) {
+            if (pack.id.isBlank() || pack.id in localIds) continue
+            val name = pack.name.trim()
+            if (name.isEmpty()) continue
+            val local = localGroups.firstOrNull {
+                it.id.isNotBlank() && it.name.trim().equals(name, ignoreCase = true)
+            } ?: continue
+            remap[pack.id] = local.id
+        }
+        return remap
+    }
+
+    /** 按 [groupKeyRemap] 把规则改挂到本地同名组上；没有可换算的条目时原样返回。 */
+    fun remapGroupKeys(
+        rules: List<RuleConfig>,
+        packGroups: List<RuleGroupDef>,
+        localGroups: List<RuleGroupDef>,
+    ): List<RuleConfig> {
+        val remap = groupKeyRemap(packGroups, localGroups)
+        if (remap.isEmpty()) return rules
+        return rules.map { rule ->
+            val mapped = rule.groupKey?.let { remap[it] }
+            if (mapped == null) rule else rule.copy(groupKey = mapped)
+        }
+    }
+
+    /**
      * 解析导入内容并做一次基础清洗：
      * 正则无法编译、名称与目标都为空、同批内 id 重复的规则会被跳过，
      * 避免一条坏规则让整次导入失败。
@@ -156,7 +199,10 @@ object RuleTransfer {
         var added = 0
         var updated = 0
         var unchanged = 0
-        for (rule in plan.rules) {
+        // 算账要按「换算后的 groupKey」来：真正落盘时也是改挂到本地同名组的，
+        // 否则确认框会把「其实一模一样」的规则算成覆盖，而覆盖完又没变化
+        val rules = remapGroupKeys(plan.rules, plan.groups, existingGroups)
+        for (rule in rules) {
             val index = indexOfSameRule(pool, rule)
             when {
                 index < 0 -> {
