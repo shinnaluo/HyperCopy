@@ -3,8 +3,18 @@ package io.github.hypercopy.clipboard.privileged
 import android.content.Intent
 
 object IntentAmStartCommand {
-    fun build(intent: Intent, userId: Int = 0): String {
+    /**
+     * 小窗用的 windowingMode：5 = WINDOWING_MODE_FREEFORM。
+     *
+     * `am start` 自带 `--windowingMode`，走 root 这条路就不用在 App 侧碰任何 ActivityOptions，
+     * 也不会被后台启动限制挡住。个别 ROM 的 am 不认这个参数，调用方要能把失败退回全屏。
+     */
+    const val FREEFORM_WINDOWING_MODE = 5
+
+    fun build(intent: Intent, userId: Int = 0, smallWindow: Boolean = false): String {
         val args = mutableListOf("am", "start", "--user", userId.toString())
+        // 放在 -a/-d/-n 前面只是让命令读起来顺：am 的参数与组件顺序无关
+        if (smallWindow) args += listOf("--windowingMode", FREEFORM_WINDOWING_MODE.toString())
         intent.action?.takeIf { it.isNotBlank() }?.let { args += listOf("-a", it) }
         intent.dataString?.takeIf { it.isNotBlank() }?.let { args += listOf("-d", it) }
         intent.categories?.forEach { category -> args += listOf("-c", category) }

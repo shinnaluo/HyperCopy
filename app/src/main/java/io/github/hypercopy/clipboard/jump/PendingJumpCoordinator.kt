@@ -136,6 +136,7 @@ object PendingJumpCoordinator {
                 jump.packageName,
                 clearClipboardAfterJump,
                 expectedText = sourceText,
+                smallWindow = jump.smallWindow,
             )
         }
         armLifetime(entry, mode, alternatives)
@@ -317,7 +318,7 @@ object PendingJumpCoordinator {
         when (jump) {
             is PendingJump.IntentJump -> if (ActivityLaunchStrategy.canHandle(context, jump.intent)) {
                 launchAfterClipboardClear(context, clearClipboardAfterJump, sourceText, onLaunched) {
-                    ActivityLaunchStrategy.launch(context, jump.intent, userId)
+                    ActivityLaunchStrategy.launch(context, jump.intent, userId, jump.smallWindow)
                 }
             } else {
                 // 预检就不过：结果不是「跳过去了」，记成「只打开了应用」，理由一并落库
@@ -335,6 +336,7 @@ object PendingJumpCoordinator {
                     userId,
                     onLaunched,
                     sourceText,
+                    jump.smallWindow,
                 )
             }
             is PendingJump.SystemLinkJump -> launchAfterClipboardClear(

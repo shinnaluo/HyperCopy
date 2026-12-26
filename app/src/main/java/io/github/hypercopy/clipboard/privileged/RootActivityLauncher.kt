@@ -10,8 +10,8 @@ import java.util.concurrent.TimeUnit
 object RootActivityLauncher {
     private const val TIMEOUT_SECONDS = 5L
 
-    fun launch(intent: Intent, userId: Int = 0): Boolean {
-        val command = IntentAmStartCommand.build(intent, userId)
+    fun launch(intent: Intent, userId: Int = 0, smallWindow: Boolean = false): Boolean {
+        val command = IntentAmStartCommand.build(intent, userId, smallWindow)
         return runCatching {
             HyperLog.d(TAG, "root start activity")
             val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()

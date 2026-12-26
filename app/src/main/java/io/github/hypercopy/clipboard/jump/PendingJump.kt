@@ -24,11 +24,16 @@ sealed interface PendingJump {
      */
     val targetUrl: String?
 
+    /**
+     * @param smallWindow 规则里配了「用小窗打开」：落点启动时优先 freeform，失败退回全屏。
+     *   系统链接这类没有规则来源的落点永远是全屏。
+     */
     data class IntentJump(
         override val title: String,
         val intent: Intent,
         override val packageName: String = intent.`package` ?: intent.component?.packageName.orEmpty(),
         override val ruleId: String? = null,
+        val smallWindow: Boolean = false,
     ) : PendingJump {
         override val targetUrl: String? get() = intent.data?.toString()
     }
@@ -38,6 +43,7 @@ sealed interface PendingJump {
         val url: String,
         override val packageName: String,
         override val ruleId: String? = null,
+        val smallWindow: Boolean = false,
     ) : PendingJump {
         override val targetUrl: String? get() = url
     }

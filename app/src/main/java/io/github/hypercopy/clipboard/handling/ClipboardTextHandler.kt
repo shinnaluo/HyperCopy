@@ -277,6 +277,7 @@ object ClipboardTextHandler {
                 intent = jumpIntent,
                 packageName = targetPackageName,
                 ruleId = rule.id,
+                smallWindow = rule.smallWindow,
             ),
             rule.clearClipboardAfterJump,
             alternatives = buildAlternatives(context, input, candidates.drop(1), settings, source, targetPackageName),
@@ -357,6 +358,7 @@ object ClipboardTextHandler {
                         intent = intent,
                         packageName = targetPackageName,
                         ruleId = activeRule.id,
+                        smallWindow = activeRule.smallWindow,
                     ),
                     activeRule.clearClipboardAfterJump,
                     alternatives = alternatives,
@@ -372,6 +374,7 @@ object ClipboardTextHandler {
                 url = resolveUrl,
                 packageName = rule.target.packageName,
                 ruleId = rule.id,
+                smallWindow = rule.smallWindow,
             ),
             rule.clearClipboardAfterJump,
             alternatives = alternatives,
@@ -511,6 +514,7 @@ object ClipboardTextHandler {
                     url = rule.resolveInputUrl(input),
                     packageName = targetPackageName,
                     ruleId = rule.id,
+                    smallWindow = rule.smallWindow,
                 )
                 continue
             }
@@ -530,6 +534,7 @@ object ClipboardTextHandler {
                 intent = intent,
                 packageName = targetPackageName,
                 ruleId = rule.id,
+                smallWindow = rule.smallWindow,
             )
         }
         return result

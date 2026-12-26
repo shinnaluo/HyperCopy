@@ -64,6 +64,7 @@ object HeadlessWebViewResolver {
         userId: Int? = null,
         onLaunched: (Boolean) -> Unit = {},
         expectedText: String = "",
+        smallWindow: Boolean = false,
     ) {
         handler.post {
             Resolver(
@@ -75,6 +76,7 @@ object HeadlessWebViewResolver {
                 userId,
                 launchWhenResolved = true,
                 onLaunched = onLaunched,
+                smallWindow = smallWindow,
             ).start()
         }
     }
@@ -85,8 +87,9 @@ object HeadlessWebViewResolver {
         packageName: String,
         clearClipboardAfterJump: Boolean = false,
         expectedText: String = "",
+        smallWindow: Boolean = false,
     ): Preload {
-        val preload = Preload(context.applicationContext, url, packageName, clearClipboardAfterJump, expectedText)
+        val preload = Preload(context.applicationContext, url, packageName, clearClipboardAfterJump, expectedText, smallWindow = smallWindow)
         handler.post { preload.start() }
         return preload
     }
@@ -98,6 +101,8 @@ object HeadlessWebViewResolver {
         private val clearClipboardAfterJump: Boolean,
         /** 这次触发跳转的剪贴板原文，清空时拿它比对，别误清用户后来的复制。 */
         private val expectedText: String,
+        /** 规则里配的「用小窗打开」；启动时原样交给 [ActivityLaunchStrategy]。 */
+        private val smallWindow: Boolean = false,
         private var userId: Int? = null,
     ) {
         private val confirmed = AtomicBoolean(false)
@@ -118,6 +123,7 @@ object HeadlessWebViewResolver {
                 expectedText,
                 userId,
                 launchWhenResolved = false,
+                smallWindow = smallWindow,
                 onResolved = { intent ->
                     resolvedIntent = intent
                     if (confirmed.get()) launchResolved(intent)
@@ -148,7 +154,7 @@ object HeadlessWebViewResolver {
                 expectedText,
                 onLaunched = { launched -> callback?.invoke(launched) },
             ) {
-                ActivityLaunchStrategy.launch(context.applicationContext, intent, userId)
+                ActivityLaunchStrategy.launch(context.applicationContext, intent, userId, smallWindow)
             }
         }
 
@@ -170,6 +176,7 @@ object HeadlessWebViewResolver {
         private val launchWhenResolved: Boolean,
         private val onResolved: ((android.content.Intent) -> Unit)? = null,
         private val onLaunched: (Boolean) -> Unit = {},
+        private val smallWindow: Boolean = false,
     ) {
         private var finished = false
         private var webView: WebView? = null
@@ -257,7 +264,7 @@ object HeadlessWebViewResolver {
                     expectedText,
                     onLaunched = onLaunched,
                 ) {
-                    ActivityLaunchStrategy.launch(context, intent, userId)
+                    ActivityLaunchStrategy.launch(context, intent, userId, smallWindow)
                 }
             }
             webView?.let { release(it) }

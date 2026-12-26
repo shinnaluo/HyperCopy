@@ -28,6 +28,14 @@ data class RuleConfig(
      * 层内按顺序找一个已安装的，都没装才落到下一层。0 表示未显式指定，按顺序逐条成层。
      */
     val priority: Int = 0,
+    /**
+     * 这条规则跳到目标 App 时用小窗打开（默认全屏）。
+     *
+     * 系统超级岛的按钮只投递点击、拿不到长按，所以「点按全屏、长按小窗」在系统层做不出来；
+     * 按规则配是最接近的粒度——同一个 App 从不同规则跳进来可以是两种开法。
+     * 写进规则包时只在为 true 时落一个 `smallWindow` 字段，老规则包读出来是 false，行为不变。
+     */
+    val smallWindow: Boolean = false,
 )
 
 enum class RuleCategory(val value: String) {
@@ -76,6 +84,7 @@ fun RuleConfig.toJson(): JSONObject = JSONObject()
     .also { json -> if (clearClipboardAfterJump) json.put("clearClipboardAfterJump", true) }
     .also { json -> if (!groupKey.isNullOrBlank()) json.put("groupKey", groupKey) }
     .also { json -> if (priority > 0) json.put("priority", priority) }
+    .also { json -> if (smallWindow) json.put("smallWindow", true) }
     .put("target", target.toJson())
     .put("createdAt", createdAt)
     .also { json -> if (updatedAt > 0) json.put("updatedAt", updatedAt) }
@@ -110,6 +119,7 @@ fun ruleConfigFromJson(json: JSONObject): RuleConfig {
         updatedAt = json.optLong("updatedAt", 0L),
         groupKey = json.optString("groupKey").takeIf { it.isNotBlank() },
         priority = json.optInt("priority", 0),
+        smallWindow = json.optBoolean("smallWindow", false),
     )
 }
 

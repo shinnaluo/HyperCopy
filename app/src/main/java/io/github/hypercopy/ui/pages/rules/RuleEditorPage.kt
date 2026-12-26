@@ -133,6 +133,7 @@ private fun RuleEditorForm(
     var actionMode by remember { mutableStateOf(editingRule?.actionMode ?: defaults.actionMode) }
     var parseAfterRedirect by remember { mutableStateOf(editingRule?.parseAfterRedirect ?: false) }
     var clearClipboardAfterJump by remember { mutableStateOf(editingRule?.clearClipboardAfterJump ?: false) }
+    var smallWindow by remember { mutableStateOf(editingRule?.smallWindow ?: false) }
     var showPackagePicker by remember { mutableStateOf(false) }
     var showActivityPicker by remember { mutableStateOf(false) }
     // 判重、确认、落盘都在这一处（和导入的 RuleImportFlow 对称），页面只负责拼 RuleConfig
@@ -208,6 +209,9 @@ private fun RuleEditorForm(
                         }
                     }
                     EditorSwitchRow(titleRes = R.string.rule_system_clear_clipboard_title, summaryRes = R.string.editor_clear_clipboard_after_jump_summary, checked = clearClipboardAfterJump, onCheckedChange = { clearClipboardAfterJump = it })
+                    // 系统超级岛的按钮只投递点击、拿不到长按，做不出「点按全屏 / 长按小窗」，
+                    // 于是把选择落到规则上：同一个 App 从不同规则跳进来可以是两种开法
+                    EditorSwitchRow(titleRes = R.string.editor_small_window_title, summaryRes = R.string.editor_small_window_summary, checked = smallWindow, onCheckedChange = { smallWindow = it })
                     RegexListEditor(
                         title = stringResource(R.string.editor_label_trigger_regexes),
                         values = triggerRegexes,
@@ -327,6 +331,7 @@ private fun RuleEditorForm(
                                 extractionRegexes = effectiveExtractionRegexes(extractionRegexes, usesExtraction),
                                 parseAfterRedirect = category == RuleCategory.Link && actionMode == RuleActionMode.WebViewResolveAndOpen && parseAfterRedirect,
                                 clearClipboardAfterJump = clearClipboardAfterJump,
+                                smallWindow = smallWindow,
                                 target = RuleTarget(
                                     type = if (targetTemplate.startsWith("intent://", true)) RuleTargetType.Intent else RuleTargetType.Url,
                                     template = if (usesTemplate) targetTemplate else "",
