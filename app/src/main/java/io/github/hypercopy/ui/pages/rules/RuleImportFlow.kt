@@ -12,6 +12,7 @@ import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.data.rules.RuleGroupRepository
 import io.github.hypercopy.data.rules.RuleRepository
 import io.github.hypercopy.data.rules.RuleTransfer
+import io.github.hypercopy.data.rules.firstSkipReason
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,19 @@ internal fun applyRulePlan(context: Context, plan: RuleImportPlan): RuleImportRe
     val groupsAdded = groups.merge(plan.groups)
     val rules = RuleTransfer.remapGroupKeys(plan.rules, plan.groups, groups.read().groups)
     return RuleRepository(context.applicationContext).importRules(rules).copy(groupsAdded = groupsAdded)
+}
+
+/**
+ * 「一条规则都没能导入」时该说什么。规则页和设置页共用，免得两边对同一份文件给出两种回执。
+ *
+ * 包里确实没有规则（空数组、选错文件）只说「没有可导入的规则」；
+ * 包里有规则、但每条都被正则或目标校验挡下来时，要把条数和第一条原因一起说出来——
+ * 否则用户手上那份文件明明有几十条，界面上只回一句「没有可导入的规则」。
+ */
+internal fun ruleImportNothingMessage(context: Context, plan: RuleImportPlan): String {
+    val reason = firstSkipReason(plan.skipped)
+        ?: return context.getString(R.string.rule_import_empty)
+    return context.getString(R.string.rule_import_all_skipped, plan.skipped.size, reason)
 }
 
 /**
@@ -138,7 +152,6 @@ internal class RuleImportFlow(
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
                     val plan = RuleTransfer.planImport(text, context)
-                    if (plan.rules.isEmpty()) error(context.getString(R.string.rule_import_empty))
                     plan to RuleTransfer.countImport(
                         plan = plan,
                         existing = repository.readRules(),
@@ -147,7 +160,10 @@ internal class RuleImportFlow(
                 }
             }
             outcome.onSuccess { (plan, counts) ->
-                if (counts.added == 0 && counts.updated == 0 && counts.groupsAdded == 0) {
+                // 「包里没有规则」和「包里的规则全被校验挡下来」是两件事，后者要说清条数与原因
+                if (plan.rules.isEmpty()) {
+                    context.toastLong(ruleImportNothingMessage(context, plan))
+                } else if (counts.added == 0 && counts.updated == 0 && counts.groupsAdded == 0) {
                     context.toast(context.getString(R.string.rule_import_all_same, counts.unchanged))
                 } else {
                     pendingPlan = plan

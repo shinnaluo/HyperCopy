@@ -53,6 +53,17 @@ fun ruleSkipPreview(skipped: List<String>, limit: Int = RULE_IMPORT_SKIP_PREVIEW
         rest = (skipped.size - limit).coerceAtLeast(0),
     )
 
+/**
+ * 「一条都没能导入」时该拿哪条原因说话；null 表示包里本来就没有规则。
+ *
+ * 两种空是完全不同的事：文件里确实没有规则（空数组、选错了文件），和文件里有几十条、
+ * 但每条都被正则/目标校验挡了下来。以前两者都只报一句「没有可导入的规则」，
+ * 用户手里那份文件明明有内容，却看不出是哪一条、为什么。这里把「拿第一条被跳过原因」
+ * 收成纯函数，好让两个导入入口说同一句话，也能单独测。
+ */
+fun firstSkipReason(skipped: List<String>): String? =
+    skipped.firstOrNull { it.isNotBlank() }
+
 object RuleTransfer {
     const val MIME_TYPE = "application/json"
 

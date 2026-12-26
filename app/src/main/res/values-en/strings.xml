@@ -236,6 +236,7 @@
     <string name="rule_result_launch_failed">Launch failed: %1$s</string>
     <string name="rule_toast_import_failed">Import failed: %1$s</string>
     <string name="rule_toast_exported">Rule JSON copied to clipboard</string>
+    <string name="rule_import_all_skipped">None of the %1$d rules in this file passed validation, so nothing was imported: %2$s</string>
     <string name="rule_import_empty">No rules to import</string>
     <string name="rule_dialog_import_title">Import rule file</string>
     <string name="rule_dialog_import_summary">Adds rules only; settings and groups stay untouched. Paste a single rule, a rule array, or a file containing a rules field.</string>

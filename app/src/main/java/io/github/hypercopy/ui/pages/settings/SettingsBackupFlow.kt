@@ -16,6 +16,7 @@ import io.github.hypercopy.data.rules.RuleImportPlan
 import io.github.hypercopy.data.rules.RuleImportResult
 import io.github.hypercopy.ui.framework.toast
 import io.github.hypercopy.ui.framework.toastLong
+import io.github.hypercopy.ui.pages.rules.ruleImportNothingMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -143,8 +144,12 @@ internal class SettingsBackupFlow(
                     val plan = packed?.first
                     val counts = packed?.second
                     when {
-                        plan == null || plan.rules.isEmpty() ->
+                        // 规则页那边也是这条口径：「包里有规则但全被挡下来」要说清条数与第一条原因
+                        plan == null ->
                             context.toast(R.string.rule_import_empty)
+
+                        plan.rules.isEmpty() ->
+                            context.toastLong(ruleImportNothingMessage(context, plan))
 
                         // 一条都不用改就不再弹确认，省一次点击
                         counts != null && counts.added == 0 && counts.updated == 0 && counts.groupsAdded == 0 ->
