@@ -343,9 +343,12 @@ class RuleRepository(private val context: Context) {
         if (ruleIds.isEmpty()) return 0
         var changed = 0
         val rules = readRules().map { rule ->
-            if (rule.id in ruleIds && rule.target.packageName != packageName) {
+            // 比的是整个目标而不是只比包名：包名早就一样、但还钉着别的 App 的界面时，
+            // 这条也得改一次，否则「换应用」对它是永远不生效的死账
+            val next = if (rule.id in ruleIds) rule.target.forPackage(packageName) else rule.target
+            if (next != rule.target) {
                 changed++
-                rule.copy(target = rule.target.copy(packageName = packageName))
+                rule.copy(target = next)
             } else {
                 rule
             }
@@ -479,7 +482,8 @@ class RuleRepository(private val context: Context) {
         val variant = source.copy(
             id = "gv_" + System.currentTimeMillis().toString() + "_" + packageName.hashCode().toUInt().toString(),
             name = displayName.ifBlank { packageName },
-            target = source.target.copy(packageName = packageName),
+            // 补的是「另一个 App 的同款直达」，源规则若钉着原 App 的某一页，那个组件对新 App 无效
+            target = source.target.forPackage(packageName),
             groupKey = groupKey,
             priority = 1,
         )

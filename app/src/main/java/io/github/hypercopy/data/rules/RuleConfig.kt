@@ -170,6 +170,23 @@ fun ruleTargetFromJson(json: JSONObject): RuleTarget {
     )
 }
 
+/**
+ * 把目标换成另一个 App，顺手处理掉只对旧 App 成立的「钉住界面」。
+ *
+ * [RuleTarget.component] 的写法是 `包名/类名`，钉的是某个 App 里的某一页（比如 115 的云下载页）。
+ * 规则原来钉着 A 的那一页，用户把目标换成 B 之后若还留着 A 的组件，
+ * [launchIntentFor] 是「组件优先、不再 setPackage」，结果就是换了应用还是打开 A，
+ * 而列表上早已显示 B —— 看起来像「批量换应用没生效」。
+ *
+ * 编辑页选包名时一直是这个口径（选到的包名和原来不同就把类名清空），
+ * 批量换应用、补候选应用这两条批量路径按同一条规矩来。
+ */
+fun RuleTarget.forPackage(packageName: String): RuleTarget {
+    if (this.packageName == packageName) return this
+    val keepComponent = component.isNotBlank() && component.substringBefore('/') == packageName
+    return copy(packageName = packageName, component = if (keepComponent) component else "")
+}
+
 /** 规则包当前格式版本：2 起带 schemaVersion 与每条规则的 updatedAt，方便做增量更新。 */
 const val RULES_SCHEMA_VERSION = 2
 
