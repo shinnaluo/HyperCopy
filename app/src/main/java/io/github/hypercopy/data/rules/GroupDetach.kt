@@ -35,3 +35,32 @@ internal fun realignGroupKey(rule: RuleConfig, groups: List<RuleGroupDef>): Stri
     val name = DefaultRuleGroups.builtinNameOf(inferred) ?: return null
     return groups.firstOrNull { it.id.isNotBlank() && it.name.trim().equals(name.trim(), ignoreCase = true) }?.id
 }
+
+/**
+ * 一批规则按当前分组表重判一次（[realignGroupKey] 的批量版）。
+ *
+ * 已经指向真实存在的组、或者本来就没挂组的，原样保留；悬空的按 [realignGroupKey] 认回去，
+ * 认不出就留空。用在「规则还没入库、但得先洗一遍」的路径上：恢复上次清空快照、整包覆盖。
+ *
+ * 这几条路径原来都是直接 `rule.copy(groupKey = inferGroupKey(rule))`，只认内置表；
+ * 恢复出来的规则是「清空那一刻」的样子，而分组表是「现在」的样子——中间删过的组，
+ * 合回去就是一条指向不存在分组的悬空 key：界面看着像未分组，按组改目标、按组排序却全都匹配不上，
+ * 而且那个组日后一旦被重建（恢复备份、重新导入分组表），这些规则会自己跳回去。
+ *
+ * @return 有改动时返回新列表；一条都不用动时原样返回入参（调用方据此跳过一次写盘）
+ */
+internal fun realignGroupKeysOf(rules: List<RuleConfig>, groups: List<RuleGroupDef>): List<RuleConfig> {
+    if (rules.isEmpty() || groups.isEmpty()) return rules
+    val known = groups.map { it.id }.toSet()
+    var changed = false
+    val realigned = rules.map { rule ->
+        val key = rule.groupKey
+        if (key.isNullOrBlank() || key in known) {
+            rule
+        } else {
+            changed = true
+            rule.copy(groupKey = realignGroupKey(rule, groups))
+        }
+    }
+    return if (changed) realigned else rules
+}

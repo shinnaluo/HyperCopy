@@ -64,7 +64,7 @@ class RuleRepository(private val context: Context) {
     private fun saveRuleInternal(rule: RuleConfig) {
         // 新规则没有分组时按名称/包名自动归组，省得手动拖
         val grouped = if (rule.groupKey.isNullOrBlank()) {
-            rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
+            rule.copy(groupKey = inferredGroupKey(rule))
         } else {
             rule
         }
@@ -109,7 +109,7 @@ class RuleRepository(private val context: Context) {
 
     private fun mergeRuleInternal(rule: RuleConfig): Boolean {
         val grouped = if (rule.groupKey.isNullOrBlank()) {
-            rule.copy(groupKey = DefaultRuleGroups.inferGroupKey(rule))
+            rule.copy(groupKey = inferredGroupKey(rule))
         } else {
             rule
         }
@@ -142,7 +142,7 @@ class RuleRepository(private val context: Context) {
     private fun replaceAllInternal(rules: List<RuleConfig>): Int {
         val removed = (readRules().map { it.id }.toSet() - rules.map { it.id }.toSet()).size
         persistRules(rules)
-        autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
+        assignMissingGroups()
         // 备份里没有的规则等于被删掉了，计数表跟着收一遍
         RuleUsageStore.retainOnly(context, rules.map { it.id }.toSet())
         return removed
@@ -232,7 +232,11 @@ class RuleRepository(private val context: Context) {
             AtomicWrite.delete(file)
             return 0
         }
-        val result = importRules(restored)
+        // 快照是「清空那一刻」的样子，分组表是「现在」的样子：中间删过的组，规则上还挂着它的 key。
+        // 直接合回去就是一批悬空引用（界面看着像未分组，按组改目标/排序全匹配不上，组被人重新建出来
+        // 这些规则还会自己跳回去），所以先按当前分组表洗一遍再入库。
+        val groups = runCatching { RuleGroupRepository(context).read().groups }.getOrDefault(emptyList())
+        val result = importRules(realignGroupKeysOf(restored, groups))
         // 连 .bak 一起删，否则「有没有可恢复的快照」会一直读到备份，恢复入口挂在那儿关不掉
         AtomicWrite.delete(file)
         return result.added + result.updated
@@ -278,7 +282,7 @@ class RuleRepository(private val context: Context) {
         }
         persistRules(merged)
         // 云端规则包里没有分组信息，导入后按名称/包名补一轮
-        autoAssignGroups { DefaultRuleGroups.inferGroupKey(it) }
+        assignMissingGroups()
         return RuleImportResult(added = added, updated = updated, unchanged = unchanged)
     }
 
@@ -318,20 +322,32 @@ class RuleRepository(private val context: Context) {
      */
     fun realignGroupKeys(groups: List<RuleGroupDef>): Int {
         if (groups.isEmpty()) return 0
-        val known = groups.map { it.id }.toSet()
         val rules = readRules()
-        var changed = 0
-        val realigned = rules.map { rule ->
-            val key = rule.groupKey
-            if (key.isNullOrBlank() || key in known) {
-                rule
-            } else {
-                changed++
-                rule.copy(groupKey = realignGroupKey(rule, groups))
-            }
-        }
-        if (changed > 0) persistRules(realigned)
-        return changed
+        val realigned = realignGroupKeysOf(rules, groups)
+        if (realigned === rules) return 0
+        persistRules(realigned)
+        return rules.indices.count { rules[it] != realigned[it] }
+    }
+
+    /**
+     * 自动归组用的分组键：只认**当前这分**分组表。
+     *
+     * [DefaultRuleGroups.inferGroupKey] 只认内置表，吐出来的是内置 id。用户删过某个内置组之后
+     * （删除不限内置，UI 也允许），照它写回去就是一条指向不存在分组的悬空 key：界面上照样显示
+     * 「未分组」，可按组改目标、按组排序全是精确匹配，一条都命中不了；那个组日后一旦被重建，
+     * 这些规则还会自己跳回去。这里统一走 [realignGroupKey]：组还在就用、删了又建过同名组就按名字认、
+     * 都没有就不挂（留空）。
+     */
+    private fun inferredGroupKey(rule: RuleConfig): String? = realignGroupKey(rule, currentGroups())
+
+    /** 当前分组表；读不出来就当没有表（这一轮不补分组，总比写一条悬空 key 强）。 */
+    private fun currentGroups(): List<RuleGroupDef> =
+        runCatching { RuleGroupRepository(context).read().groups }.getOrDefault(emptyList())
+
+    /** 批量补空分组：分组表只读一次，规则多时不用一条读一遍盘。 */
+    private fun assignMissingGroups() {
+        val groups = currentGroups()
+        autoAssignGroups { realignGroupKey(it, groups) }
     }
 
     /**
@@ -362,14 +378,23 @@ class RuleRepository(private val context: Context) {
         return changed
     }
 
-    /** 给还没分组的规则补上分组，返回是否有改动。 */
-    fun autoAssignGroups(infer: (RuleConfig) -> String): Boolean {
+    /**
+     * 给还没分组的规则补上分组，返回是否有改动。
+     *
+     * [infer] 允许返回 `null`（推断出来的组不在当前分组表里）：那就留空，不给库里添一条悬空引用。
+     */
+    fun autoAssignGroups(infer: (RuleConfig) -> String?): Boolean {
         val rules = readRules()
         var changed = false
         val updated = rules.map { rule ->
             if (rule.groupKey.isNullOrBlank()) {
-                changed = true
-                rule.copy(groupKey = infer(rule))
+                val key = infer(rule)
+                if (key.isNullOrBlank()) {
+                    rule
+                } else {
+                    changed = true
+                    rule.copy(groupKey = key)
+                }
             } else {
                 rule
             }
@@ -427,7 +452,7 @@ class RuleRepository(private val context: Context) {
      * 以前在规则页里分四次调用，每次都要读一遍规则、必要时各落一次盘；
      * 合并成一次内存流水线后，无论中间做了几步，最多只写一次文件。
      */
-    fun normalizeBuiltinRules(inferGroup: (RuleConfig) -> String): Boolean {
+    fun normalizeBuiltinRules(): Boolean {
         val current = readRules()
         if (current.isEmpty()) return false
         val retired = if (current.any { it.id in LEGACY_RULE_IDS }) {
@@ -435,8 +460,9 @@ class RuleRepository(private val context: Context) {
         } else {
             current
         }
+        val groups = currentGroups()
         val grouped = retired.map { rule ->
-            if (rule.groupKey.isNullOrBlank()) rule.copy(groupKey = inferGroup(rule)) else rule
+            if (rule.groupKey.isNullOrBlank()) rule.copy(groupKey = realignGroupKey(rule, groups)) else rule
         }
         val merged = mergeNetdiskChain(grouped)
         val ordered = applyPackageOrdering(merged)

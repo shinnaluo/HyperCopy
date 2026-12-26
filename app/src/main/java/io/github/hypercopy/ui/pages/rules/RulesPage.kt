@@ -250,7 +250,7 @@ private fun JumpRulesPage(
                 groupRepository.persist(config)
             }
             // 补分组 / 回收下线规则 / 合并网盘链 / 分层归位 一次算完，最多只落一次盘
-            repository.normalizeBuiltinRules { DefaultRuleGroups.inferGroupKey(it) }
+            repository.normalizeBuiltinRules()
             Triple(
                 repository.readRules(),
                 config,

@@ -2,6 +2,7 @@ package io.github.hypercopy.data.rules
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -75,7 +76,44 @@ class GroupRealignTest {
         assertTrue("找不到 RuleRepository.kt", source.exists())
         val text = source.readText()
         val body = text.substringAfter("fun realignGroupKeys(").substringBefore("fun replaceTargetPackage(")
-        assertTrue("重判没走 realignGroupKey", body.contains("realignGroupKey(rule, groups)"))
-        assertTrue("还用推测出的 id 直接写盘，会留悬空 key", !body.contains("groupKey = DefaultRuleGroups.inferGroupKey(rule)"))
+        assertTrue("重判没走共用的批量重判", body.contains("realignGroupKeysOf(rules, groups)"))
+        assertTrue("还把推测出来的 id 直接写盘，会留悬空 key", !text.contains("groupKey = DefaultRuleGroups.inferGroupKey(rule)"))
+    }
+
+    @Test
+    fun `恢复上次清空快照前先按当前分组表洗一遍`() {
+        val text = java.io.File("src/main/java/io/github/hypercopy/data/rules/RuleRepository.kt").readText()
+        val body = text.substringAfter("fun restoreClearSnapshot()").substringBefore("fun importRules(")
+        assertTrue("快照直接合回去了，删过的组会变成悬空 key", body.contains("importRules(realignGroupKeysOf(restored, groups))"))
+    }
+
+    @Test
+    fun `批量重判：指向真实组的键原样保留`() {
+        val rules = listOf(
+            rule("B站视频"),
+            rule("随便一条").copy(groupKey = null),
+            rule("网盘").copy(groupKey = "netdisk"),
+        )
+        val groups = listOf(bilibili, RuleGroupDef(id = "netdisk", name = "网盘", categoryId = "netdisk"))
+        assertSame("一条都不用动时别重建列表", rules, realignGroupKeysOf(rules, groups))
+    }
+
+    @Test
+    fun `批量重判：悬空键按名字认回去，认不出就留空`() {
+        val rebuilt = RuleGroupDef(id = "g_1719", name = "B站类", categoryId = "media", sort = 40)
+        val onlyNetdisk = RuleGroupDef(id = "netdisk", name = "网盘", categoryId = "netdisk")
+        val rules = listOf(
+            rule("B站视频"),
+            rule("某条老规则").copy(id = "old", groupKey = "media.gone"),
+        )
+        val realigned = realignGroupKeysOf(rules, listOf(rebuilt, onlyNetdisk))
+        assertEquals("g_1719", realigned[0].groupKey)
+        assertNull("没有同名组就该留空，别写新的悬空引用", realigned[1].groupKey)
+    }
+
+    @Test
+    fun `批量重判：分组表为空时不动规则`() {
+        val rules = listOf(rule("B站视频"))
+        assertSame(rules, realignGroupKeysOf(rules, emptyList()))
     }
 }
