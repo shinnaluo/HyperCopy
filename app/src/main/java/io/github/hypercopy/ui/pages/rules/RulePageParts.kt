@@ -24,6 +24,15 @@ import io.github.hypercopy.ui.components.RuleTocRow
 internal fun groupCellKey(groupId: String, cell: RuleAppCell): String =
     "$groupId|${cell.packageName}|${cell.tier}"
 
+/**
+ * 合并行下面要不要画出子行：得真的展开着，而且这个 App 底下不止一条规则。
+ *
+ * 只看 `expanded` 不够：展开状态按「组 | 包名 | 层」记在页面里，用户在展开状态下把其中一条规则
+ * 批量删掉之后，键还留在那儿，而这个 App 只剩一条规则了。这时候照旧画子行，同一条规则会出现
+ * 两遍——合并行（编号 1）一遍，子行（编号 1.1）再来一遍，看着像规则重复了。
+ */
+internal fun showsChildRows(expanded: Boolean, ruleCount: Int): Boolean = expanded && ruleCount > 1
+
 /** 合并行要么整条选中、要么整条取消，避免出现没法表达的半选状态。 */
 internal fun toggleSelection(selected: Set<String>, ids: Set<String>): Set<String> =
     if (ids.all { it in selected }) selected - ids else selected + ids
@@ -135,12 +144,15 @@ internal fun GroupCellRow(
     // 开关按「任一条启用」显示，行上必须另外标一枚「部分停用」，否则和全开长得一模一样
     val enabledCount = cell.rules.count { it.enabled }
     val selectedCount = cell.rules.count { it.id in selectedIds }
-    // 展开后子行紧跟在下面：整段一起选中时，合并行只有上角是圆的
+    // 展开后子行紧跟在下面：整段一起选中时，合并行只有上角是圆的。
+    // 子行真的画出来才算数（见 [showsChildRows]）：删到只剩一条规则时下面没有子行，
+    // 下角得看同一张卡里的下一条候选，否则这一行会顶着一个削平的下角。
     val childSelected = cell.rules.map { it.id in selectedIds }
+    val childRows = showsChildRows(expanded, cell.rules.size)
     val corners = mergedRowCorners(
         previousSelected = previousSelected,
         nextSelected = nextSelected,
-        expanded = expanded,
+        expanded = childRows,
         firstChildSelected = childSelected.firstOrNull() == true,
     )
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -166,7 +178,7 @@ internal fun GroupCellRow(
             selectedTopRounded = corners.top,
             selectedBottomRounded = corners.bottom,
             expandable = cell.rules.size > 1,
-            expanded = expanded,
+            expanded = childRows,
             onExpandToggle = if (cell.rules.size > 1) onToggleExpand else null,
             onClick = {
                 // 合并行先展开看全部规则，展开后再点才进编辑
@@ -176,7 +188,7 @@ internal fun GroupCellRow(
             onSelectionToggle = { onToggleSelection(cellIds) },
             onEnabledChange = { enabled -> onEnabledRulesChange(cell.rules, enabled) },
         )
-        if (expanded) {
+        if (childRows) {
             cell.rules.forEachIndexed { index, child ->
                 val corners = selectionCorners(
                     previousSelected = if (index == 0) selectedCount > 0 else childSelected[index - 1],

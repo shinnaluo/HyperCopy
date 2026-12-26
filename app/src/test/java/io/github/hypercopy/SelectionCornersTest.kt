@@ -8,6 +8,7 @@ import io.github.hypercopy.ui.pages.rules.SelectionCorners
 import io.github.hypercopy.ui.pages.rules.adjacentRowSelected
 import io.github.hypercopy.ui.pages.rules.mergedRowCorners
 import io.github.hypercopy.ui.pages.rules.selectionCorners
+import io.github.hypercopy.ui.pages.rules.showsChildRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -99,6 +100,26 @@ class SelectionCornersTest {
                 previousSelected = true,
                 nextSelected = false,
                 expanded = false,
+                firstChildSelected = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `展开的合并行被删到只剩一条规则时不再重复渲染`() {
+        // 展开状态按「组 | 包名 | 层」记在页面里：在展开状态下把其中一条规则批量删掉之后，
+        // 这个键还指着那一行，而它只剩一条规则了。照旧画子行，同一条规则会出现两遍
+        // （合并行编号 1、子行编号 1.1），看着像规则重复。
+        assertTrue(showsChildRows(expanded = true, ruleCount = 2))
+        assertFalse(showsChildRows(expanded = true, ruleCount = 1))
+        assertFalse(showsChildRows(expanded = false, ruleCount = 3))
+        // 只剩一条规则时下面没有子行，下角要跟着同一张卡里的下一条候选走，不能削平
+        assertEquals(
+            SelectionCorners(top = true, bottom = false),
+            mergedRowCorners(
+                previousSelected = false,
+                nextSelected = true,
+                expanded = showsChildRows(expanded = true, ruleCount = 1),
                 firstChildSelected = true,
             ),
         )
