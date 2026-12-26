@@ -247,19 +247,49 @@ object DefaultRuleGroups {
 }
 
 /**
+ * 保证兜底分组「其他」在表里。
+ *
+ * 规则没挂组（`groupKey` 为 null，或者指向一个已经被删掉的组）时，列表按
+ * [DefaultRuleGroups.UNGROUPED] 归堆。归堆这一步只在渲染时兜底，分组表里若没有这个组，
+ * `groupedRuleItems` 就按分组表遍历、永远碰不到这一堆——这些规则在库里好好的、运行时照旧生效，
+ * 界面上却一条都不显示，页面上也不会有空态提示（规则集本身不空）。
+ *
+ * 分组表里能少掉这个组有两条路：分组管理里可以删任何一组（包括「其他」），
+ * 以及从别的设备导入一份当初就这么丢过的分组表。两条都在读的时候补回来，比事后修数据稳。
+ */
+internal fun ensureFallbackGroup(config: RuleGroupConfig): RuleGroupConfig {
+    if (config.groups.any { it.id == DefaultRuleGroups.UNGROUPED }) return config
+    // 大类跟着分组表走：正常都有「其他」这一大类，万一没有就落到第一个大类，总比挂一个不存在的大类强
+    val categoryId = config.categories.firstOrNull { it.id == DefaultRuleGroups.UNGROUPED }?.id
+        ?: config.categories.minByOrNull { it.sort }?.id
+        ?: DefaultRuleGroups.UNGROUPED
+    val sort = (config.groups.filter { it.categoryId == categoryId }.maxOfOrNull { it.sort } ?: 0) + 10
+    val name = DefaultRuleGroups.builtinNameOf(DefaultRuleGroups.UNGROUPED) ?: "其他"
+    return config.copy(
+        groups = config.groups + RuleGroupDef(DefaultRuleGroups.UNGROUPED, name, categoryId, sort),
+    )
+}
+
+/**
  * 分组的持久化：`rule_groups.json` 存在就按用户的改动来，不存在则用内置表初始化。
  * 只做「读全量、写全量」，改名/加组/删组都由 UI 直接改这份配置。
  */
 class RuleGroupRepository(private val context: Context) {
     fun read(): RuleGroupConfig {
         val file = context.filesDir.resolve(FILE_NAME)
-        if (!file.exists()) return RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups())
-        val parsed = AtomicWrite.read(file) { text -> runCatching { parse(text) }.getOrNull() }
-        return if (parsed == null || parsed.groups.isEmpty()) {
-            RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups())
-        } else {
-            parsed
+        if (!file.exists()) {
+            return ensureFallbackGroup(
+                RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups()),
+            )
         }
+        val parsed = AtomicWrite.read(file) { text -> runCatching { parse(text) }.getOrNull() }
+        return ensureFallbackGroup(
+            if (parsed == null || parsed.groups.isEmpty()) {
+                RuleGroupConfig(DefaultRuleGroups.categories, DefaultRuleGroups.defaultGroups())
+            } else {
+                parsed
+            },
+        )
     }
 
     /**

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hypercopy.R
+import io.github.hypercopy.data.rules.DefaultRuleGroups
 import io.github.hypercopy.data.rules.RuleGroupDef
 import io.github.hypercopy.ui.framework.SpacingXs
 import io.github.hypercopy.ui.framework.CardInnerPadding
@@ -120,6 +121,9 @@ internal fun GroupManageDialog(
                                 TextButton(
                                     text = stringResource(R.string.action_delete),
                                     onClick = { onDelete(group.id) },
+                                    // 「其他」是兜底分组：没挂组的规则全靠它归堆，删掉这些规则就无处可放，
+                                    // 读配置时还会自动补回来（点了等于没反应）。所以这一条不给按。
+                                    enabled = group.id != DefaultRuleGroups.UNGROUPED,
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.textButtonColors(textColor = StatusColors.Danger),
                                 )
