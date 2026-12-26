@@ -753,6 +753,7 @@
     <string name="settings_backup_import_done">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have</string>
     <string name="settings_backup_import_done_undoable">Restored %1$d settings and %2$d rules, removed %3$d rules that the backup did not have; the previous rules were snapshotted and can be restored from More in the rules page</string>
     <string name="settings_backup_import_side_restored">Also restored: %1$d records · %2$d jump history entries · %3$d mail words</string>
+    <string name="settings_backup_import_sections_failed">%1$d sections could not be restored; that part of the backup is likely damaged</string>
     <string name="settings_backup_import_confirm_redacted">This backup left out %1$d credential(s) because \"include secrets\" was off when it was exported; enter them again after importing</string>
     <string name="settings_backup_failed">Could not read or write the backup file</string>
     <string name="settings_backup_import_confirm_title">Import this backup?</string>

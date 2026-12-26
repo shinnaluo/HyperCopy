@@ -111,6 +111,12 @@ object FullBackup {
         val historyRestored: Int = 0,
         /** 恢复进本地的邮箱词表词数；备份没这一段时是 0。 */
         val mailHintsRestored: Int = 0,
+        /**
+         * 备份里明明有内容、却一条都没恢复进来的段数（记录 / 跳转历史 / 邮箱词表 / 拦截配置 /
+         * 删过的云规则 / 短信包）。以前这些段坏了也只是「恢复 0 条」，提示里照样写「已恢复」，
+         * 用户换机之后才发现记录没了——这里让调用方至少能说一句。
+         */
+        val failedSections: Int = 0,
     ) {
         val total: Int get() = (if (prefsApplied > 0) prefsApplied else 0) + rulesWritten
     }
@@ -362,6 +368,20 @@ object FullBackup {
             runCatching { CloudVersionStore(context).restore(it) }
         }
 
+        // 段在、备份里也确实有内容，可一条都没恢复进来——这一段多半是坏的。
+        // 不数出来的话提示照样写「已恢复」，用户要到换机之后才发现记录/历史/词表全没了。
+        val mailHintsInBackup = root.optJSONObject("mailHints")?.let { hints ->
+            listOf("strong", "weak", "negative").sumOf { key -> hints.optJSONArray(key)?.length() ?: 0 }
+        } ?: 0
+        val failedSections = listOf(
+            sectionFailed(root.has("ignored"), ignoredRoot?.length() ?: 0, ignoredRestored),
+            sectionFailed(root.has("smsPacks"), packsRoot?.length() ?: 0, smsPacksRestored),
+            sectionFailed(root.has("block"), root.optJSONObject("block")?.length() ?: 0, if (blockRestored) 1 else 0),
+            sectionFailed(root.has("events"), root.optJSONArray("events")?.length() ?: 0, eventsRestored),
+            sectionFailed(root.has("history"), root.optJSONArray("history")?.length() ?: 0, historyRestored),
+            sectionFailed(root.has("mailHints"), mailHintsInBackup, mailHintsRestored),
+        ).count { it }
+
         return ImportResult(
             prefsApplied = applied,
             rulesWritten = written,
@@ -374,9 +394,19 @@ object FullBackup {
             eventsRestored = eventsRestored,
             historyRestored = historyRestored,
             mailHintsRestored = mailHintsRestored,
+            failedSections = failedSections,
         )
     }
 }
+
+/**
+ * 这一段算不算「坏了」：备份里确实有内容，恢复进来却是 0 条。
+ *
+ * 段缺失（老备份没有这一段）不算坏——那是「本来就没有」。空段（备份那一刻就是空的）也不算，
+ * 导入时 `restore` 对空段本来就什么都不写。只有「有内容却一条都没进来」才值得跟用户说一句。
+ */
+internal fun sectionFailed(present: Boolean, expected: Int, restored: Int): Boolean =
+    present && expected > 0 && restored == 0
 
 /**
  * 导入后会从本地消失几条：按 id 求差，和 [RuleRepository.replaceAll] 的删法同一口径。

@@ -198,6 +198,16 @@ internal class SettingsBackupFlow(
                 } else {
                     ""
                 }
+                // 备份里明明有内容、恢复进来却是 0 条：主文案照样说「已恢复」，这里必须补一句，
+                // 否则用户要到换机之后才发现记录/历史/词表是空的
+                val failLine = if (result.failedSections > 0) {
+                    "\n" + context.getString(
+                        R.string.settings_backup_import_sections_failed,
+                        result.failedSections,
+                    )
+                } else {
+                    ""
+                }
                 context.toastLong(
                     (if (result.groupsRestored) {
                         context.getString(
@@ -217,7 +227,7 @@ internal class SettingsBackupFlow(
                             result.rulesWritten,
                             result.rulesRemoved,
                         )
-                    }) + sideLine,
+                    }) + sideLine + failLine,
                 )
             }
         }
