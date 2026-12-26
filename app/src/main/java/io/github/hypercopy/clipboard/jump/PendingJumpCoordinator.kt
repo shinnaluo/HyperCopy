@@ -248,6 +248,10 @@ object PendingJumpCoordinator {
     /**
      * 目标应用没有注册这类链接的入口（云取只认剪贴板、不认 https）时：
      * 把 App 拉起来，剪贴板保持原样，让用户在 App 里直接点解析。
+     *
+     * 记录必须等真的启动完再写：以前是先写「只打开了应用」再去开，App 因为冻结、被卸载、
+     * 用户号不对而没起来时，记录里照样写着「已经帮你把应用打开了」，用户翻记录只会觉得
+     * 这个 App 在骗人——真正该看的是「没启动起来」，记录页那边也该给「重试」而不是「换浏览器打开」。
      */
     private fun openTargetAppOnly(context: Context, jump: PendingJump.IntentJump, userId: Int?) {
         // 特权模式下 openApp 要 fork 一个 root shell（su）并等它退出，超时上限 5 秒。
@@ -255,6 +259,8 @@ object PendingJumpCoordinator {
         AppIoScope.launch {
             HyperLog.d(TAG, "target cannot handle link intent, open app only: target=${jump.packageName}")
             val opened = ActivityLaunchStrategy.openApp(context.applicationContext, jump.packageName, userId)
+            // 起来了才算「只打开了应用」；起不来是实打实的失败，理由一并落库
+            recordJump(context, jump, launched = opened, openAppOnly = opened)
             handler.post {
                 context.toast(if (opened) R.string.toast_jump_open_app_only else R.string.toast_open_target_failed)
             }
@@ -327,8 +333,7 @@ object PendingJumpCoordinator {
                     ActivityLaunchStrategy.launch(context, jump.intent, userId, jump.smallWindow)
                 }
             } else {
-                // 预检就不过：结果不是「跳过去了」，记成「只打开了应用」，理由一并落库
-                recordJump(context, jump, launched = false, openAppOnly = true)
+                // 预检就不过：结果由 openTargetAppOnly 按真实启动情况落库（起来了才是「只打开了应用」）
                 openTargetAppOnly(context, jump, userId)
             }
             is PendingJump.WebViewJump -> if (preload != null) {
