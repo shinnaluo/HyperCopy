@@ -91,9 +91,12 @@ fun MailExtractSection(
                     val remote = withContext(Dispatchers.IO) {
                         MailHintRemote.fetch(settings.readCloudSource())
                     }
+                    // saved 为 true 已经蕴含「拉到了内容」（上面短路求值），这里不用再判一次非空：
+                    // 多写一个 remote != null 编译器会直接报「条件恒为真」，而且把真正的失败原因
+                    // （没拉到 / 存盘失败）混成同一个分支，读代码时看不出是哪种
                     val saved = remote != null && withContext(Dispatchers.IO) { store.save(remote) }
                     downloading = false
-                    if (saved && remote != null) {
+                    if (saved) {
                         rules = remote
                         context.toast(context.getString(R.string.mail_rules_download_ok, remote.version))
                     } else {
