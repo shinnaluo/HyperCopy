@@ -1,7 +1,10 @@
 package io.github.hypercopy.mail
 
+import io.github.hypercopy.data.rules.CodeShape
+import io.github.hypercopy.data.rules.SmsCodeRule
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,6 +33,51 @@ class MailCodeRulesTest {
 
         val loose = MailCodeRules(listOf("验证码"), Regex("""\d{6}"""))
         assertEquals("123456", loose.extract("验证码 123456"))
+    }
+
+    @Test
+    fun `规则库认得出的写法判断这一步也要算有码`() {
+        // 「安全令」不在内置关键词表里，走关键词这条路是取不到的；
+        // 但派发侧会先过一遍验证码规则库，那条规则认得出来——判断这一步必须跟上
+        val rule = SmsCodeRule(
+            id = "test.safe",
+            name = "测试银行",
+            keywords = listOf("安全令"),
+            shapes = setOf(CodeShape.Digits),
+            minLength = 6,
+            maxLength = 6,
+            priority = 100,
+            builtin = false,
+        )
+        val rules = MailCodeRules(listOf(), null, listOf(rule))
+        val text = "您的安全令 482915，5 分钟内有效"
+        assertNull(rules.extract(text))
+        assertEquals("482915", rules.firstCode(text))
+        assertTrue(rules.hasCode(text))
+    }
+
+    @Test
+    fun `有码时判断与派发取同一个码`() {
+        // 派发侧的顺序是「规则库优先，取不到再退回关键词 + 自定义正则」，
+        // 判断这一步必须同序，否则两边说的不是同一个码
+        val rule = SmsCodeRule(
+            id = "test.priority",
+            name = "测试规则",
+            keywords = listOf("验证码"),
+            shapes = setOf(CodeShape.Digits),
+            minLength = 6,
+            maxLength = 6,
+            priority = 100,
+            builtin = false,
+        )
+        val loose = MailCodeRules(listOf("验证码"), Regex("""\d{4}"""), listOf(rule))
+        assertEquals("123456", loose.firstCode("验证码 123456"))
+    }
+
+    @Test
+    fun `什么都没有时判断是否定的`() {
+        val rules = MailCodeRules(listOf("验证码"), null)
+        assertFalse(rules.hasCode("本周上新，满 100 减 20"))
     }
 
     @Test

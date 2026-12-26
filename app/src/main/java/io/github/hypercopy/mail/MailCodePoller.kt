@@ -11,6 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
+import io.github.hypercopy.data.rules.SmsCodeRuleRepository
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.notify.AppNotificationChannels
 import io.github.hypercopy.sms.SmsCodeDispatcher
@@ -293,8 +294,13 @@ object MailCodePoller {
         val previousUid = if (outcome.cursorReset) 0L else settings.readMailLastUid()
         var maxUid = previousUid
         val ocrEnabled = settings.readMailOcrEnabled()
-        // 判断「正文里有没有码」要和派发侧同一口径，别再拿内置词表另算一遍
-        val rules = MailCodeRules.of(settings)
+        // 判断「正文里有没有码」要和派发侧同一口径，别再拿内置词表另算一遍。
+        // 派发侧是先走验证码规则库、再退回关键词 + 正则，这里把同一份规则也带上：
+        // 只带关键词时，规则库认得出、关键词认不出的邮件会被判成「没码」白跑一遍 OCR
+        val rules = MailCodeRules.of(
+            settings,
+            runCatching { SmsCodeRuleRepository(app).rules() }.getOrDefault(emptyList()),
+        )
         // 第一次跑只记账不派发：收件箱里躺着的旧验证码一旦被写进剪贴板，
         // 用户会拿着过期码反复填错，而这批邮件本来就没有一条是「刚收到的」
         val warmStart = previousUid <= 0L
@@ -414,7 +420,9 @@ object MailCodePoller {
     ): String {
         val base = "${message.subject}\n${message.body}"
         if (!ocrEnabled || message.images.isEmpty()) return base
-        if (rules.extract(base) != null) return base
+        // 和派发侧同一个顺序（规则库优先，取不到再退回关键词 + 正则）：
+        // 只按关键词判的话，专项规则认得出的邮件会被当成「没码」，白跑一遍 OCR
+        if (rules.hasCode(base)) return base
         val recognized = MailImageOcr.recognizeAll(message.images) ?: return base
         val code = rules.extract(recognized, digitsOnly = true)
         if (code == null) {
