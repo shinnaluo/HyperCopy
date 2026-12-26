@@ -2,6 +2,7 @@ package io.github.hypercopy
 
 import java.io.File
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -163,6 +164,36 @@ class DeadCodeGuardTest {
         assertFalse(
             "字段删掉后 ApplicationInfo 这个 import 也随之无用",
             text.contains("import android.content.pm.ApplicationInfo"),
+        )
+    }
+
+    @Test
+    fun `备份里恢复的名册与短信包要在回执里说出来`() {
+        // ImportResult.ignoredRestored / smsPacksRestored 这两个数原来只被赋值、没人读：
+        // 确认框承诺「删过的云规则名册、短信关键词包会一并恢复」，恢复完却一个字不提。
+        // 现在接进了回执，防止以后又被改回「算了但不说」。
+        val flow = source("src/main/java/io/github/hypercopy/ui/pages/settings/SettingsBackupFlow.kt") ?: return
+        assertTrue(
+            "回执要读 ignoredRestored / smsPacksRestored，否则这两个字段等于死数据",
+            flow.contains("result.ignoredRestored") && flow.contains("result.smsPacksRestored"),
+        )
+        listOf("values", "values-en").forEach { dir ->
+            val xml = source("src/main/res/$dir/strings.xml") ?: return@forEach
+            assertTrue(
+                "$dir 缺 settings_backup_import_roster_restored，回执里会显示成裸键名",
+                xml.contains("name=\"settings_backup_import_roster_restored\""),
+            )
+        }
+    }
+
+    @Test
+    fun `设置页不再挂一个没人读的项目地址常量`() {
+        // 关于页用的是 HomePage 自己那份 HOME_PAGE_URL；SettingsOptions 里这份从来没人读，
+        // 两处各写一遍同一个地址，改仓库名只会改到一处
+        val text = source("src/main/java/io/github/hypercopy/ui/pages/settings/SettingsOptions.kt") ?: return
+        assertFalse(
+            "ABOUT_PROJECT_URL 全仓零引用，留着只会让人以为设置页还有「关于」入口在用它",
+            text.contains("ABOUT_PROJECT_URL"),
         )
     }
 }

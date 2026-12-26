@@ -782,6 +782,7 @@
     <string name="settings_backup_import_done">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条</string>
     <string name="settings_backup_import_done_undoable">已恢复 %1$d 项设置、%2$d 条规则，清理了备份里没有的 %3$d 条；导入前的规则已存快照，可在规则页「更多」里恢复</string>
     <string name="settings_backup_import_side_restored">另恢复：记录 %1$d 条 · 跳转历史 %2$d 条 · 邮箱词表 %3$d 词</string>
+    <string name="settings_backup_import_roster_restored">另恢复：删过的云规则记录 %1$d 条 · 短信关键词包 %2$d 份</string>
     <string name="settings_backup_import_sections_failed">有 %1$d 段数据没能恢复，备份文件里这几段可能已损坏</string>
     <string name="settings_backup_import_confirm_redacted">这份备份没包含 %1$d 项授权码（导出时关掉了「包含授权码」），导入后要重新填</string>
     <string name="settings_backup_failed">备份文件读写失败</string>

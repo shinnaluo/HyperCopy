@@ -88,5 +88,3 @@ internal fun clonedAppUserOptions(users: List<AndroidUser>): List<ClonedAppUserO
             ClonedAppUserOption(stringResource(R.string.cloned_app_user_format, name, user.id), user.id)
         }
 }
-
-internal const val ABOUT_PROJECT_URL = "https://github.com/shinnaluo/HyperCopy"

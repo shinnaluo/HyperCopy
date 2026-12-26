@@ -203,6 +203,17 @@ internal class SettingsBackupFlow(
                 } else {
                     ""
                 }
+                // 确认框里承诺过「删过的云规则名册、短信关键词包会一并恢复」，恢复完却只字不提：
+                // 这两个数 ImportResult 早就带着，之前没人读，等于承诺了不交代
+                val rosterLine = if (result.ignoredRestored + result.smsPacksRestored > 0) {
+                    "\n" + context.getString(
+                        R.string.settings_backup_import_roster_restored,
+                        result.ignoredRestored,
+                        result.smsPacksRestored,
+                    )
+                } else {
+                    ""
+                }
                 // 备份里明明有内容、恢复进来却是 0 条：主文案照样说「已恢复」，这里必须补一句，
                 // 否则用户要到换机之后才发现记录/历史/词表是空的
                 val failLine = if (result.failedSections > 0) {
@@ -232,7 +243,7 @@ internal class SettingsBackupFlow(
                             result.rulesWritten,
                             result.rulesRemoved,
                         )
-                    }) + sideLine + failLine,
+                    }) + sideLine + rosterLine + failLine,
                 )
             }
         }
