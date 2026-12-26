@@ -89,13 +89,16 @@ internal fun jumpNotificationModeLabel(mode: JumpNotificationMode): String =
  * 名字和 id 各出现两遍。名字非空才带括号里的 id——同名的两个分身靠它区分。
  *
  * 设置页下拉和规则页的用户菜单原来各拼一套，只有后者改过；收成一份，两处不会再走岔。
+ *
+ * 主用户（id 0）单列一条：`readUsers()` 一定会把它带进列表，落进下面那条格式化规则就成了
+ * 「机主（0）」；`pm list users` 没吐 0 号时名字是空的，更会显示成「用户 0」。跳转侧
+ * （`userActionTitle`）和候选页对同一个用户一律叫「主用户」，这里跟上，别一个用户两种叫法。
  */
-internal fun clonedAppUserLabel(context: Context, user: AndroidUser): String =
-    if (user.name.isBlank()) {
-        context.getString(R.string.cloned_app_user_fallback, user.id)
-    } else {
-        context.getString(R.string.cloned_app_user_format, user.name, user.id)
-    }
+internal fun clonedAppUserLabel(context: Context, user: AndroidUser): String = when {
+    user.id == 0 -> context.getString(R.string.action_jump_main_user)
+    user.name.isBlank() -> context.getString(R.string.cloned_app_user_fallback, user.id)
+    else -> context.getString(R.string.cloned_app_user_format, user.name, user.id)
+}
 
 @Composable
 internal fun clonedAppUserOptions(users: List<AndroidUser>): List<ClonedAppUserOption> {

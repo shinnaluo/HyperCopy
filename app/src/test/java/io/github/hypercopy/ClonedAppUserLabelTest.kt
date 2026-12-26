@@ -65,4 +65,33 @@ class ClonedAppUserLabelTest {
         assertTrue(screen.contains("text = clonedAppUserLabel(context, user),"))
         assertFalse("规则页那张菜单不该再直接取 format 文案", screen.contains("R.string.cloned_app_user_format"))
     }
+
+    /**
+     * 主用户不能按分身那套格式化。
+     *
+     * 规则页「系统链接用哪个用户」那张菜单直接把 `readUsers()` 全量铺开，而它一定含 id 0；
+     * 走 format 就成了「机主（0）」，`pm list users` 没吐 0 号时名字为空，更会显示成「用户 0」。
+     * 跳转侧（`userActionTitle`）和候选页对同一个用户叫「主用户」。
+     */
+    @Test
+    fun `主用户单列一条不套分身格式`() {
+        val zeroBranch = options.indexOf("user.id == 0 ->")
+        val fallback = options.indexOf("R.string.cloned_app_user_fallback", zeroBranch)
+        assertTrue("缺少主用户分支", zeroBranch >= 0)
+        assertTrue("主用户要排在空名分支之前", fallback > zeroBranch)
+        val branchEnd = options.indexOf("R.string.cloned_app_user_fallback", zeroBranch)
+        assertTrue(
+            "主用户分支要用 action_jump_main_user",
+            options.substring(zeroBranch, branchEnd).contains("R.string.action_jump_main_user"),
+        )
+        assertEquals("主用户", zh["action_jump_main_user"])
+        assertEquals("Main user", en["action_jump_main_user"])
+    }
+
+    /** 上面那条分支真的走得到：`readUsers()` 保证列表里一定有 0 号用户。 */
+    @Test
+    fun `用户列表一定带 0 号用户`() {
+        val repository = source("data/systemlink/SystemLinkRepository.kt")
+        assertTrue(repository.contains("listOf(AndroidUser(0, \"\")) + users"))
+    }
 }
