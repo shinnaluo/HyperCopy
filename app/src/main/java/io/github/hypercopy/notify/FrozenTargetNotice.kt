@@ -25,13 +25,17 @@ object FrozenTargetNotice {
     /** 与跳转 2001、验证码 1201、邮箱授权 1202、监听停止 1203 分开。 */
     const val NOTIFICATION_ID = 1204
 
-    fun post(context: Context, packageName: String, label: String, text: String, source: String) {
+    /**
+     * 发这条提醒。返回 false 表示通知没能落到用户眼前（渠道被关、通知权限没给、
+     * 或 `notify()` 抛了），调用方得自己补一句别的话——不然用户只有「复制了没反应」。
+     */
+    fun post(context: Context, packageName: String, label: String, text: String, source: String): Boolean {
         val app = context.applicationContext
-        if (packageName.isBlank()) return
+        if (packageName.isBlank()) return false
         AppNotificationChannels.ensure(app, AppNotificationChannels.FROZEN_TARGET)
         if (!AppNotificationChannels.canDeliver(app, AppNotificationChannels.FROZEN_TARGET)) {
             HyperLog.d(TAG, "frozen target notice not deliverable, skip")
-            return
+            return false
         }
         val unfreeze = PendingIntent.getBroadcast(
             app,
@@ -61,7 +65,8 @@ object FrozenTargetNotice {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        runCatching { NotificationManagerCompat.from(app).notify(NOTIFICATION_ID, notification) }
+        return runCatching { NotificationManagerCompat.from(app).notify(NOTIFICATION_ID, notification) }
             .onFailure { HyperLog.d(TAG, "post frozen target notice failed", it) }
+            .isSuccess
     }
 }

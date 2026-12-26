@@ -950,6 +950,7 @@
     <string name="frozen_target_channel_description">Warns when a rule matches but the target app is frozen; can unfreeze and open it</string>
     <string name="frozen_target_title">%1$s is frozen</string>
     <string name="frozen_target_text">The copied content matched a rule, but this app is frozen and cannot be opened</string>
+    <string name="frozen_target_toast">%1$s is frozen and can\'t open; the notification could not be shown</string>
     <string name="frozen_target_action_unfreeze">Unfreeze and open</string>
     <string name="frozen_target_unfreeze_ok">Unfroze %1$s, opening now</string>
     <string name="frozen_target_unfreeze_failed">Could not unfreeze; enable %1$s in system settings</string>

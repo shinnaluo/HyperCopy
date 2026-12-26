@@ -3,6 +3,7 @@ package io.github.hypercopy.clipboard.handling
 import io.github.hypercopy.HyperLog.TAG
 import android.content.Context
 import android.os.SystemClock
+import android.widget.Toast
 import io.github.hypercopy.Config
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.R
@@ -257,13 +258,17 @@ object ClipboardTextHandler {
             )
             // 冻结态下这一跳基本不会成功。只在记录里写一行等于什么都没说——用户翻不到记录，
             // 只会觉得「复制了没反应」，所以补一条能直接解冻的提醒，跳照发（万一系统仍能接住）
-            FrozenTargetNotice.post(
+            val label = context.packageLabel(targetPackageName)
+            val posted = FrozenTargetNotice.post(
                 context,
                 targetPackageName,
-                context.packageLabel(targetPackageName),
+                label,
                 input,
                 source,
             )
+            // 通知渠道被关、通知权限没给时那条提醒是发不出去的，这时只剩 Toast 能说一句；
+            // 两者都不响，用户面对的就是最原始的「复制了没反应」。
+            if (!posted) toastOnMain(context, context.getString(R.string.frozen_target_toast, label))
         }
         if (shouldIgnoreJump(source, targetPackageName, settings.ignoreJumpApp)) {
             recordIgnoredSameApp(context, source, targetPackageName)
@@ -611,4 +616,10 @@ object ClipboardTextHandler {
         return head.contains("://") || head.startsWith("www.", ignoreCase = true)
     }
 
+    /** 复制链路跑在广播/协程线程上，Toast 得回主线程弹。 */
+    private fun toastOnMain(context: Context, text: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
+        }
+    }
 }

@@ -12,7 +12,7 @@ import org.junit.Test
  * 发送端却是按渠道判的，通知一条也出不来。
  *
  * 同一条道理漏在「目标应用被冻结」那条上更隐蔽：它没有设置开关，被关掉时发送端
- * 连 Toast 都不给，用户只剩「复制了没反应」这一个观感。
+ * 只能给一句瞬间消失的 Toast，说不清是哪条渠道被关，用户只剩「复制了没反应」这一个观感。
  */
 class NotificationReadinessTest {
 
@@ -44,7 +44,7 @@ class NotificationReadinessTest {
 
     @Test
     fun `冻结提醒渠道被关也会被指认`() {
-        // 发不出去时 FrozenTargetNotice 只是 return，连 Toast 都没有；
+        // 发不出去时 FrozenTargetNotice 只能回一句 Toast，说不清是哪条渠道被关；
         // 首页不点名的话，用户只剩「复制了没反应」这一个观感
         assertEquals(
             AppNotificationChannels.FROZEN_TARGET,

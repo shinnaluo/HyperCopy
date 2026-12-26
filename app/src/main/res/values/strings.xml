@@ -981,6 +981,7 @@
     <string name="frozen_target_channel_description">规则命中、但目标应用被冻结时的提醒，可直接解冻并打开</string>
     <string name="frozen_target_title">%1$s 已被冻结</string>
     <string name="frozen_target_text">复制的内容认出来了，但这个应用现在是冻结状态，点了也打不开</string>
+    <string name="frozen_target_toast">%1$s 已被冻结，打不开；通知提醒没能发出来</string>
     <string name="frozen_target_action_unfreeze">解冻并打开</string>
     <string name="frozen_target_unfreeze_ok">已解冻 %1$s，正在打开</string>
     <string name="frozen_target_unfreeze_failed">解冻没成功，请在系统设置里手动启用 %1$s</string>

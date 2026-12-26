@@ -25,8 +25,8 @@ internal const val CHANNEL_IMPORTANCE_NONE = 0
  * 短信、邮箱各自开关关着时同理。
  *
  * 「目标应用被冻结」那条没有开关，只要命中的目标被停用就会发（`FrozenTargetNotice`），
- * 所以它永远算在用；而且发不出去时那条通知是**静默丢掉**的（`canDeliver` 不过就 return，
- * 连 Toast 都没有），用户只会觉得「复制了没反应」——这正是这一行要提前说清的那种情况。
+ * 所以它永远算在用；发不出去时发送端只剩一句一闪而过的 Toast，说不清是哪条渠道被关、
+ * 去哪儿开——这正是这一行要提前说清的那种情况。
  * 排最后：它最不常命中，前面几条才是天天用的提醒。
  */
 internal fun inUseNotificationChannels(
