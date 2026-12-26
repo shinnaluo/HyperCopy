@@ -35,6 +35,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.hypercopy.App
 import io.github.hypercopy.Config
+import io.github.hypercopy.ui.pages.settings.clonedAppUserLabel
 import io.github.hypercopy.data.settings.SettingsRepository
 import io.github.hypercopy.data.systemlink.AndroidUser
 import io.github.hypercopy.data.systemlink.SystemLinkRepository
@@ -441,13 +442,9 @@ fun AppScreen(
                                                 DropdownEntry(
                                                     items = clonedAppUsers.map { user ->
                                                         DropdownItem(
-                                                            // 名称空着就只写「用户 999」；名称非空才用括号带上 id。
-                                                            // 原来手拼 " user 999"，中文界面中英混排、空名时 id 还会出现两遍。
-                                                            text = if (user.name.isBlank()) {
-                                                                context.getString(R.string.cloned_app_user_fallback, user.id)
-                                                            } else {
-                                                                context.getString(R.string.cloned_app_user_format, user.name, user.id)
-                                                            },
+                                                            // 名称空着只写「用户 999」，非空才用括号带上 id；
+                                                            // 与设置页下拉共用一份拼装，别再各写一套
+                                                            text = clonedAppUserLabel(context, user),
                                                             selected = systemLinkUserId == user.id,
                                                             onClick = {
                                                                 showRulesMenu = false

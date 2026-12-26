@@ -1,6 +1,8 @@
 package io.github.hypercopy.ui.pages.settings
 
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.data.settings.JumpNotificationMode
 import io.github.hypercopy.Config
@@ -80,11 +82,26 @@ internal fun jumpNotificationModeLabel(mode: JumpNotificationMode): String =
     jumpNotificationModeOptions().firstOrNull { it.value == mode }?.label
         ?: stringResource(R.string.jump_notification_mode_none)
 
+/**
+ * 分身用户在下拉/菜单里的文案。
+ *
+ * 空名只写「用户 5」：以前先取 fallback 再套 `%1$s（%2$d）`，于是显示成「用户 5（user 5）」，
+ * 名字和 id 各出现两遍。名字非空才带括号里的 id——同名的两个分身靠它区分。
+ *
+ * 设置页下拉和规则页的用户菜单原来各拼一套，只有后者改过；收成一份，两处不会再走岔。
+ */
+internal fun clonedAppUserLabel(context: Context, user: AndroidUser): String =
+    if (user.name.isBlank()) {
+        context.getString(R.string.cloned_app_user_fallback, user.id)
+    } else {
+        context.getString(R.string.cloned_app_user_format, user.name, user.id)
+    }
+
 @Composable
 internal fun clonedAppUserOptions(users: List<AndroidUser>): List<ClonedAppUserOption> {
+    val context = LocalContext.current
     return listOf(ClonedAppUserOption(stringResource(R.string.cloned_app_user_auto), Config.CLONED_APP_USER_AUTO)) +
         users.filter { it.id != 0 }.map { user ->
-            val name = user.name.ifBlank { stringResource(R.string.cloned_app_user_fallback, user.id) }
-            ClonedAppUserOption(stringResource(R.string.cloned_app_user_format, name, user.id), user.id)
+            ClonedAppUserOption(clonedAppUserLabel(context, user), user.id)
         }
 }

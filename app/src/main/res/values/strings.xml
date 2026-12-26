@@ -75,7 +75,7 @@
     <string name="cloned_app_user">双开用户</string>
     <string name="cloned_app_user_summary">自动显示主用户和所有可用分身，也可限定为主用户和指定分身</string>
     <string name="cloned_app_user_auto">自动</string>
-    <string name="cloned_app_user_format">%1$s（user %2$d）</string>
+    <string name="cloned_app_user_format">%1$s（%2$d）</string>
     <string name="cloned_app_user_fallback">用户 %1$d</string>
     <string name="log_level">日志级别</string>
     <string name="log_level_summary">控制模块输出日志的详细程度</string>
@@ -206,7 +206,7 @@
     <string name="rule_test_failed">测试出错：%1$s</string>
     <string name="rule_test_target_reject">%1$s（目标应用不接这类链接，跳转会改为打开应用）</string>
     <string name="rule_test_input_required">先贴一段内容</string>
-    <string name="rule_test_system_ready">可以交给 user %1$d 打开</string>
+    <string name="rule_test_system_ready">可以交给用户 %1$d 打开</string>
     <string name="rule_test_system_ready_current">可以交给系统打开（当前用户）</string>
     <string name="rule_test_system_action">交给系统</string>
     <string name="rule_empty_link_description">点右上角「更多 → 新建规则」可打开内置浏览器，或手动添加链接规则。</string>
