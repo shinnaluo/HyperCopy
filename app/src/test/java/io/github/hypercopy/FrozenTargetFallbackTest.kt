@@ -96,4 +96,28 @@ class FrozenTargetFallbackTest {
         assertTrue("也得说清为什么没看到通知", text.contains("通知提醒没能发出来"))
         assertTrue("不能顺手把通知里的长句整段搬过来", text.length < 40)
     }
+
+    /**
+     * 解冻成功后那条通知得自己收掉。
+     *
+     * `setAutoCancel(true)` 只管点正文，点动作按钮不会取消它——解冻完了通知还挂着
+     * 「XX 已被冻结」，用户要么以为没生效，要么再点一次白跑一遍 shell。
+     */
+    @Test
+    fun `解冻成功后收掉那条通知`() {
+        val source = codeOnly("clipboard/handling/FrozenTargetReceiver.kt")
+        val body = block(source, "override fun onReceive(")
+        val enabledAt = body.indexOf("val enabled = FrozenTargetActions.enable(")
+        assertTrue("先拿解冻结果", enabledAt >= 0)
+        val cancelAt = body.indexOf("cancel(FrozenTargetNotice.NOTIFICATION_ID)", enabledAt)
+        assertTrue("成功后要撤掉那条通知", cancelAt > enabledAt)
+        assertTrue(
+            "撤销必须挂在 enabled 分支里，失败时那条通知还是对的",
+            body.substring(enabledAt, cancelAt).contains("if (enabled)"),
+        )
+        assertTrue(
+            "通知 id 从 FrozenTargetNotice 取，别再写一遍 1204",
+            !body.substring(enabledAt, cancelAt).contains("cancel(1204"),
+        )
+    }
 }

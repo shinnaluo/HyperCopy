@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
 import io.github.hypercopy.HyperLog
 import io.github.hypercopy.HyperLog.TAG
 import io.github.hypercopy.R
@@ -15,6 +16,7 @@ import io.github.hypercopy.clipboard.privileged.IntentAmStartCommand
 import io.github.hypercopy.clipboard.privileged.PrivilegedShell
 import io.github.hypercopy.data.AppIoScope
 import io.github.hypercopy.data.packageLabel
+import io.github.hypercopy.notify.FrozenTargetNotice
 import kotlinx.coroutines.launch
 
 /**
@@ -86,6 +88,14 @@ class FrozenTargetReceiver : BroadcastReceiver() {
         AppIoScope.launch {
             try {
                 val enabled = FrozenTargetActions.enable(appContext, packageName)
+                if (enabled) {
+                    // 解冻成功后那条「已被冻结」的通知必须收掉：状态已经过时，
+                    // 而点动作按钮不会像点正文那样触发 autoCancel，它本来会一直挂着
+                    runCatching {
+                        NotificationManagerCompat.from(appContext)
+                            .cancel(FrozenTargetNotice.NOTIFICATION_ID)
+                    }
+                }
                 mainHandler.post {
                     val message = if (enabled) {
                         appContext.getString(R.string.frozen_target_unfreeze_ok, label)
