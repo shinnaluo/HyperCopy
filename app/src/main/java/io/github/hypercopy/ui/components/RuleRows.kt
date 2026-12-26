@@ -330,6 +330,15 @@ internal fun RuleTocRow(
     selectedBottomRounded: Boolean = true,
     expandable: Boolean = false,
     expanded: Boolean = false,
+    /**
+     * 点展开箭头时做什么。
+     *
+     * 多选态里整行的点击已经被「勾选 / 取消」占用了（见 [combinedClickable] 那一段），
+     * 合并行原来只能靠点整行展开，于是多选态下这个 ▸ 变成看得见、点不动的死箭头——
+     * 用户想确认「这一行到底合并了哪几条规则再决定要不要勾」时没有入口。
+     * 箭头自己带一个点击区，两种模式下都能展开。
+     */
+    onExpandToggle: (() -> Unit)? = null,
     /** 这条规则累计命中次数；0 表示还没命中过，干脆不显示，免得每行都挂个「0 次」。 */
     hitCount: Int = 0,
     onClick: () -> Unit,
@@ -417,12 +426,26 @@ internal fun RuleTocRow(
                     }
                     // 合并行（同一个 App 多条规则）右侧给个展开箭头，提示点一下能看到全部
                     if (expandable) {
-                        Text(
-                            text = if (expanded) "▾" else "▸",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(start = SpacingXs),
-                        )
+                        val arrow = if (expanded) "▾" else "▸"
+                        val arrowColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        if (onExpandToggle != null) {
+                            // 箭头自带点击区：多选态下整行去勾选了，这里仍要能展开看子规则
+                            Text(
+                                text = arrow,
+                                style = MiuixTheme.textStyles.body2,
+                                color = arrowColor,
+                                modifier = Modifier
+                                    .padding(start = SpacingXs)
+                                    .clickable(onClick = onExpandToggle),
+                            )
+                        } else {
+                            Text(
+                                text = arrow,
+                                style = MiuixTheme.textStyles.body2,
+                                color = arrowColor,
+                                modifier = Modifier.padding(start = SpacingXs),
+                            )
+                        }
                     }
                 }
                 // 原来是目录页那种点线，列表一长满屏都是小圆点；直接把剩余宽度留成空白更干净。

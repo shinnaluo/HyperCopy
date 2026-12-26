@@ -167,6 +167,7 @@ internal fun GroupCellRow(
             selectedBottomRounded = corners.bottom,
             expandable = cell.rules.size > 1,
             expanded = expanded,
+            onExpandToggle = if (cell.rules.size > 1) onToggleExpand else null,
             onClick = {
                 // 合并行先展开看全部规则，展开后再点才进编辑
                 if (cell.rules.size > 1) onToggleExpand() else onOpenRule(cell.rules.first())
