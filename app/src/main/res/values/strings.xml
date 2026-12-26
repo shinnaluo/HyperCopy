@@ -141,7 +141,7 @@
     <string name="jump_choice_users_header">同一个应用的其它用户</string>
     <string name="jump_choice_hint">点一条就跳过去。想固定用哪个，去规则里调优先级。</string>
     <string name="jump_choice_empty">这条链接的候选已经过期</string>
-    <string name="jump_choice_empty_summary">候选只保留 8 秒。重新复制一次链接，就能再次换目标。</string>
+    <string name="jump_choice_empty_summary">候选只在通知栏留一小会儿，重新复制一次链接就能再次换目标。</string>
     <string name="action_jump_main_user">主用户</string>
     <string name="action_jump_cloned_user">分身</string>
     <string name="action_jump_user_format">%1$s（%2$d）</string>
