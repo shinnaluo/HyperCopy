@@ -64,6 +64,39 @@ class RuleTargetForPackageTest {
     }
 
     @Test
+    fun fitsPackageOnlyWhenPrefixMatches() {
+        assertTrue(target("com.115.pan", "com.115.pan/com.115.pan.Main").componentFitsPackage())
+        assertTrue(
+            "没有组件不算「钉在包里」，调用方要能据此跳过",
+            !target("com.115.pan").componentFitsPackage(),
+        )
+        assertTrue(
+            "组件属于别的 App 时不算",
+            !target("com.quark.browser", "com.115.pan/com.115.pan.Main").componentFitsPackage(),
+        )
+        assertTrue(
+            "包名为空时任何组件都不算数",
+            !target("", "com.115.pan/com.115.pan.Main").componentFitsPackage(),
+        )
+    }
+
+    @Test
+    fun parsesRulesPackagesWithTheComponentPrunedAtTheSingleEntry() {
+        // JSON 解析在 JVM 单测里跑不起来（org.json 是空实现），所以钉住接线：
+        // 所有规则（规则包 / 备份 / 云端 / 磁盘）都从 ruleTargetFromJson 进内存，
+        // 在这里清一次，导入、导出、体检就不必各修一遍
+        val source = File("src/main/java/io/github/hypercopy/data/rules/RuleConfig.kt")
+        assertTrue("找不到 RuleConfig.kt", source.exists())
+        val text = source.readText()
+        val body = text.substringAfter("fun ruleTargetFromJson(").substringBefore("fun RuleTarget.forPackage(")
+        assertTrue("解析时没清掉不属于目标包的组件", body.contains("componentFitsPackage()"))
+        assertTrue(
+            "解析后要把不合适的组件真的摘掉，而不是只算一下",
+            body.contains("target.copy(component = \"\")"),
+        )
+    }
+
+    @Test
     fun repositoryUsesTheSameRuleOnBothBulkPaths() {
         // 批量换应用 / 补候选应用都必须走 forPackage，别再各自 copy(packageName = ...)
         val source = File("src/main/java/io/github/hypercopy/data/rules/RuleRepository.kt")

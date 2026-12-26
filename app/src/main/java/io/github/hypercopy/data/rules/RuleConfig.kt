@@ -161,13 +161,17 @@ fun ruleTargetFromJson(json: JSONObject): RuleTarget {
         RuleTargetType.Intent.value -> RuleTargetType.Intent
         else -> RuleTargetType.Url
     }
-    return RuleTarget(
+    val target = RuleTarget(
         type = type,
         template = json.optString("template"),
         packageName = json.optString("packageName"),
         action = json.optString("action", Intent.ACTION_VIEW),
         component = json.optString("component"),
     )
+    // 解析的时候就把「钉着别的 App 的界面」清掉：规则包、备份、云端规则、磁盘上的老规则
+    // 全从这里进内存，一处收口比导入/导出/体检各修一遍可靠——这也是导出侧的清理，
+    // 因为导出写的是内存里这份解析结果
+    return if (target.componentFitsPackage()) target else target.copy(component = "")
 }
 
 /**
@@ -183,9 +187,19 @@ fun ruleTargetFromJson(json: JSONObject): RuleTarget {
  */
 fun RuleTarget.forPackage(packageName: String): RuleTarget {
     if (this.packageName == packageName) return this
-    val keepComponent = component.isNotBlank() && component.substringBefore('/') == packageName
-    return copy(packageName = packageName, component = if (keepComponent) component else "")
+    return copy(packageName = packageName, component = component.takeIf { componentFitsPackage(packageName) }.orEmpty())
 }
+
+/**
+ * 这条规则钉的界面是不是落在它自己的目标包里。
+ *
+ * `component` 写成 `包名/类名`。包名和组件前缀对不上（A 的页面挂在 B 的规则上）时，
+ * [launchIntentFor] 会优先按组件启动 —— 起的是 A；A 没装就直接 ActivityNotFound，
+ * 而规则列表上写的是 B，用户看不出问题出在数据上。这种残留在老版本批量换应用时会产生，
+ * 再通过规则包导出传到别的设备，所以在解析规则的那一处统一清掉，别指望每个入口各自兜。
+ */
+internal fun RuleTarget.componentFitsPackage(packageName: String = this.packageName): Boolean =
+    component.isNotBlank() && packageName.isNotBlank() && component.substringBefore('/') == packageName
 
 /** 规则包当前格式版本：2 起带 schemaVersion 与每条规则的 updatedAt，方便做增量更新。 */
 const val RULES_SCHEMA_VERSION = 2
