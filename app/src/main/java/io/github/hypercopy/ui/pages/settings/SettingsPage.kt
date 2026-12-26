@@ -111,6 +111,7 @@ internal fun SettingsPage(
     var query by remember { mutableStateOf("") }
     // 设置项攒到六段以后整页要滑三屏，所以分成「一段一屏」：顶上那个和规则页同款的选择器
     // 说现在在哪一段，点开一张小卡片换段。搜索时不看分段——搜的是全页，命中哪段就列哪段。
+    // 六段里四段是装完就不动的（通知 / 外观 / 维护 / 备份），已合成第一段「通用设置」。
     var blockIndex by rememberSaveable { mutableIntStateOf(0) }
     var blockPanelOpen by remember { mutableStateOf(false) }
     val searching = query.isNotBlank()
@@ -479,7 +480,15 @@ private fun LazyListScope.settingsBlockContent(
     onImport: () -> Unit,
 ) {
     when (block) {
-        SettingsBlock.Notify -> settingsNotifySection(values, callbacks, jumpNotificationModeOptions)
+        SettingsBlock.General -> settingsGeneralSection(
+            values = values,
+            callbacks = callbacks,
+            jumpNotificationModeOptions = jumpNotificationModeOptions,
+            logLevelOptions = logLevelOptions,
+            onOpenExportCenter = onOpenExportCenter,
+            onImport = onImport,
+        )
+
         SettingsBlock.Sms -> settingsSmsSection(
             values = values,
             callbacks = callbacks,
@@ -492,16 +501,6 @@ private fun LazyListScope.settingsBlockContent(
             onOpenPatternDialog = onOpenPatternDialog,
         )
         SettingsBlock.Jump -> settingsJumpSection(values, callbacks, clonedAppUserOptions)
-        SettingsBlock.Appearance -> settingsAppearanceSection(values, callbacks)
-        SettingsBlock.Maintenance -> settingsMaintenanceSection(
-            values = values,
-            callbacks = callbacks,
-            logLevelOptions = logLevelOptions,
-        )
-        SettingsBlock.Backup -> settingsBackupSection(
-            onOpenExportCenter = onOpenExportCenter,
-            onImport = onImport,
-        )
     }
 }
 

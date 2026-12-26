@@ -757,9 +757,10 @@
     <string name="requirement_qq_mail_notify">QQ 邮箱通知</string>
 
     <!-- 设置页分组 -->
+    <string name="settings_section_general">通用设置</string>
     <string name="settings_section_notify">通知与验证码</string>
-    <string name="settings_section_sms">验证码与邮件</string>
-    <string name="settings_section_behaviour">跳转行为</string>
+    <string name="settings_section_sms">验证码提取</string>
+    <string name="settings_section_behaviour">复制直达</string>
     <string name="settings_section_appearance">界面与外观</string>
     <string name="settings_section_maintenance">维护与诊断</string>
     <string name="settings_section_backup">备份与迁移</string>

@@ -77,13 +77,26 @@ class SettingsSearchCoverageTest {
 
     @Test
     fun sectionKeywordListsAreNotEmpty() {
-        // 六段的表在页面那一侧（SettingsPageSections.kt），卡片自己的表在卡片旁边
+        // 分段的表在页面那一侧（SettingsPageSections.kt），卡片自己的表在卡片旁边
         val page = read("SettingsPageSections.kt") ?: return
         val names = Regex("""internal val (Settings\w+Keywords)\b""").findAll(page)
             .map { it.groupValues[1] }
             .distinct()
             .toList()
-        assertEquals("设置页六段的关键词表应该各有一份", 6, names.size)
-        names.forEach { assertTrue("$it 少了说明或标题", it.startsWith("Settings")) }
+        // 现在只有三个分段：通用设置（四段合并）+ 验证码提取 + 复制直达
+        listOf("SettingsGeneralKeywords", "SettingsSmsKeywords", "SettingsJumpKeywords").forEach {
+            assertTrue("$it 不见了，分段表少一份", names.contains(it))
+        }
+        // 通用设置那一张必须是另外四张的合集，漏一张就有整段设置搜不到
+        val general = page.substringAfter("internal val SettingsGeneralKeywords =")
+            .substringBefore("internal enum class SettingsBlock")
+        val merged = listOf(
+            "SettingsNotifyKeywords",
+            "SettingsAppearanceKeywords",
+            "SettingsMaintenanceKeywords",
+            "SettingsBackupKeywords",
+        )
+        assertEquals("通用设置的来源是四段", 4, merged.size)
+        merged.forEach { assertTrue("通用设置要把 $it 合进来，否则这一段搜不到", general.contains(it)) }
     }
 }

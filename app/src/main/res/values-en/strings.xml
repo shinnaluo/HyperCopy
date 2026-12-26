@@ -729,9 +729,10 @@
     <string name="diagnostics_log_exported">Log exported</string>
 
     <!-- Settings sections -->
+    <string name="settings_section_general">General</string>
     <string name="settings_section_notify">Notifications &amp; codes</string>
-    <string name="settings_section_sms">Codes &amp; mail</string>
-    <string name="settings_section_behaviour">Jump behaviour</string>
+    <string name="settings_section_sms">Code extraction</string>
+    <string name="settings_section_behaviour">Copy to app</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_maintenance">Maintenance</string>
     <string name="settings_section_backup">Backup &amp; transfer</string>

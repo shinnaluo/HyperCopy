@@ -54,6 +54,18 @@ internal fun isPartiallyDisabled(enabledCount: Int, total: Int): Boolean =
 internal fun isPartiallySelected(selectedCount: Int, total: Int): Boolean =
     total > 1 && selectedCount in 1 until total
 
+/** 一行选中底色的两个外角：上一条也选中就把上角削平，下一条也选中就削下角。 */
+internal data class SelectionCorners(val top: Boolean, val bottom: Boolean)
+
+/**
+ * 连续选中的几行要拼成一个圆角矩形，而不是几条各自圆角的色带排在一起。
+ *
+ * 每条都带 12dp 圆角时，相邻两行的接缝处会同时出现上下两个圆角，看起来是一排小凹口；
+ * 只在整段的首行留上圆角、末行留下圆角，整段就变成一个干净的圆角矩形。
+ */
+internal fun selectionCorners(previousSelected: Boolean, nextSelected: Boolean): SelectionCorners =
+    SelectionCorners(top = !previousSelected, bottom = !nextSelected)
+
 /**
  * 分组视图里的一行（可能代表同一 App 的多条规则）。
  *
@@ -79,6 +91,8 @@ internal fun GroupCellRow(
     // 开关按「任一条启用」显示，行上必须另外标一枚「部分停用」，否则和全开长得一模一样
     val enabledCount = cell.rules.count { it.enabled }
     val selectedCount = cell.rules.count { it.id in selectedIds }
+    // 展开后子行紧跟在下面：整段一起选中时，合并行只有上角是圆的
+    val childSelected = cell.rules.map { it.id in selectedIds }
     Column(modifier = Modifier.fillMaxWidth()) {
         RuleTocRow(
             numberLabel = ordinal.toString(),
@@ -99,6 +113,8 @@ internal fun GroupCellRow(
             selected = selectedCount > 0,
             selectionMode = batchMode,
             partiallySelected = isPartiallySelected(selectedCount, cell.rules.size),
+            selectedTopRounded = true,
+            selectedBottomRounded = !(expanded && childSelected.firstOrNull() == true),
             expandable = cell.rules.size > 1,
             expanded = expanded,
             onClick = {
@@ -111,6 +127,10 @@ internal fun GroupCellRow(
         )
         if (expanded) {
             cell.rules.forEachIndexed { index, child ->
+                val corners = selectionCorners(
+                    previousSelected = if (index == 0) selectedCount > 0 else childSelected[index - 1],
+                    nextSelected = childSelected.getOrNull(index + 1) ?: false,
+                )
                 RuleTocRow(
                     numberLabel = "$ordinal.${index + 1}",
                     title = child.name,
@@ -123,6 +143,8 @@ internal fun GroupCellRow(
                     tierIndent = 0,
                     selected = child.id in selectedIds,
                     selectionMode = batchMode,
+                    selectedTopRounded = corners.top,
+                    selectedBottomRounded = corners.bottom,
                     onClick = { onOpenRule(child) },
                     onLongClick = { onToggleSelection(setOf(child.id)) },
                     onSelectionToggle = { onToggleSelection(setOf(child.id)) },

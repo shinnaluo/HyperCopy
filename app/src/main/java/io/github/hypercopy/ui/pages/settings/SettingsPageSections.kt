@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.hypercopy.R
+import io.github.hypercopy.ui.components.GroupHeader
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
 import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.framework.IconSizeSm
@@ -24,7 +25,7 @@ import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 设置页的六段内容，以及各自的搜索关键词。
+ * 设置页各段的内容，以及各自的搜索关键词。
  *
  * 关键词原来统一堆在页面顶部：加一行设置、忘了在那一堆 `R.string` 里补一个，搜索就永远搜不到它，
  * 而且没有任何报错。现在关键词和分段放在同一个文件里，改一行就在眼皮底下。
@@ -60,7 +61,8 @@ private val BackupCardText = intArrayOf(
 internal val SettingsNotifyKeywords =
     intArrayOf(R.string.settings_section_notify) + NotifyCardText
 
-internal val SettingsSmsKeywords = SmsCardText + MailCardText
+internal val SettingsSmsKeywords =
+    intArrayOf(R.string.settings_section_sms) + SmsCardText + MailCardText
 
 internal val SettingsJumpKeywords =
     intArrayOf(R.string.settings_section_behaviour) + JumpCardText
@@ -74,18 +76,31 @@ internal val SettingsMaintenanceKeywords =
 internal val SettingsBackupKeywords = BackupCardText
 
 /**
- * 设置页的六个功能块：分段选择器、搜索命中时的段标题、每段的关键词，全都读这一张表。
+ * 通用设置 = 通知、外观、维护、备份四段合起来。
  *
- * 以前六段一路排在一屏里，加两行就要多滑半屏；现在一段一屏，顶上那个选择器和规则页的
+ * 这四段都是「装完就不用再动」的设置，原来各自占一屏，分段选择器里排了六项，
+ * 真正要反复调的「验证码提取 / 复制直达」反倒被挤到中间。合并后选择器只剩三项。
+ */
+internal val SettingsGeneralKeywords =
+    intArrayOf(R.string.settings_section_general) +
+        SettingsNotifyKeywords +
+        SettingsAppearanceKeywords +
+        SettingsMaintenanceKeywords +
+        SettingsBackupKeywords
+
+/**
+ * 设置页的三个功能块：分段选择器、搜索命中时的段标题、每段的关键词，全都读这一张表。
+ *
+ * 原来六段一路排在一屏里，加两行就要多滑半屏；分成「一段一屏」之后，顶上那个选择器和规则页的
  * 「分类：网盘类 ▾」同一套交互——点开列出来，选完自动收起。
+ *
+ * 六项还是太多：通知、外观、维护、备份这四段都是一次性设置，合成了第一项 [General]，
+ * 只剩「验证码提取」「复制直达」两个日常会调的分段。
  */
 internal enum class SettingsBlock(val titleRes: Int, val keywords: IntArray) {
-    Notify(R.string.settings_section_notify, SettingsNotifyKeywords),
+    General(R.string.settings_section_general, SettingsGeneralKeywords),
     Sms(R.string.settings_section_sms, SettingsSmsKeywords),
     Jump(R.string.settings_section_behaviour, SettingsJumpKeywords),
-    Appearance(R.string.settings_section_appearance, SettingsAppearanceKeywords),
-    Maintenance(R.string.settings_section_maintenance, SettingsMaintenanceKeywords),
-    Backup(R.string.settings_section_backup, SettingsBackupKeywords),
 }
 
 /** 选择器：左边是「分段：验证码与邮件」，点一下在下面展开选项卡片。 */
@@ -142,6 +157,30 @@ internal fun SettingsBlockPanel(
             )
         }
     }
+}
+
+/**
+ * 通用设置：通知、外观、维护、备份四段按这个顺序排在一屏里。
+ *
+ * 合成一段后每段原来由分段选择器代劳的「现在看的是哪一块」没了，所以每段头上补一行段名，
+ * 否则四张卡片连着排下来，用户不知道「隐藏最近任务」和「导入备份」已经不在一类里。
+ */
+internal fun LazyListScope.settingsGeneralSection(
+    values: SettingsValues,
+    callbacks: SettingsCallbacks,
+    jumpNotificationModeOptions: List<JumpNotificationModeOption>,
+    logLevelOptions: List<LogLevelOption>,
+    onOpenExportCenter: () -> Unit,
+    onImport: () -> Unit,
+) {
+    item { GroupHeader(stringResource(R.string.settings_section_notify)) }
+    settingsNotifySection(values, callbacks, jumpNotificationModeOptions)
+    item { GroupHeader(stringResource(R.string.settings_section_appearance)) }
+    settingsAppearanceSection(values, callbacks)
+    item { GroupHeader(stringResource(R.string.settings_section_maintenance)) }
+    settingsMaintenanceSection(values, callbacks, logLevelOptions)
+    item { GroupHeader(stringResource(R.string.settings_section_backup)) }
+    settingsBackupSection(onOpenExportCenter = onOpenExportCenter, onImport = onImport)
 }
 
 internal fun LazyListScope.settingsNotifySection(

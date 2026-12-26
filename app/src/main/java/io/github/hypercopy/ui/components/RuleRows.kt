@@ -318,6 +318,16 @@ internal fun RuleTocRow(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     selectionMode: Boolean = false,
+    /**
+     * 选中底色的上下两个圆角。
+     *
+     * 默认两头都是圆的（单独一条选中时就是一张胶囊卡片）。但分组视图里「一个 App + 它展开的
+     * 几条规则」常常整段一起被选中，几条连续的行各自带满圆角，接缝处就会挤出一排小凹口，
+     * 看上去像一条被咬过的色带。所以调用方按「上一条 / 下一条是否也选中」把中间的角削平，
+     * 整段连续选中就画成一个圆角矩形。
+     */
+    selectedTopRounded: Boolean = true,
+    selectedBottomRounded: Boolean = true,
     expandable: Boolean = false,
     expanded: Boolean = false,
     /** 这条规则累计命中次数；0 表示还没命中过，干脆不显示，免得每行都挂个「0 次」。 */
@@ -331,7 +341,18 @@ internal fun RuleTocRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(RowHighlightRadius))
+            .clip(
+                if (selected) {
+                    RoundedCornerShape(
+                        topStart = if (selectedTopRounded) RowHighlightRadius else 0.dp,
+                        topEnd = if (selectedTopRounded) RowHighlightRadius else 0.dp,
+                        bottomEnd = if (selectedBottomRounded) RowHighlightRadius else 0.dp,
+                        bottomStart = if (selectedBottomRounded) RowHighlightRadius else 0.dp,
+                    )
+                } else {
+                    RoundedCornerShape(0.dp)
+                },
+            )
             // 分组视图里选中后必须有底色，否则长按选了哪一条完全看不出来
             .background(if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
             // 缩进的行在左侧补一条引导线，层级是「挂在上一条下面」而不是凭空右移
