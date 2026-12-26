@@ -36,7 +36,10 @@ private val LEGACY_KEY = Regex("""^p(\d+)$""")
 internal fun templateIssues(template: String, extractionRegexes: List<String>): List<TemplateIssue> {
     val seen = LinkedHashSet<TemplateIssue>()
     val groupCounts = extractionRegexes.map(::captureGroupCountOrNull)
-    val totalGroups = groupCounts.sumOf { it ?: 0 }
+    // 有一条正则编译不过，总组数就是「不知道」：老键 ${p3} 按全部组数累加编号，
+    // 这里若把编不过的那条按 0 算，总组数只会偏小，`${p2}` 这种明明取得到的写法会被
+    // 误报越界——和上面「组数未知就不报」是同一条原则，老键这边以前漏了。
+    val totalGroups = if (groupCounts.all { it != null }) groupCounts.sumOf { it!! } else null
     TEMPLATE_PLACEHOLDER.findAll(template).forEach { match ->
         // 变量名后面可能挂着变换后缀（`${r1_b64_dec}`），体检只看变量名本身
         val key = splitTransforms(match.groupValues[2]).first
@@ -74,8 +77,12 @@ internal fun templateIssues(template: String, extractionRegexes: List<String>): 
 
             LEGACY_KEY.matches(key) -> {
                 val index = LEGACY_KEY.matchEntire(key)!!.groupValues[1].toIntOrNull()
-                // 老键按全部提取正则的组数累加编号
-                if (index == null || index < 1 || index > totalGroups) {
+                // 老键按全部提取正则的组数累加编号；总组数不知道时（有正则编译不过）不报
+                if (index == null) {
+                    TemplateIssue(key, TemplateIssueReason.OutOfRange)
+                } else if (totalGroups == null) {
+                    null
+                } else if (index < 1 || index > totalGroups) {
                     TemplateIssue(key, TemplateIssueReason.OutOfRange)
                 } else {
                     null

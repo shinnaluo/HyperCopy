@@ -40,6 +40,26 @@ class TemplatePlaceholdersTest {
     }
 
     @Test
+    fun `老键按累加组数判定上下界`() {
+        // 两条正则各一组：${p1}、${p2} 取得到，${p3} 取不到
+        val ok = templateIssues("https://x.com/\${p1}/\${p2}", listOf("""(a)""", """(b)"""))
+        assertTrue(ok.isEmpty())
+        val bad = templateIssues("https://x.com/\${p3}", listOf("""(a)""", """(b)"""))
+        assertEquals(listOf(TemplateIssue("p3", TemplateIssueReason.OutOfRange)), bad)
+    }
+
+    @Test
+    fun `正则编译不过时老键也不误报`() {
+        // 第一条正则写不通，总组数就不知道了：以前按 0 累加，${p2} 会被误报越界，
+        // 用户照着提示去改模板，改完还是取不到——提示本身就是错的
+        val issues = templateIssues(
+            "https://x.com/\${p2}",
+            listOf("""(unclosed""", """(b)"""),
+        )
+        assertTrue(issues.isEmpty())
+    }
+
+    @Test
     fun `同一个占位符重复出现只报一次`() {
         val issues = templateIssues("\${bad}/a/\${bad}", emptyList())
         assertEquals(listOf(TemplateIssue("bad", TemplateIssueReason.UnknownKey)), issues)
