@@ -547,13 +547,14 @@ private fun urlPartValue(key: String, parameters: Map<String, String>): String? 
 internal val URL_PART_KEYS = setOf("url", "scheme", "host", "path", "query")
 
 /**
- * 占位符单遍替换。
+ * 模板 `${...}` 占位符正则：替换路径（[RuleTarget.resolveTemplate]）与保存前体检
+ * （TemplatePlaceholders.templateIssues）共用同一口径，避免两处各写一份将来漂移。
  *
  * 以前是按参数逐个 fold、每个参数做两遍全串 replace，参数量一多就是十几遍整串扫描；
  * 更要命的是替换结果还会被后续参数再次扫描——剪贴板内容里带 `${r1}` 这类字样时，
  * 会被最后一遍「清空残留占位符」直接吃掉。改成一遍扫描后，插入的内容不再被二次解析。
  */
-private val PLACEHOLDER_REGEX = Regex("""\$\{(raw:|urlenc:|url:)?([^}]+)\}""")
+internal val PLACEHOLDER_REGEX = Regex("""\$\{(raw:|urlenc:|url:)?([^}]+)\}""")
 
 /**
  * 正则编译缓存：38 条规则里同一批 pattern 在一次复制中会被反复匹配，

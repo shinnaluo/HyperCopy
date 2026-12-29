@@ -23,7 +23,6 @@ internal data class TemplateIssue(val key: String, val reason: TemplateIssueReas
 /** 内置变量：引擎一定会塞进参数表，与提取正则无关。 */
 private val BUILTIN_TEMPLATE_KEYS = setOf("input", "redirectUrl", "code") + URL_PART_KEYS
 
-private val TEMPLATE_PLACEHOLDER = Regex("""\$\{(raw:|urlenc:|url:)?([^}]+)\}""")
 private val SEQUENCE_KEY = Regex("""^r(\d+)$""")
 private val GROUP_KEY = Regex("""^r(\d+)_(\d+)$""")
 private val LEGACY_KEY = Regex("""^p(\d+)$""")
@@ -40,7 +39,7 @@ internal fun templateIssues(template: String, extractionRegexes: List<String>): 
     // 这里若把编不过的那条按 0 算，总组数只会偏小，`${p2}` 这种明明取得到的写法会被
     // 误报越界——和上面「组数未知就不报」是同一条原则，老键这边以前漏了。
     val totalGroups = if (groupCounts.all { it != null }) groupCounts.sumOf { it!! } else null
-    TEMPLATE_PLACEHOLDER.findAll(template).forEach { match ->
+    PLACEHOLDER_REGEX.findAll(template).forEach { match ->
         // 变量名后面可能挂着变换后缀（`${r1_b64_dec}`），体检只看变量名本身
         val key = splitTransforms(match.groupValues[2]).first
         if (key.isEmpty() || key in BUILTIN_TEMPLATE_KEYS) return@forEach
