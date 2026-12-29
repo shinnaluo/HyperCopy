@@ -30,6 +30,9 @@ object SmsIntake {
      */
     private const val DEDUP_WINDOW_MILLIS = 3_000L
 
+    /** 摘要里把换行/连续空白压成一格，每条短信都用同一条正则，提成常量免得每次编译。 */
+    private val WHITESPACE_RE = Regex("\\s+")
+
     private var lastKey: String? = null
     private var lastAt: Long = 0L
 
@@ -93,7 +96,7 @@ object SmsIntake {
             context = context,
             kind = EventKind.Sms,
             // detail 是列表里那一行摘要：换行压成空格，否则一条多行短信会把行高撑开
-            detail = text.replace(Regex("\\s+"), " ").take(EventEntry.BODY_LIMIT),
+            detail = text.replace(WHITESPACE_RE, " ").take(EventEntry.BODY_LIMIT),
             source = senderLabel(context, sender),
             body = text,
         )

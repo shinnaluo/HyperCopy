@@ -114,13 +114,16 @@ object SmsCodeRuleEngine {
         return null
     }
 
+    // 三种形状各自只有一条正则，提成常量：以前每条规则、每遍文本都重新编译一次，
+    // 短信进规则库时每条规则还要跑窗口 + 全篇两遍，正则编译纯属白做。
+    private val LETTERS_PATTERN = Regex("""(?<![0-9A-Za-z])[A-Za-z]{2,16}(?![0-9A-Za-z])""")
+    private val DIGITS_PATTERN = Regex("""(?<![0-9A-Za-z])[0-9]{2,16}(?![0-9A-Za-z])""")
+    private val ALNUM_PATTERN = Regex("""(?<![0-9A-Za-z])[0-9A-Za-z]{2,16}(?![0-9A-Za-z])""")
+
     private fun patternFor(shapes: Set<CodeShape>): Regex = when {
-        shapes == setOf(CodeShape.Letters) ->
-            Regex("""(?<![0-9A-Za-z])[A-Za-z]{2,16}(?![0-9A-Za-z])""")
-        shapes == setOf(CodeShape.Digits) ->
-            Regex("""(?<![0-9A-Za-z])[0-9]{2,16}(?![0-9A-Za-z])""")
-        else ->
-            Regex("""(?<![0-9A-Za-z])[0-9A-Za-z]{2,16}(?![0-9A-Za-z])""")
+        shapes == setOf(CodeShape.Letters) -> LETTERS_PATTERN
+        shapes == setOf(CodeShape.Digits) -> DIGITS_PATTERN
+        else -> ALNUM_PATTERN
     }
 
     /**
