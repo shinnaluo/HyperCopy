@@ -155,8 +155,9 @@ class SmsBlockRepository(private val context: Context) {
      * 宁可这次恢复跳过这一段，也不能把用户现存的拦截规则写成空。
      */
     fun importJson(root: JSONObject): Boolean = runCatching {
-        val config = parse(root)
-        AtomicWrite.write(context.filesDir.resolve(FILE_NAME), toJson(config).toString(2))
+        // 复用 write(config)：写盘成没成要如实返回，不能把 AtomicWrite.write 的 false 丢掉，
+        // 否则磁盘满/只读时这一段也被算作「已恢复」，坏段数不进 failedSections
+        write(parse(root))
     }.onFailure { HyperLog.w(TAG, "import block config failed: ${it.message}") }
         .getOrDefault(false)
 

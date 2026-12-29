@@ -101,8 +101,10 @@ class JumpHistoryRepository(private val context: Context) {
     @Synchronized
     fun restoreJson(array: JSONArray): Int {
         val entries = parseEntries(array).take(MAX_ENTRIES)
-        persist(entries)
-        return entries.size
+        // 写盘失败不能照报全条数：和记录/名册/词表同一口径，落盘成没成要如实说，
+        // 否则坏段在 FullBackup.sectionFailed 里数不出来，用户换机后历史是空的才发现
+        val written = persist(entries)
+        return if (written) entries.size else 0
     }
 
     private fun toArray(entries: List<JumpHistoryEntry>): JSONArray {
@@ -139,9 +141,8 @@ class JumpHistoryRepository(private val context: Context) {
         }
     }
 
-    private fun persist(entries: List<JumpHistoryEntry>) {
+    private fun persist(entries: List<JumpHistoryEntry>): Boolean =
         JsonListStore.write(context, FILE_NAME, toArray(entries), TAG)
-    }
 
     companion object {
         const val FILE_NAME = "jump_history.json"

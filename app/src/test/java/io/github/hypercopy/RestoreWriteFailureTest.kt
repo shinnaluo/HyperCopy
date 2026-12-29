@@ -88,4 +88,32 @@ class RestoreWriteFailureTest {
             store.contains("return if (ok) rules.strong.size + rules.weak.size + rules.negative.size else 0"),
         )
     }
+
+    @Test
+    fun `拦截配置导入按真实落盘结果报成功`() {
+        val store = codeOnly(read("src/main/java/io/github/hypercopy/data/block/SmsBlockRules.kt"))
+        assertTrue(
+            "importJson 要复用 write(config) 接住写盘结果",
+            store.contains("write(parse(root))"),
+        )
+        assertTrue("write 要把落盘结果带出来", store.contains("fun write(config: SmsBlockConfig): Boolean"))
+        // importJson 里不再单独裸写一版 toJson(config).toString(2)：写盘结果必须由 write(config) 带回
+        val importBody = store.substringAfter("fun importJson", "").substringBefore("private companion", "")
+        assertFalse("importJson 不许再裸调 AtomicWrite.write", importBody.contains("AtomicWrite.write("))
+    }
+
+    @Test
+    fun `跳转历史导入按真实落盘结果报条数`() {
+        val store = codeOnly(read("src/main/java/io/github/hypercopy/data/history/JumpHistoryRepository.kt"))
+        assertTrue(
+            "restoreJson 要接住 persist 的布尔结果",
+            store.contains("val written = persist(entries)"),
+        )
+        assertTrue(
+            "写盘失败回 0 条，不能照报全条数",
+            store.contains("return if (written) entries.size else 0"),
+        )
+        assertFalse("不许再无条件 return entries.size", store.contains("return entries.size"))
+        assertTrue("persist 要把落盘结果带出来", store.contains("private fun persist(entries: List<JumpHistoryEntry>): Boolean"))
+    }
 }
