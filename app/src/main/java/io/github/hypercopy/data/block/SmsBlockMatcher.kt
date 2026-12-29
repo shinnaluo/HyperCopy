@@ -64,9 +64,20 @@ object SmsBlockMatcher {
         }
 
     /**
+     * 拦截规则正则按 pattern 串缓存：规则库加载后基本不变，以前每条短信对每条 SenderRegex /
+     * ContentRegex 规则都现场编译一次，属于重复固定开销；上限 256 条，命中即复用。
+     */
+    private val REGEX_CACHE = object : LinkedHashMap<String, Regex>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Regex>): Boolean = size > 256
+    }
+
+    /**
      * 用户手填的正则可能是错的（少个括号、用了不支持的语法）。
      *
      * 这里吞掉异常返回 null：一条坏正则不该让整条拦截链失效，也不该让收短信这条路径崩掉。
+     * 编译失败的不进缓存——坏正则每条仍按 fail-open 跳过，不会被一份旧的坏解析结果钉住。
      */
-    internal fun regex(pattern: String): Regex? = runCatching { Regex(pattern) }.getOrNull()
+    internal fun regex(pattern: String): Regex? = synchronized(REGEX_CACHE) {
+        REGEX_CACHE[pattern] ?: runCatching { Regex(pattern) }.getOrNull()?.also { REGEX_CACHE[pattern] = it }
+    }
 }

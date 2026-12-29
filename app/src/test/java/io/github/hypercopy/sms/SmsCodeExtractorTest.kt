@@ -2,6 +2,7 @@ package io.github.hypercopy.sms
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class SmsCodeExtractorTest {
@@ -410,5 +411,24 @@ class SmsCodeExtractorTest {
                 customPattern = Regex("验证码：(\\d*)"),
             ),
         )
+    }
+
+    @Test
+    fun `parsePattern 空与空白返回 null`() {
+        assertNull(SmsCodeExtractor.parsePattern(null))
+        assertNull(SmsCodeExtractor.parsePattern(""))
+        assertNull(SmsCodeExtractor.parsePattern("   "))
+    }
+
+    @Test
+    fun `parsePattern 好正则重复返回同一编译结果`() {
+        val first = SmsCodeExtractor.parsePattern("\\d{6}")
+        val second = SmsCodeExtractor.parsePattern("\\d{6}")
+        assertSame(first, second)
+    }
+
+    @Test
+    fun `parsePattern 坏正则 fail-open 返回 null`() {
+        assertNull(SmsCodeExtractor.parsePattern("([unclosed"))
     }
 }

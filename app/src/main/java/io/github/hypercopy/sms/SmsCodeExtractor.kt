@@ -196,10 +196,21 @@ object SmsCodeExtractor {
             .filter { it.isNotEmpty() }
     }
 
+    /**
+     * 设置里的全局自定义正则按串缓存：派发侧每条短信、邮件兜底每封邮件、通知 OCR 每封邮件都
+     * 走一次这里，设置值基本不变，以前每次都现场编译一次；上限 256 条，命中即复用。
+     * 编译失败的不进缓存，仍 fail-open 返回 null 退回内置那条。
+     */
+    private val PATTERN_CACHE = object : LinkedHashMap<String, Regex>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Regex>): Boolean = size > 256
+    }
+
     /** 用户自定义的正则解析不出来就返回 null，让调用方退回内置那条，别让整条链路因为手误失效。 */
     fun parsePattern(raw: String?): Regex? {
         if (raw.isNullOrBlank()) return null
-        return runCatching { Regex(raw) }.getOrNull()
+        return synchronized(PATTERN_CACHE) {
+            PATTERN_CACHE[raw] ?: runCatching { Regex(raw) }.getOrNull()?.also { PATTERN_CACHE[raw] = it }
+        }
     }
 
     /**

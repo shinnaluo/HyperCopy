@@ -3,6 +3,7 @@ package io.github.hypercopy.data.block
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -123,5 +124,19 @@ class SmsBlockMatcherTest {
 
         val config = SmsBlockConfig(enabled = true, rules = listOf(rule(BlockTarget.Segment, "1069")))
         assertEquals(BlockAction.Skip, SmsBlockMatcher.match(config, "+8610690000", "营销短信")?.action)
+    }
+
+    @Test
+    fun `好正则重复匹配复用同一编译结果`() {
+        val first = SmsBlockMatcher.regex("1069\\d+")
+        val second = SmsBlockMatcher.regex("1069\\d+")
+        assertSame(first, second)
+    }
+
+    @Test
+    fun `坏正则两次都放行 不被缓存钉住`() {
+        // 坏正则每次都返回 null；即便带缓存也不能把一份失败结果钉住，仍按 fail-open 跳过
+        assertNull(SmsBlockMatcher.regex("([unclosed"))
+        assertNull(SmsBlockMatcher.regex("([unclosed"))
     }
 }
