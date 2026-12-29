@@ -273,6 +273,21 @@ class SmsCodeRuleEngineTest {
     }
 
     @Test
+    fun `坏正则规则跳过不抛异常且不缓存空结果`() {
+        // 正则写不通按 fail-open 跳过；坏正则不进缓存，第二次匹配仍走跳过分支，不抛异常
+        val bad = regexRule("""\d{""")
+        assertNull(SmsCodeRuleEngine.match("您的验证码 482913", listOf(bad)))
+        assertNull(SmsCodeRuleEngine.match("您的验证码 482913", listOf(bad)))
+    }
+
+    @Test
+    fun `同一正则规则重复匹配复用缓存仍出码`() {
+        val good = regexRule("""code:\s*(\d{6})""")
+        assertEquals("482913", SmsCodeRuleEngine.match("code: 482913", listOf(good))?.code)
+        assertEquals("482913", SmsCodeRuleEngine.match("code: 482913", listOf(good))?.code)
+    }
+
+    @Test
     fun `短哈希形状的候选一律不算码`() {
         assertTrue(SmsCodeGuards.looksLikeShortHash("03716b4"))
         assertTrue(SmsCodeGuards.looksLikeShortHash("c0ffee11"))

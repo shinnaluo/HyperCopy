@@ -29,7 +29,7 @@ object SmsCodeRuleEngine {
             // 自定义正则：只按它取，不再看关键词和形状——用户既然写了正则，就按他的意思来
             val pattern = rule.regex?.takeIf { it.isNotBlank() }
             if (pattern != null) {
-                val regex = runCatching { Regex(pattern) }.getOrNull()
+                val regex = cachedRegex(pattern)
                 if (regex != null) {
                     views.forEach { view ->
                         matchByRegex(view, regex)?.let { return SmsCodeMatch(it, rule) }
@@ -119,6 +119,16 @@ object SmsCodeRuleEngine {
     private val LETTERS_PATTERN = Regex("""(?<![0-9A-Za-z])[A-Za-z]{2,16}(?![0-9A-Za-z])""")
     private val DIGITS_PATTERN = Regex("""(?<![0-9A-Za-z])[0-9]{2,16}(?![0-9A-Za-z])""")
     private val ALNUM_PATTERN = Regex("""(?<![0-9A-Za-z])[0-9A-Za-z]{2,16}(?![0-9A-Za-z])""")
+
+    // 自定义正则按 pattern 串缓存：规则库加载后基本不变，以前同一条规则每来一条短信都现场编译一次，
+    // 属于重复固定开销；上限 256 条，命中即复用，编译失败的不缓存（沿用 fail-open：坏正则每条仍跳过）。
+    private val REGEX_CACHE = object : LinkedHashMap<String, Regex>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Regex>): Boolean = size > 256
+    }
+
+    private fun cachedRegex(pattern: String): Regex? = synchronized(REGEX_CACHE) {
+        REGEX_CACHE[pattern] ?: runCatching { Regex(pattern) }.getOrNull()?.also { REGEX_CACHE[pattern] = it }
+    }
 
     private fun patternFor(shapes: Set<CodeShape>): Regex = when {
         shapes == setOf(CodeShape.Letters) -> LETTERS_PATTERN
