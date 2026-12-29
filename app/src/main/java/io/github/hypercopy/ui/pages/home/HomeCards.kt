@@ -327,7 +327,9 @@ internal fun RequirementRow(
             Icon(
                 modifier = Modifier.padding(start = SpacingSm).size(16.dp),
                 imageVector = MiuixIcons.ChevronForward,
-                contentDescription = stringResource(R.string.requirement_tap_to_grant),
+                // 装饰性导航箭头：各行点击目标不同（模块/root/通知/电池…多为跳系统设置），
+                // 不能挂「点按重新申请」这条只属于短信权限行的描述；同仓其它箭头均传 null。
+                contentDescription = null,
                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
