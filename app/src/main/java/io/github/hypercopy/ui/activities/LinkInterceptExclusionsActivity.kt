@@ -24,6 +24,7 @@ import io.github.hypercopy.link.LinkInterceptExclusions
 import io.github.hypercopy.link.LinkInterceptSync
 import io.github.hypercopy.ui.components.LoadingPage
 import io.github.hypercopy.ui.components.SettingsActionWithArrow
+import io.github.hypercopy.ui.components.SettingsRow
 import io.github.hypercopy.ui.components.SmsCodeTextDialog
 import io.github.hypercopy.ui.framework.HyperCopyTheme
 import io.github.hypercopy.ui.framework.PageBottomInset
@@ -118,11 +119,11 @@ private fun ExclusionsPage(
         if (current.isEmpty()) {
             item {
                 Card {
-                    SettingsActionWithArrow(
+                    // 空态是纯提示，不可点：别挂箭头，免得点下去没反应
+                    SettingsRow(
                         icon = MiuixIcons.Blocklist,
                         title = stringResource(R.string.link_intercept_exclusions_empty),
                         summary = stringResource(R.string.link_intercept_exclusions_empty_summary),
-                        onClick = {},
                     )
                 }
             }
