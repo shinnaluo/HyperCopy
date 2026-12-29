@@ -649,7 +649,7 @@
     <string name="sms_code_notification_title">验证码 %1$s</string>
     <string name="sms_code_notification_text">已复制，点「填入」直接写好</string>
     <string name="sms_code_notification_text_from">来自 %1$s · 已复制</string>
-    <string name="sms_code_notification_text_plain">未写剪贴板，点「填入」或右侧复制</string>
+    <string name="sms_code_notification_text_plain">未写剪贴板，点「填入」，或点通知复制</string>
     <string name="sms_code_notification_text_from_plain">来自 %1$s · 未复制</string>
     <string name="sms_code_action_fill">填入</string>
     <string name="sms_code_action_copy">复制</string>

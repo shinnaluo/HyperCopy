@@ -595,7 +595,7 @@
     <string name="sms_code_notification_title">Code %1$s</string>
     <string name="sms_code_notification_text">Copied, tap Fill to type it</string>
     <string name="sms_code_notification_text_from">From %1$s · copied</string>
-    <string name="sms_code_notification_text_plain">Not on the clipboard, tap Fill or copy on the right</string>
+    <string name="sms_code_notification_text_plain">Not copied to clipboard: tap Fill, or tap the notification to copy</string>
     <string name="sms_code_notification_text_from_plain">From %1$s · not copied</string>
     <string name="sms_code_action_fill">Fill</string>
     <string name="sms_code_action_copy">Copy</string>
