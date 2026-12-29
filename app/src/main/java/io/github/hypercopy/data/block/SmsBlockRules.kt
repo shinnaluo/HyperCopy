@@ -65,25 +65,35 @@ data class SmsBlockHit(val rule: SmsBlockRule, val action: BlockAction)
 /**
  * 拦截规则存一份 JSON（不是列表），整份读、整份写。
  *
- * 规则和验证码规则不一样：它只有几条到几十条，读写频率极低（只在收到短信时读一次缓存），
- * 用一份对象文件最省事，也免得再引一套「分组/排序」的基础设施。
+ * 规则和验证码规则不一样：它只有几条到几十条，写盘只在页面改规则/恢复备份时发生；
+ * 读在短信进门的热路径上（[SmsIntake.wanted] 和 [SmsIntake.handle] 各读一次），所以
+ * 首次读或写盘成功之后走进程内缓存，不再每条短信重复读文件、解析 JSON。用一份对象文件
+ * 最省事，也免得再引一套「分组/排序」的基础设施。
  */
 class SmsBlockRepository(private val context: Context) {
 
-    @Synchronized
     fun read(): SmsBlockConfig {
-        val file = context.filesDir.resolve(FILE_NAME)
-        val config = AtomicWrite.read(file) { text -> runCatching { parse(JSONObject(text)) }.getOrNull() }
-        return config ?: SmsBlockConfig()
+        CACHE?.let { return it }
+        synchronized(CACHE_LOCK) {
+            CACHE?.let { return it }
+            val file = context.filesDir.resolve(FILE_NAME)
+            val parsed = AtomicWrite.read(file) { text -> runCatching { parse(JSONObject(text)) }.getOrNull() }
+            val loaded = parsed ?: SmsBlockConfig()
+            CACHE = loaded
+            return loaded
+        }
     }
 
-    /** 整体覆盖写。写入失败返回 false，调用方要如实告诉用户，不要假装存上了。 */
+    /** 整体覆盖写。写入失败返回 false，调用方要如实告诉用户，不要假装存上了；失败时旧缓存保留。 */
     @Synchronized
-    fun write(config: SmsBlockConfig): Boolean =
-        runCatching {
+    fun write(config: SmsBlockConfig): Boolean {
+        val ok = runCatching {
             AtomicWrite.write(context.filesDir.resolve(FILE_NAME), toJson(config).toString())
         }.onFailure { HyperLog.w(TAG, "write block config failed: ${it.message}") }
             .getOrDefault(false)
+        if (ok) CACHE = config
+        return ok
+    }
 
     private fun parse(json: JSONObject): SmsBlockConfig {
         val rules = mutableListOf<SmsBlockRule>()
@@ -164,5 +174,15 @@ class SmsBlockRepository(private val context: Context) {
     private companion object {
         const val FILE_NAME = "hypercopy_sms_block.json"
         const val TAG = HyperLog.TAG
+
+        /**
+         * 进程内共享一份缓存：本类在通知监听常驻、拦截设置页、整包备份各会被 new 一个实例，
+         * 挂实例缓存的话页面改完规则、监听侧要等进程重启才生效，跟「下一条短信就用新规则」相反。
+         * 写盘成功才更新缓存；读盘解析不出就先缓存空配置，等下一次写盘刷新。
+         */
+        @Volatile
+        private var CACHE: SmsBlockConfig? = null
+
+        private val CACHE_LOCK = Any()
     }
 }
