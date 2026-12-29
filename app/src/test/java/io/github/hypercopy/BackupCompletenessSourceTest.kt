@@ -86,7 +86,7 @@ class BackupCompletenessSourceTest {
         assertTrue(code.contains("SmsBlockRepository(context).importJson(it)"))
         assertTrue(code.contains("EventLogRepository.restore(context, it)"))
         assertTrue(code.contains("JumpHistoryRepository(context).restoreJson(it)"))
-        assertTrue(code.contains("""val blockRestored = root.optJSONObject("block")?.let"""))
+        assertTrue(code.contains("""val blockRoot = root.optJSONObject("block")"""))
         assertTrue(code.contains("""val eventsRestored = root.optJSONArray("events")?.let"""))
         assertTrue(code.contains("""val historyRestored = root.optJSONArray("history")?.let"""))
     }
@@ -132,6 +132,14 @@ class BackupCompletenessSourceTest {
         // -1 表示这段不存在，弹窗据此决定要不要提一句「另含 N 条」
         assertTrue(code.contains("""ignoredInBackup = root.optJSONObject("ignored")?.length() ?: -1"""))
         assertTrue(code.contains("""smsPacksInBackup = root.optJSONObject("smsPacks")?.length() ?: -1"""))
+    }
+
+    @Test
+    fun `预检拦截规则条数按 rules 数组算，不数配置对象的键`() {
+        val code = codeLines(backup).joinToString("\n")
+        // block 是 {enabled,rules,whitelist} 配置对象，JSONObject.length() 恒为顶层键个数，
+        // 拿去当「条规则」报会把任意备份都报成 3 条；必须取 rules 数组长度
+        assertTrue(code.contains("""block.optJSONArray("rules")?.length() ?: 0"""))
     }
 
     @Test

@@ -55,7 +55,7 @@ class BackupSectionFailureTest {
         val body = text.substringAfter("fun import(context: Context, text: String)").substringBefore("internal fun sectionFailed")
         assertTrue("import 没统计失败段", body.contains("failedSections = failedSections"))
         // 六段附加数据都得参与判定，少一段就会出现「坏了也不吭声」
-        listOf("ignored", "smsPacks", "block", "events", "history", "mailHints").forEach { section ->
+        listOf("ignored", "smsPacks", "block", "events", "history", "mailHints", "cloudVersions").forEach { section ->
             assertTrue("$section 段没参与失败判定", body.contains("""sectionFailed(root.has("$section")"""))
         }
         // 分组段同理：带着组却没恢复进来，也要算一段

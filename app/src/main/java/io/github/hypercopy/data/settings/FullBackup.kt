@@ -214,7 +214,11 @@ object FullBackup {
             verdict = verdictOf(root),
             ignoredInBackup = root.optJSONObject("ignored")?.length() ?: -1,
             smsPacksInBackup = root.optJSONObject("smsPacks")?.length() ?: -1,
-            blockInBackup = root.optJSONObject("block")?.length() ?: -1,
+            // block 是配置对象（enabled/rules/whitelist 三个键），length() 是顶层键个数，
+            // 不是规则条数；确认框文案按「条规则」报，这里得取 rules 数组长度
+            blockInBackup = root.optJSONObject("block")?.let { block ->
+                block.optJSONArray("rules")?.length() ?: 0
+            } ?: -1,
             eventsInBackup = root.optJSONArray("events")?.length() ?: -1,
             historyInBackup = root.optJSONArray("history")?.length() ?: -1,
             mailHintsInBackup = root.optJSONObject("mailHints")?.let { hints ->
@@ -377,9 +381,14 @@ object FullBackup {
 
         // 拦截配置、记录、跳转历史同理：段缺失（format 4 及更早）就一点都不动，
         // 老备份没这个信息，不代表本地这几份要清空
-        val blockRestored = root.optJSONObject("block")?.let {
+        val blockRoot = root.optJSONObject("block")
+        val blockRestored = blockRoot?.let {
             runCatching { SmsBlockRepository(context).importJson(it) }.getOrDefault(false)
         } ?: false
+        // block 是配置对象，length() 数的是顶层键（恒为 3），这里按规则 + 白名单条目数算「有内容」
+        val blockInBackupCount = blockRoot?.let { b ->
+            (b.optJSONArray("rules")?.length() ?: 0) + (b.optJSONArray("whitelist")?.length() ?: 0)
+        } ?: 0
         val eventsRestored = root.optJSONArray("events")?.let {
             runCatching { EventLogRepository.restore(context, it) }.getOrDefault(0)
         } ?: 0
@@ -407,7 +416,7 @@ object FullBackup {
         val failedSections = listOf(
             sectionFailed(root.has("ignored"), ignoredRoot?.length() ?: 0, ignoredRestored),
             sectionFailed(root.has("smsPacks"), packsRoot?.length() ?: 0, smsPacksRestored),
-            sectionFailed(root.has("block"), root.optJSONObject("block")?.length() ?: 0, if (blockRestored) 1 else 0),
+            sectionFailed(root.has("block"), blockInBackupCount, if (blockRestored) 1 else 0),
             sectionFailed(root.has("events"), root.optJSONArray("events")?.length() ?: 0, eventsRestored),
             sectionFailed(root.has("history"), root.optJSONArray("history")?.length() ?: 0, historyRestored),
             sectionFailed(root.has("mailHints"), mailHintsInBackup, mailHintsRestored),
